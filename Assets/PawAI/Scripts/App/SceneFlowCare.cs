@@ -389,7 +389,7 @@ namespace PawAI.App
             if (_services.TryGet(out MindHost mind))
             {
                 rows.Add(BookRow.Head("Bộ não AI"));
-                rows.Add(BookRow.Line(mind.Status() + " · chỉnh ở hòm thư ▸ Bộ não AI của bé."));
+                rows.Add(BookRow.Line(mind.Status() + " · chỉnh ở Cài đặt ▸ Bộ não AI của bé."));
             }
             return rows;
         }

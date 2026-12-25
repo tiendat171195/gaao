@@ -90,8 +90,8 @@ namespace PawAI.Battle.View
     /// </summary>
     public sealed class ArenaLobby : MonoBehaviour
     {
-        private static readonly Color Back = new Color(0.07f, 0.05f, 0.13f, 0.94f);
-        private static readonly Color Soft = Prim.Hex("#E8DDFF");
+        private static readonly Color Back = new Color(0.137f, 0.079f, 0.045f, 0.8f);
+        private static readonly Color Soft = UiTheme.OnWoodSoft;
         private static readonly BattleElement[] Cycle =
             { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow };
 
@@ -139,7 +139,7 @@ namespace PawAI.Battle.View
             Ui.Stretch(dim.rectTransform);
             dim.raycastTarget = true;   // chạm không lọt xuống vườn
             dim.transform.SetAsFirstSibling();
-            Image glow = Ui.Img(lobby._canvas.transform, UiSprites.SoftGlow(), new Color(0.55f, 0.35f, 1f, 0.18f), "Glow");
+            Image glow = Ui.Img(lobby._canvas.transform, UiSprites.SoftGlow(), new Color(1f, 0.78f, 0.4f, 0.2f), "Glow");
             Ui.Place(glow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 420f), new Vector2(1500f, 1500f));
             glow.raycastTarget = false;
             glow.transform.SetSiblingIndex(1);
@@ -167,47 +167,43 @@ namespace PawAI.Battle.View
             float y = 250f;
             if (d.Training)
             {
-                HubCard(new Vector2(0f, y), "Tập luyện", "3 hình nộm Dễ · Thường · Khó · học chiêu, đấu thử 90 giây", UiIcon.Paw,
-                        UiStyle.Mint, Prim.Hex("#7BC67B"), true, () => ShowTraining(null));
+                HubCard(new Vector2(0f, y), "Tập luyện", "3 hình nộm Dễ · Thường · Khó · học chiêu, đấu thử 90 giây", UiIcon.Train, () => ShowTraining(null));
                 y -= 300f;
             }
             if (d.Pvp)
             {
-                HubCard(new Vector2(0f, y), "1vs1", d.Tier + " · " + d.Elo + " Elo · " + d.Season, UiIcon.Sword, UiStyle.Gold,
-                        TierColor(d.TierIndex), true, () => ShowHome(null));
+                HubCard(new Vector2(0f, y), "1vs1", d.Tier + " · " + d.Elo + " Elo · " + d.Season, UiIcon.Sword, () => ShowHome(null));
                 y -= 300f;
             }
             if (_onTower != null && d.TowerLine != null)
-                HubCard(new Vector2(0f, y), "Leo tháp", d.TowerLine, UiIcon.Up, UiStyle.Grape, Prim.Hex("#B48CFF"), true, () => _onTower?.Invoke());
+                HubCard(new Vector2(0f, y), "Leo tháp", d.TowerLine, UiIcon.Tower, () => _onTower?.Invoke());
             if (!d.CanTrain)
             {
-                Text why = Ui.Fit(Ui.Label(_page, "Thú " + (d.CantTrain ?? "chưa đấu được lúc này"), 30, Prim.Hex("#FFB4B4"), TextAnchor.MiddleCenter, true), 18);
+                Text why = Ui.Fit(Ui.Label(_page, "Thú " + (d.CantTrain ?? "chưa đấu được lúc này"), 30, Prim.Hex("#FFC2A8"), TextAnchor.MiddleCenter, true), 18);
                 Ui.Place(why.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(900f, 44f));
             }
         }
 
-        /// <summary>Thẻ ngang to: icon tròn trái, tên lớn, dòng phụ, mũi tên phải. Cả thẻ là 1 nút.</summary>
-        private void HubCard(Vector2 pos, string title, string line, UiIcon icon, UiStyle style, Color accent, bool enabled, Action onClick)
+        /// <summary>Thẻ giấy ngang to: hình tròn trái, tên lớn, dòng phụ, mũi tên phải. Cả thẻ là 1 nút.</summary>
+        private void HubCard(Vector2 pos, string title, string line, UiIcon icon, Action onClick)
         {
-            Button b = Ui.Button(_page, "", style, new Vector2(920f, 250f), null, 10);
+            Button b = Ui.Button(_page, "", UiStyle.Light, new Vector2(920f, 250f), null, 10);
             RectTransform card = (RectTransform)b.transform;
             Ui.Place(card, new Vector2(0.5f, 0.5f), pos, new Vector2(920f, 250f));
-            Ui.Restyle(b, style, enabled);
-            Image disc = Ui.Img(card, UiSprites.Dot(), accent, "Disc");
-            Ui.Place(disc.rectTransform, new Vector2(0f, 0.5f), new Vector2(130f, 0f), new Vector2(170f, 170f));
-            Image ic = Ui.Icon(disc.rectTransform, icon, Color.white, 100f);
-            Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(100f, 100f));
-            Text t = Ui.Fit(BattleUi.Outlined(card, title, 62, Color.white, TextAnchor.MiddleLeft, 3f), 28);
-            Ui.Place(t.rectTransform, new Vector2(0f, 0.5f), new Vector2(250f + 290f, 38f), new Vector2(580f, 80f));
-            Text l = Ui.Fit(Ui.Label(card, line ?? "", 28, UiTheme.TextOn(style), TextAnchor.MiddleLeft, true), 16);
-            Ui.Place(l.rectTransform, new Vector2(0f, 0.5f), new Vector2(250f + 290f, -40f), new Vector2(580f, 70f));
-            Image arrow = Ui.Icon(card, UiIcon.Next, UiTheme.TextOn(style), 70f);
-            Ui.Place(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(-70f, 0f), new Vector2(70f, 70f));
-            if (enabled) b.onClick.AddListener(() => onClick?.Invoke());
+            Ui.Disc(card, icon, 176f, new Vector2(0f, 0.5f), new Vector2(130f, 2f), true).raycastTarget = false;
+            Text t = Ui.Fit(Ui.Label(card, title, 62, UiTheme.Ink, TextAnchor.MiddleLeft, true), 28);
+            Ui.Place(t.rectTransform, new Vector2(0f, 0.5f), new Vector2(250f + 285f, 42f), new Vector2(570f, 90f));
+            Text l = Ui.Fit(Ui.Label(card, line ?? "", 30, UiTheme.InkSoft, TextAnchor.UpperLeft), 18);
+            Ui.Place(l.rectTransform, new Vector2(0f, 0.5f), new Vector2(250f + 285f, -50f), new Vector2(570f, 84f));
+            Image arrow = Ui.Icon(card, UiIcon.Next, UiTheme.InkAccent, 58f);
+            Ui.Place(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(-62f, 0f), new Vector2(58f, 58f));
+            foreach (Graphic g in card.GetComponentsInChildren<Graphic>())
+                if (g != b.targetGraphic && g.gameObject != card.gameObject) g.raycastTarget = false;
+            b.onClick.AddListener(() => onClick?.Invoke());
             card.gameObject.AddComponent<UiPop>().From = 0.85f;
         }
 
-        /// <summary>Trang Tập luyện: 3 hình nộm (màu Dễ / Thường / Khó), mỗi thẻ có nút Huấn luyện (học chiêu) + Đấu thử; nút Sổ chiêu.</summary>
+        /// <summary>Trang Tập luyện: 3 hình nộm (quầng màu Dễ / Thường / Khó), mỗi thẻ có nút Huấn luyện (học chiêu) + Đấu thử; nút Sổ chiêu.</summary>
         public void ShowTraining(ArenaLobbyInfo info)
         {
             if (info != null) _info = info;
@@ -225,29 +221,22 @@ namespace PawAI.Battle.View
                 Color c = Prim.Hex(colors[i]);
                 RectTransform card = Ui.Node(_page, "Dummy" + i);
                 Ui.Place(card, new Vector2(0.5f, 0.5f), new Vector2(0f, 520f - i * 330f), new Vector2(920f, 290f));
-                Image edge = Ui.Rounded(card, new Color(c.r, c.g, c.b, 0.95f), 44f, "Edge");
-                Ui.Stretch(edge.rectTransform, -5f, -5f, -5f, -5f);
-                Image back = Ui.Rounded(card, new Color(0.1f, 0.07f, 0.17f, 0.92f), 40f, "Back");
-                Ui.Stretch(back.rectTransform);
-                // hình nộm vẽ bằng 3 khối: đầu tròn, thân con nhộng màu cấp, cọc gỗ
-                Image pole = Ui.Rounded(card, Prim.Hex("#8B5E3C"), 8f, "Pole");
-                Ui.Place(pole.rectTransform, new Vector2(0f, 0.5f), new Vector2(120f, -60f), new Vector2(22f, 120f));
-                Image body = Ui.Rounded(card, c, 50f, "Body");
-                Ui.Place(body.rectTransform, new Vector2(0f, 0.5f), new Vector2(120f, 10f), new Vector2(110f, 120f));
-                Image head = Ui.Img(card, UiSprites.Dot(), Prim.Hex("#E8D9C4"), "Head");
-                Ui.Place(head.rectTransform, new Vector2(0f, 0.5f), new Vector2(120f, 92f), new Vector2(80f, 80f));
-                { var bob = head.gameObject.AddComponent<UiBob>(); bob.Move = new Vector2(0f, 6f); bob.Speed = 1.6f + i * 0.4f; }
-                Text n = Ui.Fit(BattleUi.Outlined(card, names[i], 50, Color.white, TextAnchor.MiddleLeft, 2.5f), 24);
-                Ui.Place(n.rectTransform, new Vector2(0f, 0.5f), new Vector2(240f + 320f, 85f), new Vector2(640f, 66f));
+                Ui.Sheet(card, 40f);
+                Image halo = Ui.Img(card, UiSprites.SoftGlow(), new Color(c.r, c.g, c.b, 0.55f), "Level");
+                Ui.Place(halo.rectTransform, new Vector2(0f, 0.5f), new Vector2(124f, 0f), new Vector2(330f, 280f));
+                Image dummy = Ui.Disc(card, UiIcon.Train, 170f, new Vector2(0f, 0.5f), new Vector2(124f, 4f), true);
+                { var bob = dummy.gameObject.AddComponent<UiBob>(); bob.Move = new Vector2(0f, 5f); bob.Speed = 1.6f + i * 0.4f; }
+                Text n = Ui.Fit(Ui.Label(card, names[i], 50, UiTheme.Ink, TextAnchor.MiddleLeft, true), 24);
+                Ui.Place(n.rectTransform, new Vector2(0f, 0.5f), new Vector2(240f + 320f, 88f), new Vector2(640f, 72f));
                 string line = d.DummyLines != null && i < d.DummyLines.Length ? d.DummyLines[i] : "";
-                Text l = Ui.Fit(Ui.Label(card, line, 28, Soft, TextAnchor.MiddleLeft, true), 16);
-                Ui.Place(l.rectTransform, new Vector2(0f, 0.5f), new Vector2(240f + 320f, 30f), new Vector2(640f, 40f));
+                Text l = Ui.Fit(Ui.Label(card, line, 30, UiTheme.InkSoft, TextAnchor.MiddleLeft), 16);
+                Ui.Place(l.rectTransform, new Vector2(0f, 0.5f), new Vector2(240f + 320f, 28f), new Vector2(640f, 44f));
                 Button learn = Ui.Button(card, "Huấn luyện", UiStyle.Mint, new Vector2(300f, 100f), UiIcon.Book, 34);
                 Ui.Place((RectTransform)learn.transform, new Vector2(0f, 0.5f), new Vector2(240f + 160f, -60f), new Vector2(300f, 100f));
                 Ui.Restyle(learn, UiStyle.Mint, d.CanTrain);
-                Button fight = Ui.Button(card, "Đấu thử", UiStyle.Coral, new Vector2(300f, 100f), UiIcon.Sword, 34);
+                Button fight = Ui.Button(card, "Đấu thử", UiStyle.Sky, new Vector2(300f, 100f), UiIcon.Sword, 34);
                 Ui.Place((RectTransform)fight.transform, new Vector2(0f, 0.5f), new Vector2(240f + 480f, -60f), new Vector2(300f, 100f));
-                Ui.Restyle(fight, UiStyle.Coral, d.CanTrain);
+                Ui.Restyle(fight, UiStyle.Sky, d.CanTrain);
                 if (d.CanTrain)
                 {
                     learn.onClick.AddListener(() => _onDummy?.Invoke(level, true));
@@ -260,7 +249,7 @@ namespace PawAI.Battle.View
             book.onClick.AddListener(() => _onSkillBook?.Invoke());
             if (!d.CanTrain)
             {
-                Text why = Ui.Fit(Ui.Label(_page, "Thú " + (d.CantTrain ?? "chưa tập được lúc này"), 30, Prim.Hex("#FFB4B4"), TextAnchor.MiddleCenter, true), 18);
+                Text why = Ui.Fit(Ui.Label(_page, "Thú " + (d.CantTrain ?? "chưa tập được lúc này"), 30, Prim.Hex("#FFC2A8"), TextAnchor.MiddleCenter, true), 18);
                 Ui.Place(why.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -620f), new Vector2(900f, 44f));
             }
         }
@@ -308,19 +297,27 @@ namespace PawAI.Battle.View
                 Ui.Stretch(r.rectTransform);
             }
             rays.gameObject.AddComponent<UiSpin>().Speed = 14f;
-            Image ring = Ui.Img(em, UiSprites.Ring(10), new Color(1f, 1f, 1f, 0.85f), "Ring");
-            Ui.Place(ring.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 300f));
+            Image rim = Ui.Img(em, UiSprites.Dot(), UiTheme.WoodDark, "Rim");   // huy hiệu gỗ, mặt giấy, vành màu bậc
+            Ui.Place(rim.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(312f, 312f));
+            Image wood = Ui.Img(em, UiSprites.Dot(), UiTheme.WoodRim, "Wood");
+            Ui.Place(wood.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(298f, 298f));
             Image disc = Ui.Img(em, UiSprites.Dot(), tier, "Disc");
-            Ui.Place(disc.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(270f, 270f));
-            Image shine = Ui.Img(disc.rectTransform, UiSprites.Dot(), new Color(1f, 1f, 1f, 0.28f), "Shine");
-            Ui.Place(shine.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 48f), new Vector2(190f, 120f));
-            Image cup = Ui.Icon(disc.rectTransform, UiIcon.Trophy, Color.white, 150f);
-            Ui.Place(cup.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -6f), new Vector2(150f, 150f));
+            Ui.Place(disc.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(262f, 262f));
+            Image face = Ui.Img(em, UiSprites.Dot(), UiTheme.Card, "Face");
+            Ui.Place(face.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(226f, 226f));
+            Image cup = Ui.Icon(em, UiIcon.Trophy, UiTheme.GoldDeep, 150f);
+            Sprite art = UiArt.Get(UiIcon.Trophy);
+            if (art != null)
+            {
+                cup.sprite = art;
+                cup.color = Color.white;
+            }
+            Ui.Place(cup.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(art != null ? 206f : 150f, art != null ? 206f : 150f));
             em.gameObject.AddComponent<UiPop>().From = 0.6f;
 
             Text tierName = Ui.Fit(BattleUi.Outlined(_page, d.Tier, 70, tier, TextAnchor.MiddleCenter, 3f), 30);
             Ui.Place(tierName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 205f), new Vector2(900f, 90f));
-            Text elo = Ui.Fit(BattleUi.Outlined(_page, "", 50, Color.white, TextAnchor.MiddleCenter, 2.5f), 24);
+            Text elo = Ui.Fit(BattleUi.Outlined(_page, "", 50, UiTheme.OnWood, TextAnchor.MiddleCenter, 2.5f), 24);
             Ui.Place(elo.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 135f), new Vector2(900f, 64f));
             var count = elo.gameObject.AddComponent<UiCount>();
             count.Label = elo;
@@ -340,9 +337,9 @@ namespace PawAI.Battle.View
             Ui.Place(toNext.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 34f), new Vector2(900f, 40f));
 
             // thắng / thua / thưởng
-            StatChip(new Vector2(-300f, -50f), UiIcon.Trophy, UiTheme.Gold, "Thắng " + d.Wins);
-            StatChip(new Vector2(0f, -50f), UiIcon.Heart, Prim.Hex("#FF8A9A"), "Thua " + d.Losses);
-            StatChip(new Vector2(300f, -50f), UiIcon.Coin, UiTheme.Gold, "Thắng +" + d.WinCoins);
+            StatChip(new Vector2(-300f, -50f), UiIcon.Trophy, "Thắng " + d.Wins);
+            StatChip(new Vector2(0f, -50f), UiIcon.Heart, "Thua " + d.Losses);
+            StatChip(new Vector2(300f, -50f), UiIcon.Coin, "Thắng +" + d.WinCoins);
 
             // thẻ bé mình
             PetCard(_page, new Vector2(0f, -235f), d.PetName, d.Element, d.PetLine, "Lực chiến " + d.Power, true);
@@ -362,7 +359,7 @@ namespace PawAI.Battle.View
             }
             else
             {
-                Text why = Ui.Fit(Ui.Label(_page, "Thú " + (d.Cant ?? "chưa đấu được lúc này"), 30, Prim.Hex("#FFB4B4"), TextAnchor.MiddleCenter, true), 18);
+                Text why = Ui.Fit(Ui.Label(_page, "Thú " + (d.Cant ?? "chưa đấu được lúc này"), 30, Prim.Hex("#FFC2A8"), TextAnchor.MiddleCenter, true), 18);
                 Ui.Place(why.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -395f), new Vector2(900f, 44f));
             }
             Button practice = Ui.Button(_page, "Đấu tập với bot", UiStyle.Sky, new Vector2(760f, 112f), UiIcon.Paw, 40);
@@ -373,7 +370,7 @@ namespace PawAI.Battle.View
             Ui.Place(sub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -735f), new Vector2(900f, 36f));
             if (_onTower != null && d.TowerLine != null)   // Leo tháp (G53): đấu bot leo 100 tầng
             {
-                Button tower = Ui.Button(_page, "Leo tháp · " + d.TowerLine, UiStyle.Grape, new Vector2(760f, 100f), UiIcon.Up, 36);
+                Button tower = Ui.Button(_page, "Leo tháp · " + d.TowerLine, UiStyle.Grape, new Vector2(760f, 100f), UiIcon.Tower, 36);
                 Ui.Place((RectTransform)tower.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -835f), new Vector2(760f, 100f));
                 tower.onClick.AddListener(() => _onTower?.Invoke());
             }
@@ -420,7 +417,7 @@ namespace PawAI.Battle.View
             Ui.Place(vs.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(200f, 120f));
             MiniCard(new Vector2(250f, 40f), "?", Cycle[0], "Đang tìm...", out _mystery, out _mysteryIcon, out _mysteryText);
 
-            _timer = Ui.Fit(BattleUi.Outlined(_page, "0:00", 80, Color.white, TextAnchor.MiddleCenter, 3f), 30);
+            _timer = Ui.Fit(BattleUi.Outlined(_page, "0:00", 80, UiTheme.OnWood, TextAnchor.MiddleCenter, 3f), 30);
             Ui.Place(_timer.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -200f), new Vector2(600f, 100f));
             _line = Ui.Fit(Ui.Label(_page, "", 32, Soft, TextAnchor.MiddleCenter, true), 18);
             Ui.Place(_line.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -280f), new Vector2(940f, 48f));
@@ -461,7 +458,7 @@ namespace PawAI.Battle.View
                 bool good = DuelElements.Match(_info.Element, foe.Element) > 0;
                 Image pill = BattleUi.Pill(_page, new Vector2(0.5f, 0.5f), new Vector2(0f, -400f), new Vector2(760f, 80f), "Match");
                 pill.color = good ? new Color(0.15f, 0.45f, 0.25f, 0.85f) : new Color(0.55f, 0.18f, 0.2f, 0.85f);
-                Text m = Ui.Fit(Ui.Label(pill.rectTransform, match, 32, Color.white, TextAnchor.MiddleCenter, true), 18);
+                Text m = Ui.Fit(Ui.Label(pill.rectTransform, match, 32, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 18);
                 Ui.Stretch(m.rectTransform, 20f, 0f, 20f, 0f);
             }
             Text go = Ui.Fit(BattleUi.Outlined(_page, "Chuẩn bị...", 40, UiTheme.Gold, TextAnchor.MiddleCenter, 2.5f), 20);
@@ -486,7 +483,7 @@ namespace PawAI.Battle.View
             CloseButton(() => ShowHome(null));
             Image icon = Ui.Icon(_page, UiIcon.Info, Soft, 180f);
             Ui.Place(icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 320f), new Vector2(180f, 180f));
-            Text b = Ui.Label(_page, body, 38, Color.white);
+            Text b = Ui.Label(_page, body, 38, UiTheme.OnWood);
             b.lineSpacing = 1.15f;
             Ui.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(900f, 320f));
             b.resizeTextForBestFit = true;
@@ -517,10 +514,14 @@ namespace PawAI.Battle.View
 
         private void Title(string text, string sub)
         {
-            Text t = Ui.Fit(BattleUi.Outlined(_page, text, 66, Color.white, TextAnchor.MiddleCenter, 3f), 30);
-            Ui.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(820f, 96f));
+            RectTransform sign = Ui.Node(_page, "Sign");
+            Ui.Place(sign, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(740f, 124f));
+            Ui.ShadowFor(sign, 40f, 0.3f, 6f);
+            Ui.Board(sign, 34f, "Back");
+            Text t = Ui.Fit(BattleUi.Outlined(sign, text, 54, UiTheme.OnWood, TextAnchor.MiddleCenter, 2.5f), 30);
+            Ui.Stretch(t.rectTransform, 34f, 8f, 34f, 8f);
             if (string.IsNullOrEmpty(sub)) return;
-            Image pill = BattleUi.Pill(_page, new Vector2(0.5f, 1f), new Vector2(0f, -190f), new Vector2(520f, 58f), "Season");
+            Image pill = BattleUi.Pill(_page, new Vector2(0.5f, 1f), new Vector2(0f, -212f), new Vector2(760f, 58f), "Season");
             Text s = Ui.Fit(Ui.Label(pill.rectTransform, sub, 28, Soft, TextAnchor.MiddleCenter, true), 16);
             Ui.Stretch(s.rectTransform, 16f, 0f, 16f, 0f);
         }
@@ -532,32 +533,28 @@ namespace PawAI.Battle.View
             x.onClick.AddListener(() => onClick?.Invoke());
         }
 
-        private void StatChip(Vector2 pos, UiIcon icon, Color iconColor, string text)
+        private void StatChip(Vector2 pos, UiIcon icon, string text)
         {
-            RectTransform c = Ui.Chip(_page, icon, iconColor, text, new Vector2(270f, 76f), out _);
+            RectTransform c = Ui.Chip(_page, icon, text, new Vector2(270f, 76f), out _);
             Ui.Place(c, new Vector2(0.5f, 0.5f), pos, new Vector2(270f, 76f));
         }
 
-        /// <summary>Thẻ kính 1 bé: huy hiệu hệ trái, tên lớn, dòng loài · hệ · giai đoạn, lực chiến; viền màu hệ.</summary>
+        /// <summary>Thẻ giấy 1 bé: huy hiệu hệ trái (quầng màu hệ), tên lớn, dòng loài · hệ · giai đoạn, lực chiến.</summary>
         private static void PetCard(RectTransform parent, Vector2 pos, string name, BattleElement e, string line, string power, bool mine, float scale = 1f)
         {
             Color el = UiTheme.Main(BattleUi.StyleOf(e));
             RectTransform card = Ui.Node(parent, mine ? "MyCard" : "FoeCard");
             Ui.Place(card, new Vector2(0.5f, 0.5f), pos, new Vector2(920f, 220f));
             card.localScale = Vector3.one * scale;
-            Image edge = Ui.Rounded(card, new Color(el.r, el.g, el.b, 0.9f), 48f, "Edge");
-            Ui.Stretch(edge.rectTransform, -5f, -5f, -5f, -5f);
-            Image back = Ui.Rounded(card, BattleUi.GlassColor, 44f, "Back");
-            Ui.Stretch(back.rectTransform);
-            back.color = new Color(0.1f, 0.07f, 0.17f, 0.92f);
-            Image tint = Ui.Img(card, UiSprites.SoftGlow(), new Color(el.r, el.g, el.b, 0.3f), "Tint");
-            Ui.Place(tint.rectTransform, new Vector2(0f, 0.5f), new Vector2(110f, 0f), new Vector2(420f, 420f));
+            Ui.Sheet(card, 44f);
+            Image tint = Ui.Img(card, UiSprites.SoftGlow(), new Color(el.r, el.g, el.b, 0.42f), "Tint");
+            Ui.Place(tint.rectTransform, new Vector2(0f, 0.5f), new Vector2(115f, 0f), new Vector2(330f, 210f));
             BattleUi.Element(card, out _, new Vector2(0f, 0.5f), new Vector2(115f, 0f), e, 160f);
-            Text n = Ui.Fit(BattleUi.Outlined(card, name, 52, Color.white, TextAnchor.MiddleLeft, 2.5f), 24);
-            Ui.Place(n.rectTransform, new Vector2(0f, 0.5f), new Vector2(230f + 330f, 52f), new Vector2(660f, 70f));
-            Text l = Ui.Fit(Ui.Label(card, line ?? "", 30, Soft, TextAnchor.MiddleLeft, true), 16);
+            Text n = Ui.Fit(Ui.Label(card, name, 52, UiTheme.Ink, TextAnchor.MiddleLeft, true), 24);
+            Ui.Place(n.rectTransform, new Vector2(0f, 0.5f), new Vector2(230f + 330f, 52f), new Vector2(660f, 74f));
+            Text l = Ui.Fit(Ui.Label(card, line ?? "", 30, UiTheme.InkSoft, TextAnchor.MiddleLeft, true), 16);
             Ui.Place(l.rectTransform, new Vector2(0f, 0.5f), new Vector2(230f + 330f, -8f), new Vector2(660f, 44f));
-            Text p = Ui.Fit(Ui.Label(card, power, 28, UiTheme.Gold, TextAnchor.MiddleLeft, true), 16);
+            Text p = Ui.Fit(Ui.Label(card, power, 30, UiTheme.InkAccent, TextAnchor.MiddleLeft, true), 16);
             Ui.Place(p.rectTransform, new Vector2(0f, 0.5f), new Vector2(230f + 330f, -58f), new Vector2(660f, 40f));
             card.gameObject.AddComponent<UiPop>().From = 0.8f;
         }
@@ -567,12 +564,11 @@ namespace PawAI.Battle.View
         {
             RectTransform card = Ui.Node(_page, "Mini");
             Ui.Place(card, new Vector2(0.5f, 0.5f), pos, new Vector2(330f, 300f));
-            Image back = Ui.Rounded(card, new Color(0.1f, 0.07f, 0.17f, 0.9f), 40f, "Back");
-            Ui.Stretch(back.rectTransform);
+            Ui.Sheet(card, 40f);
             disc = BattleUi.Element(card, out icon, new Vector2(0.5f, 1f), new Vector2(0f, -95f), e, 140f);
-            label = Ui.Fit(BattleUi.Outlined(card, name, 40, Color.white, TextAnchor.MiddleCenter, 2f), 20);
-            Ui.Place(label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 90f), new Vector2(310f, 54f));
-            Text s = Ui.Fit(Ui.Label(card, sub, 26, Soft, TextAnchor.MiddleCenter, true), 14);
+            label = Ui.Fit(Ui.Label(card, name, 42, UiTheme.Ink, TextAnchor.MiddleCenter, true), 20);
+            Ui.Place(label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(290f, 60f));
+            Text s = Ui.Fit(Ui.Label(card, sub, 27, UiTheme.InkSoft, TextAnchor.MiddleCenter), 14);
             Ui.Place(s.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(310f, 38f));
         }
 

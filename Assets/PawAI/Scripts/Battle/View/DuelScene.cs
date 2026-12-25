@@ -104,6 +104,8 @@ namespace PawAI.Battle.View
         private GestureLayer _layer;
         private RuneCoach _coach;
         private int _coachDodge;
+        private readonly CardTouch _card = new CardTouch();   // ngón tay đặt lên lá bùa: chạm / kéo lên = chọn chiêu
+        private readonly RuneTrace _trace = new RuneTrace();   // nét sáng của lá bùa đang chọn
         private Color _trailColor;
         private bool _touching;
         private readonly List<DuelEvent> _events = new List<DuelEvent>();
@@ -125,7 +127,7 @@ namespace PawAI.Battle.View
             return scene;
         }
 
-        private const string ControlsHint = "Bé tự đánh · VUỐT để né · VẼ hình trên thẻ để ra đòn";
+        private const string ControlsHint = "Bé tự đánh · VUỐT để né · VẼ hình trên lá bùa để ra đòn";
 
         private int Me => _session.MySide;
         private int Foe => _session.FoeSide;
@@ -414,36 +416,131 @@ namespace PawAI.Battle.View
                     _layer.End();
                 }
                 _touching = false;
+                DropCard();
+                ClosePick();
             }
             else
                 switch (p.Phase)
                 {
                     case PointerPhase.Began:
-                        _touching = !_hud.IsOverUi(p.Position);
-                        if (_touching)
-                        {
-                            _gestures.Begin(p.Position.x / h, p.Position.y / h, now);
-                            _layer.Begin(p.Position);
-                        }
+                    {
+                        DropCard();
+                        bool free = !_hud.IsOverUi(p.Position);
+                        int chip = free ? _hud.ChipAt(p.Position) : -1;
+                        if (chip >= 0) _card.Begin(chip, p.Position.x / h, p.Position.y / h, now);
+                        _touching = free && chip < 0;
+                        if (_touching) StartStroke(p.Position.x / h, p.Position.y / h, now, h);
                         break;
+                    }
                     case PointerPhase.Moved:
-                        if (_touching)
-                        {
-                            _gestures.Move(p.Position.x / h, p.Position.y / h, now);
-                            _layer.Move(p.Position, _gestures.Drawing);
-                        }
+                        MoveCard(p.Position, now, h);
+                        if (_touching) FollowStroke(p.Position.x / h, p.Position.y / h, now, h);
                         break;
                     case PointerPhase.Ended:
+                        MoveCard(p.Position, now, h);
+                        if (_card.Down)
+                        {
+                            int slot = _card.Card;
+                            CardTouch.Result r = _card.End();
+                            DropCard();
+                            if (r != CardTouch.Result.Back) PickCard(slot, p.Position);
+                        }
                         if (_touching)
                         {
+                            FollowStroke(p.Position.x / h, p.Position.y / h, now, h);
                             DuelGesture g = _gestures.End(p.Position.x / h, p.Position.y / h, now);
                             _layer.End();
                             OnGesture(g, p.Position);
+                            _trace.Release();
                         }
                         _touching = false;
                         break;
                 }
+            TickPick(h);
             Coach();
+        }
+
+        // ------------------------------------------------------------------ chọn chiêu bằng lá bùa (Dat 25/12)
+
+        private void StartStroke(float x, float y, float now, float h)
+        {
+            _gestures.Picked = _trace.Shape;
+            _gestures.Traced = false;
+            _gestures.Begin(x, y, now);
+            _trace.Begin(x, y);
+            _layer.Begin(new Vector2(x, y) * h);
+        }
+
+        private void FollowStroke(float x, float y, float now, float h)
+        {
+            _trace.Move(x, y);
+            _gestures.Traced = _trace.Done;
+            _gestures.Move(x, y, now);
+            _layer.Move(new Vector2(x, y) * h, _gestures.Drawing || _trace.Progress > 0.1f);
+        }
+
+        /// <summary>Ngón tay đang ở trên lá bùa: kéo lên thì lá bùa đi theo; hóa ra đang vẽ / vuốt thì buông lá bùa, nét tính từ chỗ đặt tay.</summary>
+        private void MoveCard(Vector2 at, float now, float h)
+        {
+            if (!_card.Down) return;
+            int slot = _card.Card;
+            if (!_card.Move(at.x / h, at.y / h))
+            {
+                if (_card.Lifting) _hud.DragChip(slot, new Vector2(_card.DX, _card.DY) * h);
+                return;
+            }
+            _hud.DropChip();
+            _touching = true;
+            IReadOnlyList<GPoint> held = _card.Held;
+            StartStroke(held[0].X, held[0].Y, _card.StartTime, h);
+            for (int i = 1; i < held.Count; i++) FollowStroke(held[i].X, held[i].Y, now, h);
+        }
+
+        private void DropCard()
+        {
+            _card.Cancel();
+            _hud.DropChip();
+        }
+
+        /// <summary>Chạm lá bùa hoặc kéo nó lên: mở nét sáng của chiêu đó. Chưa mở / còn hồi lâu thì lá bùa lắc và nói rõ.</summary>
+        private void PickCard(int slot, Vector2 at)
+        {
+            DuelAction act = slot == 0 ? DuelAction.Pounce : slot == 1 ? DuelAction.Skill : slot == 2 ? DuelAction.Defend : DuelAction.Ultimate;
+            Shape s = _runes[slot == 2 ? 3 : slot == 3 ? 2 : slot];
+            float wait = Sim.ReadyIn(Me, act);
+            if (_hud.ChipLocked(slot) || s == Shape.None || !RuneTrace.CanOpen(wait) && s != _trace.Shape)
+            {
+                string why = _hud.ChipLocked(slot) ? _hud.ChipUnlock(slot) : act == DuelAction.Ultimate && wait > 999f ? "Chưa đủ Nộ" : wait > 999f ? "Chưa dùng được lúc này" : "Còn hồi " + Mathf.CeilToInt(wait) + " giây";
+                _hud.ShakeChip(slot);
+                _hud.Hint(why, 1.6f);
+                Sfx.Play(SoundId.Wrong, 0.25f, 1.3f);
+                return;
+            }
+            Sfx.Play(SoundId.UiTap, 0.4f);
+            if (!_trace.Pick(s))
+            {
+                ClosePick();
+                return;
+            }
+            _hud.PickChip(slot);
+            _hud.Hint(null, 0f);
+            _layer.OpenTrace(s, slot == 1 ? _trailColor : slot == 0 ? new Color(1f, 0.6f, 0.5f) : slot == 2 ? new Color(0.5f, 0.95f, 1f) : new Color(1f, 0.72f, 0.26f), _hud.ChipCenter(slot), "Vẽ theo nét sáng: " + MoveName(act));
+        }
+
+        private void ClosePick()
+        {
+            if (!_trace.On && !_layer.TraceOpen) return;
+            _trace.Close();
+            _layer.CloseTrace();
+            _hud.PickChip(-1);
+        }
+
+        private void TickPick(float h)
+        {
+            if (_trace.Tick(Time.unscaledDeltaTime)) ClosePick();
+            if (!_trace.On) return;
+            _trace.Place(Screen.width * 0.5f / h, 0.44f, 0.2f);
+            _layer.SetTrace(new Vector2(_trace.CX, _trace.CY) * h, _trace.Size * h, _trace.Progress, _trace.Reverse);
         }
 
         /// <summary>Bảng ấn hướng dẫn: đòn vừa ra được mà người chơi chưa từng vẽ thì hiện ấn cần vẽ (thuộc rồi thì thôi, vẽ hụt mới nhắc lại).</summary>
@@ -453,7 +550,7 @@ namespace PawAI.Battle.View
             _runeReady[1] = Sim.SkillReady(Me);
             _runeReady[2] = Sim.UltimateReady(Me);
             _runeReady[3] = Sim.DefendReady(Me) && Sim.Time > 6f;
-            int i = _layer.RuneShown ? -1 : _coach.Want(_runes, _runeReady, Time.unscaledDeltaTime);
+            int i = _layer.RuneShown || _trace.On ? -1 : _coach.Want(_runes, _runeReady, Time.unscaledDeltaTime);
             if (i < 0)
             {
                 _layer.Guide(Shape.None, null, null);
@@ -484,11 +581,16 @@ namespace PawAI.Battle.View
         {
             if (g == DuelGesture.Tap)
             {
-                if (++_taps % 3 == 0) _hud.Hint("Không cần chạm: bé tự đánh. VUỐT để né, VẼ hình để ra đòn", 2.2f);
+                if (++_taps % 3 == 0) _hud.Hint("Bé tự đánh. VUỐT để né, VẼ hình hoặc CHẠM lá bùa để ra đòn", 2.2f);
                 return;
             }
             if (g == DuelGesture.Drag)
             {
+                if (_trace.Tried)
+                {
+                    _layer.Say(at, "Chưa hết nét, vẽ lại nhé", new Color(0.95f, 0.9f, 0.75f));
+                    return;
+                }
                 if (_gestures.LastRune != Shape.None || _gestures.NearRune == Shape.None) return;
                 _layer.Say(at, "Gần giống " + ShapeBook.Glyph(_gestures.NearRune) + " — vẽ gọn hơn", new Color(0.8f, 0.8f, 0.85f));   // vẽ gần giống: chỉ lại ấn
                 _coach.Remind(_gestures.NearRune);
@@ -515,9 +617,13 @@ namespace PawAI.Battle.View
             _layer.RuneHit(new Vector2(_gestures.RuneCenterX, _gestures.RuneCenterY) * hgt, _gestures.RuneSize * hgt, _gestures.LastRune, grade, name, ok);
             if (!ok)
             {
+                _hud.ShakeChip(SlotOf(act));
                 Sfx.Play(SoundId.Wrong, 0.25f, 1.3f);
                 return;
             }
+            _hud.MatchChip(SlotOf(act));
+            Sfx.Play(SoundId.DrawOk, 0.4f);
+            ClosePick();
             _coach.Learn(_gestures.LastRune);
             _settings?.MarkHowToSeen(LearnKey(_gestures.LastRune));
         }

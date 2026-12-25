@@ -145,7 +145,7 @@ Muốn làm bằng tay (không dùng menu): **File ▸ Build Profiles** ▸ ch�
 
 Rồi quay lại Unity, đợi nó tự compile và build lại (bước 6).
 
-**Font của game (Phase 18):** 2 file `Assets/PawAI/Resources/Fonts/PawAI-Body.ttf` + `PawAI-Title.ttf` đi kèm code (không cần cài gì). Muốn đổi / dựng lại font (thêm ký tự): xem `Tools/Fonts/build_fonts.py` (cần Python + `fonttools`), giấy phép ở `Docs/FONT_LICENSES.md`. Nếu Console báo "Chưa có font Fonts/PawAI-Body" thì kiểm 2 file đó có trong Unity chưa (Assets ▸ Reimport).
+**Font + icon của game:** icon màu nằm ở `Assets/PawAI/Resources/UI/Icons/*.png` (dựng bằng `Tools/Icons`), Unity tự nhập lúc mở project. 2 file `Assets/PawAI/Resources/Fonts/PawAI-Body.ttf` + `PawAI-Title.ttf` đi kèm code (không cần cài gì). Muốn đổi / dựng lại font (thêm ký tự): xem `Tools/Fonts/build_fonts.py` (cần Python + `fonttools`), giấy phép ở `Docs/FONT_LICENSES.md`. Nếu Console báo "Chưa có font Fonts/PawAI-Body" thì kiểm 2 file đó có trong Unity chưa (Assets ▸ Reimport).
 
 Nên commit + push các file Unity tự sinh sau lần mở đầu (các file `.meta`, `ProjectSettings/`, `Assets/PawAI/Settings/`, scene `Main.unity`, `LitBase.mat`). Lần sau mở nhanh hơn, và tôi xem được cài đặt project của bạn. GitHub Desktop: gõ tóm tắt ▸ **Commit to claude/main** ▸ **Push origin**.
 
@@ -219,8 +219,8 @@ Lần đầu pull bản có thông báo, Unity tự tải package **Mobile Notif
 
 | Thấy gì | Cách xử lý |
 |---|---|
-| Không thấy thẻ "Bật thông báo?" | Thẻ chỉ hiện 1 lần và chỉ trên điện thoại. Bảng DEV ▸ **Hỏi lại từ đầu**, hoặc hòm thư ▸ **Thông báo nhắc chăm bé** |
-| Bấm bật mà máy báo đang chặn | Hòm thư ▸ bật lại ▸ **Mở Cài đặt** ▸ cho PawAI gửi thông báo |
+| Không thấy thẻ "Bật thông báo?" | Thẻ chỉ hiện 1 lần và chỉ trên điện thoại. Bảng DEV ▸ **Hỏi lại từ đầu**, hoặc nút chân mèo ▸ **Cài đặt** ▸ **Nhắc chăm bé** |
+| Bấm bật mà máy báo đang chặn | Nút chân mèo ▸ **Cài đặt** ▸ bật lại **Nhắc chăm bé** ▸ **Mở Cài đặt** ▸ cho PawAI gửi thông báo |
 | Android hiện ô vuông trắng thay vì dấu chân | Chưa chạy **PawAI ▸ Setup Project** sau khi pull: chạy lại rồi build lại |
 | Thông báo đến trễ vài phút | Bình thường: Android gộp báo thức để tiết kiệm pin |
 
@@ -253,13 +253,13 @@ Game chưa có địa chỉ máy chủ thì chơi **offline như trước**: PvP
    ```
 
 4. Trên điện thoại (bản Dev): nút **DEV** ▸ mục **Máy chủ** ▸ gõ `192.168.1.10:5080` ▸ **Lưu**. Tắt hẳn game rồi mở lại.
-5. Chạm **hòm thư**: thấy dòng "Tài khoản: ... · đã nối máy chủ" là được. **Đấu trường ▸ Tìm trận**: 2 máy sẽ tìm thấy nhau; chỉ có 1 máy thì sau vài giây gặp người chơi ảo (chạy trên máy chủ).
+5. Nút chân mèo ▸ **Cài đặt**: cuối thẻ thấy dòng "Tài khoản: ... · đã nối máy chủ" là được. **Đấu trường ▸ Tìm trận**: 2 máy sẽ tìm thấy nhau; chỉ có 1 máy thì sau vài giây gặp người chơi ảo (chạy trên máy chủ).
 
 **Máy chủ thật** (VPS + tên miền + HTTPS): làm theo `Server/README.md` mục 3. Xong thì ghi `https://tên-miền` vào `Assets/PawAI/Resources/PawAIServer.txt` rồi build lại. Bản Release chỉ nối được `https://`.
 
 | Thấy gì | Cách xử lý |
 |---|---|
-| Hòm thư: "chưa nối được" | Mac và điện thoại phải cùng Wi-Fi, máy chủ phải đang chạy. Thử mở `http://192.168.1.10:5080/` bằng trình duyệt trên điện thoại. Bảng DEV ▸ **Nối lại máy chủ** |
+| Cài đặt: "chưa nối được" | Mac và điện thoại phải cùng Wi-Fi, máy chủ phải đang chạy. Thử mở `http://192.168.1.10:5080/` bằng trình duyệt trên điện thoại. Bảng DEV ▸ **Nối lại máy chủ** |
 | macOS hỏi có cho `dotnet` nhận kết nối không | Bấm **Cho phép**. Lỡ từ chối: **Cài đặt hệ thống ▸ Mạng ▸ Tường lửa ▸ Tùy chọn** ▸ cho `dotnet` |
 | "Bản game cũ, hãy cập nhật để đấu PvP" | Máy chủ và game khác phiên bản giao thức: pull code mới cho cả hai, build lại |
 
@@ -343,13 +343,13 @@ Plugin để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện tho�
   1. Đóng Unity, mở lại project, chờ vài phút cho LLMUnity tải xong (cần mạng, vài trăm MB).
   2. Menu **PawAI ▸ Bộ não AI ▸ Kiểm tra thư viện AI**: phải báo "Đã có thư viện chạy AI cho Android".
   3. Build lại. Từ bản này, menu build tự kiểm: thiếu thư viện thì hỏi trước khi build; build xong mở APK / AAB xem có `libllamalib_android.so` không (Console ghi "Bản build có thư viện AI ✓").
-- Trên máy, model lỗi thì bé tự dùng bộ não thường, game vẫn chạy. Build lại xong: hòm thư ▸ Bộ não AI của bé ▸ **Thử nạp lại model** (không cần tải lại model).
+- Trên máy, model lỗi thì bé tự dùng bộ não thường, game vẫn chạy. Build lại xong: Cài đặt ▸ Bộ não AI của bé ▸ **Thử nạp lại model** (không cần tải lại model).
 
 **2. Model tự tải trong game (Phase 18, không cần bấm):**
 
 - Mở game có **Wi-Fi** là bé tự tải model (khoảng 550 MB; máy cần từ 3,5 GB RAM). Dưới tên bé hiện chip "Đang tải bộ não AI X%". Tải xong game báo "Tải xong bộ não AI!" và bé tự nghĩ bằng AI luôn.
 - Rời Wi-Fi giữa chừng: tạm dừng, có Wi-Fi lại tự tải tiếp từ chỗ dừng (tắt app cũng vậy). Lỗi mạng: tự thử lại sau 20 giây, 1, 3, 10 phút.
-- Muốn tải bằng 4G / 5G: hòm thư ▸ **Bộ não AI của bé** ▸ **Tải bằng 4G / 5G** (mặc định tắt). Không muốn tải: tắt bộ não AI ở đó.
+- Muốn tải bằng 4G / 5G: Cài đặt ▸ **Bộ não AI của bé** ▸ **Tải bằng 4G / 5G** (mặc định tắt). Không muốn tải: tắt bộ não AI ở đó.
 - File nằm ở `<persistentDataPath>/models/` (Console in `persistentDataPath` lúc mở game, dòng "file lưu: .../save").
 - Thử nhanh trong Editor không cần tải lại: chép file `.gguf` (đúng tên trong danh mục `LocalModels.Catalog`, vd `Qwen3.5-0.8B-Q4_K_M.gguf`) vào thư mục `models` đó rồi bấm Play.
 

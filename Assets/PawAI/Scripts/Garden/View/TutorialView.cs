@@ -15,7 +15,7 @@ namespace PawAI.Garden.View
     public sealed class TutorialView : MonoBehaviour
     {
         private const float HoleSize = 400f;
-        private static readonly Color DimColor = new Color(0.06f, 0.04f, 0.1f, 1f);
+        private static readonly Color DimColor = new Color(0.105f, 0.061f, 0.035f, 1f);
 
         private TutorialService _tut;
         private GardenScene _garden;
@@ -83,7 +83,7 @@ namespace PawAI.Garden.View
             Corner(_hand);
             _hand.pivot = new Vector2(0.5f, 0.5f);
             _hand.sizeDelta = new Vector2(116f, 116f);
-            Image hs = Ui.Img(_hand, UiSprites.SoftGlow(), new Color(0.1f, 0.05f, 0.12f, 0.45f), "Shadow");
+            Image hs = Ui.Img(_hand, UiSprites.SoftGlow(), new Color(0.126f, 0.073f, 0.042f, 0.45f), "Shadow");
             Ui.Stretch(hs.rectTransform, -26f, -40f, -26f, -12f);
             Image disc = Ui.Img(_hand, UiSprites.Dot(), Color.white, "Disc");
             Ui.Stretch(disc.rectTransform);
@@ -98,23 +98,18 @@ namespace PawAI.Garden.View
             Ui.Place(_card, new Vector2(0.5f, 0f), new Vector2(0f, 240f), new Vector2(1000f, 400f));
             RectTransform badge = Ui.Node(_card, "Badge");
             Ui.Place(badge, new Vector2(0f, 1f), new Vector2(92f, -84f), new Vector2(112f, 112f));
-            Image ring = Ui.Rounded(badge, UiTheme.Card, 56f, "Ring");
-            Ui.Stretch(ring.rectTransform);
-            Image bd = Ui.Rounded(badge, UiTheme.Accent, 48f, "Disc");
-            Ui.Stretch(bd.rectTransform, 8f, 8f, 8f, 8f);
-            Image bi = Ui.Icon(bd.rectTransform, UiIcon.Paw, UiTheme.InkDark, 58f);
-            Ui.Place(bi.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(58f, 58f));
+            Ui.Disc(badge, UiIcon.Paw, 108f, new Vector2(0.5f, 0.5f), Vector2.zero, true);
             var bob = badge.gameObject.AddComponent<UiBob>();
             bob.Move = new Vector2(0f, 5f);
             bob.Speed = 2.6f;
-            Image pill = Ui.Pill(_card, new Vector2(196f, 54f), UiTheme.GlassButton, "Step");
+            Image pill = Ui.Pill(_card, new Vector2(196f, 54f), UiTheme.PaperDeep, "Step");
             Ui.Place(pill.rectTransform, new Vector2(1f, 1f), new Vector2(-130f, -60f), new Vector2(196f, 54f));
-            _stepText = Ui.Label(pill.rectTransform, "", 26, Color.white, TextAnchor.MiddleCenter, true);
+            _stepText = Ui.Label(pill.rectTransform, "", 26, UiTheme.InkSoft, TextAnchor.MiddleCenter, true);
             Ui.Stretch(_stepText.rectTransform);
             _title = Ui.Fit(Ui.Label(_card, "", 46, UiTheme.Ink, TextAnchor.MiddleLeft, true), 28);
             Ui.Place(_title.rectTransform, new Vector2(0f, 1f), new Vector2(170f + 300f, -62f), new Vector2(600f, 64f));
             _body = Ui.Label(_card, "", 32, UiTheme.InkSoft, TextAnchor.UpperLeft);
-            _body.lineSpacing = 1.12f;
+            _body.lineSpacing = 1f;
             _body.resizeTextForBestFit = true;
             _body.resizeTextMinSize = 22;
             _body.resizeTextMaxSize = 32;
@@ -126,7 +121,7 @@ namespace PawAI.Garden.View
             _next = Ui.Button(_card, "Tiếp", UiStyle.Coral, new Vector2(320f, 96f), UiIcon.Next, 36);
             Ui.Place((RectTransform)_next.transform, new Vector2(1f, 0f), new Vector2(-200f, 72f), new Vector2(320f, 96f));
             _next.onClick.AddListener(() => _tut.Next());
-            _waitText = Ui.Fit(Ui.Label(_card, "Làm thử nhé, mình chờ bạn!", 30, UiTheme.Accent, TextAnchor.MiddleRight, true), 20);
+            _waitText = Ui.Fit(Ui.Label(_card, "Làm thử nhé, mình chờ bạn!", 30, UiTheme.InkAccent, TextAnchor.MiddleRight, true), 20);
             Ui.Place(_waitText.rectTransform, new Vector2(1f, 0f), new Vector2(-250f, 72f), new Vector2(420f, 60f));
 
             _safe.SetAsLastSibling();   // thẻ lời dẫn nằm trên màn tối, vòng sáng, bàn tay
@@ -207,7 +202,7 @@ namespace PawAI.Garden.View
 
         private void AskSkip()
         {
-            GardenUi.ShowChoice("Bỏ qua hướng dẫn?", "Bạn xem lại được bất cứ lúc nào ở Hòm thư ▸ Xem lại hướng dẫn. Đi hết hướng dẫn có quà chào mừng đó!",
+            GardenUi.ShowChoice("Bỏ qua hướng dẫn?", "Bạn xem lại được bất cứ lúc nào ở nút chân mèo ▸ Cài đặt ▸ Xem lại hướng dẫn. Đi hết hướng dẫn có quà chào mừng đó!",
                                 new[] { "Học tiếp", "Bỏ qua" }, i =>
                                 {
                                     if (i == 1) _tut.Skip();   // thẻ lựa chọn tự đóng trước khi gọi

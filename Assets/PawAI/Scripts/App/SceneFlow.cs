@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using PawAI.Battle;
 using PawAI.Battle.View;
 using PawAI.Core;
+using PawAI.Core.Unity;
 using PawAI.Economy;
 using PawAI.Garden;
 using PawAI.Garden.View;
@@ -82,7 +83,7 @@ namespace PawAI.App
             Garden.DummyTapped = OnDummyTapped;
             // Phase 1 (Features): quầy hàng + cổng đấu trường không dựng trong vườn; gác lại thì cũng không nối lối vào
             Garden.ShopTapped = Features.Shop ? OpenShop : (Action)null;
-            Garden.MailboxTapped = OpenSettings;
+            Garden.MailboxTapped = OpenMail;
             // 16/12: sân tập + đấu trường gộp ở sân sau: chạm cổng / biển / hình nộm đều mở sảnh chung (Tập luyện · 1vs1 · Leo tháp)
             Garden.ArenaTapped = Features.Pvp || Features.TrainingGround ? () => OpenArena(LobbyPage.Hub)
                                : Features.Tower ? () => OpenTower() : (Action)null;   // chỉ bật tháp: cổng mở thẳng bản đồ tháp
@@ -274,7 +275,7 @@ namespace PawAI.App
             }
             labels.Add("Quay lại");
             enabled.Add(true);
-            actions.Add(OpenSettings);
+            actions.Add(OpenMail);
             string body = "Đã xong " + daily.DoneCount + "/" + quests.Count + " · nhiệm vụ mới mỗi ngày\n" +
                           "Kho báu trong vườn hôm nay còn " + daily.DigsLeft;
             GardenUi.ShowChoice("Nhiệm vụ hôm nay", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
@@ -1066,132 +1067,125 @@ namespace PawAI.App
         }
 
         // ------------------------------------------------------------------
-        // Hòm thư = cài đặt (GDD: "cài đặt = hòm thư ở cổng")
+        // Hòm thư (quà, nhiệm vụ) + thẻ Cài đặt
         // ------------------------------------------------------------------
 
-        /// <summary>Chạm hòm thư: âm thanh, tài khoản (biệt danh, mã chuyển máy), xem lại hướng dẫn, copy mã DNA, phiên bản game.</summary>
-        public static void OpenSettings()
+        /// <summary>Chạm hòm thư (ngoài vườn hoặc trong menu chân mèo): quà mỗi ngày + nhiệm vụ ngày. Cài đặt có mục riêng từ 25/12 (<see cref="OpenSettings"/>).</summary>
+        public static void OpenMail()
         {
             if (Garden == null || InFight) return;
             TutorialDid(TutorialSignal.MailOpened);
-            var settings = _services.Get<SettingsService>();
-            var pets = _services.Get<PetService>();
-            string dna = pets.DnaCode;
-            string body = (dna != null ? "Mã DNA của " + pets.Current.Name + ": " + dna : "Chưa có thú (trứng đang chờ nở)") +
-                          "\nPawAI " + Application.version;
+            if (!_services.TryGet(out DailyService daily))
+            {
+                GardenUi.ShowCard("Hòm thư", "Chưa có thư nào.");
+                return;
+            }
+            string streak = "Bạn đã mở game " + daily.Streak + " ngày liên tiếp, ngày 7 quà to nhất.";
+            if (!daily.GiftReady && !Features.Quests)
+            {
+                GardenUi.ShowCard("Hòm thư", "Quà ngày " + daily.GiftDay + "/7 đã nhận, mai quay lại nhé.\n" + streak);
+                return;
+            }
             var labels = new List<string>();
             var enabled = new List<bool>();
+            var icons = new List<UiIcon>();
             var actions = new List<Action>();
-            if (_services.TryGet(out DailyService daily))   // việc mỗi ngày (Phase 7.3) ở đầu hòm thư
-            {
-                labels.Add(daily.GiftReady ? "Nhận quà ngày " + daily.GiftDay + "/7: +" + daily.GiftCoins + " Coin"
-                                           : "Quà ngày " + daily.GiftDay + "/7: đã nhận · mai quay lại nhé");
-                enabled.Add(daily.GiftReady);
-                actions.Add(() =>
-                {
-                    int coins = daily.ClaimGift();
-                    if (coins > 0) GardenUi.Toast("+" + coins + " Coin · chuỗi " + daily.Streak + " ngày liên tiếp");
-                    OpenSettings();
-                });
-                if (Features.Quests)   // Phase 1 ẩn nhiệm vụ ngày (Dat 12/12), làm lại ở phase sau
-                {
-                    int claimable = 0;
-                    for (int i = 0; i < daily.Quests.Count; i++)
-                        if (daily.CanClaim(i)) claimable++;
-                    if (daily.BonusReady) claimable++;
-                    labels.Add("Nhiệm vụ hôm nay: xong " + daily.DoneCount + "/" + daily.Quests.Count + (claimable > 0 ? " · " + claimable + " phần thưởng chờ nhận" : ""));
-                    enabled.Add(true);
-                    actions.Add(OpenQuests);
-                }
-                body = "Mở game liên tiếp " + daily.Streak + " ngày · ngày 7 quà to nhất\n" + body;
-            }
-            labels.Add("Âm thanh: " + (settings.SoundOn ? "Bật (chạm để tắt)" : "Tắt (chạm để bật)"));
-            enabled.Add(true);
+            string gift = "Quà ngày " + daily.GiftDay + "/7 · ";
+            labels.Add(!daily.GiftReady ? gift + "đã nhận, mai quay lại nhé" : Features.Quests ? gift + "+" + daily.GiftCoins + " Coin" : "Nhận +" + daily.GiftCoins + " Coin");
+            enabled.Add(daily.GiftReady);
+            icons.Add(UiIcon.Gift);
             actions.Add(() =>
             {
-                settings.ToggleSound();
-                GardenUi.Toast(settings.SoundOn ? "Đã bật âm thanh" : "Đã tắt âm thanh");
-                OpenSettings();
+                int coins = daily.ClaimGift();
+                if (coins > 0) GardenUi.Toast("+" + coins + " Coin · chuỗi " + daily.Streak + " ngày liên tiếp");
+                if (Features.Quests) OpenMail();
             });
-            labels.Add("Nhạc nền: " + (settings.MusicOn ? "Bật (chạm để tắt)" : "Tắt (chạm để bật)"));
-            enabled.Add(true);
-            actions.Add(() =>
+            if (Features.Quests)   // Phase 1 ẩn nhiệm vụ ngày (Dat 12/12), làm lại ở phase sau
             {
-                settings.ToggleMusic();
-                GardenUi.Toast(settings.MusicOn ? "Đã bật nhạc nền" : "Đã tắt nhạc nền");
-                OpenSettings();
-            });
-            labels.Add("Ngày / đêm theo giờ máy: " + (settings.DayNightOn ? "Bật (chạm để tắt)" : "Tắt — vườn luôn sáng (chạm để bật)"));
-            enabled.Add(true);
-            actions.Add(() =>
-            {
-                settings.SetDayNight(!settings.DayNightOn);
-                GardenUi.Toast(settings.DayNightOn ? "Vườn sáng / tối theo giờ trên máy, đêm bé đi ngủ sớm hơn"
-                                                   : "Vườn luôn sáng như buổi trưa, bé không có giờ đi ngủ");
-                OpenSettings();
-            });
-            bool camDefault = Garden.CameraIsDefault;   // góc camera (Phase 9.1): chụm / xoay / kéo 2 ngón để chỉnh
-            labels.Add(camDefault ? "Góc camera: mặc định (chụm / xoay / kéo 2 ngón để chỉnh)" : "Góc camera: đã chỉnh (chạm để về mặc định)");
-            enabled.Add(!camDefault);
-            actions.Add(() =>
-            {
-                Garden.ResetCameraView();
-                GardenUi.Toast("Camera về góc mặc định");
-                OpenSettings();
-            });
-            if (_services.TryGet(out OnlineService online))   // máy chủ riêng: tài khoản + chuyển máy
-            {
-                body += "\nTài khoản: " + (online.Name ?? "chưa có") + " · " +
-                        (online.State == OnlineState.Online ? "đã nối máy chủ" : online.State == OnlineState.Connecting ? "đang nối..." : "chưa nối được");
-                bool on = online.State == OnlineState.Online && !online.RestartPending;
-                labels.Add("Đổi biệt danh");
-                enabled.Add(on);
-                actions.Add(() => AskNickname(online));
-                labels.Add("Mã chuyển máy (sang máy mới)");
-                enabled.Add(on);
-                actions.Add(() => ShowTransferCode(online));
-                labels.Add("Nhập mã chuyển máy");
-                enabled.Add(on);
-                actions.Add(() => AskTransferCode(online));
-            }
-            if (_services.TryGet(out NotificationService notify) && notify.Supported)   // thông báo nhắc chăm thú (Phase 4.5)
-            {
-                labels.Add("Thông báo nhắc chăm bé: " + (notify.Enabled ? "Bật (chạm để tắt)" : "Tắt (chạm để bật)"));
+                int claimable = 0;
+                for (int i = 0; i < daily.Quests.Count; i++)
+                    if (daily.CanClaim(i)) claimable++;
+                if (daily.BonusReady) claimable++;
+                labels.Add("Nhiệm vụ hôm nay · xong " + daily.DoneCount + "/" + daily.Quests.Count + (claimable > 0 ? ", " + claimable + " phần thưởng chờ nhận" : ""));
                 enabled.Add(true);
-                actions.Add(() =>
-                {
-                    if (notify.Enabled)
-                    {
-                        notify.Disable();
-                        GardenUi.Toast("Đã tắt thông báo");
-                    }
-                    else EnableNotifications(notify);
-                });
+                icons.Add(UiIcon.Star);
+                actions.Add(OpenQuests);
             }
-            if (_services.TryGet(out MindHost mind))   // bộ não AI chạy ngay trên máy (Phase 14.3)
-            {
-                labels.Add("Bộ não AI của bé: " + mind.Status());
-                enabled.Add(true);
-                actions.Add(OpenMind);
-            }
-            labels.Add("Xem lại hướng dẫn");
+            labels.Add("Để sau");
             enabled.Add(true);
-            actions.Add(RestartTutorial);
-            labels.Add("Copy mã DNA");
-            enabled.Add(dna != null);
-            actions.Add(() =>
-            {
-                GUIUtility.systemCopyBuffer = dna;   // dán vào tin nhắn để khoe với bạn bè
-                GardenUi.Toast("Đã copy " + dna);
-            });
-            labels.Add("Thôi");
-            enabled.Add(true);
+            icons.Add(UiIcon.Close);
             actions.Add(null);
-            GardenUi.ShowChoice("Hòm thư", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
+            GardenUi.ShowChoice("Hòm thư", (daily.GiftReady && !Features.Quests ? "Có quà ngày " + daily.GiftDay + "/7 cho bạn!\n" : "") + streak, labels.ToArray(), i => actions[i]?.Invoke(),
+                                enabled.ToArray(), icons.ToArray());
         }
 
         /// <summary>
-        /// Hòm thư ▸ Bộ não AI (Phase 14.3; Phase 18: tự tải khi có Wi-Fi, tải xong tự bật — không cần bấm): trạng thái, bật / tắt,
+        /// Menu chân mèo ▸ Cài đặt (Dat 25/12): tiếng, nhạc, ngày / đêm, nhắc chăm bé (công tắc); góc camera, bộ não AI, tài khoản (biệt danh, mã chuyển máy),
+        /// xem lại hướng dẫn, copy mã DNA. Trước đây nằm chung trong hòm thư.
+        /// </summary>
+        public static void OpenSettings()
+        {
+            if (Garden == null || InFight) return;
+            var settings = _services.Get<SettingsService>();
+            var pets = _services.Get<PetService>();
+            string dna = pets.DnaCode;
+            var rows = new List<GardenUi.Setting>
+            {
+                new GardenUi.Setting { Label = "Âm thanh", Icon = UiIcon.Sound, Sub = () => "Tiếng bé, vườn, trận đánh", On = () => settings.SoundOn, Act = settings.ToggleSound },
+                new GardenUi.Setting { Label = "Nhạc nền", Icon = UiIcon.Music, Sub = () => settings.MusicOn ? "Đang bật" : "Đang tắt", On = () => settings.MusicOn, Act = settings.ToggleMusic },
+                new GardenUi.Setting
+                {
+                    Label = "Ngày đêm theo giờ máy", Icon = UiIcon.Moon, On = () => settings.DayNightOn, Act = () => settings.SetDayNight(!settings.DayNightOn),
+                    Sub = () => settings.DayNightOn ? "Vườn sáng tối theo giờ, đêm bé đi ngủ" : "Vườn luôn sáng như buổi trưa",
+                },
+            };
+            if (_services.TryGet(out NotificationService notify) && notify.Supported)   // thông báo nhắc chăm thú (Phase 4.5)
+                rows.Add(new GardenUi.Setting
+                {
+                    Label = "Nhắc chăm bé", Icon = UiIcon.Bell, Sub = () => "Báo khi bé đói, buồn ngủ, ốm", On = () => notify.Enabled,
+                    Act = () =>
+                    {
+                        if (notify.Enabled) notify.Disable();
+                        else EnableNotifications(notify);
+                    },
+                });
+            bool camDefault = Garden.CameraIsDefault;   // góc camera (Phase 9.1): chụm / xoay / kéo 2 ngón để chỉnh
+            rows.Add(new GardenUi.Setting
+            {
+                Label = "Góc camera", Icon = UiIcon.Camera, Enabled = !camDefault, Sub = () => camDefault ? "Đang ở góc mặc định, dùng 2 ngón để chỉnh" : "Đã chỉnh, chạm để về mặc định",
+                Act = () =>
+                {
+                    Garden.ResetCameraView();
+                    GardenUi.Toast("Camera về góc mặc định");
+                },
+            });
+            if (_services.TryGet(out MindHost mind))   // bộ não AI chạy ngay trên máy (Phase 14.3)
+                rows.Add(new GardenUi.Setting { Label = "Bộ não AI của bé", Icon = UiIcon.Sparkle, Sub = mind.Status, Act = OpenMind });
+            string foot = "PawAI " + Application.version;
+            if (_services.TryGet(out OnlineService online))   // máy chủ riêng: tài khoản + chuyển máy
+            {
+                foot = "Tài khoản: " + (online.Name ?? "chưa có") + " · " +
+                       (online.State == OnlineState.Online ? "đã nối máy chủ" : online.State == OnlineState.Connecting ? "đang nối..." : "chưa nối được") + "\n" + foot;
+                bool on = online.State == OnlineState.Online && !online.RestartPending;
+                rows.Add(new GardenUi.Setting { Label = "Đổi biệt danh", Icon = UiIcon.Tag, Enabled = on, Sub = () => online.Name ?? "Chưa có tài khoản", Act = () => AskNickname(online) });
+                rows.Add(new GardenUi.Setting { Label = "Mã chuyển máy", Icon = UiIcon.Phone, Enabled = on, Sub = () => "Lấy mã để mang bé sang máy mới", Act = () => ShowTransferCode(online) });
+                rows.Add(new GardenUi.Setting { Label = "Nhập mã chuyển máy", Icon = UiIcon.Down, Enabled = on, Sub = () => "Nhận bé từ máy cũ", Act = () => AskTransferCode(online) });
+            }
+            rows.Add(new GardenUi.Setting { Label = "Xem lại hướng dẫn", Icon = UiIcon.Info, Sub = () => "Học lại từ đầu, mẹo cũng hiện lại", Act = RestartTutorial });
+            rows.Add(new GardenUi.Setting
+            {
+                Label = "Mã DNA của " + (dna != null ? pets.Current.Name : "bé"), Icon = UiIcon.Heart, Enabled = dna != null, Sub = () => dna != null ? dna + ", chạm để copy" : "Trứng đang chờ nở",
+                Act = () =>
+                {
+                    GUIUtility.systemCopyBuffer = dna;   // dán vào tin nhắn để khoe với bạn bè
+                    GardenUi.Toast("Đã copy " + dna);
+                },
+            });
+            GardenUi.ShowSettings("Cài đặt", rows, foot);
+        }
+
+        /// <summary>
+        /// Cài đặt ▸ Bộ não AI (Phase 14.3; Phase 18: tự tải khi có Wi-Fi, tải xong tự bật — không cần bấm): trạng thái, bật / tắt,
         /// cho tải bằng 4G / 5G, thử tải lại ngay, xóa. Model do game tự chọn theo RAM máy, người chơi không đổi. Có model thì bé tự nghĩ bằng AI ngay trên máy: không cần mạng, không gửi gì đi.
         /// </summary>
         public static void OpenMind()
@@ -1296,7 +1290,7 @@ namespace PawAI.App
                                                           OpenMind();
                                                       }));
             }
-            labels.Add("Quay lại hòm thư");
+            labels.Add("Quay lại cài đặt");
             enabled.Add(true);
             actions.Add(OpenSettings);
             GardenUi.ShowChoice("Bộ não AI của " + pet, body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
@@ -1309,7 +1303,7 @@ namespace PawAI.App
                 ModelDownloader d = mind.Download;
                 if (d.Busy)
                     return "Đã tải " + Mathf.RoundToInt(d.Progress * 100f) + "% · " + LocalModels.Size(d.Bytes) + " / " + LocalModels.Size(d.Total) +
-                           "\nCứ chơi tiếp, tải xong bé tự bật. Tắt app thì lần sau tải tiếp từ chỗ dừng. Muốn dừng hẳn thì tắt bộ não AI ở hòm thư.";
+                           "\nCứ chơi tiếp, tải xong bé tự bật. Tắt app thì lần sau tải tiếp từ chỗ dừng. Muốn dừng hẳn thì tắt bộ não AI ở Cài đặt.";
                 return d.State == ModelDownloadState.Done ? "Tải xong! Từ giờ bé tự nghĩ bằng AI trên máy."
                                                           : "Tải chưa xong: " + (d.Error ?? "đã dừng") + " · bé tự thử lại sau";
             }, new[] { "Chơi tiếp" }, null);
@@ -1323,14 +1317,14 @@ namespace PawAI.App
             string pet = pets.HasPet ? pets.Current.Name : "bé";
             GardenUi.ShowChoice("Bật thông báo?",
                                 "PawAI sẽ báo khi " + pet + " đói, buồn ngủ, lấm lem hay bị ốm lúc bạn không mở game.\n" +
-                                "Đêm 22:00–08:00 không báo. Tắt lúc nào cũng được ở hòm thư.",
+                                "Đêm 22:00–08:00 không báo. Tắt lúc nào cũng được ở Cài đặt.",
                                 new[] { "Bật thông báo", "Để sau" }, i =>
                                 {
                                     if (i == 0) EnableNotifications(notify);
                                     else
                                     {
                                         notify.Disable();
-                                        GardenUi.Toast("Bật lại lúc nào cũng được ở hòm thư");
+                                        GardenUi.Toast("Bật lại lúc nào cũng được ở Cài đặt");
                                     }
                                 });
         }
@@ -1370,7 +1364,7 @@ namespace PawAI.App
                 }
                 string until = NetProto.FromMs(reply.ExpiresUtcMs).ToLocalTime().ToString("dd/MM HH:mm");
                 GardenUi.ShowChoice("Mã chuyển máy", reply.Code + "\nDùng 1 lần, hạn tới " + until +
-                                    ".\nỞ máy mới: Hòm thư ▸ Nhập mã chuyển máy. Nhập xong thì thú sang máy mới, máy này thành tài khoản khác.",
+                                    ".\nỞ máy mới: Cài đặt ▸ Nhập mã chuyển máy. Nhập xong thì thú sang máy mới, máy này thành tài khoản khác.",
                                     new[] { "Copy mã", "Đóng" }, i =>
                                     {
                                         if (i != 0) return;

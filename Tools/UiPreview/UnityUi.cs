@@ -342,6 +342,23 @@ namespace UnityEngine
 
     public sealed class RectTransform : Transform
     {
+        /// <summary>Trong canvas phủ màn: chỗ của tâm xoay tính bằng điểm ảnh màn hình (Unity thật cũng vậy).</summary>
+        public new Vector3 position
+        {
+            get
+            {
+                Vector2 at = Vector2.zero;
+                for (RectTransform t = this; ; t = (RectTransform)t.parent)
+                {
+                    if (!(t.parent is RectTransform)) { at += new Vector2(Screen.CanvasW * t.pivot.x, Screen.CanvasH * t.pivot.y); break; }
+                    at += t.PivotInParent();
+                    at = new Vector2(at.x * t.parent.localScale.x, at.y * t.parent.localScale.y);
+                }
+                return new Vector3(at.x * Screen.width / Screen.CanvasW, at.y * Screen.height / Screen.CanvasH, 0f);
+            }
+            set => base.position = value;
+        }
+
         public Vector2 anchorMin { get; set; } = new Vector2(0.5f, 0.5f);
         public Vector2 anchorMax { get; set; } = new Vector2(0.5f, 0.5f);
         public Vector2 pivot { get; set; } = new Vector2(0.5f, 0.5f);
@@ -681,6 +698,7 @@ namespace UnityEngine
     public sealed class CanvasGroup : Behaviour { public float alpha { get; set; } = 1f; public bool blocksRaycasts { get; set; } = true; public bool interactable { get; set; } = true; }
     public static class RectTransformUtility
     {
+        public static Vector2 WorldToScreenPoint(Camera c, Vector3 p) => new Vector2(p.x, p.y);
         /// <summary>Điểm màn hình (gốc dưới trái) có nằm trong khung không. Bỏ qua góc xoay (nút không xoay).</summary>
         public static bool RectangleContainsScreenPoint(RectTransform r, Vector2 p, Camera c)
         {

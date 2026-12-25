@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G77)
+## 2. Số liệu & giả định (G1–G79)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -200,7 +200,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **G10d · Máy chủ riêng (bạn chốt: tự host thay Firebase + Photon, Firebase chỉ dùng FCM; `Server/README.md`):**
   - Tài khoản khách:
     - Mở game là có, không cần email / mật khẩu.
-    - Máy chủ đặt sẵn biệt danh cùng kiểu với người chơi ảo, đổi ở hòm thư (2–16 ký tự).
+    - Máy chủ đặt sẵn biệt danh cùng kiểu với người chơi ảo, đổi ở Cài đặt (2–16 ký tự).
     - Đăng nhập Google / Apple: làm sau.
   - Mã chuyển máy:
     - Dạng `XXXX-XXXX-XXXX`, bỏ chữ dễ nhầm I / O / 0 / 1. Dùng 1 lần, hạn 7 ngày.
@@ -228,7 +228,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Không cấu hình máy chủ (file `Resources/PawAIServer.txt` trống): chơi offline như trước (mạng giả lập, Elo tính trên máy).
 - **G11 · Kinh tế:** *(18/12/2026 làm lại: thức ăn phải mua, số thu / chi mới ở **G62** + `Docs/ECONOMY.md`; dưới đây là bản gốc)*
   - Thức ăn cơ bản miễn phí, khởi đầu 200 Coin, thắng PvP +30, quảng cáo +20 Coin / +20 năng lượng.
-  - Không có HUD: shop = quầy hàng trên map; đấu Bot = 3 hình nộm; PvP = cổng đấu trường; cài đặt = hòm thư ở cổng.
+  - Không có HUD: shop = quầy hàng trên map; đấu Bot = 3 hình nộm; PvP = cổng đấu trường; cài đặt = mục Cài đặt trong menu chân mèo (G77; trước 25/12 nằm ở hòm thư).
 - **G11b · Cách cài cụ thể (Phase 5.1, `EconomyConfig` + `EconomyService` + `ShopService`):** *(bảng món + giá dưới đây là quầy cũ, 18/12 thay bằng G62)*
   - Ví nằm trong file lưu (bản 3) và là của người chơi: thú mất vẫn còn. File cũ chưa có ví thì được cấp 200 Coin. Ví tối đa 999.999 Coin.
   - Quầy hàng là khu `Shop` (18/12: góc trái phía trước vườn), có lối đá dẫn tới. Mua xong thú dùng ngay, không có túi đồ:
@@ -268,7 +268,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | Vòm hoa | 200 | 23/12: đầu lối dạo ven hồ, vườn nào cũng có sẵn (trước: phía trước bên trái) |
 
   - Mua hết khoảng 1.320 Coin, tức khoảng 2 tuần xem quảng cáo + thắng Bot.
-- **G13 · Hòm thư = cài đặt (đã cài):** hòm thư đứng cạnh cổng đấu trường. Chạm vào để bật / tắt âm thanh, xem + copy mã DNA, xem phiên bản game.
+- **G13 · (cài đặt đã tách ra mục riêng, xem G77) Hòm thư = cài đặt:** hòm thư đứng cạnh cổng đấu trường. Chạm vào để bật / tắt âm thanh, xem + copy mã DNA, xem phiên bản game.
   - Có máy chủ riêng: thêm biệt danh, mã chuyển máy (máy cũ), nhập mã chuyển máy (máy mới).
   - Trên điện thoại: thêm bật / tắt thông báo nhắc chăm bé (G14).
 - **G14 · Thông báo nhắc chăm thú (thông báo cục bộ, không cần máy chủ; tôi tự đặt số, bạn sửa ở `NotificationConfig`):**
@@ -284,7 +284,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Hỏi quyền:
     - Chơi 90 giây trong vườn thì hiện thẻ giải thích "Bật thông báo?" (1 lần).
     - Đồng ý mới hiện hộp thoại xin quyền của máy (Android 13+ / iOS).
-    - "Để sau" = tắt, bật lại ở hòm thư. Máy đã chặn thì hòm thư mở Cài đặt của máy.
+    - "Để sau" = tắt, bật lại ở Cài đặt. Máy đã chặn thì mở thẳng Cài đặt của máy.
   - Android: kênh "Nhắc chăm thú", icon dấu chân trắng, khởi động lại điện thoại vẫn giữ lịch.
   - Cài đặt lưu file riêng của máy (`settings`), không nằm trong file game, không đồng bộ cloud.
   - Sau này thư thông báo (thưởng mùa giải...) cũng gửi về hòm thư này.
@@ -479,7 +479,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Có ngưỡng chống rung tay: khoảng cách 2 ngón đổi 6%, xoay 10°, kéo 3,5% chiều cao màn hình mới tính. Kéo dọc thì chỉ đổi góc, không zoom / xoay nhầm.
   - Máy tính: lăn chuột = zoom; giữ chuột phải kéo = xoay + nghiêng.
   - Đang dắt bé / cầm đồ ăn / cầm đồ chơi thì ngón thứ 2 không tính. Kéo 1 ngón trên đất vẫn là kéo camera như cũ.
-  - Góc đã chỉnh được lưu ở cài đặt của máy. Hòm thư có dòng "Góc camera: đã chỉnh (chạm để về mặc định)".
+  - Góc đã chỉnh được lưu ở cài đặt của máy. Cài đặt có dòng "Góc camera: đã chỉnh (chạm để về mặc định)".
   - Mẹo hướng dẫn hiện sau 70 giây chơi (sau 3 mẹo mở đầu). Nền cỏ ngoài vườn rộng 240 m để nhìn thấp không lộ mép.
 - **G23 · Ngày / đêm theo giờ máy (Phase 10.1, `DayCycle` + `DayCycleConfig`, hình ở `DayNightView`):**
   - Giờ = giờ của game (giờ máy chủ + tua giờ ở bảng DEV) đổi ra giờ trên máy. Bảng mốc ánh sáng, giữa 2 mốc trộn mượt:
@@ -509,7 +509,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - Đèn nấm cạnh ổ + đèn lồng nhỏ ở cửa chòi ăn tự sáng (soi khay táo). Dây đèn lồng trang trí sáng từ lúc chạng vạng. Bướm đậu nghỉ trong vòm hoa.
   - Âm thanh: đêm có dế kêu (to 0,16), gió nhỏ đi 45%, chim thưa dần lúc chiều tối và im hẳn ban đêm, đêm khuya 35–80 giây có tiếng cú mèo rất nhỏ.
   - Vào màn đấu / săn quái thì luôn sáng như buổi trưa cho dễ nhìn.
-  - Hòm thư ▸ "Ngày / đêm theo giờ máy": tắt = vườn luôn sáng như trưa, bé không có giờ đi ngủ. Bảng DEV ép giờ 6h / 12h / 17:45 / 19h / 22h.
+  - Cài đặt ▸ "Ngày đêm theo giờ máy": tắt = vườn luôn sáng như trưa, bé không có giờ đi ngủ. Bảng DEV ép giờ 6h / 12h / 17:45 / 19h / 22h.
   - Mẹo "Trời tối rồi!" hiện 1 lần vào ban đêm.
 - **G24 · Vườn rau (Phase 10.2, `FarmService` + `FarmConfig`, hình ở `FarmView`):**
   - 3 luống đất trước chòi ăn (góc trái phía trước). Chạm luống trống = chọn hạt để gieo; có sâu = gọi bé ra bắt; đang lớn mà đất khô = tưới; chín (có ánh lấp lánh) = hái. Luống cách nhau 1,25 m, chạm lấy luống gần điểm chạm nhất (`GardenLayout.FarmRowAt`, 24/12). Bé đang thức thì chạy ra đứng sau luống cúi chăm cây; bé ngủ thì để bé ngủ, việc vẫn xong.
@@ -760,7 +760,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **G38 · Bộ não AI chạy ngay trên máy (Phase 14.3, `LocalMindLink` + `MindHost` + `PawAI.Mind.Llama`).** Bạn chốt: "gắn on-device model, nhỏ gọn, không cần Claude API".
   - **Không fine-tune từng bé** (điện thoại không đủ sức + mỗi bé 1 model thì nặng hàng GB). Thay vào đó mọi bé dùng chung 1 LLM nhỏ; "bộ não riêng" là hồ sơ của từng bé (tính nết, thói quen, kỷ niệm, cách đánh) gửi kèm mỗi lần nhờ → mỗi bé nói / viết theo kiểu của mình.
   - Model mặc định **Qwen 3.5 0.8B (GGUF Q4_K_M, khoảng 550 MB, cần máy từ 3,5 GB RAM)**, lấy từ danh sách model nhỏ của LLMUnity v3.0.3. Model nhẹ hơn để chọn: Qwen 2.5 0.5B (khoảng 400 MB, từ 3 GB RAM; **đường link chưa kiểm**). Cỡ file chỉ là ước lượng (sandbox không vào được Hugging Face để đo). **Kiểm giấy phép từng model trước khi phát hành.**
-  - **Tải ở hòm thư ▸ Bộ não AI của bé:** ghi thẳng ra file `.part` (không giữ trong RAM), tải dở thì lần sau tải tiếp (Range), mạng đứng 60 giây thì dừng (giữ phần đã tải), xong kiểm 4 byte đầu "GGUF" rồi mới dùng. Đang dùng 4G / 5G thì hỏi lại. iOS: file model không sao lưu lên iCloud. Bật / tắt / xóa ở cùng chỗ; model do game tự chọn theo RAM máy (3,5 GB trở lên Qwen 3.5, 3 đến 3,5 GB Qwen 2.5), người chơi không đổi. Không gửi gì lên mạng ngoài lúc tải file model.
+  - **Tải ở Cài đặt ▸ Bộ não AI của bé:** ghi thẳng ra file `.part` (không giữ trong RAM), tải dở thì lần sau tải tiếp (Range), mạng đứng 60 giây thì dừng (giữ phần đã tải), xong kiểm 4 byte đầu "GGUF" rồi mới dùng. Đang dùng 4G / 5G thì hỏi lại. iOS: file model không sao lưu lên iCloud. Bật / tắt / xóa ở cùng chỗ; model do game tự chọn theo RAM máy (3,5 GB trở lên Qwen 3.5, 3 đến 3,5 GB Qwen 2.5), người chơi không đổi. Không gửi gì lên mạng ngoài lúc tải file model.
   - **Bé nhờ AI 3 việc** (mỗi việc chia nhỏ, ép khuôn bằng ngữ pháp GBNF, lọc kỹ: bỏ câu tiếng Anh / chữ Hán / câu lộ "AI" / câu quá dài; câu hỏng thì dùng câu mẫu):
     1. *Ngẫm lại* (sang ngày mới, sau khi luật viết trang nhật ký): viết lại trang nhật ký bằng lời của bé (tối đa 6 câu), tự giới thiệu lại + nhớ thêm 2 điều, rồi nghĩ câu nói.
     2. *Nghĩ câu nói*: 15 lúc (rảnh rỗi, được chạm, vừa ăn, vừa tắm, đang chơi, chạy ra chào, trời mưa, tối, sáng sớm, vừa nấu món, tặng quà, làm trò, thắng, thua...), mỗi lượt 8 câu, mỗi lần nhờ tối đa 2 lượt; xếp xen kẽ để lúc nào cũng có câu. Còn dưới 6 câu hoặc quá 6 giờ thì nghĩ lại. Bé nói câu tự nghĩ 60% số lần (lúc rảnh rỗi / được chạm mà bé đang ốm, đói, buồn ngủ, bẩn hay buồn thì nói chuyện cần chăm trước; mong muốn / sinh nhật giữ câu mẫu).
@@ -829,13 +829,13 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Máy:** cảnh dựng bằng code, gộp thành ít mesh theo ô 16 m + theo màu (`MeshBatch`, ≤ 60.000 đỉnh / mesh), hình cầu / trụ / nón ít đỉnh, cây ở viền xa ít đỉnh hơn + không đổ bóng, sương che xa, camera nhìn xa 60 m; mesh xóa khi về vườn.
 
 - **G44 · Giao diện đẹp hẳn + hướng dẫn người mới + AI tự tải (Phase 18).** Bạn góp ý: "làm lại UI, các HUD đẹp hơn, hiện tại nhìn trông giống demo... AI model tự động tải luôn... làm kịch bản hướng dẫn người dùng mới, step by step... làm đẹp hơn giao diện đánh PvP / tập".
-  - **Bộ giao diện chung** (`Core/Unity/UiKit.cs`, `UiSprites.cs`, `UiIcons.cs`): 2 font tròn đủ dấu tiếng Việt (Nunito cho chữ, Baloo 2 cho tiêu đề, giấy phép OFL — `Docs/FONT_LICENSES.md`), thẻ giấy bo góc có bóng đổ + nảy khi hiện, nút kẹo (mặt bên đậm, lún khi bấm, tiếng "tách"), chip, thanh có vệt hụt chạy chậm, 39 icon vẽ bằng hàm khoảng cách (không cần file ảnh), vùng an toàn (tai thỏ / thanh vuốt), khung 1080 × 1920 giữ đủ chiều ngang trên điện thoại dài. Màu: giấy kem `#FFF7EA`, chữ mận `#3B2F3A`, 8 màu kẹo (san hô, trời, bạc hà, nắng, nho, ngọc, hồng, đá). Mọi thẻ / HUD dựng bằng code từ bộ này: đổi màu / font 1 chỗ là đổi cả game, sau này chỉ cần thay model thú.
+  - **Bộ giao diện chung (màu, font, icon nay theo G77)** (`Core/Unity/UiKit.cs`, `UiSprites.cs`, `UiIcons.cs`): 2 font tròn đủ dấu tiếng Việt (Nunito cho chữ, Baloo 2 cho tiêu đề, giấy phép OFL — `Docs/FONT_LICENSES.md`), thẻ giấy bo góc có bóng đổ + nảy khi hiện, nút kẹo (mặt bên đậm, lún khi bấm, tiếng "tách"), chip, thanh có vệt hụt chạy chậm, 39 icon vẽ bằng hàm khoảng cách (không cần file ảnh), vùng an toàn (tai thỏ / thanh vuốt), khung 1080 × 1920 giữ đủ chiều ngang trên điện thoại dài. Màu: giấy kem `#FFF7EA`, chữ mận `#3B2F3A`, 8 màu kẹo (san hô, trời, bạc hà, nắng, nho, ngọc, hồng, đá). Mọi thẻ / HUD dựng bằng code từ bộ này: đổi màu / font 1 chỗ là đổi cả game, sau này chỉ cần thay model thú.
   - **Vườn:** thanh nhỏ trên cùng — chip tên bé + giai đoạn + tình thân (chạm = sổ tay), Coin đếm chạy (chạm = quầy hàng), hòm thư có chấm đỏ khi có quà / nhiệm vụ xong, chip tiến độ tải bộ não AI. Không có thanh chỉ số: bé tự cho biết bằng hình (giữ nguyên ý tưởng gốc).
   - **Màn đấu (PvP / sân tập / đấu tập / thám hiểm):** thẻ kính trên (đối thủ) / dưới (bé) có huy hiệu hệ — Lửa = ngọn lửa cam, Nước = giọt xanh, Ánh Sáng = mặt trời vàng, Thép = khiên ngọc, Bóng Tối = trăng tím, không hệ = dấu chân xanh lá; máu có vệt hụt; Nộ + chữ "NỘ ĐẦY"; đồng hồ tròn (đỏ + nảy dưới 10 giây); vạch hồi chiêu. Vào trận: màn VS 2,3 giây (2 thẻ trượt vào + chữ VS vàng). Vòng gồng lực liền quanh ngón tay. Thẻ kết quả: dải màu + huy chương (thắng = xanh lá + cúp vàng, thua = hồng + tim, hòa = xanh trời, buổi tập = tím + sao), tới 3 nút. Tìm thấy đối thủ PvP: thẻ 1,4 giây (bậc, Elo, lực chiến) rồi vào màn VS.
-  - **Săn quái** (từ G75): 5 thẻ hình ở đáy (số giây hồi, số ấn đang chờ), thanh Mực, thanh Bão nét + nút BÃO NÉT!, nút Tự đánh nhỏ dưới nút Bỏ cuộc. **Đi dạo:** la bàn kính, chip đồ nhặt + chip khám phá, bản đồ nhỏ bo góc (chạm = bản đồ to), thanh sức bé.
+  - **Săn quái** (từ G75; lá bùa từ G78): 5 lá bùa ở đáy (số giây hồi, số ấn đang chờ), thanh Mực, thanh Bão nét + nút BÃO NÉT!, nút Tự đánh nhỏ dưới nút Bỏ cuộc. **Đi dạo:** la bàn kính, chip đồ nhặt + chip khám phá, bản đồ nhỏ bo góc (chạm = bản đồ to), thanh sức bé.
   - **Hướng dẫn người mới** (`TutorialService`, 15 bước, lần đầu vào vườn): Chào → Đặt tên bé → Chạm đất cho bé chạy tới → Vuốt ve → Cho ăn (kéo táo ở khay thả lên bé) → Tắm (kéo bé thả xuống hồ) → Ổ ngủ → Coin → Quầy hàng → Hòm thư → Sổ tay → Vườn rau → Sân tập → Ra ngoài (đi dạo / săn quái / đấu trường) → Quà.
     - Bước giới thiệu: tối màn + lỗ sáng tròn ở chỗ đang nói + nút Tiếp. Bước làm thử: màn chỉ hơi tối, không chặn chạm, bàn tay diễn cử chỉ (chạm / xoa qua lại / kéo thả), bạn làm thật thì tự qua; 25 giây chưa làm được thì hiện nút Tiếp (không kẹt, vd bé ốm không chịu tắm). Camera lia tới chỗ đang nói. Việc của bước sau làm trước rồi thì tới bước đó tự qua.
-    - Lưu bước đang làm (tắt game mở lại làm tiếp). Bỏ qua được (hỏi lại 1 lần). Hòm thư ▸ Xem lại hướng dẫn = học lại từ đầu. Quà đi hết: **+60 Coin, 1 lần**. Người chơi cũ (đã từng thấy mẹo lẻ) không bị hướng dẫn. Trong lúc hướng dẫn, mẹo lẻ tạm nghỉ; xong thì mẹo cùng nội dung (đi lại, vuốt ve, dắt, ăn, tắm, ngủ, quầy hàng, hòm thư, sổ tay, vườn rau, sân tập, thám hiểm, đi dạo, đấu trường) coi như đã xem.
+    - Lưu bước đang làm (tắt game mở lại làm tiếp). Bỏ qua được (hỏi lại 1 lần). Cài đặt ▸ Xem lại hướng dẫn = học lại từ đầu. Quà đi hết: **+60 Coin, 1 lần**. Người chơi cũ (đã từng thấy mẹo lẻ) không bị hướng dẫn. Trong lúc hướng dẫn, mẹo lẻ tạm nghỉ; xong thì mẹo cùng nội dung (đi lại, vuốt ve, dắt, ăn, tắm, ngủ, quầy hàng, hòm thư, sổ tay, vườn rau, sân tập, thám hiểm, đi dạo, đấu trường) coi như đã xem.
   - **Thẻ cách chơi** (lần đầu vào mỗi màn, 1 lần): sân tập (bóng mờ, 10 chấm, đỡ đòn hình nộm, nút Xong), đấu tập / thám hiểm (chạm, giữ rồi thả, vuốt lên, vuốt xuống, vuốt ngang, vẽ hình), săn quái (kéo, thả tay, 3 nút chiêu, hạ hết đợt), đi dạo (kéo lên / xuống, kéo ngang, chạm, la bàn, bản đồ). Màn chờ tới khi bấm "Vào thôi!". PvP không có thẻ này (trận chạy theo máy chủ, không dừng được).
   - **AI tự tải** (`ModelAutoFetch`, không cần bấm): vào game 6 giây + có Wi-Fi + bản build có bộ chạy AI + máy đủ RAM + chưa tắt bộ não AI → tự tải model (tải tiếp từ chỗ dừng). Rời Wi-Fi giữa chừng: tạm dừng, có Wi-Fi lại tải tiếp. 4G / 5G: mặc định không tải, cho phép ở hòm thư. Lỗi: tự thử lại sau 20 giây, 1 phút, 3 phút, 10 phút, rồi 10 phút 1 lần (tự tải lỗi thì không báo; chính bạn bấm tải mà lỗi thì báo). Tải xong: tự bật + báo 1 dòng. Hòm thư ▸ Bộ não AI chỉ còn: trạng thái, bật / tắt, tải bằng 4G / 5G, thử tải lại ngay, xóa phần tải dở / xóa model (không có đổi model).
 
@@ -897,7 +897,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | Bóng Tối | Vuốt Bóng Đêm | Cửu Ảnh Miêu | Vĩnh Dạ |
   - **4 loài kia:** khung `MoveStyle` có sẵn, chiêu riêng làm sau khi duyệt bản mèo (tạm dùng hiệu ứng chung theo dáng đòn).
 
-- **G51 · Dạo cùng bé, làm lại từ đầu (15/12/2026, `Garden/Walk/`, `Core/Walk/WalkData.cs`; thay G30 + G43).** *(23/12/2026: cảnh làm lại, thêm chốn nhỏ để khám phá, xem **G66**. 25/12: nhịp đi, máy quay, ảnh, xem **G77**.)* Dat: "làm tính năng này chill và chữa lành nhất có thể... không quá nặng nề như là game... core feature cho người không thích đánh nhau"; "làm mới hoàn toàn, xoá phần code đi dạo đã có"; chốt cả 4 đề xuất: camera sau lưng bé, bé tự đi (bạn chạm để xem + chọn ngã rẽ), không Coin, 1 tuyến "Đồi Cỏ và Suối" trước. Plan đầy đủ: Claude Doc "PawAI · Plan Đi dạo chill".
+- **G51 · Dạo cùng bé, làm lại từ đầu (15/12/2026, `Garden/Walk/`, `Core/Walk/WalkData.cs`; thay G30 + G43).** *(23/12/2026: cảnh làm lại, thêm chốn nhỏ để khám phá, xem **G66**. 25/12: nhịp đi, máy quay, ảnh, xem **G79**.)* Dat: "làm tính năng này chill và chữa lành nhất có thể... không quá nặng nề như là game... core feature cho người không thích đánh nhau"; "làm mới hoàn toàn, xoá phần code đi dạo đã có"; chốt cả 4 đề xuất: camera sau lưng bé, bé tự đi (bạn chạm để xem + chọn ngã rẽ), không Coin, 1 tuyến "Đồi Cỏ và Suối" trước. Plan đầy đủ: Claude Doc "PawAI · Plan Đi dạo chill".
   - Mỗi chuyến 4–8 phút, bé dẫn đường, không thua, không đếm giờ, không bản đồ nhỏ / %; cuối chuyến bé gửi 1 bưu thiếp (ảnh khoảnh khắc đẹp nhất + câu LLM + kỷ vật).
   - 17 khoảnh khắc (3 hiếm: sao băng, cầu vồng, nai), 8 bạn thú (bé nhớ từng con), 12 kỷ vật chỉ để ngắm. Album giữ 60 bưu thiếp.
   - Không giới hạn số chuyến. Chuyến đầu mỗi ngày đi từ 2 phút: bé vui +25, tình thân, giờ lớn, nhiệm vụ ngày "Dẫn bé đi dạo". Chuyến sau +8 vui. Thêm +2 vui mỗi khoảnh khắc (tối đa +8). Không Coin, không đồ bán. Tốn ít sức (1,2 năng lượng / phút, tối đa 10).
@@ -990,7 +990,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Lưu `PetData.Meals` (file bản 15): khát, số bữa từng món, món gần nhất, số lần ra hồ uống. Bé mất thì mất theo.
   - **DEV (tab Vườn, dưới Vệ sinh):** Khát ngay, Hết khát, Đói (no 20), ép cách ăn Theo tính / Háu ăn / Vừa / Từ tốn; dòng chữ xem cách ăn, điểm háu ăn, khát, bữa đang ăn (món · kiểu · giai đoạn · còn %).
   - Model thật (tô, đĩa, cá, táo cắt, chén sữa, bánh): đã gắn 18/12; bát cháo, đĩa pate gắn 23/12.
-- **G57 · HUD kiểu B: kính tối, 1 màu nhấn, chạm bé để chọn việc (16/12/2026, `Core/Unity/UiKit.cs`, `Garden/View/GardenHud.cs`, `Garden/View/PetRing.cs`, `Garden/View/GardenUi.cs`).** Dat: "style nhiều màu xấu quá, và cách chọn cũng khó", chọn phương án B ("phương án A bị che màn hình nhiều quá, mất trải nghiệm"). Tham khảo Cats & Soup, My Talking Tom Friends 2, Finch.
+- **G57 · (màu + cột nút đã thay ở G77) HUD kiểu B: kính tối, 1 màu nhấn, chạm bé để chọn việc (16/12/2026, `Core/Unity/UiKit.cs`, `Garden/View/GardenHud.cs`, `Garden/View/PetRing.cs`, `Garden/View/GardenUi.cs`).** Dat: "style nhiều màu xấu quá, và cách chọn cũng khó", chọn phương án B ("phương án A bị che màn hình nhiều quá, mất trải nghiệm"). Tham khảo Cats & Soup, My Talking Tom Friends 2, Finch.
   - **Màu:** nền kính tối (#2A2233), chữ trắng, đúng 1 màu nhấn vàng (#FFC857) cho việc chính / Coin / tiến độ. Bỏ 6 màu xoay vòng trên nút. Bong bóng chọn: lựa chọn đầu vàng, các lựa chọn giữa kính tối, "Thôi" mờ. Thẻ, mẹo, thẻ hướng dẫn, ô nhập chữ theo nền tối.
   - **HUD:** trên trái chip tên bé + thanh lớn vàng (chạm = sổ tay / nhật ký), trên phải chip Coin. Bỏ nút hòm thư + trò chuyện ở góc trên.
   - **Nút chân mèo góc dưới phải** (Dat đổi ý cùng ngày: "chạm vào bé thì mất tương tác touch bé", "Nút chân mèo nhưng làm góc bên phải dưới"): bung cột nút tròn phía trên, chữ bên trái: Cho ăn (sáng vàng khi bé đói, mở khay đồ ăn G56), Chơi bóng (có bóng), Trò chuyện, Ra ngoài, Tập & đấu (khi cổng sân sau bật), Sổ tay / Nhật ký, Hòm thư trên cùng (quà, nhiệm vụ, cài đặt; chấm đỏ cả trên nút chân mèo khi có quà). Còn trứng thì chỉ có Hòm thư. Bấm nút, chạm lại chân mèo hoặc chạm chỗ khác thì đóng. 3 lần đầu có gợi ý "Chạm để chọn việc ›" cạnh nút.
@@ -1245,7 +1245,20 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 
     Máu còn lại và thời gian mỗi trận cũng sát người dạy. Tay vừa và tay giỏi thắng gần hết thì bé cũng vậy.
   - **Bản lưu cũ** chưa có số đo tốc độ tay: bé đánh như người mới quen tay (tay nghề tối đa 0,25) cho tới khi chủ tự đánh thêm 1 trận. Nút Tự đánh đã mở thì vẫn mở.
-- **G77 — Dạo cùng bé: nhịp theo ý bé, máy quay tự chỉnh, ảnh vào thư viện máy** (Dat 25/12: "Tùy vào brain bé đang muốn gì mà có thể đi nhanh hơn, phần lông của bé cũng đang rung rung khá nhiều… Thêm nhiều cách chỉnh góc camera… hiện hình chụp nhưng không dismiss được. Nút chụp ảnh lưu thẳng về gallery máy đi"; bổ sung G51, G66):
+- **G77 — Giao diện giấy + gỗ, menu vòng tròn, icon màu, mục Cài đặt riêng** (25/12/2026; Dat: "Làm lại toàn bộ giao diện menu, ô, chữ của game. Hiện tại đang không match style game lắm"; chọn sau 2 vòng demo: "vòng tròn quanh chân mèo ok, icon vẽ nhỏ lại… Thêm phần setting… Icon dùng loại icon mới… Style gỗ giấy ok… Chiêu dùng dạng lá bùa"; thay phần màu + menu của G57 và phần HUD kính tối của G63, G65). Ảnh trước / sau: `Docs/art/37_giao_dien_moi.jpg`.
+  - **Chất liệu (`UiTheme`, `UiSprites`, `Ui` trong `Core/Unity`):** thẻ = giấy kem trong khung gỗ, tiêu đề = tấm biển gỗ có cành lá; thứ nằm trên cảnh 3D (tên bé, Coin, thanh máu, đầu bản đồ tháp) = ván gỗ; dòng nhắc = gỗ sẫm hơi trong. Nút chính màu lá, việc cần chú ý + vào trận màu mật ong, nút phụ gỗ nhạt, đóng / hủy giấy trắng. Đỏ gạch chỉ cho cảnh báo.
+  - **Chữ:** Grandstander 600 / 800 (OFL, `Docs/FONT_LICENSES.md`), đủ dấu tiếng Việt, khung dòng 1,34 em. Chữ trên giấy màu mực nâu, chữ trên gỗ màu kem.
+  - **Icon màu (`UiArt`, `Resources/UI/Icons/*.png`):** phần lớn chụp từ chính model trong vườn (tô hạt, hòm thư, biển chỉ đường, hình nộm…), còn lại thổi phồng từ icon nét. `Ui.Disc` / `Ui.Art` tự dùng hình màu nếu có, không có thì về icon nét. Dựng lại: `Tools/Icons`.
+  - **Menu chân mèo (`ActionMenu`):** các nút tròn bung thành 2 vòng cung quanh nút góc phải dưới, vòng trong là việc hay dùng: Cho ăn, Trò chuyện, Ra ngoài; vòng ngoài: Tập & đấu, Nhật ký / Sổ tay, Hòm thư, Cài đặt. Bỏ "Chơi bóng" (Dat: "Bỏ đi"): quả bóng trong vườn vẫn chạm để đá, vuốt để ném.
+  - **Cài đặt** tách khỏi hòm thư (`SceneFlow.OpenSettings`): bật / tắt âm thanh, nhạc nền, ngày đêm theo giờ máy, nhắc chăm bé (máy có thông báo); đưa camera về mặc định, bộ não AI, biệt danh, mã chuyển máy (có máy chủ), xem lại hướng dẫn, chép mã DNA; dòng tài khoản + phiên bản. **Hòm thư** (`OpenMail`) chỉ còn quà ngày + nhiệm vụ.
+- **G78 — Ra chiêu bằng lá bùa** (25/12/2026, `Battle/{CardTouch,RuneTrace}.cs`, `Battle/View/{SkillFace,CardMotion,GestureLayer,RuneGlyph}.cs`; Dat: "Nếu bấm vào lá bùa hoặc kéo thả lá bùa lên trên thì hiện nét vẽ ánh sáng hướng dẫn vẽ theo để tung chiêu đó. Còn nếu tự vẽ khớp với chiêu nào thì animation phóng to lá bùa đó"). Dùng chung cho săn quái, 1vs1, tháp; sát thương, hồi chiêu, mực, Nộ giữ nguyên.
+  - **Chọn chiêu:** chạm lá bùa, hoặc kéo nó lên rồi thả. Nét sáng bay từ lá bùa ra: săn quái thì nằm ngay trên đám quái đáng đánh nhất (ưu tiên con đang đội hình đó), 1vs1 / tháp thì nằm dưới giữa màn. Có chấm xanh chỗ bắt đầu, mũi tên chỗ kết thúc; ngón tay lần tới đâu nét hóa vàng tới đó.
+  - **Lần theo gần trọn nét (88%) là ra chiêu**, dù tay run, vẽ chậm hay vẽ ngược từ cuối. Nhấc tay sớm: "Chưa hết nét, vẽ lại nhé", không tốn mực. Vẽ rõ ra hình khác thì ra chiêu của hình khác.
+  - **Tắt nét sáng:** ra được chiêu, chạm lại lá đang chọn, chọn lá khác, hoặc 6 giây không đụng tới. 1vs1 vẫn vuốt né bình thường lúc nét đang mở.
+  - **Lá đang hồi:** còn tối đa 1,2 giây thì vẫn mở (vẽ xong là vừa kịp); lâu hơn thì lá bùa lắc và ghi còn mấy giây; chưa mở / chưa đủ Nộ thì nói rõ.
+  - **Phân biệt kéo bùa với vẽ, vuốt né** (ngón tay đặt đúng trên lá bùa): đi lên gần thẳng = kéo; đi ngang, đi xuống hoặc bẻ hướng = vẽ / vuốt như mọi chỗ khác, tính từ chỗ đặt tay. Kéo lên rồi đưa về chỗ cũ = thôi. Ảnh: `Docs/art/38_ra_chieu_la_bua.jpg`.
+  - **Vẽ tự do** như cũ. Đúng chiêu nào thì lá bùa đó phóng to 1,7 lần lên trước cả hàng, vòng sáng lan ra, 0,85 giây rồi về chỗ.
+- **G79 — Dạo cùng bé: nhịp theo ý bé, máy quay tự chỉnh, ảnh vào thư viện máy** (Dat 25/12: "Tùy vào brain bé đang muốn gì mà có thể đi nhanh hơn, phần lông của bé cũng đang rung rung khá nhiều… Thêm nhiều cách chỉnh góc camera… hiện hình chụp nhưng không dismiss được. Nút chụp ảnh lưu thẳng về gallery máy đi"; bổ sung G51, G66):
   - **Nhịp đi** (`WalkPace`): thong thả ×0,78 · thường ×1 · lon ton ×1,5 · chạy ×2,25. Tốc độ thường theo tuổi: Baby 0,95 · Child 1,05 · Teen 1,2 · Adult 1,28 · Ultimate 1,35 m/s. Đổi nhịp có đà (+1,9 / −2,4 m/s²), trên cầu và đá bước thì tự đi cẩn thận.
   - **Vì sao nhanh:** ham chơi, hiếu thắng, vui; tò mò góc nhỏ phía trước; sắp tới chỗ thích nhất; thấy bạn thú quen; đánh hơi chốn lạ; mưa; đói mà gần nhà; thấy cổng vườn. **Vì sao chậm:** buồn ngủ, mỏi chân, buồn, lười, quấn bạn. Mỗi lý do có điểm theo tính nết + nhu cầu, chọn có chút ngẫu nhiên. Có 1 câu nhỏ nói bé đang muốn gì (cách nhau ít nhất 14 giây).
   - **Nút "Giục bé":** còn sức thì bé chạy hoặc lon ton 10–14 giây, mệt thì bé chịu, có câu báo.

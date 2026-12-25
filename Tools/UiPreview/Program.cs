@@ -20,6 +20,16 @@ namespace UiPreview
         {
             _out = args.Length > 0 ? args[0] : "ui-out";
             _only = args.Skip(1).ToArray();
+            Resources.Loader = UiDump.LoadImage;
+            if (_only.Length > 0 && _only[0] == "glyphs")   // khoảng cách có dấu của mọi icon (384 × 384 số thực, dòng trên cùng trước): Tools/Icons/puff.py nặn thành khối
+            {
+                Directory.CreateDirectory(_out);
+                foreach (PawAI.Core.Unity.UiIcon i in Enum.GetValues(typeof(PawAI.Core.Unity.UiIcon)))
+                    using (var w = new BinaryWriter(File.Create(Path.Combine(_out, i + ".sdf"))))
+                        for (int y = 0; y < 384; y++)
+                            for (int x = 0; x < 384; x++) w.Write(PawAI.Core.Unity.UiIcons.Dist(i, (x + 0.5f) / 192f - 1f, 1f - (y + 0.5f) / 192f));
+                return 0;
+            }
             Directory.CreateDirectory(_out);
             foreach (string f in Directory.GetFiles(_out, "*.json")) File.Delete(f);
             if (Directory.Exists(Path.Combine(_out, "3d")))
@@ -50,13 +60,16 @@ namespace UiPreview
             Courts();
             HuntsPath();
             HuntsCine();
+            Casts();
             Bouts();
             WalkHuds();
+            GardenHuds();
+            Lobbies();
             Console.WriteLine("UI_OK " + _out);
             return 0;
         }
 
-        private static bool Want(string name) => _only.Length == 0 || _only.Any(o => name.StartsWith(o));
+        private static bool Want(string name) => _only.Length == 0 || _only.Any(o => name.StartsWith(o)) || name.StartsWith("*");   // * = cảnh dựng làm nền cho cảnh khác
 
         private sealed class Wallet : ICoinWallet
         {

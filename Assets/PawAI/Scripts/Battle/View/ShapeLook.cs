@@ -70,6 +70,21 @@ namespace PawAI.Battle.View
             }
         }
 
+        private static readonly Dictionary<Shape, Sprite> Strokes = new Dictionary<Shape, Sprite>();
+
+        /// <summary>Riêng nét hình (trắng, đầu tròn), tô màu tùy chỗ: mực trên lá bùa, trắng trên ấn gỗ.</summary>
+        public static Sprite Stroke(Shape s)
+        {
+            if (Strokes.TryGetValue(s, out Sprite b) && b != null) return b;
+            List<GPoint> fit = RunePath.Fitted(s);
+            IList<GPoint> path = fit.Count > 7 ? (IList<GPoint>)RunePath.Even(fit, 40) : fit;
+            const int N = 160;
+            return Strokes[s] = UiSprites.Make(N, N, (x, y) => Mathf.Clamp01(8.4f + (UiSprites.Noise(x * 0.045f + 4f, y * 0.045f + 7f) - 0.5f) * 6f - Far(path, 0.5f + x / (N * 0.84f), 0.5f + y / (N * 0.84f)) * 0.84f * N), Vector4.zero);
+        }
+
+        /// <summary>Màu mực của hình trên giấy: cùng tông, đậm hẳn xuống.</summary>
+        public static Color Ink(Color tone) => Color.Lerp(tone, new Color(0.36f, 0.1f, 0.02f), 0.34f);
+
         public static Sprite Badge(Shape s)
         {
             if (Badges.TryGetValue(s, out Sprite b) && b != null) return b;
@@ -91,8 +106,8 @@ namespace PawAI.Battle.View
                     float r = Mathf.Sqrt((ux - 0.5f) * (ux - 0.5f) + (uy - 0.5f) * (uy - 0.5f)) * N;
                     float d = Far(path, 0.5f + (ux - 0.5f) / 0.56f, 0.5f + (uy - 0.5f) / 0.56f) * 0.56f * N;   // hình nằm gọn trong đĩa
                     float disc = Mathf.Clamp01(62f - r), rim = Mathf.Clamp01(r - 54f), core = Mathf.Clamp01(6.4f - d), halo = Mathf.Clamp01(1f - (d - 6f) / 9f);
-                    Color c = Color.Lerp(new Color(0.09f, 0.07f, 0.17f, 0.86f), new Color(tone.r, tone.g, tone.b, 1f), Mathf.Max(rim, halo * 0.75f));
-                    c = Color.Lerp(c, Color.white, core);
+                    Color c = Color.Lerp(new Color(1f, 0.955f, 0.86f, 1f), Ink(tone), Mathf.Max(rim, halo * 0.16f));   // mặt giấy, vành + nét mực màu hệ
+                    c = Color.Lerp(c, Ink(tone), core);
                     c.a *= disc;
                     px[y * N + x] = c;
                 }

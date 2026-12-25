@@ -102,16 +102,16 @@ namespace PawAI.Battle.View
             // ---- trên cùng: bé + máu + đợt quái
             RectTransform top = BattleUi.Glass(_safe, "Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -16f), 150f);
             _el = BattleUi.Element(top, out _elIcon, new Vector2(0f, 0.5f), new Vector2(88f, 0f), BattleElement.None);
-            Text name = BattleUi.Outlined(top, petName, 34, Color.white, TextAnchor.MiddleLeft, 2f);
+            Text name = BattleUi.Outlined(top, petName, 34, UiTheme.OnWood, TextAnchor.MiddleLeft, 2f);
             Ui.Fit(name, 20);
             Ui.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(160f + 290f, -40f), new Vector2(580f, 46f));
             _hp = Ui.Bar(top, new Vector2(580f, 36f), MyHp, new Color(0f, 0f, 0f, 0.4f), true, "Hp");
             Ui.Place((RectTransform)_hp.transform, new Vector2(0f, 1f), new Vector2(160f + 290f, -92f), new Vector2(580f, 36f));
-            Image wave = Ui.Rounded(top, new Color(1f, 1f, 1f, 0.14f), 34f, "Wave");
+            Image wave = Ui.Rounded(top, new Color(0.2f, 0.11f, 0.05f, 0.62f), 34f, "Wave");
             Ui.Place(wave.rectTransform, new Vector2(1f, 0.5f), new Vector2(-150f, 0f), new Vector2(260f, 76f));
             Image wi = Ui.Icon(wave.rectTransform, UiIcon.Sword, UiTheme.Gold, 40f);
             Ui.Place(wi.rectTransform, new Vector2(0f, 0.5f), new Vector2(38f, 0f), new Vector2(40f, 40f));
-            _wave = BattleUi.Outlined(wave.rectTransform, "", 30, Color.white, TextAnchor.MiddleCenter, 2f);
+            _wave = BattleUi.Outlined(wave.rectTransform, "", 30, UiTheme.OnWood, TextAnchor.MiddleCenter, 2f);
             Ui.Fit(_wave, 18);
             Ui.Stretch(_wave.rectTransform, 64f, 4f, 14f, 4f);
 
@@ -122,7 +122,7 @@ namespace PawAI.Battle.View
 
             // ---- mục tiêu màn (dưới thẻ trên cùng, bên trái nút Bỏ cuộc)
             _goalBox = BattleUi.Pill(_safe, new Vector2(0f, 1f), new Vector2(330f, -16f - 150f - 52f), new Vector2(620f, 70f), "Goal");
-            _goal = Ui.Fit(BattleUi.Outlined(_goalBox.rectTransform, "", 28, Color.white, TextAnchor.MiddleLeft, 2f), 18);
+            _goal = Ui.Fit(BattleUi.Outlined(_goalBox.rectTransform, "", 28, UiTheme.OnWood, TextAnchor.MiddleLeft, 2f), 18);
             Ui.Stretch(_goal.rectTransform, 26f, 4f, 26f, 4f);
             _goalBar = Ui.Bar(_goalBox.rectTransform, new Vector2(220f, 22f), WardColor, new Color(0f, 0f, 0f, 0.4f), true, "GoalBar");
             Ui.Place((RectTransform)_goalBar.transform, new Vector2(1f, 0.5f), new Vector2(-136f, 0f), new Vector2(220f, 22f));
@@ -138,8 +138,7 @@ namespace PawAI.Battle.View
             // ---- thanh máu trùm (dưới thẻ trên cùng)
             _bossRoot = Ui.Node(_safe, "Boss");
             Ui.Place(_bossRoot, new Vector2(0.5f, 1f), new Vector2(-130f, -320f), new Vector2(760f, 110f));   // chừa bên phải cho nút Tự đánh
-            Image bb = Ui.Rounded(_bossRoot, BattleUi.PillColor, 40f, "Back");
-            Ui.Stretch(bb.rectTransform);
+            Ui.Panel(_bossRoot, 36f);
             _bossName = BattleUi.Outlined(_bossRoot, "", 32, Prim.Hex("#FFB4A8"), TextAnchor.MiddleCenter, 2f);
             Ui.Fit(_bossName, 20);
             Ui.Stretch(_bossName.rectTransform, 30f, 52f, 30f, 6f);
@@ -153,8 +152,8 @@ namespace PawAI.Battle.View
             _big = BattleUi.Outlined(_safe, "", 74, Prim.Hex("#FFE27A"), TextAnchor.MiddleCenter, 3.5f);
             Ui.Fit(_big, 32);
             Ui.Place(_big.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 360f), new Vector2(1040f, 130f));
-            _hintBox = BattleUi.Pill(_safe, new Vector2(0.5f, 0f), new Vector2(0f, 352f), new Vector2(980f, 92f), "Hint");
-            _hint = Ui.Fit(Ui.Label(_hintBox.rectTransform, "", 34, Color.white), 20);
+            _hintBox = BattleUi.Pill(_safe, new Vector2(0.5f, 0f), new Vector2(0f, 432f), new Vector2(980f, 92f), "Hint");
+            _hint = Ui.Fit(Ui.Label(_hintBox.rectTransform, "", 34, UiTheme.OnWood), 20);
             Ui.Stretch(_hint.rectTransform, 30f, 8f, 30f, 8f);
             _hintBox.gameObject.SetActive(false);
             BuildTip();
@@ -194,19 +193,13 @@ namespace PawAI.Battle.View
         /// <summary>Hệ của bé: huy hiệu trên cùng.</summary>
         public void SetElement(BattleElement e) => BattleUi.Paint(_el, _elIcon, e);
 
-        /// <summary>Bong bóng vàng "Mẹo" có đuôi chỉ xuống, phía trên dòng nhắc: chỉ là chữ, không bắt chạm (raycast tắt).</summary>
+        /// <summary>Tờ giấy "Mẹo" khung gỗ, phía trên dòng nhắc: chỉ là chữ, không bắt chạm (raycast tắt).</summary>
         private void BuildTip()
         {
             _tipRoot = Ui.Node(_safe, "Tip");
             Ui.Place(_tipRoot, new Vector2(0.5f, 0f), new Vector2(0f, 480f), new Vector2(940f, 132f));
-            Ui.ShadowFor(_tipRoot, 44f, 0.25f, 10f);
-            Image back = Ui.Rounded(_tipRoot, UiTheme.Paper, 44f, "Back");
-            Ui.Stretch(back.rectTransform);
-            Image tail = Ui.Img(_tipRoot, null, UiTheme.Paper, "Tail");   // đuôi bong bóng: ô vuông xoay 45°
-            Ui.Place(tail.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 2f), new Vector2(36f, 36f));
-            tail.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            tail.transform.SetAsFirstSibling();
-            Text tag = Ui.Label(_tipRoot, "Mẹo", 26, UiTheme.Accent, TextAnchor.UpperLeft, true);
+            Ui.Sheet(_tipRoot, 40f).raycastTarget = false;
+            Text tag = Ui.Label(_tipRoot, "Mẹo", 26, UiTheme.InkAccent, TextAnchor.UpperLeft, true);
             Ui.Stretch(tag.rectTransform, 34f, 94f, 34f, 6f);
             _tip = Ui.Fit(Ui.Label(_tipRoot, "", 34, UiTheme.Ink), 20);
             Ui.Stretch(_tip.rectTransform, 34f, 14f, 34f, 34f);

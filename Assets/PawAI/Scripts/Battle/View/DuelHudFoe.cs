@@ -49,7 +49,7 @@ namespace PawAI.Battle.View
             var hp = (RectTransform)_foeHp.transform;
             foreach (float m in marks)
             {
-                Image n = Ui.Rounded(hp, new Color(0.06f, 0.03f, 0.1f, 0.9f), 2f, "Mark");
+                Image n = Ui.Rounded(hp, new Color(0.105f, 0.061f, 0.035f, 0.9f), 2f, "Mark");
                 RectTransform rt = n.rectTransform;
                 rt.anchorMin = new Vector2(m, 0f);
                 rt.anchorMax = new Vector2(m, 1f);
@@ -62,7 +62,7 @@ namespace PawAI.Battle.View
 
             _moodPill = Ui.Rounded(hp.parent, Color.clear, 21f, "Mood");
             Ui.Place(_moodPill.rectTransform, Vector2.zero, new Vector2(316f, -6f), new Vector2(250f, 42f));
-            _moodText = Ui.Fit(Ui.Label(_moodPill.rectTransform, "", 24, Color.white, TextAnchor.MiddleCenter, true), 12);
+            _moodText = Ui.Fit(Ui.Label(_moodPill.rectTransform, "", 24, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 12);
             Ui.Stretch(_moodText.rectTransform, 10f, 0f, 10f, 0f);
             _moodPill.gameObject.SetActive(false);
 
@@ -78,7 +78,7 @@ namespace PawAI.Battle.View
                 var g = new GoalRow { Goal = goals[i] };
                 g.Icon = Ui.Icon(box.rectTransform, goals[i].Kind == TowerGoalKind.Trial ? UiIcon.Trophy : UiIcon.Star, UiTheme.Gold, 28f, "Goal");
                 Ui.Place(g.Icon.rectTransform, new Vector2(0f, 1f), new Vector2(30f, y), new Vector2(28f, 28f));
-                g.Label = Ui.Fit(Ui.Label(box.rectTransform, goals[i].Text, 24, Color.white, TextAnchor.MiddleLeft), 14);
+                g.Label = Ui.Fit(Ui.Label(box.rectTransform, goals[i].Text, 24, UiTheme.OnWood, TextAnchor.MiddleLeft), 14);
                 Ui.Place(g.Label.rectTransform, new Vector2(0f, 1f), new Vector2(54f + (w - 66f) * 0.5f, y), new Vector2(w - 66f, 36f));
                 _goals.Add(g);
             }
@@ -91,7 +91,7 @@ namespace PawAI.Battle.View
             bar.gameObject.SetActive(show);
             if (!show) return;
             var rt = (RectTransform)bar.transform;
-            Text t = Ui.Fit(BattleUi.Outlined(rt.parent, tag, 21, UiTheme.InkSoft, TextAnchor.MiddleLeft, 1.5f), 12);
+            Text t = Ui.Fit(BattleUi.Outlined(rt.parent, tag, 21, UiTheme.OnWoodSoft, TextAnchor.MiddleLeft, 1.5f), 12);
             Ui.Place(t.rectTransform, new Vector2(0f, 1f), new Vector2(BarX + TagW * 0.5f, -118f), new Vector2(TagW, 30f));
             Ui.Place(rt, new Vector2(0f, 1f), new Vector2(BarX + TagW + (BarW - TagW) * 0.5f, -118f), new Vector2(BarW - TagW, 14f));
         }
@@ -165,7 +165,7 @@ namespace PawAI.Battle.View
             }
             float hp = _foeHp.Value;
             _foeHp.SetColor(hp > 0f && hp <= NearDeathAt ? Color.Lerp(FoeHp, Color.white, 0.55f * Mathf.Abs(Mathf.Sin(_readT * 6f))) : FoeHp);
-            for (int i = 0; i < _marks.Count; i++) _marks[i].color = hp > _markAt[i] ? new Color(0.06f, 0.03f, 0.1f, 0.9f) : new Color(1f, 1f, 1f, 0.16f);   // đã qua mốc thì mờ đi
+            for (int i = 0; i < _marks.Count; i++) _marks[i].color = hp > _markAt[i] ? new Color(0.105f, 0.061f, 0.035f, 0.9f) : new Color(1f, 1f, 1f, 0.16f);   // đã qua mốc thì mờ đi
             foreach (GoalRow g in _goals)
             {
                 g.Punch = Mathf.MoveTowards(g.Punch, 0f, dt * 2.4f);

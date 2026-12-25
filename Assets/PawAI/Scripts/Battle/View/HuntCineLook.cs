@@ -47,9 +47,9 @@ namespace PawAI.Battle.View
                 _glint[i].rectTransform.anchorMin = _glint[i].rectTransform.anchorMax = new Vector2(0.5f, i);
                 _glint[i].rectTransform.sizeDelta = new Vector2(520f, 46f);
             }
-            _sub = Ui.Fit(BattleUi.Outlined(_title, "", 36, Color.white, TextAnchor.MiddleCenter, 2.5f), 22);
+            _sub = Ui.Fit(BattleUi.Outlined(_title, "", 36, UiTheme.OnWood, TextAnchor.MiddleCenter, 2.5f), 22);
             Ui.Place(_sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(940f, 50f));
-            _name = Ui.Fit(BattleUi.Outlined(_title, "", 104, Color.white, TextAnchor.MiddleCenter, 5f), 44);
+            _name = Ui.Fit(BattleUi.Outlined(_title, "", 104, UiTheme.OnWood, TextAnchor.MiddleCenter, 5f), 44);
             Ui.Place(_name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -28f), new Vector2(1010f, 140f));
 
             _top = Bar(full, 1f);
@@ -104,7 +104,7 @@ namespace PawAI.Battle.View
             float hold = Mathf.Clamp01((c.Time - c.BurstAt) / Mathf.Max(0.1f, c.Release - c.BurstAt)), slam = 1f - (1f - k) * (1f - k);
             _title.anchoredPosition = new Vector2(0f, high * (BarHeight + 0.1f));
             _title.localScale = new Vector3(1f, Mathf.Max(0.02f, slam), 1f);
-            _band.color = new Color(0.03f, 0.01f, 0.05f, 0.62f * slam);
+            _band.color = new Color(0.053f, 0.03f, 0.017f, 0.62f * slam);
             _name.rectTransform.localScale = Vector3.one * (Mathf.Lerp(2.3f, 1f, slam) + 0.06f * hold);   // đập vào rồi nở rất chậm
             _name.color = Color.Lerp(Color.white, Color.Lerp(_tone, Color.white, 0.62f), Mathf.Clamp01(hold * 3f));
             _sub.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-420f, -24f, slam) + 48f * hold, -40f);

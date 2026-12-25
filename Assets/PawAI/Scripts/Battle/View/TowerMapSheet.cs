@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// Thẻ kính dưới đáy bản đồ tháp: tầng đang chọn gặp ai, hệ gì (lợi / bất lợi), luật bãi, mục tiêu 3 sao + thử thách, thưởng (đã nhận thì mờ),
+    /// Tờ giấy khung gỗ dưới đáy bản đồ tháp: tầng đang chọn gặp ai, hệ gì (lợi / bất lợi), luật bãi, mục tiêu 3 sao + thử thách, thưởng (đã nhận thì mờ),
     /// lực chiến so với bé và nút đánh. Đổi tầng chỉ thay ruột thẻ, không che bản đồ. Viên "Về tầng N" hiện khi đã cuộn ra xa tầng đang tới lượt.
     /// </summary>
     public sealed partial class TowerMap
@@ -24,7 +24,7 @@ namespace PawAI.Battle.View
             _sheet = Ui.Node(_safe, "Sheet");
             _sheetGroup = _sheet.gameObject.AddComponent<CanvasGroup>();
             Ui.Place(_sheet, new Vector2(0.5f, 0f), new Vector2(0f, Edge + SheetH * 0.5f), new Vector2(PanelW, SheetH));
-            Glass(_sheet, "Back");
+            Ui.Sheet(_sheet, 42f).raycastTarget = true;
 
             _back = Ui.Node(_safe, "BackToNext");
             Ui.Place(_back, new Vector2(0.5f, 0f), new Vector2(ViewW * (FocusU - 0.5f), Edge + SheetH + 50f), new Vector2(270f, 64f));
@@ -89,8 +89,8 @@ namespace PawAI.Battle.View
 
         private static void PutIcon(RectTransform cell, UiIcon icon, Color color, float x, float size)
         {
-            Image i = Ui.Icon(cell, icon, color, size);
-            Ui.Place(i.rectTransform, new Vector2(0f, 0.5f), new Vector2(x, 0f), new Vector2(size, size));
+            Image i = Ui.Art(cell, icon, new Color(color.r, color.g, color.b), size, color.a);
+            Ui.Place(i.rectTransform, new Vector2(0f, 0.5f), new Vector2(x, 0f), i.rectTransform.sizeDelta);
         }
 
         private void FillSheet(TowerNodeInfo n)
@@ -111,16 +111,16 @@ namespace PawAI.Battle.View
             Ui.Place(portrait, new Vector2(0f, 1f), new Vector2(pad + 55f, -76f), new Vector2(110f, 110f));
             Portrait(portrait, n);
             float tx = pad + 128f, tw = w - 128f - 180f;
-            Text name = Ui.Fit(Ui.Label(_body, TowerFights.FoeNameFor(f, _allSpecies) ?? "?", 46, Color.white, TextAnchor.MiddleLeft, true), 24);
+            Text name = Ui.Fit(Ui.Label(_body, TowerFights.FoeNameFor(f, _allSpecies) ?? "?", 46, UiTheme.Ink, TextAnchor.MiddleLeft, true), 24);
             Ui.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(tx + tw * 0.5f, -48f), new Vector2(tw, 56f));
             float x = tx;
-            SheetTag("Tầng " + f.Number, n.Current ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.16f), n.Current ? UiTheme.InkDark : Color.white, 124f, ref x);
+            SheetTag("Tầng " + f.Number, n.Current ? UiTheme.Accent : UiTheme.PaperDeep, UiTheme.InkDark, 124f, ref x);
             if (f.Boss) SheetTag("TRÙM", Prim.Hex("#B02A46"), Color.white, 104f, ref x);
             else if (f.Elite) SheetTag("TINH ANH", Tone(EliteColor, 0.55f), Color.white, 146f, ref x);
             else if (f.Kind == TowerFloorKind.Trial) SheetTag("THỬ THÁCH", Tone(TrialColor, 0.5f), Color.white, 162f, ref x);
             string kind = f.Monster ? "Quái · " + f.Theme.Name : "Bé nhiễm bóng · " + ElementSkills.StageName((int)f.Stage);
             string who = (f.Boss || f.Elite) && !string.IsNullOrEmpty(f.FoeTitle) ? f.FoeTitle : kind;
-            Text sub = Ui.Fit(Ui.Label(_body, who, 27, Soft, TextAnchor.MiddleLeft), 17);
+            Text sub = Ui.Fit(Ui.Label(_body, who, 27, UiTheme.InkSoft, TextAnchor.MiddleLeft), 17);
             float sw = PanelW - pad - x;
             Ui.Place(sub.rectTransform, new Vector2(0f, 1f), new Vector2(x + 4f + sw * 0.5f, -104f), new Vector2(sw - 8f, 38f));
             SheetStars(n);
@@ -128,13 +128,15 @@ namespace PawAI.Battle.View
             // hệ (lợi / bất lợi) + luật bãi
             const float rowB = 142f, hB = 102f;
             float half = (w - 14f) * 0.44f;
-            ElementCell(Cell(pad, rowB, half, hB, UiTheme.PaperDeep, "Element"), n);
-            RectTransform haz = Cell(pad + half + 14f, rowB, w - half - 14f, hB, UiTheme.PaperDeep, "Hazard");
+            ElementCell(Cell(pad, rowB, half, hB, UiTheme.PaperCell, "Element"), n);
+            RectTransform haz = Cell(pad + half + 14f, rowB, w - half - 14f, hB, UiTheme.PaperCell, "Hazard");
             Color glow = Prim.Hex(TowerLooks.Of(f.Block).Glow);
-            Image motif = Ui.Img(haz, TowerArt.Emblem(f.Block), glow, "Motif");
-            Ui.Place(motif.rectTransform, new Vector2(0f, 0.5f), new Vector2(48f, 0f), new Vector2(58f, 58f));
-            Put(haz, "Luật bãi: " + f.Theme.HazardName, 27, Color.white, 94f, 14f, 63f, 5f, true, 17);
-            Text hint = Put(haz, f.Theme.HazardHint, 23, Soft, 94f, 10f, 5f, 37f, false, 16);   // câu dài xuống 2 dòng, khỏi co chữ quá nhỏ
+            Image dark = Ui.Img(haz, UiSprites.Dot(), Tone(Prim.Hex(TowerLooks.Of(f.Block).Near), 1.15f), "Disc");   // biểu tượng phát sáng cần nền tối
+            Ui.Place(dark.rectTransform, new Vector2(0f, 0.5f), new Vector2(50f, 0f), new Vector2(74f, 74f));
+            Image motif = Ui.Img(dark.rectTransform, TowerArt.Emblem(f.Block), glow, "Motif");
+            Ui.Place(motif.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(48f, 48f));
+            Put(haz, "Luật bãi: " + f.Theme.HazardName, 27, UiTheme.Ink, 94f, 14f, 63f, 5f, true, 17);
+            Text hint = Put(haz, f.Theme.HazardHint, 23, UiTheme.InkSoft, 94f, 10f, 5f, 37f, false, 16);   // câu dài xuống 2 dòng, khỏi co chữ quá nhỏ
             hint.lineSpacing = 0.86f;
 
             // mục tiêu
@@ -148,7 +150,7 @@ namespace PawAI.Battle.View
         {
             bool el = n.Element != BattleElement.None;
             Color main = el ? UiTheme.Main(BattleUi.StyleOf(n.Element)) : Prim.Hex(n.Floor.Monster ? "#7A4A86" : "#6A6484");
-            Color rim = n.Floor.Boss ? Prim.Hex("#FF5C73") : n.Floor.Elite ? EliteColor : n.Floor.Kind == TowerFloorKind.Trial ? TrialColor : new Color(1f, 1f, 1f, 0.85f);
+            Color rim = n.Floor.Boss ? Prim.Hex("#FF5C73") : n.Floor.Elite ? EliteColor : n.Floor.Kind == TowerFloorKind.Trial ? TrialColor : UiTheme.WoodRim;
             Image halo = Ui.Img(at, UiSprites.SoftGlow(), Alpha(n.Floor.Boss ? rim : main, 0.55f), "Halo");
             Ui.Stretch(halo.rectTransform, -40f, -40f, -40f, -40f);
             Ui.Stretch(Ui.Img(at, UiSprites.Dot(), rim, "Rim").rectTransform);
@@ -158,7 +160,7 @@ namespace PawAI.Battle.View
             Image ic = Ui.Icon(at, n.Floor.Boss ? UiIcon.Skull : el ? BattleUi.IconOf(n.Element) : UiIcon.Paw, Color.white, 70f);
             Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70f, 70f));
             if (!n.Floor.Boss || !el) return;
-            Image small = Ui.Img(at, UiSprites.Dot(), UiTheme.Paper, "ElRim");   // trùm có hệ: chấm hệ ở góc
+            Image small = Ui.Img(at, UiSprites.Dot(), UiTheme.Wood, "ElRim");   // trùm có hệ: chấm hệ ở góc
             Ui.Place(small.rectTransform, new Vector2(1f, 0f), new Vector2(-14f, 16f), new Vector2(54f, 54f));
             Ui.Stretch(Ui.Img(small.rectTransform, UiSprites.Dot(), main, "El").rectTransform, 5f, 5f, 5f, 5f);
             Image e = Ui.Icon(small.rectTransform, BattleUi.IconOf(n.Element), Color.white, 28f);
@@ -178,13 +180,13 @@ namespace PawAI.Battle.View
         {
             if (n.Locked)
             {
-                Image lk = Ui.Icon(_body, UiIcon.Lock, new Color(1f, 1f, 1f, 0.6f), 54f);
+                Image lk = Ui.Icon(_body, UiIcon.Lock, UiTheme.InkSoft, 54f);
                 Ui.Place(lk.rectTransform, Vector2.one, new Vector2(-64f, -50f), new Vector2(50f, 50f));
                 return;
             }
             for (int i = 0; i < 3; i++)
             {
-                Image s = Ui.Icon(_body, UiIcon.Star, i < n.Stars ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.16f), 56f);
+                Image s = Ui.Icon(_body, UiIcon.Star, i < n.Stars ? UiTheme.Accent : new Color(0.55f, 0.37f, 0.2f, 0.24f), 56f);
                 Ui.Place(s.rectTransform, Vector2.one, new Vector2(-60f - (2 - i) * 53f, -48f + (i == 1 ? 4f : 0f)), new Vector2(53f, 53f));
             }
         }
@@ -194,7 +196,7 @@ namespace PawAI.Battle.View
             TowerFloor f = n.Floor;
             string head, tail;
             UiIcon icon = UiIcon.Paw;
-            Color c = Soft;
+            Color c = UiTheme.InkOff;
             if (f.Monster)
             {
                 bool weak = n.Weak != BattleElement.None;
@@ -218,22 +220,22 @@ namespace PawAI.Battle.View
                 c = UiTheme.Main(BattleUi.StyleOf(n.Element));
                 tail = _mine == BattleElement.None ? "Bé mình chưa có hệ" : "Ngang sức với bé hệ " + ElementSkills.ElementName(_mine);
             }
-            Color tc = Soft;
+            Color tc = UiTheme.InkSoft;
             if (n.Match > 0)
             {
                 tail = "Có lợi: đòn hệ của bé đau hơn";
-                tc = Good;
+                tc = UiTheme.LeafDeep;
             }
             else if (n.Match < 0)
             {
                 tail = f.Monster ? "Bất lợi: quái kháng hệ của bé" : "Bất lợi: đối thủ khắc hệ của bé";
-                tc = Danger;
+                tc = UiTheme.InkBad;
             }
             Image disc = Ui.Img(cell, UiSprites.Dot(), Alpha(c, 0.95f), "Disc");
             Ui.Place(disc.rectTransform, new Vector2(0f, 0.5f), new Vector2(48f, 0f), new Vector2(62f, 62f));
             Image ic = Ui.Icon(disc.rectTransform, icon, icon == UiIcon.Paw ? UiTheme.InkDark : Color.white, 38f);   // không hệ = đĩa xám nhạt, dấu chân tối
             Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(38f, 38f));
-            Put(cell, head, 27, Color.white, 90f, 12f, 63f, 5f, true, 17);
+            Put(cell, head, 27, UiTheme.Ink, 90f, 12f, 63f, 5f, true, 17);
             Text t = Put(cell, tail, 24, tc, 90f, 10f, 5f, 37f, false, 16);
             t.lineSpacing = 0.86f;
         }
@@ -251,9 +253,9 @@ namespace PawAI.Battle.View
             {
                 bool isTrial = i == 3;
                 float cw = usable * share[i];
-                RectTransform cell = Cell(x, top, cw, h, isTrial ? Alpha(TrialColor, 0.16f) : UiTheme.PaperDeep, "Goal" + i);
-                PutIcon(cell, isTrial ? UiIcon.Bolt : UiIcon.Star, isTrial ? TrialColor : UiTheme.Accent, 32f, 34f);
-                Text t = Put(cell, text[i] + (isTrial && n.TrialDone ? " ✓" : ""), 25, Color.white, 56f, 10f, 2f, 2f, true, 15);
+                RectTransform cell = Cell(x, top, cw, h, isTrial ? Alpha(TrialColor, 0.3f) : UiTheme.PaperCell, "Goal" + i);
+                PutIcon(cell, isTrial ? UiIcon.Bolt : UiIcon.Star, isTrial ? TrialInk : UiTheme.GoldDeep, 32f, 34f);
+                Text t = Put(cell, text[i] + (isTrial && n.TrialDone ? " ✓" : ""), 25, UiTheme.Ink, 56f, 10f, 2f, 2f, true, 15);
                 t.lineSpacing = 0.85f;
                 x += cw + gap;
             }
@@ -266,23 +268,23 @@ namespace PawAI.Battle.View
             float cw = (w - gap * (list.Count - 1)) / list.Count;
             foreach (TowerPrize p in list)
             {
-                RectTransform cell = Cell(x, top, cw, h, p.Taken ? new Color(1f, 1f, 1f, 0.05f) : Alpha(UiTheme.Accent, 0.14f), "Prize" + p.Kind);
+                RectTransform cell = Cell(x, top, cw, h, p.Taken ? Alpha(UiTheme.PaperCell, 0.07f) : Alpha(UiTheme.Honey, 0.55f), "Prize" + p.Kind);
                 float a = p.Taken ? 0.42f : 1f;
                 UiIcon icon = p.Kind == TowerPrizeKind.BossChest ? UiIcon.Chest : p.Kind == TowerPrizeKind.Title ? UiIcon.Crown : p.Kind == TowerPrizeKind.NewStar ? UiIcon.Star
                             : p.Kind == TowerPrizeKind.Trial ? UiIcon.Bolt : UiIcon.Coin;
-                PutIcon(cell, icon, Alpha(p.Kind == TowerPrizeKind.Trial ? TrialColor : UiTheme.Accent, a), 44f, 48f);
+                PutIcon(cell, icon, Alpha(p.Kind == TowerPrizeKind.Trial ? TrialInk : UiTheme.GoldDeep, a), 44f, 48f);
                 string label = p.Kind == TowerPrizeKind.FirstClear ? "Qua lần đầu" : p.Kind == TowerPrizeKind.NewStar ? "Đủ 3 sao" : p.Kind == TowerPrizeKind.Trial ? "Thử thách"
                              : p.Kind == TowerPrizeKind.BossChest ? "Rương trùm" : "Đánh lại · còn " + _tower.RepeatsLeftToday + " lượt";
                 if (p.Kind == TowerPrizeKind.Title)   // danh hiệu: tên dài, dùng cả ô
                 {
-                    Text name = Put(cell, TowerService.TitleName(f.Block), 24, new Color(1f, 1f, 1f, a), 76f, 6f, 4f, 4f, true, 15);
+                    Text name = Put(cell, TowerService.TitleName(f.Block), 24, Alpha(UiTheme.Ink, a), 76f, 6f, 4f, 4f, true, 15);
                     name.lineSpacing = 0.8f;
                     x += cw + gap;
                     continue;
                 }
                 string value = p.Taken ? (p.Kind == TowerPrizeKind.Repeat ? "hết lượt" : "đã nhận") : "+" + p.Coins + " Coin";
-                Put(cell, label, 22, Alpha(Soft, a), 78f, 10f, h * 0.52f, 8f, false, 13);
-                Put(cell, value, 31, new Color(1f, 1f, 1f, a), 78f, 10f, 8f, h * 0.42f, true, 14);
+                Put(cell, label, 22, Alpha(UiTheme.InkSoft, a), 78f, 10f, h * 0.52f, 8f, false, 13);
+                Put(cell, value, 31, Alpha(UiTheme.Ink, a), 78f, 10f, 8f, h * 0.42f, true, 14);
                 x += cw + gap;
             }
         }
@@ -291,20 +293,20 @@ namespace PawAI.Battle.View
         {
             TowerFloor f = n.Floor;
             float left = w * 0.44f;
-            RectTransform cell = Cell(x, top, left, h, UiTheme.PaperDeep, "Power");
+            RectTransform cell = Cell(x, top, left, h, UiTheme.PaperCell, "Power");
             int rec = Mathf.RoundToInt(_tower.RecommendedPower(f.Number)), mine = Mathf.RoundToInt(_myPower);
             int diff = (int)_tower.DifficultyOf(f.Number);
-            Color dc = diff == 0 ? Good : diff == 1 ? UiTheme.Accent : diff == 2 ? Prim.Hex("#FF9B4F") : Danger;
+            Color dc = diff == 0 ? UiTheme.LeafDeep : diff == 1 ? UiTheme.InkAccent : diff == 2 ? Prim.Hex("#C4551E") : UiTheme.InkBad;
             Image tag = Ui.Rounded(cell, Alpha(dc, 0.2f), 20f, "Difficulty");
             Ui.Place(tag.rectTransform, Vector2.one, new Vector2(-80f, -27f), new Vector2(130f, 38f));
             Text dt = Ui.Fit(Ui.Label(tag.rectTransform, DifficultyNames[diff], 25, dc, TextAnchor.MiddleCenter, true), 15);
             Ui.Stretch(dt.rectTransform, 8f, 1f, 8f, 1f);
-            Text cap = Ui.Fit(Ui.Label(cell, "Lực chiến", 26, Soft, TextAnchor.MiddleLeft), 16);
+            Text cap = Ui.Fit(Ui.Label(cell, "Lực chiến", 26, UiTheme.InkSoft, TextAnchor.MiddleLeft), 16);
             Ui.Place(cap.rectTransform, new Vector2(0f, 1f), new Vector2(24f + 110f, -27f), new Vector2(220f, 38f));
             // 2 thanh so sánh cùng thang: bé (màu độ khó) và mức đề nghị (trắng mờ)
             float max = Mathf.Max(1f, Mathf.Max(rec, mine));
             PowerBar(cell, "Bé", mine, mine / max, dc, -64f, left);
-            PowerBar(cell, "Đề nghị", rec, rec / max, new Color(1f, 1f, 1f, 0.55f), -95f, left);
+            PowerBar(cell, "Đề nghị", rec, rec / max, new Color(0.6f, 0.47f, 0.34f, 0.8f), -95f, left);
 
             bool can = _tower.CanStart(f.Number, out string why);
             float bw = w - left - 14f;
@@ -318,13 +320,13 @@ namespace PawAI.Battle.View
 
         private static void PowerBar(RectTransform cell, string label, int value, float share, Color color, float y, float w)
         {
-            Text t = Ui.Fit(Ui.Label(cell, label, 23, Color.white, TextAnchor.MiddleLeft), 14);
+            Text t = Ui.Fit(Ui.Label(cell, label, 23, UiTheme.Ink, TextAnchor.MiddleLeft), 14);
             Ui.Place(t.rectTransform, new Vector2(0f, 1f), new Vector2(24f + 46f, y), new Vector2(92f, 32f));
             float bw = w - 24f - 100f - 98f;
-            UiBar bar = Ui.Bar(cell, new Vector2(bw, 17f), color, new Color(0f, 0f, 0f, 0.35f), false, "Bar");
+            UiBar bar = Ui.Bar(cell, new Vector2(bw, 17f), color, new Color(0.35f, 0.2f, 0.1f, 0.25f), false, "Bar");
             Ui.Place((RectTransform)bar.transform, new Vector2(0f, 1f), new Vector2(24f + 98f + bw * 0.5f, y), new Vector2(bw, 17f));
             bar.Set(share, true);
-            Text v = Ui.Fit(Ui.Label(cell, Ui.Number(value), 26, Color.white, TextAnchor.MiddleRight, true), 15);
+            Text v = Ui.Fit(Ui.Label(cell, Ui.Number(value), 26, UiTheme.Ink, TextAnchor.MiddleRight, true), 15);
             Ui.Place(v.rectTransform, Vector2.one, new Vector2(-18f - 40f, y), new Vector2(80f, 32f));
         }
     }

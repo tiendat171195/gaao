@@ -42,13 +42,15 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelReward.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/RuneGlyph.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ShapeLook.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/SkillFace.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/CardMotion.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelScene*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelFx*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerArena*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerGhosts.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/SkillFx*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/GestureLayer.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/Arena*.cs" Exclude="../../Assets/PawAI/Scripts/Battle/View/ArenaLobby.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/Arena*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/Hunt*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/MonsterView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/Villain*.cs" />
@@ -62,6 +64,9 @@
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkHud.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkPostcardView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenUi*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenHud.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/ActionMenu.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/TutorialView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />
   </ItemGroup>

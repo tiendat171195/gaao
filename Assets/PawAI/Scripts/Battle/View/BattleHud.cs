@@ -98,7 +98,7 @@ namespace PawAI.Battle.View
             Transform full = _canvas.transform;
 
             // màn tối mờ khi tung Tuyệt chiêu (dưới mọi chữ / vạch)
-            _dim = Ui.Img(full, null, new Color(0.05f, 0.03f, 0.1f, 0f), "UltDim");
+            _dim = Ui.Img(full, null, new Color(0.105f, 0.061f, 0.035f, 0f), "UltDim");
             Ui.Stretch(_dim.rectTransform);
             _dim.transform.SetAsFirstSibling();
 
@@ -106,7 +106,7 @@ namespace PawAI.Battle.View
             RectTransform top = BattleUi.Glass(_safe, "Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -16f), training ? 150f : 196f);
             _el1 = BattleUi.Element(top, out _elIcon1, new Vector2(0f, 0.5f), new Vector2(88f, training ? 0f : 6f), BattleElement.None);
             float hpW = training ? 620f : 700f;
-            Text fn = Ui.Outlined(Ui.Fit(Ui.Label(top, foeName, 34, Color.white, TextAnchor.MiddleLeft, true), 20), new Color(0f, 0f, 0f, 0.45f), 2f);
+            Text fn = Ui.Outlined(Ui.Fit(Ui.Label(top, foeName, 34, UiTheme.OnWood, TextAnchor.MiddleLeft, true), 20), new Color(0f, 0f, 0f, 0.45f), 2f);
             Ui.Place(fn.rectTransform, new Vector2(0f, 1f), new Vector2(160f + hpW * 0.5f, -38f), new Vector2(hpW, 46f));
             _hp1 = Ui.Bar(top, new Vector2(hpW, 34f), FoeHp, new Color(0f, 0f, 0f, 0.4f), true, "FoeHp");
             Ui.Place((RectTransform)_hp1.transform, new Vector2(0f, 1f), new Vector2(160f + hpW * 0.5f, -86f), new Vector2(hpW, 34f));
@@ -125,7 +125,7 @@ namespace PawAI.Battle.View
                 Ui.Place(_rageText1.rectTransform, new Vector2(0f, 1f), new Vector2(160f + 460f + 120f, -128f), new Vector2(220f, 32f));
                 _timerBox = Ui.Node(top, "Timer");
                 Ui.Place(_timerBox, new Vector2(1f, 0.5f), new Vector2(-92f, 0f), new Vector2(140f, 140f));
-                Image disc = Ui.Rounded(_timerBox, new Color(0.08f, 0.06f, 0.14f, 0.6f), 70f, "Disc");
+                Image disc = Ui.Rounded(_timerBox, new Color(0.147f, 0.085f, 0.049f, 0.6f), 70f, "Disc");
                 Ui.Stretch(disc.rectTransform);
                 _timerRing = Ui.Img(_timerBox, UiSprites.Ring(12), UiTheme.Gold, "Ring");
                 Ui.Stretch(_timerRing.rectTransform, 4f, 4f, 4f, 4f);
@@ -133,7 +133,7 @@ namespace PawAI.Battle.View
                 _timerRing.fillMethod = Image.FillMethod.Radial360;
                 _timerRing.fillOrigin = 2;   // bắt đầu ở đỉnh
                 _timerRing.fillClockwise = false;
-                _timer = Ui.Label(_timerBox, "", 54, Color.white, TextAnchor.MiddleCenter, true);
+                _timer = Ui.Label(_timerBox, "", 54, UiTheme.OnWood, TextAnchor.MiddleCenter, true);
                 Ui.Stretch(_timer.rectTransform);
             }
             _combo1 = Ui.Outlined(Ui.Label(_safe, "", 56, Prim.Hex("#FF8E7A"), TextAnchor.MiddleLeft, true), new Color(0.2f, 0f, 0f, 0.6f), 3f);
@@ -142,7 +142,7 @@ namespace PawAI.Battle.View
             // ---- dưới cùng: bé của bạn
             RectTransform bottom = BattleUi.Glass(_safe, "Bottom", Vector2.zero, new Vector2(1f, 0f), new Vector2(0f, 16f), training ? 150f : 206f);
             _el0 = BattleUi.Element(bottom, out _elIcon0, new Vector2(0f, 0.5f), new Vector2(88f, 0f), BattleElement.None);
-            Text mn = Ui.Outlined(Ui.Fit(Ui.Label(bottom, myName, 34, Color.white, TextAnchor.MiddleLeft, true), 20), new Color(0f, 0f, 0f, 0.45f), 2f);
+            Text mn = Ui.Outlined(Ui.Fit(Ui.Label(bottom, myName, 34, UiTheme.OnWood, TextAnchor.MiddleLeft, true), 20), new Color(0f, 0f, 0f, 0.45f), 2f);
             Ui.Place(mn.rectTransform, new Vector2(0f, 1f), new Vector2(160f + 300f, -36f), new Vector2(600f, 46f));
             _hp0 = Ui.Bar(bottom, new Vector2(840f, 36f), MyHp, new Color(0f, 0f, 0f, 0.4f), true, "MyHp");
             Ui.Place((RectTransform)_hp0.transform, new Vector2(0f, 1f), new Vector2(160f + 420f, -84f), new Vector2(840f, 36f));
@@ -164,16 +164,16 @@ namespace PawAI.Battle.View
             Ui.Place(_big.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 330f), new Vector2(1040f, 130f));
             _bannerBox = Ui.Node(_safe, "Banner");
             Ui.Place(_bannerBox, new Vector2(0.5f, 0.5f), new Vector2(0f, 480f), new Vector2(860f, 120f));
-            Image bb = Ui.Rounded(_bannerBox, new Color(0.1f, 0.06f, 0.16f, 0.78f), 60f, "Back");
+            Image bb = Ui.Rounded(_bannerBox, new Color(0.168f, 0.097f, 0.055f, 0.78f), 60f, "Back");
             Ui.Stretch(bb.rectTransform);
             _banner = Ui.Outlined(Ui.Fit(Ui.Label(_bannerBox, "", 64, UiTheme.Gold, TextAnchor.MiddleCenter, true), 30), new Color(0f, 0f, 0f, 0.5f), 2.5f);
             Ui.Stretch(_banner.rectTransform, 30f, 4f, 30f, 4f);
             _bannerBox.gameObject.SetActive(false);
             _hintBox = Ui.Node(_safe, "Hint");
             Ui.Place(_hintBox, new Vector2(0.5f, 0.5f), new Vector2(0f, training ? -430f : -380f), new Vector2(1000f, 130f));
-            Image hb = Ui.Rounded(_hintBox, new Color(0.1f, 0.07f, 0.16f, 0.66f), 40f, "Back");
+            Image hb = Ui.Rounded(_hintBox, new Color(0.168f, 0.097f, 0.055f, 0.66f), 40f, "Back");
             Ui.Stretch(hb.rectTransform);
-            _hint = Ui.Fit(Ui.Label(_hintBox, "", 34, Color.white, TextAnchor.MiddleCenter), 20);
+            _hint = Ui.Fit(Ui.Label(_hintBox, "", 34, UiTheme.OnWood, TextAnchor.MiddleCenter), 20);
             Ui.Stretch(_hint.rectTransform, 30f, 8f, 30f, 8f);
             _hintBox.gameObject.SetActive(false);
 
@@ -181,9 +181,9 @@ namespace PawAI.Battle.View
             {
                 RectTransform lesson = Ui.Node(_safe, "Lesson");
                 Ui.Place(lesson, new Vector2(0.5f, 0f), new Vector2(0f, 280f), new Vector2(1010f, 160f));
-                Image lb = Ui.Rounded(lesson, new Color(0.1f, 0.07f, 0.16f, 0.62f), 40f, "Back");
+                Image lb = Ui.Rounded(lesson, new Color(0.168f, 0.097f, 0.055f, 0.62f), 40f, "Back");
                 Ui.Stretch(lb.rectTransform);
-                _lessonText = Ui.Fit(Ui.Label(lesson, "", 33, Color.white, TextAnchor.MiddleCenter, true), 20);
+                _lessonText = Ui.Fit(Ui.Label(lesson, "", 33, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 20);
                 Ui.Stretch(_lessonText.rectTransform, 30f, 56f, 30f, 8f);
                 _dots = new Image[10];
                 for (int i = 0; i < _dots.Length; i++)

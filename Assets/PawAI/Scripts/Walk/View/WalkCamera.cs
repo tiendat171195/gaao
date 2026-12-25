@@ -23,7 +23,7 @@ namespace PawAI.Walk.View
     }
 
     /// <summary>
-    /// Camera đi dạo (toạ độ trong cảnh). 25/12 (G77) làm lại: quay quanh BÉ theo góc bạn chọn và giữ nguyên góc đó suốt đường
+    /// Camera đi dạo (toạ độ trong cảnh). 25/12 (G79) làm lại: quay quanh BÉ theo góc bạn chọn và giữ nguyên góc đó suốt đường
     /// (trước đây buông tay 3 giây là tự về sau lưng, bé lại nhỏ xíu ở xa). 1 ngón kéo = xoay, ngước; 2 ngón chụm / xoè = xa gần; 6 góc sẵn.
     /// Để mặc định thì máy tự lia khi bé ngắm góc nhỏ, ngồi nghỉ. Ngã rẽ, lối cỏ, chốn nhỏ: máy luôn tự lùi cho thấy cảnh rồi trả lại góc của bạn
     /// (lúc đó kéo tay chỉ nhìn quanh tạm). Bé nhỏ thì máy lại gần, bé chạy thì máy nhả ra một chút.

@@ -14,21 +14,24 @@ namespace PawAI.Battle.View
     /// </summary>
     public sealed partial class DuelHud
     {
-        private const float CardW = 250f, CardH = 178f, CardGap = 11f, CardY = 16f + 150f + 20f + CardH * 0.5f;
+        private const float CardW = 246f, CardH = 224f, CardGap = 12f, CardY = 16f + 150f + 20f + CardH * 0.5f;
+        private const float DodgeH = 58f, DodgeY = CardY + CardH * 0.5f + 44f, HintH = 60f;
+        private const float HintY = DodgeY + DodgeH * 0.5f * 1.12f + 8f + HintH * 0.5f;   // dòng nhắc nằm trên viên né (kể cả lúc viên né nảy to 1,12 lần)
         private const int Lines = 30;
-        private static readonly Color SwipeGold = Prim.Hex("#FFE27A"), DodgeBlue = Prim.Hex("#9BE7FF"), CardDark = new Color(0.1f, 0.07f, 0.17f, 0.82f);
+        private static readonly Color SwipeGold = Prim.Hex("#FFE27A"), DodgeBlue = Prim.Hex("#9BE7FF"), CardDark = new Color(0.179f, 0.104f, 0.059f, 0.82f);
         private static readonly Color[] ChainTone = { Color.white, Prim.Hex("#9BE7FF"), Prim.Hex("#7DE8A6"), Prim.Hex("#FFE27A"), Prim.Hex("#FF9F43"), Prim.Hex("#FF6BD6") };
 
         /// <summary>1 thẻ ấn: 0 Vồ, 1 chiêu hệ, 2 khiên hệ, 3 Tuyệt chiêu.</summary>
         private sealed class Chip
         {
             public RectTransform Root;
-            public Image Back, Tint, Icon, Cooldown, Glow, Rim, Line, Flash;
+            public SkillFace Face;
+            public Image Icon, Cooldown, Glow, Rim, Flash;
             public Text Name, Lock;
-            public RuneGlyph Rune;
             public Color Tone;
             public bool Locked = true, Ready;
             public float Pop, Hit;
+            public CardMotion Move;
         }
 
         public const int Chips = 4;
@@ -64,10 +67,10 @@ namespace PawAI.Battle.View
             _chips[3] = MakeChip(3, UiIcon.Star, UiTheme.Main(UiStyle.Gold));
 
             _dodge = Ui.Node(_safe, "Dodge");
-            Ui.Place(_dodge, new Vector2(0.5f, 0f), new Vector2(0f, CardY + CardH * 0.5f + 44f), new Vector2(330f, 58f));
+            Ui.Place(_dodge, new Vector2(0.5f, 0f), new Vector2(0f, DodgeY), new Vector2(330f, DodgeH));
             _dodgeBack = Ui.Rounded(_dodge, CardDark, 29f, "Back");
             Ui.Stretch(_dodgeBack.rectTransform);
-            _dodgeText = Ui.Fit(BattleUi.Outlined(_dodge, "Vuốt để né", 28, Color.white, TextAnchor.MiddleLeft, 1.5f), 16);
+            _dodgeText = Ui.Fit(BattleUi.Outlined(_dodge, "Vuốt để né", 28, UiTheme.OnWood, TextAnchor.MiddleLeft, 1.5f), 16);
             Ui.Place(_dodgeText.rectTransform, new Vector2(0f, 0.5f), new Vector2(26f + 90f, 0f), new Vector2(180f, 44f));
             for (int i = 0; i < _pips.Length; i++)
             {
@@ -82,9 +85,9 @@ namespace PawAI.Battle.View
 
             _chainRoot = Ui.Node(_safe, "Chain");
             Ui.Place(_chainRoot, new Vector2(0f, 0.5f), new Vector2(170f, 96f), new Vector2(300f, 190f));
-            _chainWord = Ui.Fit(BattleUi.Outlined(_chainRoot, "LIÊN CHIÊU", 30, Color.white, TextAnchor.MiddleCenter, 2f), 16);
+            _chainWord = Ui.Fit(BattleUi.Outlined(_chainRoot, "LIÊN CHIÊU", 30, UiTheme.OnWood, TextAnchor.MiddleCenter, 2f), 16);
             Ui.Place(_chainWord.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(300f, 40f));
-            _chainNo = Ui.Fit(BattleUi.Outlined(_chainRoot, "x2", 104, Color.white, TextAnchor.MiddleCenter, 4.5f), 40);
+            _chainNo = Ui.Fit(BattleUi.Outlined(_chainRoot, "x2", 104, UiTheme.OnWood, TextAnchor.MiddleCenter, 4.5f), 40);
             Ui.Place(_chainNo.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -8f), new Vector2(300f, 116f));
             Image track = Ui.Rounded(_chainRoot, new Color(0f, 0f, 0f, 0.5f), 6f, "Track");
             Ui.Place(track.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(220f, 12f));
@@ -108,7 +111,7 @@ namespace PawAI.Battle.View
             _cut.anchoredPosition = new Vector2(0f, 420f);
             _cut.sizeDelta = new Vector2(300f, 210f);
             _cut.localRotation = Quaternion.Euler(0f, 0f, 5f);
-            _cutBand = Ui.Img(_cut, null, new Color(0.05f, 0.03f, 0.1f, 0.84f), "Band");
+            _cutBand = Ui.Img(_cut, null, new Color(0.105f, 0.061f, 0.035f, 0.84f), "Band");
             Ui.Stretch(_cutBand.rectTransform);
             for (int i = 0; i < _cutStreak.Length; i++)
             {
@@ -125,9 +128,9 @@ namespace PawAI.Battle.View
                 rt.anchoredPosition = Vector2.zero;
                 rt.sizeDelta = new Vector2(0f, 9f);
             }
-            _cutWho = Ui.Fit(BattleUi.Outlined(_cut, "", 32, Color.white, TextAnchor.MiddleCenter, 2f), 18);
+            _cutWho = Ui.Fit(BattleUi.Outlined(_cut, "", 32, UiTheme.OnWood, TextAnchor.MiddleCenter, 2f), 18);
             Ui.Place(_cutWho.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(900f, 44f));
-            _cutName = Ui.Fit(BattleUi.Outlined(_cut, "", 92, Color.white, TextAnchor.MiddleCenter, 5f), 44);
+            _cutName = Ui.Fit(BattleUi.Outlined(_cut, "", 92, UiTheme.OnWood, TextAnchor.MiddleCenter, 5f), 44);
             Ui.Place(_cutName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(1020f, 120f));
             foreach (Graphic g in _cut.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
             foreach (Graphic g in _chainRoot.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
@@ -139,36 +142,17 @@ namespace PawAI.Battle.View
         {
             var c = new Chip { Tone = tone, Root = Ui.Node(_safe, "Chip" + i) };
             Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((i - 1.5f) * (CardW + CardGap), CardY), new Vector2(CardW, CardH));
-            c.Glow = Ui.Img(c.Root, UiSprites.SoftGlow(), Color.clear, "Glow");
-            Ui.Stretch(c.Glow.rectTransform, -60f, -60f, -60f, -60f);
-            c.Rim = Ui.Rounded(c.Root, RimColor, 39f, "Rim");
-            Ui.Stretch(c.Rim.rectTransform, -4f, -4f, -4f, -4f);
-            c.Back = Ui.Rounded(c.Root, CardDark, 35f, "Back");
-            Ui.Stretch(c.Back.rectTransform);
-            c.Tint = Ui.Img(c.Back.rectTransform, UiSprites.SoftGlow(), new Color(tone.r, tone.g, tone.b, 0.5f), "Tint");
-            Ui.Place(c.Tint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 24f), new Vector2(210f, 150f));
-            c.Rune = new RuneGlyph(c.Back.rectTransform, 88f, 10f, false, "Rune");
-            Ui.Place(c.Rune.Root, new Vector2(0.5f, 0.5f), new Vector2(0f, 26f), new Vector2(88f, 88f));
-            c.Icon = Ui.Icon(c.Back.rectTransform, UiIcon.Lock, new Color(1f, 1f, 1f, 0.5f), 58f);
-            Ui.Place(c.Icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 24f), new Vector2(58f, 58f));
-            c.Name = Ui.Outlined(Ui.Fit(Ui.Label(c.Back.rectTransform, "", 27, Color.white, TextAnchor.MiddleCenter, true), 13), new Color(0f, 0f, 0f, 0.5f), 1.8f);
-            Ui.Place(c.Name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 37f), new Vector2(CardW - 20f, 38f));
-            c.Lock = Ui.Fit(Ui.Label(c.Back.rectTransform, "", 22, UiTheme.InkSoft, TextAnchor.MiddleCenter, true), 11);
-            Ui.Place(c.Lock.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 37f), new Vector2(CardW - 20f, 34f));
-            c.Cooldown = Ui.Rounded(c.Root, new Color(0.03f, 0.02f, 0.07f, 0.62f), 35f, "Cooldown");
-            Ui.Stretch(c.Cooldown.rectTransform);
-            c.Cooldown.type = Image.Type.Filled;
-            c.Cooldown.fillMethod = Image.FillMethod.Vertical;
-            c.Cooldown.fillOrigin = 1;   // tối từ trên, rút dần lên
-            c.Cooldown.fillAmount = 0f;
-            Image track = Ui.Rounded(c.Root, new Color(1f, 1f, 1f, 0.14f), 4f, "Track");
-            Ui.Place(track.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(CardW - 70f, 8f));
-            c.Line = Ui.Rounded(track.rectTransform, tone, 4f, "Fill");
-            Ui.Stretch(c.Line.rectTransform);
-            c.Line.type = Image.Type.Filled;
-            c.Line.fillMethod = Image.FillMethod.Horizontal;
-            c.Flash = Ui.Rounded(c.Root, Color.clear, 35f, "Flash");
-            Ui.Stretch(c.Flash.rectTransform);
+            c.Face = new SkillFace(c.Root, new Vector2(CardW - 26f, CardH), tone, 28);
+            c.Glow = c.Face.Glow;
+            c.Rim = c.Face.Rim;
+            c.Cooldown = c.Face.Cooldown;
+            c.Flash = c.Face.Flash;
+            c.Name = c.Face.Name;
+            c.Icon = Ui.Icon(c.Root, UiIcon.Lock, new Color(1f, 1f, 1f, 0.75f), 62f);
+            Ui.Place(c.Icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 24f), new Vector2(62f, 62f));
+            c.Lock = Ui.Fit(Ui.Label(c.Root, "", 24, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 11);
+            Ui.Place(c.Lock.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(CardW - 40f, 34f));
+            c.Move = new CardMotion(c.Root, (1.5f - i) * 2.2f, tone);
             foreach (Graphic g in c.Root.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
             return c;
         }
@@ -179,9 +163,9 @@ namespace PawAI.Battle.View
         public void SetChipRune(int slot, Shape s, Color tone)
         {
             Chip c = _chips[slot];
-            c.Tone = tone;
-            c.Rune.Set(s, tone);
-            c.Line.color = tone;
+            c.Tone = c.Move.Tone = tone;
+            c.Face.SetTone(tone);
+            c.Face.SetShape(s);
         }
 
         /// <summary>Thẻ `slot`: tên đòn, chưa mở (+ mở khi nào), phần hồi còn lại, ra được ngay.</summary>
@@ -194,9 +178,8 @@ namespace PawAI.Battle.View
             c.Name.text = locked ? "" : name;
             c.Lock.text = locked ? unlock : "";
             c.Icon.enabled = locked;
-            c.Rune.Visible = !locked;
+            c.Face.Glyph.gameObject.SetActive(!locked);
             c.Cooldown.fillAmount = locked ? 1f : Mathf.Clamp01(cooldown01);
-            c.Line.fillAmount = locked ? 0f : 1f - Mathf.Clamp01(cooldown01);
         }
 
         /// <summary>Vừa vẽ ra đòn này: thẻ chớp trắng, nảy lên.</summary>
@@ -206,6 +189,51 @@ namespace PawAI.Battle.View
             _chips[slot].Hit = 1f;
             _chips[slot].Pop = 1f;
         }
+
+        /// <summary>Nét vừa vẽ đúng chiêu này: lá bùa phóng to để biết vừa ra chiêu nào.</summary>
+        public void MatchChip(int slot)
+        {
+            if (slot >= 0 && slot < Chips) _chips[slot].Move.Cheer();
+        }
+
+        /// <summary>Chọn / vẽ trúng chiêu còn đang hồi: lá bùa lắc.</summary>
+        public void ShakeChip(int slot)
+        {
+            if (slot >= 0 && slot < Chips) _chips[slot].Move.Shake();
+        }
+
+        /// <summary>Lá bùa đang được chọn (-1 = không có).</summary>
+        public void PickChip(int slot)
+        {
+            for (int i = 0; i < Chips; i++) _chips[i].Move.Picked = i == slot;
+        }
+
+        /// <summary>Kéo lá bùa theo ngón tay, `by` tính bằng điểm ảnh.</summary>
+        public void DragChip(int slot, Vector2 by)
+        {
+            if (slot >= 0 && slot < Chips) _chips[slot].Move.Drag(by * CanvasScale);
+        }
+
+        public void DropChip()
+        {
+            foreach (Chip c in _chips) c.Move.Drop();
+        }
+
+        /// <summary>Lá bùa dưới ngón tay (-1 = không có).</summary>
+        public int ChipAt(Vector2 screen)
+        {
+            for (int i = 0; i < Chips; i++)
+                if (RectTransformUtility.RectangleContainsScreenPoint(_chips[i].Move.Slot, screen, null)) return i;
+            return -1;
+        }
+
+        public bool ChipLocked(int slot) => _chips[slot].Locked;
+
+        /// <summary>Khi nào mở ("Mở lúc Trưởng thành").</summary>
+        public string ChipUnlock(int slot) => _chips[slot].Lock.text;
+
+        /// <summary>Giữa lá bùa (điểm ảnh): nét sáng bay ra từ đây.</summary>
+        public Vector2 ChipCenter(int slot) => RectTransformUtility.WorldToScreenPoint(null, _chips[slot].Move.Slot.position);
 
         /// <summary>Lượt vuốt né: còn mấy lượt, lượt kế hồi tới đâu.</summary>
         public void SetRolls(int left, int max, float recharge01)
@@ -286,15 +314,23 @@ namespace PawAI.Battle.View
                 c.Hit = Mathf.MoveTowards(c.Hit, 0f, dt * 3.2f);
                 bool ult = i == 3 && _rageFull && !c.Locked, link = chaining && c.Ready && !c.Locked && i != _chainLast, live = c.Ready && !c.Locked;
                 float hot = ult ? 1f : link ? 0.75f : live ? 0.35f : 0f;
-                c.Root.localScale = Vector3.one * (1f + 0.14f * c.Pop * c.Pop + (ult ? 0.045f * glow : 0f));
-                Color rim = ult || link ? SwipeGold : c.Tone;
-                c.Rim.color = hot > 0f ? new Color(rim.r, rim.g, rim.b, ult || link ? 0.35f + 0.65f * glow : 0.6f) : RimColor;
-                c.Glow.color = new Color(rim.r, rim.g, rim.b, ult ? 0.6f * glow : link ? 0.34f * glow : 0.55f * c.Pop);
-                c.Tint.color = new Color(c.Tone.r, c.Tone.g, c.Tone.b, c.Locked ? 0f : live ? 0.55f : 0.16f);
-                c.Rune.Alpha = live ? 1f : 0.42f;
-                c.Name.color = new Color(1f, 1f, 1f, live ? 1f : 0.6f);
-                c.Flash.color = new Color(1f, 1f, 1f, 0.75f * c.Hit * c.Hit);
+                float cheer = c.Move.Cheer01;
+                bool picked = c.Move.Picked;
+                c.Move.Tick(dt, 1f + (cheer > 0f ? 0f : 0.14f * c.Pop * c.Pop) + (ult ? 0.045f * glow : 0f));
+                if (picked) hot = 1f;
+                Color rim = ult || link || picked ? SwipeGold : c.Tone;
+                c.Rim.color = hot > 0f ? new Color(rim.r, rim.g, rim.b, ult || link || picked ? 0.35f + 0.65f * glow : 0f) : Color.clear;
+                c.Glow.color = new Color(rim.r, rim.g, rim.b, Mathf.Clamp01(cheer + (ult || picked ? 0.6f * glow : link ? 0.34f * glow : 0.55f * c.Pop)));
+                c.Face.Show(cheer > 0f);
+                live |= cheer > 0f;
+                c.Face.Light(live ? 1f : 0.5f, c.Locked ? 0f : live ? 0.8f : 0.1f);
+                c.Name.color = new Color(1f, 1f, 1f, live ? 1f : 0.75f);
+                c.Flash.color = new Color(1f, 1f, 1f, 0.75f * Mathf.Max(c.Hit * c.Hit * (cheer > 0f ? 0.4f : 1f), Mathf.Clamp01((cheer - 0.72f) / 0.28f)));
             }
+
+            bool cheering = false;
+            foreach (Chip c in _chips) cheering |= c.Move.Cheer01 > 0f;
+            if (_hintT > 0f && _hintBox.gameObject.activeSelf == cheering) _hintBox.gameObject.SetActive(!cheering);   // lá bùa đang phóng to: dòng nhắc nhường chỗ
 
             _dodgePunch = Mathf.MoveTowards(_dodgePunch, _swipeOn ? 1f : 0f, dt * 7f);
             _dodge.localScale = Vector3.one * (1f + 0.12f * _dodgePunch);

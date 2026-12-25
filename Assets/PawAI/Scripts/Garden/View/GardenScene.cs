@@ -113,12 +113,6 @@ namespace PawAI.Garden.View
             if (_router != null && Pet != null) _router.OpenFoodMenu();
         }
 
-        /// <summary>Vườn có bóng để chơi.</summary>
-        public bool HasBall => _toys != null && _toys.HasBall;
-
-        /// <summary>Đá bóng cho bé chạy theo (như chạm quả bóng).</summary>
-        public void PlayBall() => _toys?.BallTap();
-
         /// <summary>Chạm sổ tay của bé cạnh ổ ngủ (App mở sổ tay, Phase 12).</summary>
         public Action PetBookTapped { get; set; }
 
@@ -344,7 +338,7 @@ namespace PawAI.Garden.View
 
             _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · chạm 2 lần = thú tới đó làm việc (hồ = tắm, ổ = ngủ) · kéo đất = kéo camera · chạm thú = bé mừng · " +
                       "kéo trên người thú = vuốt ve · chạm khay trước nhà gỗ = chọn món (hạt / cá / táo / sữa), bé ra ăn · " +
-                      "chạm quầy hàng (trước bên trái) = mua đồ ăn, thuốc, pháo hoa · chạm hòm thư (cạnh cổng đấu trường) = cài đặt · " +
+                      "chạm quầy hàng (trước bên trái) = mua đồ ăn, thuốc, pháo hoa · chạm hòm thư (cạnh cổng vườn) = quà mỗi ngày · " +
                       "vuốt bóng = ném cho bé nhặt · kéo cần lông vũ = bé vồ · chạm máy bong bóng = thổi · " +
                       "chạm ghế = bé ra ngồi · chạm đèn lồng = lấp lánh · chạm cối xay gió = bé ăn bánh · chạm vòm hoa = gọi bướm · " +
                       "chạm luống rau = gieo / tưới / hái · chạm giỏ quả (cạnh chòi ăn) = cho bé ăn quả · " +

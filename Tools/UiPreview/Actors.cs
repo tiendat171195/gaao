@@ -353,8 +353,6 @@ namespace PawAI.Battle.View
         public void SetTarget(float k) { }
     }
 
-    public static class ArenaLobby { public static string MatchLine(BattleElement mine, BattleElement foe) => ""; }
-
     /// <summary>Nhân vật trong ảnh xem trước: đường dẫn model + bề cao thật; vị trí, hướng, cỡ, màu đọc từ cây vật thể.</summary>
     public sealed class ActorModel : MonoBehaviour
     {

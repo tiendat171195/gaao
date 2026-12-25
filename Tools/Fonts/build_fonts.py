@@ -1,13 +1,13 @@
 """
-Dựng 2 font của PawAI (Phase 18) từ font tự do, chạy lại được:
-  - PawAI-Body.ttf  = Nunito (OFL) đậm 700  — chữ thường, nút nhỏ, danh sách.
-  - PawAI-Title.ttf = Baloo 2 (OFL) đậm 800 — tiêu đề, nút to, con số.
-Cả 2 chỉ giữ chữ Latin + đủ dấu tiếng Việt + dấu câu, rồi gộp thêm ký hiệu game hay dùng mà 2 font gốc không có
-(▸ ★ ☆ ♥ ▲ ◯ ● ← → ↑ ↓ ✓ ♪) lấy từ DejaVu Sans Bold (giấy phép Bitstream Vera, cho phép sửa + phân phối khi đổi tên).
+Dựng 2 font của PawAI từ font tự do, chạy lại được (25/12: đổi sang Grandstander, nét tròn như viết tay, hợp giao diện giấy + gỗ):
+  - PawAI-Body.ttf  = Grandstander (OFL) đậm 600 — chữ thường, nút nhỏ, danh sách.
+  - PawAI-Title.ttf = Grandstander (OFL) đậm 800 — tiêu đề, nút to, con số.
+Cả 2 chỉ giữ chữ Latin + đủ dấu tiếng Việt + dấu câu, rồi gộp thêm ký hiệu game hay dùng mà font gốc không có
+(xem SYMBOLS) lấy từ DejaVu Sans Bold (giấy phép Bitstream Vera, cho phép sửa + phân phối khi đổi tên).
 
 Cách chạy (cần mạng 1 lần để tải font gốc từ github.com/google/fonts):
     python3 -m venv /tmp/fv && /tmp/fv/bin/pip install fonttools
-    /tmp/fv/bin/python Tools/Fonts/build_fonts.py <thư mục chứa Nunito[wght].ttf + Baloo2[wght].ttf> <DejaVuSans-Bold.ttf> Assets/PawAI/Resources/Fonts
+    /tmp/fv/bin/python Tools/Fonts/build_fonts.py <Grandstander[wght].ttf> <DejaVuSans-Bold.ttf> Assets/PawAI/Resources/Fonts
 """
 import os
 import sys
@@ -19,7 +19,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.boundsPen import BoundsPen
 
-SYMBOLS = "▸★☆♥▲◯●←→↑↓✓♪"
+SYMBOLS = "▸★☆♥▲◯●←→↑↓✓♪−∞≈≥○△□▶◀"
 RANGES = [(0x20, 0x24F), (0x300, 0x36F), (0x1E00, 0x1EFF), (0x2000, 0x206F), (0x20AB, 0x20AC), (0x2122, 0x2122)]
 
 
@@ -42,9 +42,20 @@ def build(src, wght, dejavu, out, family):
     sub.populate(unicodes=unicodes())
     sub.subset(font)
     add_symbols(font, TTFont(dejavu))
+    line_box(font)
     rename(font, family)
     font.save(out)
     print("wrote", out, os.path.getsize(out), "bytes")
+
+
+def line_box(font, up=1.0, down=0.34):
+    """Grandstander gốc để dòng rất sát (cao 1.0 em): 2 dòng tiếng Việt chạm dấu nhau, chữ nằm cao hơn giữa nút. Nới bằng khung dòng của font cũ."""
+    em = font["head"].unitsPerEm
+    a, d = int(round(em * up)), int(round(em * down))
+    font["hhea"].ascent, font["hhea"].descent, font["hhea"].lineGap = a, -d, 0
+    os2 = font["OS/2"]
+    os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap = a, -d, 0
+    os2.usWinAscent, os2.usWinDescent = a, d
 
 
 def add_symbols(font, donor):
@@ -109,5 +120,5 @@ def rename(font, family):
 if __name__ == "__main__":
     src, dejavu, out = sys.argv[1], sys.argv[2], sys.argv[3]
     os.makedirs(out, exist_ok=True)
-    build(os.path.join(src, "Nunito[wght].ttf"), 700, dejavu, os.path.join(out, "PawAI-Body.ttf"), "PawAI Body")
-    build(os.path.join(src, "Baloo2[wght].ttf"), 800, dejavu, os.path.join(out, "PawAI-Title.ttf"), "PawAI Title")
+    build(src, 600, dejavu, os.path.join(out, "PawAI-Body.ttf"), "PawAI Body")
+    build(src, 800, dejavu, os.path.join(out, "PawAI-Title.ttf"), "PawAI Title")
