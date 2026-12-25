@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G83)
+## 2. Số liệu & giả định (G1–G84)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -47,12 +47,12 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Ốm / Nguy kịch: dùng thuốc (60 / 150 Coin), hoặc chăm kỹ (cháo + chăn + lau người, ít nhất 1 lượt mỗi 12h). Cả 2 cách khỏi sau 24h / 48h.
   - Đang hồi phục mà quá 24h không chăm thì tái phát. Thú ốm không chịu xuống hồ tắm.
 - **G4b · Cách cài cụ thể (Phase 2.1):**
-  - 1 lượt chăm kỹ = cháo (cho ăn lúc ốm) + chăn (nằm nghỉ lúc ốm, ở đâu trong vườn cũng tính, G83) + lau người (chạm vào thú lúc ốm), cả 3 trong vòng 12h.
+  - 1 lượt chăm kỹ = cháo (cho ăn lúc ốm) + chăn (nằm nghỉ lúc ốm, ở đâu trong vườn cũng tính, G84) + lau người (chạm vào thú lúc ốm), cả 3 trong vòng 12h.
   - Lượt đầu (hoặc thuốc) bắt đầu hồi phục. Mỗi lượt sau giữ hồi phục thêm 12h. Đã uống thuốc thì chăm thường (cho ăn, lau...) cũng giữ được 12h.
   - Hồi phục chỉ tiến triển trong khoảng còn được giữ. Đang hồi phục thì bệnh không nặng thêm.
   - Ốm mà chưa chữa thì chăm đủ chỉ làm bệnh dừng nặng thêm, không tự khỏi.
   - Khỏi bệnh: đồng hồ bỏ bê về 0.
-  - Thú ốm đi chậm (mệt ×0.85, ốm ×0.65, nguy kịch ×0.45), không chạy, mệt chút là nằm nghỉ (trong vườn, G83).
+  - Thú ốm đi chậm (mệt ×0.85, ốm ×0.65, nguy kịch ×0.45), không chạy, mệt chút là nằm nghỉ (trong vườn, G84).
 - **G5 · Chết & trứng:** bia mộ ghi tên, tuổi, rank cao nhất, mã DNA. Sau 24h có trứng thừa hưởng 1 gene hình dạng; chạm trứng để nở và đặt tên.
   - **Bé mất thì chơi lại từ đầu** (Dat, 13/12: "Bé chết thì reset toàn bộ (kể cả rank), reset brain cho bé mới. Chỉ giữ lại coin và thức ăn hoặc vật phẩm đã mua"; `PetService.ResetProgressOnDeath`):
     - Về 0: bản đồ săn quái (sao, mở màn, số trận) + sổ tay quái (lại có Coin mốc), rank (Elo khởi đầu, 0 trận, cả trên máy chủ: `POST /v1/me/rank/reset`, bé mất lúc offline thì báo ở lần nối sau), chuỗi quà ngày (mai bắt đầu lại ngày 1), vườn rau (luống trống, số lần thu hoạch, sổ công thức), đi dạo (sổ hoa, sương mù, mốc). Bộ não, tình thân, kỷ niệm, trí nhớ trận đấu theo từng bé nên bé mới có bộ mới.
@@ -497,7 +497,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 
   - Nắng / trăng luôn chiếu từ sau lưng camera để mặt bé không bị tối. Đêm bớt rực màu (độ bão hòa 8 → −4).
   - Buổi: sáng sớm 4:30–7:30, ngày 7:30–17:00, chiều tối 17:00–20:00, đêm 20:00–4:30.
-  - **Giờ đi ngủ 21:30–6:00:** năng lượng dưới 55 là bé tự tìm chỗ ngủ trong vườn (ban ngày dưới 20; chỗ nào xem G83). Đã ngủ thì ngủ một mạch tới 6:00, không tự dậy khi đủ năng lượng. Bạn đánh thức (chạm 2 lần / kéo bé) thì bé thức thêm 3 phút rồi mới buồn ngủ lại.
+  - **Giờ đi ngủ 21:30–6:00:** năng lượng dưới 55 là bé tự tìm chỗ ngủ trong vườn (ban ngày dưới 20; chỗ nào xem G84). Đã ngủ thì ngủ một mạch tới 6:00, không tự dậy khi đủ năng lượng. Bạn đánh thức (chạm 2 lần / kéo bé) thì bé thức thêm 3 phút rồi mới buồn ngủ lại.
   - **Giữ giấc ngủ của bé** (cả ngày lẫn đêm, sửa lỗi bạn báo "cho bé ngủ, tắt game, mở lại thấy bé không ngủ"):
     - Chạm đất / khay đồ ăn / ghế / cối xay gió lúc bé ngủ không gọi bé dậy, chỉ hiện dòng nhắc.
     - Chạm vào bé 1 lần: bé chỉ cựa mình. Chạm thêm trong 3 giây mới dậy. Kéo bé đi thì bé dậy luôn.
@@ -513,17 +513,21 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Mẹo "Trời tối rồi!" hiện 1 lần vào ban đêm.
 - **G24 · Vườn rau (Phase 10.2, `FarmService` + `FarmConfig`, hình ở `FarmView`):**
   - 3 luống đất trước chòi ăn (góc trái phía trước). Chạm luống trống = chọn hạt để gieo; có sâu = gọi bé ra bắt; đang lớn mà đất khô = tưới; chín (có ánh lấp lánh) = hái. Luống cách nhau 1,25 m, chạm lấy luống gần điểm chạm nhất (`GardenLayout.FarmRowAt`, 24/12). Bé đang thức thì chạy ra đứng sau luống cúi chăm cây; bé ngủ thì để bé ngủ, việc vẫn xong.
-  - Cây lớn theo giờ thật, cả lúc tắt app. Đất ẩm thì lớn nhanh gấp đôi; mỗi lần tưới đất ẩm 1,5 giờ; gieo xong là tưới luôn. Sâu bò tới theo mốc định sẵn của từng vụ (rải từ 20% tới 88% đời cây, tính cả lúc tắt app), có sâu thì lớn chậm một nửa. Số mới từ 24/12 (Dat: thu hoạch sớm quá); luống đang lớn trong file cũ giữ nguyên phần trăm đã lớn. Không có héo / chết cây: chín rồi thì chờ bạn hái. Giờ máy lùi thì cây đứng yên, không tụt.
+  - **Số mới từ 25/12** (Dat: "trồng cây lâu hơn, tùy cây, từ 1 3 5 7 ngày, cây 7 ngày cho tác dụng về chỉ số… cho thấy rõ quá trình lớn lên… phải chăm tưới nước hơn"). Cây lớn theo giờ thật, cả lúc tắt app. Đất ẩm = lớn đúng tốc độ, đất khô = 1/4 tốc độ (`DrySpeed`), nên không cây nào chín sớm hơn số ngày của nó. Mỗi lần tưới ẩm 8 giờ, vơi quá nửa là tưới thêm được; gieo xong là tưới luôn; mưa thì ẩm tới 8 giờ sau khi tạnh. Bí ngô: tưới 3 lần mỗi ngày ~7–8 ngày, 1 lần mỗi ngày ~14 ngày. Khô thì lá rũ dần trong 6 giờ + giọt nước lơ lửng trên luống, không chết. Giờ máy lùi thì cây đứng yên, không tụt.
+  - **7 dáng** (`CropStages`, mốc 0 / 8 / 22 / 40 / 58 / 78 / 100%): hạt, mầm, cây con, cây lớn, ra hoa, quả non, chín; trong mỗi dáng cây vẫn to dần. Chạm luống đang ẩm = thẻ tình trạng (`GardenUi.ShowCrop`).
+  - Sâu bò tới theo mốc định sẵn của từng vụ (rải từ 20% tới 88% đời cây, tính cả lúc tắt app), chừng mỗi ngày 1 con; có sâu thì lớn chậm một nửa.
+  - Luống đang lớn trong file cũ giữ nguyên phần trăm đã lớn, được tưới sẵn 1 lượt (`FarmData.GrowRules` = 2).
 
-    | Cây | Chín sau (tưới đều) | Số lần sâu | Quả mỗi hạt | Gói hạt | Bé ăn 1 quả |
+    | Cây | Chín sau (tưới đều) | Số lần sâu | Quả mỗi hạt | Gói hạt (đang ẩn) | Bé ăn 1 quả |
     |---|---|---|---|---|---|
-    | Dâu tây | 8 giờ (4 giờ) | 1 | 3 | 3 hạt · 15 Coin | +15 no, +12 vui |
-    | Cà rốt | 14 giờ (7 giờ) | 2 | 3 | 3 hạt · 20 Coin | +25 no, +12 năng lượng, +3 vui |
-    | Việt quất | 24 giờ (12 giờ) | 3 | 4 | 3 hạt · 30 Coin | +12 no, +6 vui, +2 điểm Tốc độ |
-    | Bí ngô | 36 giờ (18 giờ) | 4 | 2 | 2 hạt · 40 Coin | +40 no, +5 vui, +3 điểm Sức mạnh |
+    | Dâu tây | 1 ngày | 1 | 4 | 3 hạt · 30 Coin | +15 no, +12 vui |
+    | Cà rốt | 3 ngày | 3 | 8 | 3 hạt · 60 Coin | +25 no, +12 năng lượng, +3 vui |
+    | Việt quất | 5 ngày | 5 | 10 | 3 hạt · 75 Coin | +12 no, +6 vui, +2 điểm Tốc độ |
+    | Bí ngô | 7 ngày | 7 | 3 | 2 hạt · 85 Coin | +40 no, +5 vui, +3 điểm Sức mạnh, **+1% Máu và Công vĩnh viễn** |
 
-  - Mở vườn rau lần đầu được tặng 3 hạt dâu tây + 2 hạt cà rốt.
-  - Quả hái vào giỏ cạnh khay táo (tối đa 20 quả mỗi loại; giỏ đầy thì quả chờ ở luống). Chạm giỏ = chọn quả, bé chạy ra giỏ ăn.
+  - **Bí ngô tăng chỉ số** (`PetGrowth.Tonic`, `StatsConfig.TonicStep / TonicMax`): mỗi quả +1% Máu và Công ở mọi trận, tối đa 10 quả (+10%) mỗi bé, bé mới tính lại từ đầu. Không dùng điểm Sức mạnh vì điểm tập chỉ đổi hệ và dáng, không vào chỉ số đấu.
+  - Mở vườn rau lần đầu được tặng 3 hạt dâu tây, 2 cà rốt, 1 việt quất, 1 bí ngô; vườn cũ hết hạt việt quất / bí ngô được tặng mỗi loại 1.
+  - Quả hái vào giỏ (tối đa 30 quả mỗi loại; giỏ đầy thì quả chờ ở luống). **1 chỗ cho ăn (25/12):** giỏ đứng ngay cạnh khay trước nhà gỗ, chạm khay hay giỏ đều mở thẻ "Cho bé ăn" (món trong túi ở trên, quả trong giỏ ở dưới, mọi ô cùng màu, món nên cho chỉ có nhãn nhỏ), chọn gì cũng bày vào khay.
   - Ăn quả = 1 lần cho ăn (nhiệm vụ ngày, điểm Chăm sóc). Bé ốm ăn quả tính là ăn uống cẩn thận (như bát cháo) nhưng không được điểm tập. No (≥ 92) hoặc đang ngủ thì bé không ăn, quả vẫn còn.
   - Hạt mua ở quầy hàng ▸ Hạt giống, hoặc nhặt khi săn quái (G25).
   - Thông báo "Vườn rau có quả chín rồi!" lúc luống chín sớm nhất (loại ít gấp nhất, gộp được với thông báo khác).
@@ -874,7 +878,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chưa làm:** phụ kiện riêng ngày 7 điểm danh (cần model).
   - File lưu phiên bản 12: save cũ đổi tuổi ra giờ lớn, không tặng thuốc miễn phí.
 - **G49 · Bộ não 2 lớp giống thú thật: phản xạ + trí nhớ tạm thời, cảm giác thích / ghét, thói quen riêng, LLM chọn tâm trạng, nhật ký kể cảm xúc (Phase 24, `Pet/Brain/Recall.cs` + `Garden/InstinctService.cs` + `PetBrain.Instinct`).** Bạn góp ý: "Bé có bộ não suy nghĩ LLM và bộ phản ứng bằng trí nhớ tạm thời... Làm như thú thật. Ghi nhớ và có thói quen riêng"; "giữ phần nhật ký suy nghĩ hàng ngày của bé... dễ thương hơn, do LLM ghi tùy vào tính cách của bé... hiểu được bé cảm nhận thế nào". Nền là G36–G39 (giữ nguyên).
-  - **Nét riêng mỗi bé** (gieo 1 lần từ DNA + tính cách, máy nào cũng ra như nhau): giờ sinh học (cú đêm / dậy sớm), thích gần người, dè dặt, hay liếm lông, thích nếp quen, hiếu động, thích nước, mê ngủ, chỗ ngủ ưa (bãi cỏ hoặc ghế gỗ, G83). Bé nhút nhát dè dặt hơn, bé nóng tính / ham chơi hiếu động hơn. Khẩu vị từng món cũng theo DNA: có bé mê cà rốt, có bé chê.
+  - **Nét riêng mỗi bé** (gieo 1 lần từ DNA + tính cách, máy nào cũng ra như nhau): giờ sinh học (cú đêm / dậy sớm), thích gần người, dè dặt, hay liếm lông, thích nếp quen, hiếu động, thích nước, mê ngủ, chỗ ngủ ưa (bãi cỏ hoặc ghế gỗ, G84). Bé nhút nhát dè dặt hơn, bé nóng tính / ham chơi hiếu động hơn. Khẩu vị từng món cũng theo DNA: có bé mê cà rốt, có bé chê.
   - **Trí nhớ tạm thời** (tối đa 24 việc, giữ 6 giờ): mỗi việc phai theo chu kỳ bán rã riêng: bị gọi / chạm lúc ngủ 2 phút, vuốt ve / bế 4 phút, chơi / bạn tới 8 phút, bị đánh thức / bị bỏ mặc 10 phút, mưa 12 phút, ăn / tắm 15 phút, thắng thua 20 phút. Vuốt dồn trong 20 giây gộp làm 1. Gộp lại thành "bé đang vui / khó chịu cỡ nào".
   - **Phản xạ (không bao giờ chờ LLM)**, theo thứ tự: vừa bị đánh thức (90 giây) → dỗi, bỏ ra xa liếm lông, "Đang ngủ ngon mà..."; vuốt quá tay (bé ít bám người chịu ~4 lượt, bé bám người chịu ~12) → bỏ đi; trời mưa mà bé ghét nước → chạy về trú gần ổ; **bạn vừa vào vườn (90 giây)** → bé tin bạn thì chạy ra đón trước mặt bạn rồi đứng nhìn, bé dè dặt thì đứng xa nhìn; bạn bỏ mặc 5 phút → lại gần ngồi nhìn (bé thích gần người).
   - **Rảnh thì tự chọn việc** theo điểm: ngủ (mệt), ra chòi ăn ngóng (đói), ra hồ (thích nước, trời không mưa), ra vườn rau, liếm lông, ngồi nhìn bạn, dỗi; × tâm trạng hiện tại × thói quen. Mỗi việc có hồi chiêu nên bé không lặp mãi 1 việc. Không chọn gì thì về luật cũ G36–G39 (đói về chòi ăn, mệt về ổ, thói quen bạn, lang thang).
@@ -963,7 +967,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **G54 · Vườn làm lại: bố trí, gió, bụi cỏ, luống rau, bé đi vệ sinh (16/12/2026, `Garden/GardenSpots.cs`, `Garden/View/GardenBushes.cs`, `Garden/GardenChores.cs`, `Garden/View/FarmView.cs`, `Garden/ToiletService.cs`, `Garden/View/GardenToilet.cs`).** Dat chốt sơ đồ: nhà ăn + chòi ngủ ghép bên trái, ao sen giữa bên phải với ghế quay ra ao, cổng Đi dạo / Săn quái góc phải dưới, sân tập + đấu trường gộp phía trên (sảnh Tập luyện, 1vs1, Leo tháp; `Features.TrainingGround` bật), vườn rau phía trước bên trái, góc cát góc trái phía sau. "Tưới nước bằng lá sen", đi vệ sinh theo đề xuất.
   - **Gió:** cơn gió (`WindGusts`) làm cây cong + lá xào xạc (tiếng `LoopId.Leaves` to theo gió, lá bay khi gió mạnh). Shader `PawAIBend` / `PawAIBushShake`.
   - **Bụi cỏ:** 6 bụi, bé tự chui vào trốn (tập tính `HideBush`), bụi rung + lá bay khi bé chui qua; bạn chạm bụi đang có bé thì bé nhảy ra (việc "tìm thấy").
-  - **Vườn rau:** 3 luống đất cong (không còn 3 ô vuông), 6 cây mỗi luống (bí 3), cây đung đưa theo gió và nghiêng khi bé đi qua, hiệu ứng gieo hạt + mầm nhú. Sâu: 1–4 lần mỗi vụ tùy cây (bảng G24), có sâu thì cây lớn chậm một nửa. Bạn chạm luống có sâu thì bé chạy ra rình rồi vồ (40% vồ hụt lần đầu, sâu búng mình chạy, bé rình lại), còn sâu ở luống khác thì bé bắt luôn; để lâu bé cũng tự để ý. Bé đang bận thì xong việc sẽ ra, đang ngủ thì dậy mới bắt, bé ốm / chưa có bé thì bạn tự nhặt.
+  - **Vườn rau:** 3 luống đất cong (không còn 3 ô vuông), 6 cây mỗi luống (bí 3), cây đung đưa theo gió và nghiêng khi bé đi qua, hiệu ứng gieo hạt + mầm nhú. Sâu: 1–7 lần mỗi vụ tùy cây (bảng G24), có sâu thì cây lớn chậm một nửa. Bạn chạm luống có sâu thì bé chạy ra rình rồi vồ (40% vồ hụt lần đầu, sâu búng mình chạy, bé rình lại), còn sâu ở luống khác thì bé bắt luôn; để lâu bé cũng tự để ý. Bé đang bận thì xong việc sẽ ra, đang ngủ thì dậy mới bắt, bé ốm / chưa có bé thì bạn tự nhặt.
   - **Tưới bằng lá sen:** luống khô quá 150 giây thì bé chạy ra ao, ngậm lá sen múc nước, chạy về nghiêng lá tưới từng luống khô; chạm luống khô cũng gọi bé tưới. Mưa thì không tưới. Bé càng quen việc vườn thì càng sớm làm (`GardenChores`).
   - **Đi vệ sinh (`ToiletService`):** mức buồn tăng theo giờ thức (~5 giờ một lần, ngủ chậm hơn). Bé báo bằng cách hít đất + đi vòng. Lúc đầu bé đi trên cỏ; bạn chạm góc cát lúc bé đang báo thì bé ra góc cát. Sau 7 ngày có đi góc cát, bé tự ra góc cát. Mèo / hổ / cáo đào 1 cái hố, ngồi, rồi quay lại cào cát lấp thành ụ. Mặt cát là lưới sống (`SandBed`, 24/12): lõm theo từng nhát cào, in dấu chân, tự phẳng dần. Góc cát sạch thì chạm = bé ra cào chơi rồi lấp lại (`SandPlay`). Góc cát bẩn dần, 5 lần không cào thì bé chê, đi ra cỏ. Bãi trên cỏ để lâu có ruồi, giảm sạch sẽ + vui, không xuống dưới 35, **không bao giờ ốm**. Chạm bãi để dọn, chạm góc cát để cào.
   - **Não bé:** trốn bụi, được tìm thấy, tưới rau, bắt sâu, đi cỏ, đi góc cát đều thành việc bé làm (`PetDeed`) → nhớ theo giờ / thời tiết, ghi nhật ký, góp vào hệ (bóng tối, nước, lửa, thép).
@@ -1022,7 +1026,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Thức ăn** (1 phần = 1 bữa ở khay): Hạt 5 bát / 40 · Táo 4 / 24 · Sữa 4 / 28 · Cá 3 / 33 · **Pate** 3 hộp / 42 (món mới: no 40, vui 14, chén nông, bé liếm) · Cháo 3 / 27 (bé ốm chỉ ăn cháo). Khay chòi ăn lấy từ túi, thẻ chọn món ghi "còn N" / "hết"; hết thì "Ra quầy mua".
   - **Lưới đỡ**: túi mở đầu 6 hạt + 2 sữa + 2 táo + 1 vitamin; **bát cứu đói** khi túi hết món ăn được + ví không đủ mua gói rẻ nhất + bé đói (no < 35), tối đa 2 bát / ngày; lần ốm đầu thuốc là quà.
   - **Thuốc & vitamin**: Thuốc cảm 50 (chữa Ốm, không chữa Nguy kịch), Thuốc đặc trị 120 (chữa cả Nguy kịch), Vitamin 3 viên / 36 (+15 năng lượng +10 vui, 1 viên / ngày có tác dụng), Nước tăng lực 25 (+35 năng lượng). Không cho dùng khi không cần (đang khỏe, đầy sức ≥ 92, đã uống thuốc đợt này).
-  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Hộp pháo đặt trên cỏ cách bé ~3,4 m, ngòi tóe lửa 1,6 s rồi bắn từng quả: vệt sáng vút lên, nổ bung chùm tia nhiều màu + lõi màu khác + tàn lửa rơi + vòng sáng, tiếng nổ. Đèn trời phồng lên rồi bay chầm chậm lắc lư, tắt dần sau 15 s.
+  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Màn bắn pháo và thả đèn làm lại ngày 26/12: xem G83.
   - **Bé phản ứng theo tính cách** (`ShowRules.Fear` = nhát (1 − gan dạ) + tính cách (Nhút nhát, Thất thường sợ hơn; Tò mò, Nóng nảy, Kiêu hãnh ít sợ) + pháo lớn ồn hơn − quen dần sau mỗi lần xem + chút ngẫu nhiên): sợ < 0,4 **ngồi ngắm** (mỗi tiếng nổ nhún lên reo, +22 vui); < 0,62 **núp sau gốc cây** ló đầu nhìn, nổ to thì rụt lại (+10 vui); cao hơn: **chui bụi** nằm im, bụi run theo tiếng nổ, hoặc (≥ 0,82 / không có bụi gần) **trốn vào góc ổ ngủ** quay lưng co rúm (−4 vui). Hết pháo thì chui ra liếm lông / vẫy đuôi. Đèn trời: luôn ngồi ngắm. Bé ngủ / ốm thì không đốt được.
   - **Thu nhập giảm, đồ lâu dài ×1,5** (bảng đủ ở `Docs/ECONOMY.md`): quà chuỗi ngày 10…60, nhiệm vụ 6–12 + xong cả 3 là 15, kho báu 5–10, quà tình thân 4–8, điều ước 4, quảng cáo 10, hình nộm 2 / 4 / 6, PvP 20, Thám hiểm 6 + 2 × màn (22/12: 4 + màn); phụ kiện 120–380, trang trí 180–450, đồ chơi vườn 90–200, gói hạt 25–60.
   - **Mô phỏng 30 ngày, tính lại 22/12** (`EconomyForecast`, `Tools/EconomyBalance`): bản 18/12 bỏ sót Coin của Leo tháp, sổ quái, 1vs1 và sinh nhật. Tính đủ, quầy không còn đồ lâu dài, thưởng tháp / thám hiểm / sổ quái đã giảm: ví ngày 30 là 897 (chơi ít) / 1.335 (thường) / 1.761 (cày), ví thấp nhất > 270. Coin sẽ dư dần sau tháng đầu nếu không có chỗ tiêu lâu dài mới. Bảng đủ ở `Docs/ECONOMY.md`.
@@ -1281,14 +1285,21 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Ra ngoài chơi:** 2 ô vuông có hình, Đi dạo và Săn quái. Hình ở `Resources/UI/Tiles` (đi dạo cắt từ ảnh `Docs/art/41`, săn quái dựng bằng `Tools/Icons/render_tiles.py`).
   - **Quầy hàng:** 4 ô vuông Thức ăn · Pháo hoa, đèn trời · Thuốc, vitamin · Túi đồ. Kệ hàng: mỗi món 1 ô có icon, gói, tác dụng, viên giá; thiếu Coin / túi đầy thì viên giá xám ghi lý do, chạm vào vẫn báo. Túi đồ cũng là ô vuông.
   - **Sửa kèm:** menu chân mèo bỏ nút Cho ăn xanh; danh sách ít dòng bỏ dòng đầu xanh; trang 1vs1 hai nút vào trận cùng màu, bỏ nút Leo tháp lặp lại; nút X của tấm ảnh đi dạo về cùng màu các nút X khác.
-- **G83 — Bé tự ngủ ở đâu cũng được trong vườn** (25/12/2026, `Garden/SleepSpots.cs`, `PetBrain`, `InstinctService`; Dat: "bé có thể tự ngủ bất kì đâu ngoài vườn, trên bãi cỏ, trên ghế gỗ. Chứ ko cần phải vào chòi ngủ. Nếu người chơi gõ 2 lần vào chòi ngủ thì mới ép vào chòi ngủ"; thay luật "chòi là chỗ ngủ duy nhất").
+- **G83 — Pháo hoa làm lại, đèn trời ghi điều ước** (26/12/2026, `Garden/{FireworkShow,SkyStage,WishRules}.cs`, `Garden/View/ToyShowView*.cs`, `GardenCamera.PlayShot`, `DayNightView.Dusk`; Dat: "làm lại hiệu ứng pháo hoa luôn nhé. Thả đèn trời thì cho ghi điều ước"). Ảnh `Docs/art/42_phao_hoa_den_troi.jpg`.
+  - **Vì sao pháo cũ dở:** máy quay của vườn cúi 50 độ nên không bao giờ thấy trời. Pháo nổ ở độ cao ~6,5 m, lọt ra ngoài mép trên màn hình, chỉ còn vài tia rơi trên nền cỏ.
+  - **Sân khấu:** hộp pháo / đèn luôn đặt ở vòng lát đá giữa vườn. Máy hạ xuống sau lưng bé rồi ngước lên trời, hết màn thì tự về góc cũ; kéo, chụm hoặc lăn là về ngay. Ban ngày trời tạm sẩm như 20:30 rồi sáng lại, giờ trong vườn không đổi.
+  - **8 kiểu quả:** mẫu đơn, hoa cúc, liễu, cọ, sao Thổ, lách tách, trái tim, dấu chân mèo. Hộp nhỏ 3 quả (~9 giây), hộp lớn 8 quả (~14 giây); quả chốt luôn là dấu chân mèo. Tia có đuôi, đổi màu, rơi theo trọng lực, để lại khói; mỗi quả nổ hắt màu lên vườn.
+  - **Đèn trời:** chạm Ghi điều ước → thẻ ở nửa trên màn hình (bàn phím che nửa dưới), tối đa **50 chữ**, để trống vẫn thả được, đóng thẻ thì đèn còn trong túi. Chữ viết bằng Grandstander lên mặt đèn, tự chia tối đa 5 dòng, luôn quay về người xem. Đèn lơ lửng ~3 giây cho đọc rồi bay lên, sau 17 giây hóa thành ngôi sao.
+  - **Điều ước không lưu, không gửi máy chủ, không đưa cho LLM.** Emoji bị bỏ vì font không có.
+  - **Chi phí:** 1 lưới hạt chung (`GlowFx`, đông nhất ~3.000 đỉnh ở màn lớn), 1 đèn điểm, không shader mới. Máy dưới 3,5 GB RAM bắn nửa số tia.
+- **G84 — Bé tự ngủ ở đâu cũng được trong vườn** (25/12/2026, `Garden/SleepSpots.cs`, `PetBrain`, `InstinctService`; Dat: "bé có thể tự ngủ bất kì đâu ngoài vườn, trên bãi cỏ, trên ghế gỗ. Chứ ko cần phải vào chòi ngủ. Nếu người chơi gõ 2 lần vào chòi ngủ thì mới ép vào chòi ngủ"; thay luật "chòi là chỗ ngủ duy nhất").
   - **Bé tự chọn:** bãi cỏ, dưới bóng cây hoặc ghế gỗ. Bé không bao giờ tự vào chòi. Bộ não chấm điểm từng chỗ rồi bốc theo điểm: nét riêng (mê ghế / mê cỏ), chỗ yêu thích, nắng gắt thì tìm bóng râm, mưa thì tìm tán cây hoặc nép trước cửa chòi, và chỗ từng ngủ ngon. Khoẻ thì đi xa nhất chừng 7 m, mệt lả hay ốm thì nằm trong vòng 2 m. Đo ngoài Unity lúc trời đẹp: bé mê cỏ nằm cỏ 58%, cây 23%, ghế 18%; bé mê ghế 45 / 21 / 33%.
   - **Thói quen:** ngủ đủ giấc ở đâu thì thích chỗ đó thêm (+0,5 trí nhớ), bị mưa ướt thì ngại chỗ đó hơn (−0,4). Điểm chỗ quen tăng tối đa 3,2 lần.
   - **Chỗ nằm được:** cả thân trên cỏ, khô, mặt đất dưới thân lệch không quá 3,5 cm (`MaxBump`), không đè lối đi, luống rau, đồ chơi, gốc cây, hoa. Trên cỏ bé xoay một vòng 2,4 giây rồi mới nằm, 5 kiểu nằm; trên ghế và trong chòi thì nằm gọn. Đang ngồi ghế mà buồn ngủ thì ngủ luôn tại đó.
   - **Mưa giữa giấc:** ướt lông thì bé dậy, sang chỗ khô ngủ tiếp giấc đó (mỗi 5 phút tối đa 1 lần, không tính điểm 2 lần).
   - **Chạm 2 lần vào chòi:** bé vào chòi ngủ, kể cả đang ngủ ngoài vườn (ngủ tiếp giấc đó) hay đang tỉnh (năng lượng ≥ 95: nằm 60 giây rồi tự dậy, không có điểm). Vùng chạm phủ cả chòi, chòi đứng trước bé thì tính chòi. Chạm 1 lần: bé thức thì ra trước chòi, bé ngủ thì để yên. Chạm vào bé để đánh thức giữ như cũ.
   - **Cân bằng giữ nguyên:** hồi năng lượng +15/h, 1 điểm Chăm sóc mỗi giấc, giờ đi ngủ, giờ dậy như nhau ở mọi chỗ. Bé ốm nằm ngoài vườn vẫn tính "đắp chăn".
-  - **Lưu:** `PetData.SleepPlace / SleepX / SleepZ`, mở lại game bé nằm đúng chỗ cũ; bản lưu cũ đang ngủ thì coi là trong chòi. Phim xem thử `Docs/art/42_ngu_ngoai_vuon.mp4`.
+  - **Lưu:** `PetData.SleepPlace / SleepX / SleepZ`, mở lại game bé nằm đúng chỗ cũ; bản lưu cũ đang ngủ thì coi là trong chòi. Phim xem thử `Docs/art/43_ngu_ngoai_vuon.mp4`.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

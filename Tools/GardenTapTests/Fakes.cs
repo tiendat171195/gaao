@@ -83,7 +83,7 @@ namespace PawAI.Garden.View
         public static bool IsOpen => false;
         public static void Toast(string text, float seconds = 2f) => Last = text;
         public static void ShowChoice(string title, string body, string[] labels, Action<int> pick, bool[] enabled = null, PawAI.Core.Unity.UiIcon[] icons = null) { }
-        public static void ShowTiles(string title, string body, string[] names, string[] subs, PawAI.Core.Unity.UiIcon[] icons, Action<int> pick, int hot = -1, string badge = null) { }
+        public static void ShowTiles(string title, string body, string[] names, string[] subs, PawAI.Core.Unity.UiIcon[] icons, Action<int> pick, int hot = -1, string badge = null, int split = -1, string splitTitle = null) { }
     }
 
     public sealed class EggView : MonoBehaviour { }
@@ -117,7 +117,7 @@ namespace PawAI.Garden.View
 
 namespace PawAI.Core.Unity
 {
-    public enum UiIcon { Coin, Close, Bowl, Fish, Milk, Apple }
+    public enum UiIcon { Coin, Close, Bowl, Fish, Milk, Apple, Kibble, Pate, Porridge }
     public static class Ui { public static bool OverUi(Vector2 p) => false; }
 }
 

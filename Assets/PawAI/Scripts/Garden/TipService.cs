@@ -250,12 +250,12 @@ namespace PawAI.Garden
             switch (id)
             {
                 case TipId.Move: return "Chạm xuống đất để bé chạy tới chỗ đó. Kéo trên mặt đất để xem chỗ khác trong vườn.";
-                case TipId.Farm: return "Vườn rau ở trước chòi ăn: chạm luống đất để gieo hạt, tưới cho cây lớn nhanh, chín thì chạm để hái. Quả hái được để trong giỏ cạnh chòi ăn, chạm giỏ để cho bé ăn.";
+                case TipId.Farm: return "Vườn rau: chạm luống đất để gieo hạt. Thấy giọt nước là cây khát, chạm để tưới, chín thì chạm để hái. Quả để trong giỏ cạnh khay ăn, chạm giỏ hay khay đều cho bé ăn được.";
                 case TipId.Night: return "Trời tối rồi! Đom đóm bay quanh vườn, ban đêm bé buồn ngủ sớm hơn và ngủ một mạch tới sáng. Chạm bé là bé dậy chơi tiếp.";
                 case TipId.Camera: return "Chụm / mở 2 ngón để phóng to thu nhỏ, xoay 2 ngón để xoay vườn, kéo 2 ngón lên xuống để đổi góc nhìn.";
                 case TipId.Pet: return "Xoa qua lại trên người bé để vuốt ve: bé lim dim, gừ gừ, vui lắm. Chạm nhẹ thì bé nhảy lên mừng.";
                 case TipId.Lead: return "Chạm 2 lần vào 1 chỗ để gọi bé tới: hồ = tắm, chòi ngủ = vào ngủ, chòi ăn = ra ăn.";
-                case TipId.Feed: return "Bé đói rồi! Kéo quả táo ở khay chòi ăn (bên trái) thả lên bé.";
+                case TipId.Feed: return "Bé đói rồi! Chạm khay ăn trước nhà gỗ rồi chọn món.";
                 case TipId.Bathe: return "Bé bẩn rồi! Chạm 2 lần vào hồ (bên phải) để bé ra tắm.";
                 case TipId.Sleep: return "Bé buồn ngủ! Bé sẽ tự nằm ngủ ngoài vườn: trên cỏ, dưới bóng cây, trên ghế gỗ. Muốn bé vào chòi thì chạm 2 lần vào chòi ngủ cạnh nhà gỗ.";
                 case TipId.Sick:
@@ -277,7 +277,7 @@ namespace PawAI.Garden
                            (Features.Tricks ? ", dạy bé làm trò" : "") + ", sổ kỷ niệm. Trái tim trên sổ đập rộn ràng là có điều mới.";
                 case TipId.Walk: return "Muốn thư giãn? Chạm biển ở cổng vườn (góc phải phía trước) ▸ Đi dạo: bé tự dẫn bạn đi một vòng đồi cỏ và suối, gặp bạn thú, mang về kỷ vật và 1 tấm bưu thiếp. Không có quái, không vội.";
                 case TipId.Wish: return "Bong bóng trên đầu bé là điều bé đang mong: ăn quả, chơi đồ chơi, được tắm, được vuốt ve... Làm đúng trước khi bong bóng tan thì bé vui hẳn + Coin. Chưa đoán ra thì xem " + (Features.Book ? "Sổ tay" : "Nhật ký của bé") + " ▸ Tình thân.";
-                case TipId.Kitchen: return "Giỏ quả có nồi nhỏ: chạm giỏ ▸ Nấu món, chọn 2 quả là ra 1 món (có 10 món). Món no + vui hơn quả, mỗi bé có 1 món khoái riêng.";
+                case TipId.Kitchen: return "Giỏ quả có nồi nhỏ: chạm khay ăn ▸ Nấu món, chọn 2 quả là ra 1 món (có 10 món). Món no + vui hơn quả, mỗi bé có 1 món khoái riêng.";
                 default: return "";
             }
         }

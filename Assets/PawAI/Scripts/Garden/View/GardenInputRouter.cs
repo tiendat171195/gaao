@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
@@ -7,11 +8,19 @@ using UnityEngine;
 
 namespace PawAI.Garden.View
 {
+    /// <summary>1 món thêm trên thẻ cho ăn (quả vườn, món đã nấu): tên + tác dụng + icon, chọn thì gọi Pick.</summary>
+    public sealed class FeedOption
+    {
+        public string Name, Sub;
+        public UiIcon Icon;
+        public Action Pick;
+    }
+
     /// <summary>
     /// Đổi chạm / kéo thành lệnh (không có nút nào):
     ///   chạm đất = thú chạy tới · chạm 2 lần = thú tới đó và làm việc ở đó (hồ = tắm, chòi = vào ngủ...) · kéo đất = kéo camera · chạm thú = bé mừng
     ///   kéo / xoa trên người thú = vuốt ve (Phase 8.2; 12/12 thôi dắt bằng kéo)
-    ///   chạm khay đồ ăn = chọn món, bé ra ăn (17/12: bỏ kéo thả)
+    ///   chạm khay đồ ăn / giỏ quả cạnh khay = chọn món, bé ra ăn (17/12: bỏ kéo thả; 25/12: gộp 1 chỗ)
     ///   chạm hình nộm = vào sân tập · chạm quầy hàng = mở quầy · chạm hòm thư (cạnh cổng đấu trường) = cài đặt
     ///   chạm biển Thám hiểm (góc sau bên trái) = bản đồ Thám hiểm · chạm ụ đất kho báu = bé chạy tới đào
     ///   đồ chơi (Phase 8.3): vuốt bóng = ném (chạm = đá nhẹ) · kéo cần lông vũ = bé đuổi · chạm máy bong bóng = thổi, chạm bong bóng = vỡ
@@ -56,7 +65,10 @@ namespace PawAI.Garden.View
         /// <summary>Chạm trúng 1 đồ trang trí (Phase 8.4).</summary>
         public Action<DecorKind> DecorTapped { get; set; }
 
-        /// <summary>Chạm vườn rau (Phase 10.2): số luống 0.., -1 = giỏ quả cạnh chòi ăn.</summary>
+        /// <summary>Món ăn thêm ở chỗ cho ăn (25/12): quả trong giỏ, món đã nấu, nồi. FarmView đưa; null = không có vườn rau.</summary>
+        public Func<List<FeedOption>> MoreFood { get; set; }
+
+        /// <summary>Chạm vườn rau (Phase 10.2): số luống 0...</summary>
         public Action<int> FarmTapped { get; set; }
 
         /// <summary>Luống rau ở điểm mặt đất này (FarmView.PlotAt). Chạm trúng đất ở rãnh / mép luống vẫn tính là chạm luống (17/12: "khó click").</summary>
@@ -492,12 +504,8 @@ namespace PawAI.Garden.View
                     if (e.Kind == GestureKind.Tap && _downDecor != null) DecorTapped?.Invoke(_downDecor.Kind);
                     else HandleGround(e, screen, onGround, g);
                     break;
-                case PointerTarget.Farm:   // chạm luống / giỏ quả; kéo = kéo camera
-                    if (e.Kind == GestureKind.Tap && _downFarm != null)
-                    {
-                        if (_downFarm.Plot < 0) TapBounce.Play(_downFarm);   // giỏ quả nảy; luống đất thì cây tự rung (FarmView)
-                        FarmTapped?.Invoke(_downFarm.Plot);
-                    }
+                case PointerTarget.Farm:   // chạm luống (cây tự rung, FarmView); kéo = kéo camera
+                    if (e.Kind == GestureKind.Tap && _downFarm != null) FarmTapped?.Invoke(_downFarm.Plot);
                     else HandleGround(e, screen, onGround, g);
                     break;
                 case PointerTarget.Handle:   // sổ tay của bé, hộp quà bé tặng... (Phase 12); kéo = kéo camera
@@ -746,7 +754,10 @@ namespace PawAI.Garden.View
                                 i => { if (i == 0) ShopTapped?.Invoke(); }, null, new[] { UiIcon.Coin, UiIcon.Close });
         }
 
-        /// <summary>Bong bóng chọn món ở khay chòi ăn (không chặn màn): 4 món + cách ăn của bé + bé có khát không.</summary>
+        /// <summary>
+        /// Bong bóng chọn món (không chặn màn). 25/12 (Dat: "gộp thành 1 chỗ cho ăn thôi"): chạm khay hay chạm giỏ quả đều mở đúng thẻ này,
+        /// món trong túi ở trên, quả trong giỏ ở dưới, chọn món nào cũng bày vào khay.
+        /// </summary>
         public void OpenFoodMenu()
         {
             MealService meals = _pet.Meals;
@@ -766,15 +777,18 @@ namespace PawAI.Garden.View
             if (_pet.IsIll)
             {
                 FoodDef p = FoodBook.Of(FoodKind.Porridge);
-                GardenUi.ShowTiles("Khay đồ ăn", body + " Bé đang ốm nên khay chỉ có cháo.", new[] { p.Name + StockTag(meals, FoodKind.Porridge) },
-                                   new[] { Capital(p.Effect) }, new[] { UiIcon.Bowl },
+                GardenUi.ShowTiles("Cho bé ăn", body + " Bé đang ốm nên khay chỉ có cháo.", new[] { p.Name + StockTag(meals, FoodKind.Porridge) },
+                                   new[] { Capital(p.Effect) }, new[] { UiIcon.Porridge },
                                    i => { if (i == 0) ServeAtHut(FoodKind.Porridge); });
                 return;
             }
             FoodKind[] tray = FoodBook.Tray;
-            var names = new string[tray.Length];
-            var subs = new string[tray.Length];
-            var icons = new UiIcon[tray.Length];
+            List<FeedOption> more = MoreFood?.Invoke();
+            int extra = more?.Count ?? 0;
+            if (more != null && extra == 0) body += " Giỏ quả đang trống, hái quả ở vườn rau để bé có thêm món.";
+            var names = new string[tray.Length + extra];
+            var subs = new string[tray.Length + extra];
+            var icons = new UiIcon[tray.Length + extra];
             int hot = -1;
             for (int i = 0; i < tray.Length; i++)
             {
@@ -784,12 +798,23 @@ namespace PawAI.Garden.View
                 icons[i] = FoodIcon(tray[i]);
                 if (thirsty && tray[i] == FoodKind.Milk && meals.InStock(FoodKind.Milk)) hot = i;
             }
-            GardenUi.ShowTiles("Khay đồ ăn", body, names, subs, icons, i =>
+            for (int i = 0; i < extra; i++)
             {
-                if (i < 0 || i >= tray.Length) return;
+                names[tray.Length + i] = more[i].Name;
+                subs[tray.Length + i] = more[i].Sub;
+                icons[tray.Length + i] = more[i].Icon;
+            }
+            GardenUi.ShowTiles("Cho bé ăn", body, names, subs, icons, i =>
+            {
+                if (i < 0 || i >= names.Length) return;
+                if (i >= tray.Length)
+                {
+                    more[i - tray.Length].Pick?.Invoke();
+                    return;
+                }
                 _picked = tray[i];
                 ServeAtHut(tray[i]);
-            }, hot, hot >= 0 ? "Bé đang khát" : null);
+            }, hot, hot >= 0 ? "Bé đang khát" : null, extra > 0 ? tray.Length : -1, "Trong giỏ quả");
         }
 
         /// <summary>" · còn 3" / " · hết" (khay miễn phí: rỗng).</summary>
@@ -807,6 +832,9 @@ namespace PawAI.Garden.View
                 case FoodKind.Fish: return UiIcon.Fish;
                 case FoodKind.Milk: return UiIcon.Milk;
                 case FoodKind.Apple: case FoodKind.Fruit: return UiIcon.Apple;
+                case FoodKind.Kibble: return UiIcon.Kibble;
+                case FoodKind.Pate: return UiIcon.Pate;
+                case FoodKind.Porridge: return UiIcon.Porridge;
                 default: return UiIcon.Bowl;
             }
         }

@@ -25,6 +25,7 @@ namespace PawAI.Garden.View
         private float _portion = 1f, _rippleT = -1f, _fade, _fadeDelay, _nudgeT = -1f;
         private bool _fading;
         private Vector3 _nudgeFrom, _nudgeTo;
+        private bool _inTray;
 
         /// <summary>Bán kính đồ đựng (để vụn văng ra ngoài mép).</summary>
         public float Radius { get; private set; } = 0.22f;
@@ -51,6 +52,13 @@ namespace PawAI.Garden.View
             v.Build();
             v.SetPortion(1f);
             return v;
+        }
+
+        /// <summary>Đặt vào lòng khay, lệch về phía `from`; từ đó đẩy / xê dịch cũng không ra khỏi vành.</summary>
+        public void PlaceInTray(Vector3 from)
+        {
+            _inTray = true;
+            transform.position = GardenBuilder.TraySpot(from, Radius);
         }
 
         private static Color DefaultTint(FoodKind f)
@@ -368,6 +376,13 @@ namespace PawAI.Garden.View
             Vector3 dir = Random.insideUnitSphere;
             dir.y = 0f;
             _nudgeTo = _nudgeFrom + dir.normalized * meters;
+            if (_inTray && GardenBuilder.TrayFloor is Vector3 c)   // trong khay: xô tới chạm vành là dừng
+            {
+                Vector3 off = _nudgeTo - c;
+                off.y = 0f;
+                float room = Mathf.Max(0f, GardenBuilder.TrayInner - Radius - 0.015f);
+                if (off.magnitude > room) _nudgeTo = c + off.normalized * room;
+            }
             _nudgeT = 0f;
         }
 
@@ -428,7 +443,7 @@ namespace PawAI.Garden.View
                     return;
                 }
                 _fade += dt / 0.8f;
-                transform.position += Vector3.down * dt * 0.25f;
+                if (!_inTray) transform.position += Vector3.down * dt * 0.25f;   // trong khay thì chỉ thu nhỏ, không chìm xuyên đáy khay
                 transform.localScale = Vector3.one * Mathf.Clamp01(1f - _fade);
                 if (_fade >= 1f) Destroy(gameObject);
             }

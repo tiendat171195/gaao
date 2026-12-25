@@ -356,6 +356,17 @@ namespace PawAI.Pet
             }
         }
 
+        /// <summary>Số quả bổ bé đã ăn mà còn tính vào chỉ số (0..StatsConfig.TonicMax).</summary>
+        public int Tonic => Current?.Growth != null ? Math.Max(0, Math.Min(_cfg.Stats.TonicMax, Current.Growth.Tonic)) : 0;
+
+        /// <summary>Bé ăn 1 quả bổ (bí ngô, cây 7 ngày): Máu + Công tăng hẳn 1 bậc. false = đã đủ trần, không tăng nữa.</summary>
+        public bool AddTonic()
+        {
+            if (Current?.Growth == null || Tonic >= _cfg.Stats.TonicMax) return false;
+            Current.Growth.Tonic = Tonic + 1;
+            return true;
+        }
+
         /// <summary>Vườn rau (FarmService đọc / ghi qua đây). null nếu chưa nạp file lưu.</summary>
         public FarmData Farm
         {

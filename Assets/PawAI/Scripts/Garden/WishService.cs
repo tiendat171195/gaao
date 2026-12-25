@@ -306,7 +306,7 @@ namespace PawAI.Garden
             if (w == null) return "";
             switch (w.Kind)
             {
-                case WishKind.Fruit: return "chạm giỏ quả cạnh chòi ăn, chọn " + CropNames.Of((CropKind)w.Value);
+                case WishKind.Fruit: return "chạm khay ăn trước nhà gỗ, chọn " + CropNames.Of((CropKind)w.Value);
                 case WishKind.Toy: return "chơi " + ToyNames.Of((ToyKind)w.Value) + " với bé";
                 case WishKind.Bath: return "chạm 2 lần vào hồ";
                 case WishKind.Cuddle: return "xoa qua lại trên người bé";
@@ -314,7 +314,7 @@ namespace PawAI.Garden
                 case WishKind.Trick: return "sổ tay ▸ Trò ▸ Làm";
                 case WishKind.Nap: return "chạm 2 lần vào chòi ngủ";
                 case WishKind.Treasure: return "chạm ụ đất có dấu X";
-                default: return "giỏ quả ▸ nấu món / cho bé ăn món đã nấu";
+                default: return "khay ăn ▸ nấu món / cho bé ăn món đã nấu";
             }
         }
 

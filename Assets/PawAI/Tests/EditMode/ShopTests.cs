@@ -437,6 +437,7 @@ namespace PawAI.Tests
             // quả vườn không rẻ hơn hẳn đồ ăn mua (trồng rau không thay hẳn quầy)
             float kibble = FoodBook.Of(FoodKind.Kibble).Satiety / ShopCatalog.Of(ShopGood.Kibble).UnitPrice;
             Assert.Less(EconomyForecast.FruitSatietyPerCoin(new FarmConfig()), kibble * 1.3f);
+            Assert.That(EconomyForecast.PacksTheBedsTake(new FarmConfig()), Is.InRange(0.2f, 0.4f), "3 luống, cây 1 đến 7 ngày: chừng 3 đến 4 ngày hết 1 gói hạt");
         }
 
         [Test]

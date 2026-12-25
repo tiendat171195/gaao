@@ -12,20 +12,6 @@ namespace UnityEngine
         public float distance { get; internal set; }
     }
 
-    public struct Plane
-    {
-        private readonly Vector3 _n;
-        private readonly float _d;
-        public Plane(Vector3 normal, Vector3 point) { _n = normal; _d = -Vector3.Dot(normal, point); }
-
-        public bool Raycast(Ray ray, out float t)
-        {
-            float v = Vector3.Dot(ray.direction, _n);
-            t = Math.Abs(v) < 1e-6f ? 0f : -(Vector3.Dot(ray.origin, _n) + _d) / v;
-            return t > 0f;
-        }
-    }
-
     public static partial class Physics
     {
         private static IEnumerable<RaycastHit> All(Ray ray, float max)

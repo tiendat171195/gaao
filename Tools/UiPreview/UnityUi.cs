@@ -886,8 +886,9 @@ namespace UnityEngine.UI
     public sealed class InputField : Selectable
     {
         public enum LineType { SingleLine, MultiLineSubmit, MultiLineNewline }
-        public sealed class TextEvent { public void AddListener(System.Action<string> a) { } }
-        public string text { get; set; } = "";
+        public sealed class TextEvent { internal System.Action<string> Heard; public void AddListener(System.Action<string> a) => Heard += a; }
+        private string _text = "";
+        public string text { get => _text; set { _text = value ?? ""; if (characterLimit > 0 && _text.Length > characterLimit) _text = _text.Substring(0, characterLimit); if (!(textComponent is null)) textComponent.text = _text; onValueChanged.Heard?.Invoke(_text); } }
         public Text textComponent { get; set; }
         public Graphic placeholder { get; set; }
         public int characterLimit { get; set; }
