@@ -31,12 +31,12 @@ namespace PawAI.Tests
             var full = new HuntCine(kind, false);
             var brief = new HuntCine(kind, true);
             Assert.Less(brief.Release, full.Release * 0.6f);
-            Assert.LessOrEqual(full.Release, 2.2f, "đứng hình quá lâu là đứt nhịp");
-            Assert.LessOrEqual(brief.Release, 1.15f);
+            Assert.LessOrEqual(full.Release, 1.2f, "đứng hình quá lâu là đứt nhịp (góp ý G74)");
+            Assert.LessOrEqual(brief.Release, 0.6f);
             foreach (HuntCine c in new[] { full, brief })
             {
                 Assert.Less(c.Cut, c.BurstAt);
-                Assert.Less(c.BurstAt, c.Release - 0.2f, "tên chiêu phải kịp đọc");
+                Assert.Less(c.BurstAt, c.End - 0.4f, "tên chiêu phải kịp đọc");
                 Assert.Less(c.Release, c.End);
             }
         }
@@ -48,7 +48,7 @@ namespace PawAI.Tests
             var cues = new List<CueKind>();
             c.Tick(0.1f, cues);
             Assert.IsFalse(c.Skip(), "vừa mở cảnh, tay còn đang vẽ dở");
-            c.Tick(0.25f, cues);
+            c.Tick(0.1f, cues);
             Assert.IsTrue(c.Skip());
             Assert.IsFalse(c.Frozen);
             Assert.IsFalse(c.Skip(), "đã về bãi thì không còn gì để bỏ qua");

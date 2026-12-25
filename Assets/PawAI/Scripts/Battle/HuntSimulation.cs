@@ -150,6 +150,14 @@ namespace PawAI.Battle
 
         /// <summary>Bão nét: đầy thanh / bắt đầu / 1 nhát trong bão (Monster, Value = nhát thứ mấy) / hết bão nổ cả đám (Value = tổng nhát).</summary>
         StormReady, StormStart, StormCut, StormEnd,
+
+        // ---------------------------------------------------------------- G74 chạm để chạy, hồi chiêu của hình
+
+        /// <summary>Chạm bãi: bé chạy tới (X, Y); Monster ≥ 0 = chạm vào con quái đó, chạy tới đánh nó.</summary>
+        MoveTo,
+
+        /// <summary>Vẽ ra hình mà hình đó đang hồi (và không phá được ấn nào): Value = Shape, Amount = còn mấy giây.</summary>
+        Cooling,
     }
 
     /// <summary>1 việc vừa xảy ra trong bước mô phỏng (View chạy hoạt cảnh + tiếng theo).</summary>
@@ -563,7 +571,10 @@ namespace PawAI.Battle
         public bool UltimateReady => UltimateDef != null && RageFull && Free;
 
         /// <summary>Hồi chiêu còn bao nhiêu phần (1 = vừa dùng, 0 = dùng được).</summary>
-        public float SkillCooldown01 => SkillDef != null && SkillDef.Cooldown > 0f ? Math.Max(0f, Hunter.SkillCd) / SkillDef.Cooldown : 0f;
+        public float SkillCooldown01 => SkillDef != null && SkillDef.Cooldown > 0f ? Math.Max(0f, Hunter.SkillCd) / SkillCooldownFull : 0f;
+
+        /// <summary>Chiêu hệ hồi trọn mất bao lâu (kiểu vẽ đường hồi lâu hơn, G74).</summary>
+        private float SkillCooldownFull => SkillDef.Cooldown * (_path != null ? _path.SkillCooldownMul : 1f);
         public float DefendCooldown01 => DefenseDef != null && DefenseDef.Cooldown > 0f ? Math.Max(0f, Hunter.DefendCd) / DefenseDef.Cooldown : 0f;
 
         private bool Free => Hunter.Action != HunterAction.Dead && Hunter.Action != HunterAction.Dash && !(Hunter.Action == HunterAction.Pounce && !Hunter.PounceLanded) &&
@@ -618,7 +629,7 @@ namespace PawAI.Battle
                 return false;
             }
             if (!SkillReady) return false;
-            Hunter.SkillCd = SkillDef.Cooldown;
+            Hunter.SkillCd = SkillCooldownFull;
             Aim(aim, aimX, aimY);
             Cast(Rune(SkillDef, rune), HuntEventKind.Skill);
             _aim = false;
@@ -1101,7 +1112,7 @@ namespace PawAI.Battle
             if (h.HurtLeft > 0f || h.Action == HunterAction.Cast) return;
 
             // đứng yên: tự đánh quái gần nhất
-            HuntMonster t = Nearest(h.X, h.Y, float.MaxValue);
+            HuntMonster t = Prey() ?? Nearest(h.X, h.Y, float.MaxValue);
             h.Target = t != null ? t.Id : -1;
             if (h.BiteT >= 0f)   // đang cắn / cào / mổ (đòn nhanh của loài): trúng sau BiteHitTime, nhiều nhát thì cách nhau chút
             {
@@ -1171,7 +1182,8 @@ namespace PawAI.Battle
         }
 
         /// <summary>Tầm tự áp sát + tốc độ lao của đòn thường (theo hệ; Baby / chưa có hệ theo HuntConfig).</summary>
-        private float DashRange => Math.Max(_path != null ? _path.AutoRange : 0f, Melee.DashRange > 0f ? Melee.DashRange : _cfg.LungeRange);
+        private float DashRange => _path != null && _stay > 0f && _chase < 0 ? _path.StayReach   // vừa chạm để đứng đây: đừng tự lao đi (G74)
+            : Math.Max(_path != null ? _path.AutoRange : 0f, Melee.DashRange > 0f ? Melee.DashRange : _cfg.LungeRange);
         private float DashSpeed => Melee.DashSpeed > 0f ? Melee.DashSpeed : _cfg.LungeSpeed;
 
         /// <summary>1 nhát đòn thường trúng quái sát bên: sức chia đều theo số nhát, thêm hiệu ứng hệ (đốt / chậm / tóe sóng / xuyên giáp / hút máu).</summary>
@@ -1501,6 +1513,7 @@ namespace PawAI.Battle
         {
             if (UltimateDef == null) return;   // chưa mở Tuyệt chiêu (chưa lên Adult): Nộ chưa dùng tới
             Hunter h = Hunter;
+            if (_path != null) amount *= _path.RageShare;
             bool was = RageFull;
             h.Rage = Math.Min(_cfg.RageMax, h.Rage + amount);
             if (!was && RageFull) Emit(HuntEventKind.RageFull, -1, 0f, false, h.X, h.Y, 0);

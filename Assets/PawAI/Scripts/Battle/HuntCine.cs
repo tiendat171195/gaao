@@ -69,9 +69,9 @@ namespace PawAI.Battle
     public sealed class HuntCine
     {
         /// <summary>Phải xem ít nhất chừng này giây rồi chạm mới bỏ qua được (tay đang vẽ dở không vô tình bỏ mất cảnh).</summary>
-        public const float SkipAfter = 0.3f;
+        public const float SkipAfter = 0.15f;
 
-        private const float FadeBars = 0.16f, RushFor = 0.22f;
+        private const float FadeBars = 0.1f, RushMax = 0.19f;
 
         private readonly float _cut, _burst, _glint;   // giây: cắt sang cú "bung", lúc bung, lúc mắt lóe
         private readonly CineView _eye0, _eye1, _act0, _act1;
@@ -83,11 +83,11 @@ namespace PawAI.Battle
             Brief = brief;
             if (kind == CineKind.Ultimate)
             {
-                _cut = brief ? 0.4f : 0.86f;
-                _glint = brief ? 0.16f : 0.4f;
-                _burst = _cut + (brief ? 0.24f : 0.42f);
-                Release = brief ? 1.1f : 2.1f;
-                End = Release + 0.5f;
+                _cut = brief ? 0.18f : 0.42f;   // G74: ngắn còn hơn nửa so với G72 (2,1 / 1,1 giây) — vẫn đủ cú mắt lóe + cú bung
+                _glint = brief ? 0.05f : 0.17f;
+                _burst = _cut + (brief ? 0.1f : 0.17f);
+                Release = brief ? 0.55f : 1.1f;
+                End = Release + 0.32f;
                 _eye0 = new CineView { Around = 34f, Up = -7f, Wide = 3.3f, Fov = 34f, Roll = -10f, Aim = 0f, Lift = -0.04f };
                 _eye1 = new CineView { Around = 12f, Up = 1f, Wide = 1.95f, Fov = 30f, Roll = -4f, Aim = 0f, Lift = -0.02f };
                 _act0 = new CineView { Around = -38f, Up = -12f, Wide = 7f, Fov = 52f, Roll = 8f, Aim = 0.55f, Lift = 0.1f };
@@ -95,11 +95,11 @@ namespace PawAI.Battle
             }
             else
             {
-                _cut = brief ? 0.2f : 0.44f;
-                _glint = brief ? 0.06f : 0.2f;
-                _burst = _cut + (brief ? 0.1f : 0.14f);
-                Release = brief ? 0.58f : 1f;
-                End = Release + 0.35f;
+                _cut = brief ? 0.12f : 0.26f;
+                _glint = brief ? 0.04f : 0.1f;
+                _burst = _cut + (brief ? 0.06f : 0.09f);
+                Release = brief ? 0.36f : 0.62f;
+                End = Release + 0.25f;
                 _eye0 = new CineView { Around = -28f, Up = -4f, Wide = 3.1f, Fov = 34f, Roll = 9f, Aim = 0f, Lift = -0.04f };
                 _eye1 = new CineView { Around = -11f, Up = 1f, Wide = 2.1f, Fov = 30f, Roll = 4f, Aim = 0f, Lift = -0.02f };
                 _act0 = new CineView { Around = 22f, Up = -9f, Wide = 6.2f, Fov = 50f, Roll = -8f, Aim = 0.45f, Lift = 0.1f };
@@ -172,7 +172,7 @@ namespace PawAI.Battle
                 float hit = Time - _burst;
                 if (hit >= 0f) v.Wide *= 1f + 0.2f * (float)Math.Exp(-hit * 9f) * (float)Math.Cos(hit * 22f);
                 // sát lúc về bãi: máy lao thẳng vào mắt bé rồi chớp trắng, nối liền với chiêu nổ
-                float rush = Clamp01((Time - Release + RushFor) / RushFor);
+                float lasts = Math.Min(RushMax, 0.6f * (Release - _burst)), rush = Clamp01((Time - Release + lasts) / lasts);
                 return CineView.Lerp(v, _eye1, rush * rush * rush);
             }
         }
@@ -206,8 +206,8 @@ namespace PawAI.Battle
             }
         }
 
-        /// <summary>Tên chiêu: 0 chưa hiện; 0..1 đang đập vào; 1 yên. Tắt lúc Release.</summary>
-        public float Title => Frozen ? Clamp01((Time - _burst) / 0.16f) : 0f;
+        /// <summary>Tên chiêu: 0 chưa hiện; 0..1 đang đập vào; 1 yên. Trận chạy tiếp rồi thì chữ còn nán lại 1 nhịp, tắt hẳn lúc End (G74: cảnh ngắn đi mà vẫn kịp đọc).</summary>
+        public float Title => Skipped ? 0f : Clamp01((Time - _burst) / 0.1f) * (1f - Clamp01(((Time - Release) / (End - Release) - 0.45f) / 0.55f));
 
         private static float Fade(float t, float life) => t < 0f || t >= life ? 0f : (1f - t / life) * (1f - t / life);
         private static float Clamp01(float x) => x < 0f ? 0f : x > 1f ? 1f : x;

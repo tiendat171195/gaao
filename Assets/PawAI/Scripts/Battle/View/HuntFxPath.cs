@@ -53,6 +53,7 @@ namespace PawAI.Battle.View
                 _g.Draw(new Glow { Pos = Ground(m.X, m.Y), Size = (m.Size + 0.3f) * 2.7f, Color = GlowFx.Hdr(c, m.SealShown ? 0.55f : 0.36f), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.5f });
             }
             if (_dim > 0.01f) _g.Veil((Sim.Storming ? 0.6f : 0.3f) * _dim, Sim.Storming ? new Color(0.014f, 0.001f, 0.05f) : new Color(0.004f, 0.005f, 0.03f));   // tối hẳn thì hạt sáng mới rực; pha màu nhạt vào là cả bãi xám như sương
+            if (Sim.Walking || Sim.Chasing >= 0) DrawGoal(MovePal);
             if (sketch && !Sim.Storming) DrawSketch(MovePal);
             DrawRun(MovePal, dt);
             DrawTwisters(dt);
@@ -73,11 +74,17 @@ namespace PawAI.Battle.View
 
         private void DrawSketch(ElementPalette pal)
         {
-            bool dry = Sketch.Dry;
-            Color main = dry ? Color.Lerp(pal.Main, Danger, 0.75f) : pal.Main, core = dry ? Color.Lerp(pal.Core, DangerEdge, 0.7f) : pal.Core;
+            bool whole = Plot != null && Plot.Whole;   // ra hình: chạy trọn nét, hết mực cũng không sao
+            int ink = whole ? Sketch.Count : Sketch.InkCount;
+            Color tone = whole ? GlowFx.Hdr(ShapeLook.Of(Plot.Seen), 1.5f) : pal.Main;   // đọc ra hình thì nét ngả màu hình đó: nhấc tay là biết ra gì
+            Color main = whole ? Color.Lerp(pal.Main, tone, 0.75f) : pal.Main, core = whole ? Color.Lerp(pal.Core, tone, 0.55f) : pal.Core;
             float pulse = 0.9f + 0.1f * Mathf.Sin(_clock * 14f);
             _line.Clear();
-            for (int i = 0; i < Sketch.Count; i++) _line.Add(Ground(Sketch[i].X, Sketch[i].Y));
+            for (int i = ink - 1; i < Sketch.Count; i++) _line.Add(Ground(Sketch[i].X, Sketch[i].Y));
+            if (ink < Sketch.Count) Line(_line, 0.16f, GlowFx.Hdr(Danger, 0.55f), 0.3f);   // quá mực: đoạn này bé không chạy tới
+            Vector3 tip = _line[_line.Count - 1];
+            _line.Clear();
+            for (int i = 0; i < ink; i++) _line.Add(Ground(Sketch[i].X, Sketch[i].Y));
             Line(_line, 0.85f, GlowFx.Hdr(main, 0.34f * pulse), 0.22f);
             Line(_line, 0.36f, GlowFx.Hdr(main, 0.95f * pulse), 0.35f);
             Line(_line, 0.14f, core, 0f);
@@ -97,7 +104,7 @@ namespace PawAI.Battle.View
             _g.Draw(new Glow { Pos = first, Size = 0.5f, Color = GlowFx.Hdr(core, 0.8f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground });
 
             // mũi tên ở ngón tay
-            Vector3 tip = _line[_line.Count - 1], dir = to;
+            Vector3 dir = to;
             for (int i = _line.Count - 2; i >= 0; i--)
                 if ((tip - _line[i]).sqrMagnitude > 0.12f)
                 {
@@ -134,6 +141,36 @@ namespace PawAI.Battle.View
             }
             foreach (HuntMonster m in PlotCut)
                 if (m.IsAlive && !(Plot.Loop && PlotRoped.Contains(m))) Marked(m, Gold, false);
+        }
+
+        /// <summary>G74 chạm để chạy: vòng sáng ở chỗ sắp tới (chạm quái thì vòng bám dưới chân nó) + chấm dẫn đường.</summary>
+        private void DrawGoal(ElementPalette pal)
+        {
+            HuntMonster prey = null;
+            foreach (HuntMonster m in Sim.Monsters)
+                if (m.Id == Sim.Chasing && m.IsAlive) prey = m;
+            if (prey == null && !Sim.Walking) return;
+            Vector3 at = prey != null ? Ground(prey.X, prey.Y) : Ground(Sim.WalkGoal.X, Sim.WalkGoal.Y);
+            Color c = prey != null ? Gold : pal.Core;
+            float beat = Mathf.Repeat(_clock * 1.8f, 1f), size = prey != null ? (prey.Size + 0.4f) * 2.6f : 1.15f;
+            _g.Draw(new Glow { Pos = at, Size = size * (1.55f - 0.55f * beat), Color = GlowFx.Hdr(prey != null ? c : pal.Main, 0.75f * beat), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.2f });   // vòng siết vào chỗ sắp tới
+            if (prey != null) _g.Draw(new Glow { Pos = at, Size = size, Color = GlowFx.Hdr(c, 0.8f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Angle = _clock * 80f, Opacity = 0.25f });
+            else Paw(at, GlowFx.Hdr(c, 0.75f), 1f);
+            Vector3 pet = Ground(Sim.Hunter.X, Sim.Hunter.Y), to = at - pet;
+            int n = Mathf.Clamp(Mathf.FloorToInt(to.magnitude / 0.6f), 0, 18);
+            for (int i = 1; i < n; i++)
+                _g.Draw(new Glow { Pos = pet + to * ((i + Mathf.Repeat(_clock * 3f, 1f)) / (n + 1f)), Size = 0.13f, Color = GlowFx.Hdr(c, 0.6f), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.2f });
+        }
+
+        /// <summary>Dấu bàn chân mèo in trên đất.</summary>
+        private void Paw(Vector3 at, Color c, float k)
+        {
+            _g.Draw(new Glow { Pos = at + new Vector3(0f, 0.01f, -0.1f * k), Size = 0.46f * k, Color = c, Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.45f });
+            for (int i = 0; i < 4; i++)
+            {
+                float a = (147f - 38f * i) * Mathf.Deg2Rad;
+                _g.Draw(new Glow { Pos = at + new Vector3(Mathf.Cos(a) * 0.34f * k, 0.01f, Mathf.Sin(a) * 0.36f * k - 0.06f * k), Size = 0.22f * k, Color = c, Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.45f });
+            }
         }
 
         /// <summary>Dấu dưới chân con sắp ăn đòn; trong vòng khoanh thì có thêm tia đứng.</summary>
@@ -219,6 +256,14 @@ namespace PawAI.Battle.View
             Vector3 f = _hunter.Forward, pet = _hunter.Center;
             switch (e.Kind)
             {
+                case HuntEventKind.MoveTo:   // lóe 1 cái ở chỗ vừa chạm
+                {
+                    Vector3 c = Ground(e.X, e.Y);
+                    Color tone = e.Monster >= 0 ? Gold : pal.Core;
+                    _g.Ring(c, tone, 0.2f, 1.7f, 0.3f, true);
+                    _g.Burst(c + Vector3.up * 0.1f, tone, 6, 2.2f, 0.05f, 0.3f, pal.Main, 3f, 1.5f, true);
+                    break;
+                }
                 case HuntEventKind.PathRun:
                 {
                     Vector3 from = W(e.X, e.Y, 0.35f);

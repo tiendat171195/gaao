@@ -9,7 +9,7 @@ namespace PawAI.Battle
     /// </summary>
     public sealed class HuntTutorial
     {
-        public enum Step { Move = 0, Release = 1, Dodge = 2, Pounce = 3, Skill = 4, Done = 5, Cut = 6, Escape = 7, Rope = 8, Seal = 9 }
+        public enum Step { Move = 0, Release = 1, Dodge = 2, Pounce = 3, Skill = 4, Done = 5, Cut = 6, Escape = 7, Rope = 8, Seal = 9, Go = 10 }
 
         /// <summary>Mỗi bong bóng hiện ít nhất bấy nhiêu giây (đọc kịp) dù bạn đã làm xong.</summary>
         public const float MinSeconds = 1.6f;
@@ -39,13 +39,14 @@ namespace PawAI.Battle
         private HuntTutorial(string loopName)
         {
             _skillName = loopName;
+            _steps.Add(Step.Go);
             _steps.Add(Step.Cut);
             _steps.Add(Step.Seal);
             _steps.Add(Step.Escape);
             _steps.Add(Step.Rope);
         }
 
-        /// <summary>Các bước của kiểu "Vẽ đường săn" (G70). loopName = khoanh thì ra gì (vd "Xoáy cào").</summary>
+        /// <summary>Các bước của kiểu "Vẽ đường săn" (G70, chạm để chạy G74). loopName = khoanh thì ra gì (vd "Xoáy cào").</summary>
         public static HuntTutorial ForPath(string loopName) => new HuntTutorial(loopName);
 
         public Step Current => _index < _steps.Count ? _steps[_index] : Step.Done;
@@ -68,9 +69,10 @@ namespace PawAI.Battle
                     case Step.Dodge: return "Vùng đỏ: vuốt nhanh để lướt né · lóe vàng: chạm để đỡ";
                     case Step.Pounce: return "Quái đang hở: chạm màn hoặc nút " + _pounceName + "!";
                     case Step.Skill: return _skillName + ": vẽ ấn ngay chỗ quái, vẽ đẹp càng mạnh";
+                    case Step.Go: return "Chạm vào bãi: bé chạy tới đó. Chạm quái: bé tới cào";
                     case Step.Cut: return "Vẽ một đường xuyên qua đàn quái rồi nhấc tay!";
                     case Step.Seal: return "Quái đội hình trên đầu: vẽ đúng hình đó để phá ấn!";
-                    case Step.Escape: return "Vùng đỏ dưới chân: vẽ ra ngoài hoặc vuốt nhanh để né";
+                    case Step.Escape: return "Vùng đỏ dưới chân: vuốt nhanh để né, hoặc chạm chỗ khác";
                     case Step.Rope: return "Khoanh tròn quanh đàn: gom hết rồi " + _skillName + "!";
                     default: return null;
                 }
@@ -99,6 +101,9 @@ namespace PawAI.Battle
                     break;
                 case Step.Skill:
                     if (kind == HuntEventKind.Skill) _met = true;
+                    break;
+                case Step.Go:
+                    if (kind == HuntEventKind.MoveTo) _met = true;
                     break;
                 case Step.Cut:
                     if (kind == HuntEventKind.Sweep) _met = true;

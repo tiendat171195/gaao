@@ -18,12 +18,13 @@ namespace PawAI.Battle.View
         private bool _stormTouch;
         private float _sealSoundAt = -9f, _sealedAt = -9f;
 
-        /// <summary>Bão nét: chạm là bung, ngón tay tới đâu bé chém tới đó. true = khung hình này ngón tay thuộc về bão.</summary>
+        /// <summary>Bão nét: chạm nút BÃO NÉT là bung (giữ luôn ngón tay đó mà quẹt cũng được), ngón tay tới đâu bé chém tới đó. true = khung hình này ngón tay thuộc về bão.</summary>
         private bool ReadStorm(PointerSample p)
         {
             HuntSimulation sim = _session.Sim;
-            if (p.Phase == PointerPhase.Began && !_hud.IsOverButton(p.Position) && sim.StormReady && _session.StartStorm())
+            if (p.Phase == PointerPhase.Began && _hud.IsOverStorm(p.Position) && sim.StormReady && _session.StartStorm())
             {
+                _touch.Cancel();
                 StopDrawing();
                 _stormTouch = true;
             }
@@ -152,7 +153,7 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.StormReady:
                     _hud.Big("BÃO NÉT SẴN SÀNG!", 1.3f);
-                    _hud.Hint("Chạm màn rồi quẹt loạn xạ khắp đàn quái!", 3f);
+                    _hud.Hint("Chạm nút BÃO NÉT rồi quẹt loạn xạ khắp đàn quái!", 3f);
                     Sfx.Play(SoundId.RageFull, 0.55f);
                     break;
                 case HuntEventKind.StormStart:

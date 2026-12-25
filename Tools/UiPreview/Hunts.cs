@@ -36,8 +36,11 @@ namespace UiPreview
             private readonly List<PathPoint> _path = new List<PathPoint>();
             private float _t = -1f, _time, _wait = 0.4f;
             private Vector2 _last;
-            private int _n;
+            private int _n, _taps;
+            private float _tap = -1f, _ready;
             public HuntSimulation Sim;
+            public HuntHud Hud;
+            public bool Taps = true;    // cứ vài nét lại chạm 1 cái cho bé chạy (G74)
             public Transform Ground;
             public float Slower = 1f;   // phim xem thử: tay đi chậm hơn bot để thấy nét
             public bool Down => _t >= 0f;
@@ -49,9 +52,21 @@ namespace UiPreview
             public PointerSample Read()
             {
                 float dt = Time.unscaledDeltaTime;
-                if (Sim.StormReady && _t < 0f || Sim.Storming)   // Bão nét: chạm rồi lia khắp đàn
+                _ready = Sim.StormReady ? _ready + dt : 0f;
+                if (_tap >= 0f && (_tap += dt) > 0f)   // đang chạm 1 cái: đặt tay rồi nhấc ngay
+                {
+                    bool up = _tap > 0.07f;
+                    if (up) _tap = -1f;
+                    return new PointerSample { Phase = up ? PointerPhase.Ended : PointerPhase.Moved, Position = _last, Count = 1, Time = Time.unscaledTime };
+                }
+                if (_ready > 0.7f && _t < 0f || Sim.Storming)   // Bão nét: bấm nút rồi lia khắp đàn
                 {
                     bool began = !Sim.Storming;
+                    if (began)
+                    {
+                        _wait = 0.25f;
+                        return new PointerSample { Phase = PointerPhase.Began, Position = _last = new Vector2(540f, 306f) * (UnityEngine.Screen.width / 1080f), Count = 1, Time = Time.unscaledTime };
+                    }
                     _t = -1f;
                     _wait = 0.25f;
                     if (_bot.StormFinger(Sim, dt * 0.8f, out float bx, out float by) || began)
@@ -60,11 +75,18 @@ namespace UiPreview
                 }
                 if (_t < 0f)
                 {
-                    if ((_wait -= dt) > 0f || Sim.Outcome != HuntOutcome.None || !_bot.Think(Sim, dt, out float s)) return default;
+                    if ((_wait -= dt) <= 0f && Taps && _n > _taps * 3 && !Sim.Hunter.OnPath && Sim.QueuedStrokes == 0 && Sim.Outcome == HuntOutcome.None && Tap(out _last))
+                    {
+                        _taps++;
+                        _tap = 0f;
+                        _wait = 0.45f;
+                        return new PointerSample { Phase = PointerPhase.Began, Position = _last, Count = 1, Time = Time.unscaledTime };
+                    }
+                    if (_wait > 0f || Sim.Outcome != HuntOutcome.None || !_bot.Think(Sim, dt, out float s)) return default;
                     _path.Clear();
                     _path.AddRange(_bot.Plan);
                     _time = s < 0.21f ? s : Mathf.Max(0.3f, s * Slower);
-                    if (s >= 0.21f && ++_n % 4 == 0 && !Sim.Monsters.Any(m => m.IsAlive && m.Entered && m.Seal != Shape.None)) Circle();
+                    if (s >= 0.21f && ++_n % 4 == 0 && Sim.ShapeReady(Shape.Circle) && !Sim.Monsters.Any(m => m.IsAlive && m.Entered && m.Seal != Shape.None)) Circle();
                     _t = 0f;
                     return new PointerSample { Phase = PointerPhase.Began, Position = _last = Screen(0f), Count = 1, Time = Time.unscaledTime };
                 }
@@ -73,6 +95,23 @@ namespace UiPreview
                 _t = -1f;
                 _bot.Rest();
                 return new PointerSample { Phase = PointerPhase.Ended, Position = Screen(1f), Count = 1, Time = Time.unscaledTime };
+            }
+
+            /// <summary>Chạm xen kẽ: chỗ đất trống phía đối diện, rồi tới 1 con quái ở xa.</summary>
+            private bool Tap(out Vector2 at)
+            {
+                Hunter h = Sim.Hunter;
+                at = _last;
+                if (_taps % 2 == 1)
+                {
+                    HuntMonster far = Sim.Monsters.Where(m => m.IsAlive && m.Entered && m.Seal == Shape.None).OrderByDescending(m => HuntMath.Dist(m.X, m.Y, h.X, h.Y)).FirstOrDefault();
+                    if (far == null) return false;
+                    at = Camera.main.WorldToScreenPoint(Ground.position + new Vector3(far.X, far.Size, far.Y));
+                    return true;
+                }
+                float x = h.X + (h.X > 0f ? -3f : 3f), y = h.Y + (h.Y > 0f ? -1.8f : 1.8f);   // trong khung hình, về phía giữa bãi
+                at = Camera.main.WorldToScreenPoint(Ground.position + new Vector3(x, 0f, y));
+                return true;
             }
 
             /// <summary>Cứ 4 nét (lúc không có ấn) lại khoanh 1 lần quanh chỗ đông nhất, cho phim có đủ cả 2 kiểu.</summary>
@@ -89,7 +128,7 @@ namespace UiPreview
                     most = n;
                     hub = a;
                 }
-                if (hub == null || Sim.InkReach < R * 3.4f) return;
+                if (hub == null) return;
                 _path.Clear();
                 float a0 = MathF.Atan2(Sim.Hunter.Y - hub.Y, Sim.Hunter.X - hub.X);
                 for (int i = 0; i <= 24; i++) _path.Add(new PathPoint(hub.X + MathF.Cos(a0 + i / 24f * 6.5f) * R, hub.Y + MathF.Sin(a0 + i / 24f * 6.5f) * R));
@@ -143,6 +182,8 @@ namespace UiPreview
             HOn("loc", HuntEventKind.ShapeHit, 0.9f, (e, s) => e.Value == (int)Shape.Spiral),
             HOn("bao", HuntEventKind.StormCut, 0.05f, (e, s) => e.Value >= 14),
             HOn("hetbao", HuntEventKind.StormEnd, 0.1f),
+            HOn("cham", HuntEventKind.MoveTo, 0.2f, (e, s) => e.Monster < 0), HOn("chamquai", HuntEventKind.MoveTo, 0.2f, (e, s) => e.Monster >= 0),
+            HOn("nutbao", HuntEventKind.StormReady, 0.6f), HWhen("hoi", 0f, (s, f) => ShapeLook.All.Count(x => !f.Sim.ShapeReady(x)) >= 3),
         };
 
         private static void HuntsPath()
@@ -153,6 +194,8 @@ namespace UiPreview
                 HuntPath("duong" + n, n - 1, el, Hunting(), 80f, 1.3f);
                 HuntPath("soiduong" + n, n - 1, el, Enumerable.Range(0, 10).Select(i => HOn("q" + i, HuntEventKind.Sweep, i * 0.06f, (x, m) => x.Value >= 4))
                     .Concat(Enumerable.Range(0, 10).Select(i => HOn("k" + i, HuntEventKind.Loop, i * 0.08f, (x, m) => m.LastRoped >= 3))).ToArray(), 60f, 1.3f);
+                HuntPath("chamduong" + n, n - 1, el, Enumerable.Range(0, 6).Select(i => HOn("d" + i, HuntEventKind.MoveTo, 0.02f + i * 0.12f, (x, m) => x.Monster < 0))
+                    .Concat(Enumerable.Range(0, 6).Select(i => HOn("q" + i, HuntEventKind.MoveTo, 0.02f + i * 0.12f, (x, m) => x.Monster >= 0))).ToArray(), 40f, 1.2f);
                 HuntPath("meoduong" + n, n - 1, el, new[] { HAt("a", 5f), HAt("b", 7.5f), HAt("c", 10f), HAt("d", 13f), HAt("e", 17f), HAt("f", 21f) }, 22f, 1.3f);
                 HuntPath("duonghet" + n, n - 1, el, new[] { HWhen("the", 1.6f, (s, f) => Field<HuntHud>(s, "_hud").ResultShown) }, 120f, 1f);
                 HuntPath("quayduong" + n, n - 1, el, Enumerable.Range(0, FilmFrames).Select(i => HAt("f" + i.ToString("000"), FilmFrom + i / FilmFps)).ToArray(), FilmFrom + FilmFrames / FilmFps + 1f, 1.5f);
@@ -230,11 +273,12 @@ namespace UiPreview
             UnityEngine.Random.InitState(5);
             HuntScene scene = HuntScene.Enter(s, opt, () => { });
             var session = Field<HuntSession>(scene, "_session");
-            var finger = new Finger(0.7f, 21UL) { Sim = session.Sim, Ground = scene.transform, Slower = slower };
+            var finger = new Finger(0.7f, 21UL) { Taps = older == null, Hud = Field<HuntHud>(scene, "_hud"), Sim = session.Sim, Ground = scene.transform, Slower = slower };
             typeof(HuntScene).GetField("_input", Inside).SetValue(scene, finger);
             float t = 0f;
             bool fired = false, acted = false;
             const float dt = 1f / 60f;
+            bool log = Environment.GetEnvironmentVariable("HUNT_LOG") == "1";
             var seen = new Dictionary<string, int>();
             while (t < limit && shots.Any(x => !x.Done))
             {
@@ -254,6 +298,8 @@ namespace UiPreview
                 foreach (HuntEvent e in Field<List<HuntEvent>>(scene, "_events"))
                 {
                     seen[e.Kind.ToString()] = seen.TryGetValue(e.Kind.ToString(), out int n) ? n + 1 : 1;
+                    if (log && (e.Kind == HuntEventKind.MoveTo || e.Kind == HuntEventKind.Drawn || e.Kind == HuntEventKind.Loop || e.Kind == HuntEventKind.PathRun || e.Kind == HuntEventKind.StormReady || e.Kind == HuntEventKind.StormStart || e.Kind == HuntEventKind.StormEnd || e.Kind == HuntEventKind.Skill))
+                        Console.WriteLine("  " + t.ToString("0.0") + " " + e.Kind);   // HUNT_LOG=1: chọn đoạn để quay phim
                     foreach (HuntShot x in shots)
                         if (!x.Done && x.Due < 0f && x.On == e.Kind && (x.If == null || x.If(e, session.Sim))) x.Due = t + x.After;
                 }

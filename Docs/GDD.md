@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G73)
+## 2. Số liệu & giả định (G1–G74)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1177,6 +1177,28 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Dung lượng:** khoảng 16 MB. Tiếng ngắn nạp sẵn, nhạc đọc dần từ máy nên không tốn bộ nhớ.
   - **Giấy phép:** chỉ dùng mẫu CC0, phạm vi công cộng và MIT; bán game được, không phải ghi công trong game.
   - **Thêm loài sau này:** chó, thỏ… chưa có bộ tiếng riêng thì tạm dùng bộ tiếng gần nhất; muốn thêm thì thu / tìm bản thu rồi viết một công thức như `Tools/AudioForge/sfx/r_cat.py`.
+- **G74 · "Vẽ đường săn": chạm để chạy, nhận hình chuẩn hơn, hoạt cảnh nhanh hơn, hồi chiêu chậm lại (25/12/2026, `Battle/{HuntSimulation.Walk,HuntGlyph,PathTouch}.cs`, số liệu ở `HuntPathConfig` và `HuntCine`).** Dat: "Mà mode pve đang k di chuyển được cũng hơi dở. Tap vào để di chuyển thì sao. Với lại cách vuốt ra đòn kĩ năng của pve thỉnh thoảng cũng đang detect sai. Hoạt ảnh khi dùng ultimate đang hơi lâu, làm nhanh hơn. Kĩ năng đang hồi skill nhanh quá". Chỉ đổi kiểu săn vẽ đường; PvP, Leo tháp và kiểu săn cũ giữ luật cũ (riêng hoạt cảnh ngắn thì kiểu săn cũ cũng hưởng).
+  - **Chạm bãi:** bé chạy tới đó 6,8 m/s, không tốn mực, vẫn có thể trúng đòn. Dấu bàn chân mèo hiện ở chỗ chạm. Tới nơi giữ chỗ 1,6 giây: chỉ cào con sát trong 0,9 m, không tự lao đi. Vẽ là ngắt cú chạy ngay.
+  - **Chạm quái:** chạy tới đánh đúng con đó tới khi nó gục (dấu vòng dưới chân nó).
+  - **Phân biệt chạm với nét:** ngón nhích dưới 1,5% bề cao màn hình là chạm (dưới 0,16 giây thì cho trượt tới 2,6%). Bão nét giờ mở bằng **nút BÃO NÉT!** riêng, để chạm bãi không mở nhầm.
+  - **Nhận hình (`HuntGlyph`):** đọc hình trên màn hình (cái ngón tay thật sự vẽ), không đọc trên mặt bãi đã bị nghiêng theo máy quay. Hình không đứt khi cạn mực: vẽ ra hình thì tốn đúng 1,4 mực, vẽ to nhỏ gì cũng vậy. Có ấn đang chờ thì hình của ấn đó được đoán rộng tay hơn.
+  - **Đo bằng nét tay giả nguệch ngoạc** (run, méo, nghiêng, móc đuôi; 1200 nét mỗi hình, không có ấn chờ → có ấn chờ): V 99,8 → 100%, ∧ 99,4 → 99,9%, Z 95,7 → 98,3%, tròn 99,3 → 99,8%, xoắn 98,9 → 99,9%. Bộ nhận cũ với cùng loại nét này chỉ 7–70%. Nét chém thẳng, cong hay nối nhiều con bị nhận nhầm thành hình dưới 1%. Nét lượn vòng vèo qua đàn thì khoảng 1/4 thành V hoặc ∧, nhưng vẫn chém cả đường.
+  - **Hồi chiêu:** nện 4 s, hất 6 s, sét 6 s, gom 4,5 s, lốc 11 s (trước không có hồi); chiêu hệ 10–13 s (gấp đôi). Thẻ hiện số giây còn lại. **Đang hồi vẫn vẽ để phá ấn được**, chỉ là không ra đòn của hình.
+  - **Tuyệt chiêu, Bão nét là để dành:** Nộ đầy chậm còn 28%, Bão nét đầy chậm lại: khoảng 1 lần mỗi trận (trước 2–3); Tuyệt chiêu 1–2 lần mỗi trận với bé Adult trở lên.
+  - **Mực** hồi 2,7 mỗi giây (trước 6,5), quái gục trả 0,35, phá ấn trả 0,8. Dãy quả màn 1-3 chỉ mọc tiếp sau khi hạ thêm 5 con, nên không chạm-chạy nhặt hết được.
+  - **Hoạt cảnh:** Tuyệt chiêu lần đầu 1,1 giây (trước 2,1), các lần sau 0,55 (trước 1,1); Bão nét 0,62 / 0,36 giây (trước 1 / 0,6). Tên chiêu còn nằm lại lúc đã về bãi nên vẫn đọc kịp.
+  - **Đo bằng người chơi máy** (40 trận hệ Lửa, Bóng Tối; 10 trận mỗi hệ còn lại): tay vừa thắng 100% cả 6 màn, trận 28–86 giây. Chỉ chạm mà không vẽ, hoặc không làm gì: thua cả 6 màn.
+
+    | Màn | Tay mới thắng |
+    |---|---|
+    | 1-1 | 65% |
+    | 1-2 | 57% |
+    | 1-3 | 82% |
+    | 1-4 | 55–90% theo hệ |
+    | 1-5 | 47–80% theo hệ |
+    | 1-6 trùm | 65–87% theo hệ |
+
+    Bóng Tối là hệ khó nhất với tay mới. Số đo ở G71, G72 về mực, Bão nét và độ dài cảnh đã được thay bằng số ở đây.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

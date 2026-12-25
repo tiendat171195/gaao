@@ -62,15 +62,19 @@ namespace PawAI.Battle.View
         /// <summary>Chạm vẽ lúc hết mực: thanh mực lắc.</summary>
         public void InkDry() => _inkShake = 0.35f;
 
-        /// <summary>Khoanh lúc này ra gì: thanh (0..1) đang đầy tới đâu, ready = kèm chiêu hệ, ult = Tuyệt chiêu.</summary>
-        public void SetLoop(float fill01, bool ready, bool ult)
+        /// <summary>Khoanh lúc này ra gì: thanh (0..1) đang đầy tới đâu, ready = kèm chiêu hệ, ult = Tuyệt chiêu; skillLeft = chiêu hệ còn hồi mấy giây.</summary>
+        public void SetLoop(float fill01, bool ready, bool ult, float skillLeft)
         {
             Chip c = _chips[Shape.Circle];
             if (ready && !_loopReady || ult && !_loopUlt) c.Flash = 0.35f;
             _loopReady = ready;
             _loopUlt = ult;
-            string name = ult ? "TUYỆT CHIÊU!" : ready ? "GOM + CHIÊU" : "GOM";
-            if (c.Name.text != name) c.Name.text = name;
+            int left = ult || ready ? 0 : Mathf.CeilToInt(skillLeft);
+            if (c.Name.text.Length == 0 || c.State != (ult ? -2 : ready ? -1 : left))
+            {
+                c.State = ult ? -2 : ready ? -1 : left;
+                c.Name.text = ult ? "TUYỆT CHIÊU!" : ready ? "GOM + CHIÊU" : left > 0 ? "CHIÊU " + left + "s" : "GOM";
+            }
             c.Bar.Set(Mathf.Clamp01(fill01));
             c.Bar.FillImage.color = ult ? RageColor : ready ? UiTheme.Gold : ShapeLook.Of(Shape.Circle);
         }

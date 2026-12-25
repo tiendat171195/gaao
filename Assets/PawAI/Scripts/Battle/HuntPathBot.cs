@@ -7,6 +7,7 @@ namespace PawAI.Battle
     /// <summary>
     /// Người chơi máy cho kiểu săn vẽ đường (G70, C# thuần): test + đo cân bằng. Tay nghề 0..1 quyết định để ý vùng đỏ, phản xạ, tay vẽ nhanh /
     /// chuẩn, biết nối nhiều con vào 1 nét và khoanh đàn. Vẽ mất thời gian thật như ngón tay người (≈ 6–12 m bãi mỗi giây).
+    /// G74: cạn mực thì chạm để chạy (ra khỏi vùng đỏ, tới gần đàn kế, nhặt quả).
     /// </summary>
     public sealed class HuntPathBot
     {
@@ -16,7 +17,7 @@ namespace PawAI.Battle
         private readonly List<PathPoint> _plan = new List<PathPoint>();
         private readonly Dictionary<int, float> _react = new Dictionary<int, float>();
         private readonly Dictionary<int, float> _seen = new Dictionary<int, float>();
-        private float _think, _drawLeft, _drawTime;
+        private float _think, _drawLeft, _drawTime, _tapT;
         private bool _drawing;
 
         public HuntPathBot(float skill, ulong seed)
@@ -55,7 +56,12 @@ namespace PawAI.Battle
                 Rest();
                 return;
             }
-            if (!Think(sim, dt, out float seconds)) return;
+            float seconds = 0f;
+            if (TapOnly || !Think(sim, dt, out seconds))
+            {
+                if (Tap(sim, dt, out PathPoint to)) sim.MoveTo(to.X, to.Y);
+                return;
+            }
             _drawing = true;
             _drawTime = _drawLeft = seconds;
             sim.SetDrawing(true);
@@ -111,13 +117,14 @@ namespace PawAI.Battle
             seconds = 0f;
             _think -= dt;
             HuntMonster threat = Threat(sim);
-            if (threat != null && sim.Ink >= sim.Config.Path.InkMinCost && !h.OnPath)
+            if (threat != null && sim.Ink >= sim.Config.Path.InkMinCost && !h.OnPath && !sim.Walking)
             {
                 Escape(sim, threat);
                 seconds = 0.1f + 0.1f * (1f - _skill);
                 return true;
             }
-            if (_think > 0f || h.OnPath && _skill < 0.6f || sim.QueuedStrokes > 0 || sim.Ink < 2.5f + 2f * _skill) return false;
+            if (_think > 0f || h.OnPath && _skill < 0.6f || sim.QueuedStrokes > 0) return false;
+            _thrifty = sim.Ink < 2.5f + 2f * _skill;   // cạn mực: chỉ còn vẽ hình (tốn ít mực)
             if (!Choose(sim)) return false;
             float len = 0f;
             for (int i = 1; i < _plan.Count; i++) len += HuntMath.Dist(_plan[i - 1].X, _plan[i - 1].Y, _plan[i].X, _plan[i].Y);
@@ -181,6 +188,50 @@ namespace PawAI.Battle
             _plan.Add(new PathPoint(h.X + bx * 2.6f, h.Y + by * 2.6f));
         }
 
+        private bool _thrifty;
+
+        /// <summary>Chỉ chạm để chạy, không vẽ nét nào (đo: chạy vòng vòng thì không qua được màn).</summary>
+        public bool TapOnly;
+
+        /// <summary>Chạm để chạy: đang trong vùng đỏ mà hết mực thì chạy ra; hết mực / vắng quái thì tới gần đàn kế hoặc quả gần nhất.</summary>
+        public bool Tap(HuntSimulation sim, float dt, out PathPoint to)
+        {
+            to = default;
+            Hunter h = sim.Hunter;
+            if ((_tapT -= dt) > 0f || h.OnPath || sim.Walking || sim.QueuedStrokes > 0) return false;
+            float x = h.X, y = h.Y;
+            HuntMonster threat = Threat(sim);
+            if (threat != null)
+            {
+                Escape(sim, threat);
+                x = _plan[1].X;
+                y = _plan[1].Y;
+            }
+            else
+            {
+                if (!TapOnly && sim.Ink >= 2.5f + 2f * _skill) return false;
+                float best = float.MaxValue;
+                foreach (HuntPickup p in sim.Pickups) Near(p.X, p.Y, 0f);
+                if (best == float.MaxValue)
+                    foreach (HuntMonster m in sim.Monsters)
+                        if (m.IsAlive && m.Entered) Near(m.X, m.Y, 1.8f);
+                if (best == float.MaxValue || best < 2.6f) return false;
+
+                void Near(float px, float py, float keep)
+                {
+                    float d = HuntMath.Dist(px, py, h.X, h.Y);
+                    if (d >= best || d < 0.4f) return;
+                    best = keep > 0f ? d : Math.Max(2.6f, d);
+                    float k = Math.Max(0f, d - keep) / d;
+                    x = h.X + (px - h.X) * k;
+                    y = h.Y + (py - h.Y) * k;
+                }
+            }
+            _tapT = 0.35f + (0.9f - 0.5f * _skill) * Rnd;
+            to = new PathPoint(x, y);
+            return true;
+        }
+
         private bool Choose(HuntSimulation sim)
         {
             Hunter h = sim.Hunter;
@@ -192,6 +243,7 @@ namespace PawAI.Battle
                 if (m.IsAlive && m.Entered) alive.Add(m);
 
             if (Seals(sim, alive, jitter)) return true;
+            if (_thrifty && !sim.ShapeReady(Shape.Circle)) return false;
 
             // khoanh: chỗ đông nhất (tay giỏi hay thấy hơn); có trùm thì khoanh trùm khi sẵn chiêu
             float hx = 0f, hy = 0f, hub = -1f;   // hub = bán kính con ở tâm (-1 = chưa có chỗ đáng khoanh)
@@ -218,7 +270,7 @@ namespace PawAI.Battle
                     hy = a.Y;
                 }
             }
-            if (hub >= 0f && most >= 3 && Rnd < 0.3f + 0.45f * _skill)
+            if (hub >= 0f && most >= 3 && sim.ShapeReady(Shape.Circle) && Rnd < 0.3f + 0.45f * _skill)
             {
                 float r = Math.Max(0.9f, hub + 0.7f);
                 foreach (HuntMonster b in alive)
@@ -226,7 +278,7 @@ namespace PawAI.Battle
                     float d = HuntMath.Dist(hx, hy, b.X, b.Y);
                     if (d <= Ring) r = Math.Max(r, d + 0.35f);
                 }
-                if (r * 3.4f <= sim.InkReach && r * 6.6f <= sim.Config.Path.StrokeMax)
+                if (r * 6.6f <= sim.Config.Path.StrokeMax)
                 {
                     float a0 = (float)Math.Atan2(h.Y - hy, h.X - hx);
                     float ox = (Rnd - 0.5f) * jitter, oy = (Rnd - 0.5f) * jitter;
@@ -238,6 +290,8 @@ namespace PawAI.Battle
                     return true;
                 }
             }
+
+            if (_thrifty) return false;
 
             // dãy quả: vẽ từ đầu gần nhất
             if (sim.Pickups.Count > 0 && Rnd < 0.55f + 0.3f * _skill)
@@ -314,6 +368,7 @@ namespace PawAI.Battle
             {
                 lead = alive[(int)(Rnd * 0.999f * alive.Count)];
                 s = Rnd < 0.4f ? Shape.V : Rnd < 0.6f ? Shape.Caret : Rnd < 0.8f ? Shape.Z : Shape.Spiral;
+                if (!sim.ShapeReady(s)) return false;
             }
             else return false;
             float cx = 0f, cy = 0f;

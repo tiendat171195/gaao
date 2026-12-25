@@ -108,7 +108,7 @@ namespace PawAI.Battle.View
             {
                 case CueKind.Open:
                     _hunter.Act(AttackMotion.Gaze, cut * 0.6f, cut);
-                    Sfx.Play(SoundId.UltCharge, ult ? 0.6f : 0.45f, ult ? 1f : 1.3f);
+                    Sfx.Play(SoundId.UltCharge, ult ? 0.6f : 0.45f, Mathf.Clamp(0.7f / _cine.BurstAt, 1f, 1.7f));   // tiếng tụ lực lên tới đỉnh đúng lúc bung
                     Sfx.Play(SoundId.WhooshSpecial, 0.4f, 0.8f);
                     break;
                 case CueKind.Glint:
@@ -130,7 +130,7 @@ namespace PawAI.Battle.View
                     break;
                 case CueKind.Release:
                     CloseStage();
-                    _hold = ult ? 1.5f : 0f;   // máy hạ cánh ngay chỗ chiêu nổ và nán lại, khỏi trôi ngang đi tìm
+                    _hold = ult ? 0.7f : 0f;   // máy hạ cánh ngay chỗ chiêu nổ và nán lại, khỏi trôi ngang đi tìm
                     _camFollow = WantFocus();
                     _cineReplay = true;
                     _events.Clear();
@@ -142,7 +142,7 @@ namespace PawAI.Battle.View
                         _fx.OnEvent(e);
                     }
                     _cineReplay = false;
-                    _slow = Mathf.Max(_slow, ult ? 0.6f : 0.2f);   // máy vút lên trong lúc chiêu nổ chậm: kịp thấy cả đàn dính đòn
+                    _slow = Mathf.Max(_slow, ult ? 0.28f : 0.1f);   // máy vút lên trong lúc chiêu nổ chậm: kịp thấy cả đàn dính đòn
                     _slowScale = 0.35f;
                     Shake(ult ? 0.16f : 0.1f);
                     break;

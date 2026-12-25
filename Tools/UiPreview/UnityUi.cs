@@ -679,7 +679,24 @@ namespace UnityEngine
         public bool overrideSorting { get; set; }
     }
     public sealed class CanvasGroup : Behaviour { public float alpha { get; set; } = 1f; public bool blocksRaycasts { get; set; } = true; public bool interactable { get; set; } = true; }
-    public static class RectTransformUtility { public static bool RectangleContainsScreenPoint(RectTransform r, Vector2 p, Camera c) => false; }
+    public static class RectTransformUtility
+    {
+        /// <summary>Điểm màn hình (gốc dưới trái) có nằm trong khung không. Bỏ qua góc xoay (nút không xoay).</summary>
+        public static bool RectangleContainsScreenPoint(RectTransform r, Vector2 p, Camera c)
+        {
+            Vector2 at = Vector2.zero, k = Vector2.one;   // chỗ của điểm đang xét trong khung r: đi ngược từ r lên gốc canvas
+            for (RectTransform t = r; ; t = (RectTransform)t.parent)
+            {
+                k = new Vector2(k.x * t.localScale.x, k.y * t.localScale.y);
+                at = new Vector2(at.x * t.localScale.x, at.y * t.localScale.y);
+                if (!(t.parent is RectTransform)) { at += new Vector2(Screen.CanvasW * t.pivot.x, Screen.CanvasH * t.pivot.y); break; }
+                at += t.PivotInParent();
+            }
+            float x = p.x * Screen.CanvasW / Screen.width - at.x, y = p.y * Screen.CanvasH / Screen.height - at.y;
+            Rect box = r.rect;
+            return x >= box.x * k.x && x <= (box.x + box.width) * k.x && y >= box.y * k.y && y <= (box.y + box.height) * k.y;
+        }
+    }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
     public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
 }

@@ -372,7 +372,7 @@ namespace PawAI.Battle.View
         {
             if (_result != null || _howTo != null) return true;
             if (_quit != null && RectTransformUtility.RectangleContainsScreenPoint(_quit, screen, null)) return true;
-            if (_pathOn) return false;   // kiểu vẽ đường không có nút nào khác
+            if (_pathOn) return IsOverStorm(screen);
             if (_autoRoot != null && RectTransformUtility.RectangleContainsScreenPoint(_autoRoot, screen, null)) return true;
             foreach (SkillButton b in _buttons)
                 if (b != null && RectTransformUtility.RectangleContainsScreenPoint(b.Root, screen, null)) return true;

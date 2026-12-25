@@ -22,6 +22,7 @@ namespace PawAI.Battle
         /// <summary>Trên bãi có mấy con đang chờ hình này (thẻ hình ở đáy màn sáng lên theo).</summary>
         public int Waiting(Shape s)
         {
+            if (s == Shape.None) return 0;   // con không mang ấn không phải là đang "chờ"
             int n = 0;
             foreach (HuntMonster m in _monsters)
                 if (m.IsAlive && m.Entered && m.Seal == s) n++;
@@ -279,6 +280,7 @@ namespace PawAI.Battle
             _route = null;
             _pullT = -1f;
             _queue.Clear();
+            StopWalk();
             Drawing = false;
             _runPerfect = true;
             Hunter.BiteT = -1f;

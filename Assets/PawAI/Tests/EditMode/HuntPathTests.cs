@@ -109,19 +109,36 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Circle_StartedWithLittleInk_CanStillBeClosed()
+        public void DrawingPastTheInk_IsRemembered_ButAPlainLineStopsWhereItRanOut()
         {
             var c = new HuntPathConfig();
-            HuntStroke cut = Circle(0f, 0f, 1.4f, 1f, 5f);
-            Assert.IsTrue(cut.Dry, "không có luật vẽ nốt thì đứt giữa vòng");
             HuntStroke s = Circle(0f, 0f, 1.4f, 1f, 5f, c.StrokeMax);
-            Assert.IsFalse(s.Dry);
+            Assert.IsTrue(s.Dry);
+            Assert.Greater(s.Count, s.InkCount);
+            Assert.AreEqual(5f, s.InkLength, 0.05f);
+            Assert.AreEqual(Shape.Circle, s.Read(c), "hết mực giữa chừng vẫn đọc ra vòng tròn");
             Assert.IsTrue(s.FindLoop(c, out _, out _));
+            s.Cut();
+            Assert.AreEqual(5f, s.Length, 0.05f);
+            Assert.AreEqual(s.InkCount, s.Count);
+        }
 
-            var zig = new HuntStroke();   // vẽ qua vẽ lại không phải khoanh: hết mực là dừng
-            for (int i = 0; i < 12; i++) zig.Add(i % 2 == 0 ? 0f : 1.5f, i * 0.3f, 5f, c.StrokeMax);
-            Assert.IsTrue(zig.Dry);
-            Assert.AreEqual(5f, zig.Length, 0.05f);
+        [Test]
+        public void ShapesCanBeDrawn_EvenWithNoInkLeft_PlainStrokesCannot()
+        {
+            HuntSimulation s = Field(1, Cat(0), out _);
+            while (s.Ink >= s.Config.Path.InkMinCost)
+            {
+                Assert.IsTrue(s.Stroke(Line(s.InkReach, -3f, 0f, 3f, 0f), 0.5f));
+                s.Step();
+            }
+            Assert.IsFalse(s.Stroke(Line(s.InkReach, -3f, 0f, 3f, 0f), 0.5f), "hết mực");
+            var v = new HuntStroke();
+            for (int i = 0; i <= 20; i++) v.Add(-1.5f + i * 0.15f, 2f - (10 - Math.Abs(i - 10)) * 0.25f, s.InkReach, s.Config.Path.StrokeMax);
+            HuntRoute r = s.Plot(v, 0.6f);
+            Assert.AreEqual(Shape.V, r.Shape);
+            Assert.IsTrue(r.Whole && r.Strike);
+            Assert.IsTrue(s.Stroke(v, 0.6f), "vẽ ra hình thì vẫn được");
         }
 
         [Test]
@@ -211,7 +228,7 @@ namespace PawAI.Tests
             Assert.AreEqual(full, s.Ink, 1e-4f, "và không tốn mực");
             Assert.IsTrue(s.Stroke(Line(99f, -3f, 0f, 1f, 0f), 0.5f));
             Assert.AreEqual(full - s.Config.Path.InkCost(4f), s.Ink, 0.05f);
-            Steps(s, 3f);
+            Steps(s, 1f + s.Config.Path.InkMax / s.Config.Path.InkRegen);
             Assert.AreEqual(full, s.Ink, 1e-3f);
         }
 
@@ -496,10 +513,10 @@ namespace PawAI.Tests
         // ------------------------------------------------------------------ mẹo lần đầu
 
         [Test]
-        public void Tutorial_ForPath_TeachesDrawSealEscapeCircle()
+        public void Tutorial_ForPath_TeachesTapDrawSealEscapeCircle()
         {
             HuntTutorial t = HuntTutorial.ForPath("xoáy cào");
-            var order = new[] { (HuntTutorial.Step.Cut, HuntEventKind.Sweep), (HuntTutorial.Step.Seal, HuntEventKind.SealBreak), (HuntTutorial.Step.Escape, HuntEventKind.PerfectDodge), (HuntTutorial.Step.Rope, HuntEventKind.Loop) };
+            var order = new[] { (HuntTutorial.Step.Go, HuntEventKind.MoveTo), (HuntTutorial.Step.Cut, HuntEventKind.Sweep), (HuntTutorial.Step.Seal, HuntEventKind.SealBreak), (HuntTutorial.Step.Escape, HuntEventKind.PerfectDodge), (HuntTutorial.Step.Rope, HuntEventKind.Loop) };
             foreach ((HuntTutorial.Step step, HuntEventKind done) in order)
             {
                 Assert.AreEqual(step, t.Current);

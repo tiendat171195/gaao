@@ -72,7 +72,7 @@ Game nuôi thú ảo 3D (cảm hứng Tamagotchi): 1 người = 1 thú, chết v
 | 1vs1 | Đấu 1vs1 thay PvP cũ: 1 mode, đối thủ người thật hoặc bot, luật đòn PvE, cử chỉ chạm / vuốt / vẽ vòng, camera nghiêng 45°, máy chủ lockstep `DuelMatch` (GDD G52) | ✅ Logic + test; chờ bạn thử trong Unity (bật `Features.Pvp`) |
 | Tháp | Leo tháp: 100 tầng đấu 1vs1 với bot (bé nhiễm bóng + quái rừng), 10 chủ đề × luật bãi riêng, trùm mỗi 10 tầng (2 giai đoạn, trùm cuối đổi hệ), sao / thử thách / rương / danh hiệu, bản đồ tháp (GDD G53) | ✅ Logic + test + đo độ khó; chờ bạn thử trong Unity (bật `Features.Tower` hoặc DEV ▸ Săn ▸ Bản đồ tháp) |
 | Trận nhanh | 1vs1 + Leo tháp chỉ còn vuốt né + vẽ 4 hình; bé tự chạy, tự cào chuỗi 3 nhịp; liên chiêu; hiệu ứng mới; cân lại 5 hệ + 100 tầng (GDD G69) | ✅ Logic + test + phim vẽ thử; chờ bạn thử trong Unity + đo fps |
-| Vẽ đường săn | Săn quái kiểu mới, bản thử chương 1: vẽ đường = lao chém cả đàn, 5 hình = 5 đòn, phá ấn trên đầu quái, Bão nét, đàn đông gấp đôi; hoạt cảnh cận mặt khi tung Tuyệt chiêu / Bão nét; kiểu cũ giữ nguyên (GDD G70–G72) | 🔶 Dat chơi thử, thích kiểu vẽ; đã làm khó + dồn dập hơn, chờ thử lại rồi quyết chương 2, 3 |
+| Vẽ đường săn | Săn quái kiểu mới, bản thử chương 1: vẽ đường = lao chém cả đàn, 5 hình = 5 đòn, phá ấn trên đầu quái, Bão nét, đàn đông gấp đôi; hoạt cảnh cận mặt khi tung Tuyệt chiêu / Bão nét; chạm để chạy, nhận hình chuẩn hơn, hồi chiêu chậm; kiểu cũ giữ nguyên (GDD G70–G72, G74) | 🔶 Dat: "Chơi hay rồi"; đã sửa 4 góp ý (G74), chờ thử lại rồi quyết chương 2, 3 |
 | Âm thanh mới | Làm lại toàn bộ: tiếng mèo thật, chạm / vuốt, bước chân theo mặt đất, 6 bài nhạc nền, tiếng phản hồi + trận (GDD G73, thay phần 8.1) | 🔶 Chờ Dat nghe thử trên điện thoại |
 
 ## Kiến trúc thư mục

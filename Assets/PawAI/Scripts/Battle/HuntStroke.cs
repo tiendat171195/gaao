@@ -17,7 +17,7 @@ namespace PawAI.Battle
 
     /// <summary>
     /// G70 "Vẽ đường săn": nét ngón tay đang vẽ trên bãi (C# thuần, View chiếu điểm chạm xuống mặt bãi rồi <see cref="Add"/>).
-    /// Điểm cách nhau ≥ <see cref="Gap"/>; dài hết mực thì nét dừng ở đó. Tự biết nét có khoanh thành vòng kín không.
+    /// Điểm cách nhau ≥ <see cref="Gap"/>. Biết nét là hình gì (<see cref="Read"/>), dài quá mực từ chỗ nào.
     /// </summary>
     public sealed class HuntStroke
     {
@@ -25,6 +25,7 @@ namespace PawAI.Battle
         public const float Gap = 0.12f;
 
         private readonly List<PathPoint> _p = new List<PathPoint>(96);
+        private readonly List<GPoint> _seen = new List<GPoint>(64);
 
         public int Count => _p.Count;
         public PathPoint this[int i] => _p[i];
@@ -32,114 +33,129 @@ namespace PawAI.Battle
         /// <summary>Dài bao nhiêu mét (số mực tốn: HuntPathConfig.InkCost).</summary>
         public float Length { get; private set; }
 
-        /// <summary>Nét đã dừng vì hết mực (ngón tay còn kéo tiếp cũng không dài thêm).</summary>
+        /// <summary>
+        /// Nét đã dài quá mực đang có. Phần quá đó vẫn được nhớ (<see cref="Count"/> &gt; <see cref="InkCount"/>): vẽ ra hình thì dùng trọn nét,
+        /// không ra hình thì <see cref="Cut"/> về đúng chỗ hết mực.
+        /// </summary>
         public bool Dry { get; private set; }
 
-        /// <summary>
-        /// Đang khoanh dở: đã quay quá nửa vòng theo 1 chiều. Lúc này được vẽ nốt cho kín vòng dù mực đã cạn (đứt nét giữa vòng rất ức);
-        /// quay quá 2 vòng (hết xoắn ốc) hoặc vẽ ngoằn ngoèo qua lại thì không tính.
-        /// </summary>
-        public bool Rounding => Math.Abs(_turn) >= HalfTurn && Math.Abs(_turn) <= FullTurn;
+        private int _inkCount;
+        private float _inkLength;
 
-        private const float HalfTurn = 2.5f, FullTurn = 14f, TurnStep = 0.35f;
-        private float _turn, _ax, _ay, _dx, _dy;
-        private bool _dir;
+        /// <summary>Số điểm / chiều dài trong phạm vi mực đang có.</summary>
+        public int InkCount => Dry ? _inkCount : _p.Count;
+        public float InkLength => Dry ? _inkLength : Length;
 
         public void Clear()
         {
             _p.Clear();
+            _seen.Clear();
             Length = 0f;
             Dry = false;
-            _turn = 0f;
-            _dir = false;
-        }
-
-        /// <summary>Cộng dồn góc quay của nét (bước ≥ TurnStep mét để tay run không tính).</summary>
-        private void Turn(float x, float y)
-        {
-            float ux = x - _ax, uy = y - _ay, d = (float)Math.Sqrt(ux * ux + uy * uy);
-            if (d < TurnStep) return;
-            ux /= d;
-            uy /= d;
-            if (_dir) _turn += (float)Math.Atan2(_dx * uy - _dy * ux, _dx * ux + _dy * uy);
-            _dir = true;
-            _dx = ux;
-            _dy = uy;
-            _ax = x;
-            _ay = y;
         }
 
         public void CopyFrom(HuntStroke o)
         {
             Clear();
             for (int i = 0; i < o._p.Count; i++) _p.Add(o._p[i]);
+            for (int i = 0; i < o._seen.Count; i++) _seen.Add(o._seen[i]);
             Length = o.Length;
             Dry = o.Dry;
-            _turn = o._turn;
-            _ax = o._ax;
-            _ay = o._ay;
-            _dx = o._dx;
-            _dy = o._dy;
-            _dir = o._dir;
+            _inkCount = o._inkCount;
+            _inkLength = o._inkLength;
         }
 
-        /// <summary>Thêm điểm ngón tay vừa tới. roundMax = dài tối đa khi đang khoanh dở (<see cref="Rounding"/>). maxLength = mực đang có vẽ được bao xa: dài hơn thì cắt đúng chỗ hết mực. true = nét dài thêm.</summary>
-        public bool Add(float x, float y, float maxLength = float.MaxValue, float roundMax = 0f)
+        /// <summary>Bỏ phần vẽ quá mực.</summary>
+        public void Cut()
         {
-            if (Dry) return false;
-            if (Rounding) maxLength = Math.Max(maxLength, roundMax);
+            if (!Dry || _inkCount >= _p.Count) return;
+            _p.RemoveRange(_inkCount, _p.Count - _inkCount);
+            Length = _inkLength;
+        }
+
+        /// <summary>
+        /// Chỗ ngón tay chạm trên MÀN HÌNH (tính bằng bề cao màn, y hướng lên): đọc hình theo đây (<see cref="Read"/>), khỏi méo vì bãi nhìn xiên,
+        /// vì mép bãi hay vì hết mực. Không gọi (test, máy chơi) thì đọc theo điểm trên bãi.
+        /// </summary>
+        public void See(float x, float y) => _seen.Add(new GPoint(x, y));
+
+        /// <summary>
+        /// Thêm điểm ngón tay vừa tới. maxLength = mực đang có vẽ được bao xa; hardMax = nét dài nhất được nhớ (lớn hơn maxLength thì phần quá mực
+        /// vẫn ghi lại, <see cref="Dry"/> = true). true = nét dài thêm.
+        /// </summary>
+        public bool Add(float x, float y, float maxLength = float.MaxValue, float hardMax = 0f)
+        {
+            hardMax = Math.Max(maxLength, hardMax);
             if (_p.Count == 0)
             {
                 _p.Add(new PathPoint(x, y));
-                _ax = x;
-                _ay = y;
                 return true;
             }
             PathPoint a = _p[_p.Count - 1];
             float d = HuntMath.Dist(a.X, a.Y, x, y);
             if (d < Gap) return false;
-            if (Length + d > maxLength)
+            if (Length + d > hardMax)
             {
-                Dry = true;
-                float k = (maxLength - Length) / d;
-                if (k * d < 0.02f) return false;
+                float k = (hardMax - Length) / d;
+                if (k * d < 0.02f)
+                {
+                    MarkDry();
+                    return false;
+                }
                 x = a.X + (x - a.X) * k;
                 y = a.Y + (y - a.Y) * k;
                 d *= k;
+                if (hardMax <= maxLength)
+                {
+                    Chain(a, x, y, d);
+                    MarkDry();
+                    return true;
+                }
             }
-            int n = Math.Max(1, (int)Math.Ceiling(d / (Gap * 2f)));   // ngón tay lướt nhanh: 2 lần đọc cách xa nhau, chêm điểm cho đều
-            for (int i = 1; i <= n; i++) _p.Add(new PathPoint(a.X + (x - a.X) * i / n, a.Y + (y - a.Y) * i / n));
-            Length += d;
-            Turn(x, y);
+            if (!Dry && Length + d > maxLength)   // đúng chỗ hết mực thì có 1 điểm, để cắt cho đúng
+            {
+                float k = Math.Max(0f, maxLength - Length) / d;
+                if (k * d > 0.02f)
+                {
+                    float ix = a.X + (x - a.X) * k, iy = a.Y + (y - a.Y) * k;
+                    Chain(a, ix, iy, d * k);
+                    a = _p[_p.Count - 1];
+                    d -= d * k;
+                }
+                MarkDry();
+            }
+            if (d > 0.02f) Chain(a, x, y, d);
             return true;
         }
 
-        private static readonly Shape[] Angular = { Shape.V, Shape.Caret, Shape.Z };
+        private void MarkDry()
+        {
+            if (Dry) return;
+            Dry = true;
+            _inkCount = _p.Count;
+            _inkLength = Length;
+        }
+
+        /// <summary>Ngón tay lướt nhanh: 2 lần đọc cách xa nhau, chêm điểm cho đều.</summary>
+        private void Chain(PathPoint a, float x, float y, float d)
+        {
+            int n = Math.Max(1, (int)Math.Ceiling(d / (Gap * 2f)));
+            for (int i = 1; i <= n; i++) _p.Add(new PathPoint(a.X + (x - a.X) * i / n, a.Y + (y - a.Y) * i / n));
+            Length += d;
+        }
 
         /// <summary>
-        /// G71: nét này là hình gì (theo mắt người chơi nhìn màn hình): ○ khoanh, @ xoắn ốc, V, ∧, Z (Z ngược và chữ N cũng tính).
-        /// None = đường bình thường.
+        /// Nét này là hình gì theo mắt người chơi nhìn màn hình (<see cref="HuntGlyph"/>): ○ khoanh, @ xoắn ốc, V, ∧, Z (Z ngược và chữ N cũng tính).
+        /// None = đường bình thường. want = các hình đang chờ trên đầu quái (dễ tính hơn với chúng).
         /// </summary>
-        public Shape Read(HuntPathConfig c)
+        public Shape Read(HuntPathConfig c, int want = 0)
         {
-            if (_p.Count < 8 || Length < c.ShapeMinLength) return Shape.None;
-            if (Math.Abs(_turn) >= c.SpiralTurn) return Shape.Spiral;
-            if (FindLoop(c, out _, out _)) return Shape.Circle;
-            if (Straight01 >= 0.93f) return Shape.None;
+            if (_seen.Count >= 3) return HuntGlyph.Read(_seen, c.GlyphMin, want);
+            if (_p.Count < 8) return Shape.None;
             // máy nhìn xiên nên trên màn hình bề dọc của bãi ngắn lại: đo theo hình người chơi thấy
             var seen = new List<GPoint>(_p.Count);
             foreach (PathPoint p in _p) seen.Add(new GPoint(p.X, p.Y * c.ViewSquash));
-            Shape best = GestureMatcher.Best(seen, Angular, out float score);
-            for (int turn = 0; turn < 3; turn++)   // chữ Z viết ngược, chữ N xuôi / ngược: vẫn là tia sét
-            {
-                var other = new List<GPoint>(seen.Count);
-                foreach (GPoint p in seen) other.Add(turn == 0 ? new GPoint(-p.X, p.Y) : new GPoint(p.Y, turn == 1 ? p.X : -p.X));
-                GestureMatcher.Best(other, new[] { Shape.Z }, out float z);
-                if (z <= score) continue;
-                score = z;
-                best = Shape.Z;
-            }
-            return score >= c.ShapeScore ? best : Shape.None;
+            return HuntGlyph.Read(seen, c.ShapeMinLength, want);
         }
 
         /// <summary>Mũi nhọn của chữ V / ∧: điểm cách xa đường nối 2 đầu nét nhất.</summary>
@@ -230,6 +246,11 @@ namespace PawAI.Battle
         public PathPoint Tip { get; private set; }
         public PathPoint Middle { get; private set; }
 
+        /// <summary>G74: hình đọc được từ nét tay, kể cả khi hình đó đang hồi (khi ấy <see cref="Shape"/> = None) + chạy trọn nét (không cắt ở chỗ hết mực) + hình này có ra đòn không.</summary>
+        public Shape Seen { get; internal set; }
+        public bool Whole { get; internal set; }
+        public bool Strike { get; internal set; }
+
         /// <summary>Nét khoanh kín: tâm + bán kính vòng.</summary>
         public bool Loop { get; private set; }
         public float CenterX { get; private set; }
@@ -239,10 +260,12 @@ namespace PawAI.Battle
         /// <summary>Vòng khoanh (điểm nối tiếp, khép kín).</summary>
         public IReadOnlyList<PathPoint> Ring => _poly;
 
-        public static HuntRoute Build(HuntStroke s, float fromX, float fromY, HuntArena arena, float bodySize, HuntPathConfig c, bool flick)
+        /// <summary>shape = hình đã đọc được (None = đường thường: chỉ chạy tới chỗ hết mực); whole = chạy trọn nét dù quá mực.</summary>
+        public static HuntRoute Build(HuntStroke s, float fromX, float fromY, HuntArena arena, float bodySize, HuntPathConfig c, bool flick, Shape shape = Shape.None, bool whole = false)
         {
-            var r = new HuntRoute { Flick = flick };
-            var raw = new List<PathPoint>(s.Count + 2) { new PathPoint(fromX, fromY) };
+            var r = new HuntRoute { Flick = flick, Seen = shape, Whole = whole };
+            int n = whole ? s.Count : s.InkCount;
+            var raw = new List<PathPoint>(n + 2) { new PathPoint(fromX, fromY) };
             if (flick && s.Count >= 2)
             {
                 float dx = s[s.Count - 1].X - s[0].X, dy = s[s.Count - 1].Y - s[0].Y, d = Math.Max(1e-4f, (float)Math.Sqrt(dx * dx + dy * dy));
@@ -251,18 +274,31 @@ namespace PawAI.Battle
             }
             else
             {
-                for (int i = 0; i < s.Count; i++)   // là phẳng tay run: mỗi điểm lấy trung bình với 2 điểm bên cạnh
+                for (int i = 0; i < n; i++)   // là phẳng tay run: mỗi điểm lấy trung bình với 2 điểm bên cạnh
                 {
-                    if (i == 0 || i == s.Count - 1) raw.Add(s[i]);
+                    if (i == 0 || i == n - 1) raw.Add(s[i]);
                     else raw.Add(new PathPoint((s[i - 1].X + s[i].X * 2f + s[i + 1].X) * 0.25f, (s[i - 1].Y + s[i].Y * 2f + s[i + 1].Y) * 0.25f));
                 }
-                r.Shape = s.Read(c);
+                r.Shape = shape;
                 r.Middle = s.Middle();
-                r.Tip = r.Shape == Shape.V || r.Shape == Shape.Caret ? s.Tip() : r.Middle;
-                if (s.FindLoop(c, out int a, out int b)) r.SetLoop(s, a, b);
+                r.Tip = shape == Shape.V || shape == Shape.Caret ? s.Tip() : r.Middle;
+                if (shape == Shape.Circle || shape == Shape.Spiral)   // vòng trên bãi; vẽ hở quá (hoặc bị mép bãi cắt) thì coi 2 đầu nối nhau
+                {
+                    if (s.FindLoop(c, out int a, out int b)) r.SetLoop(s, a, b);
+                    else r.SetLoop(s, 0, s.Count - 1);
+                }
             }
             r._p.Add(raw[0]);
             for (int i = 1; i < raw.Count; i++) r.Walk(raw[i], arena, bodySize, 0);
+            return r;
+        }
+
+        /// <summary>Đường chạy bộ thẳng tới (x, y), vòng qua đá (G74 chạm để chạy).</summary>
+        public static HuntRoute To(float fromX, float fromY, float x, float y, HuntArena arena, float bodySize)
+        {
+            var r = new HuntRoute();
+            r._p.Add(new PathPoint(fromX, fromY));
+            r.Walk(new PathPoint(x, y), arena, bodySize, 0);
             return r;
         }
 

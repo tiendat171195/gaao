@@ -42,6 +42,20 @@ namespace PawAI.Battle.View
             }
         }
 
+        /// <summary>Hình đó làm gì, nói trọn câu (chạm vào thẻ thì hiện).</summary>
+        public static string Deed(Shape s)
+        {
+            switch (s)
+            {
+                case Shape.V: return "nện cả đám ở mũi nhọn";
+                case Shape.Caret: return "hất tung cả đám";
+                case Shape.Z: return "sét nhảy từ con này sang con kia";
+                case Shape.Circle: return "gom cả đàn vào giữa rồi tung chiêu";
+                case Shape.Spiral: return "cuốn cả đàn vào lốc xoáy";
+                default: return "";
+            }
+        }
+
         /// <summary>Tên để nhắc bằng chữ ("Vẽ chữ V", "Vẽ mái nhà"...).</summary>
         public static string Say(Shape s)
         {

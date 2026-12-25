@@ -14,7 +14,7 @@ namespace PawAI.Battle
 
         /// <summary>Mực đầy (m) / mỗi giây đầy lại bao nhiêu (lúc không vẽ, không chạy) / 1 nét tốn ít nhất bao nhiêu / quái gục trả lại bao nhiêu.</summary>
         public float InkMax = 12f;
-        public float InkRegen = 6.5f;
+        public float InkRegen = 2.7f;
 
         /// <summary>Lúc bé đang chạy theo nét thì mực đầy lại bằng bấy nhiêu phần (vẽ nối liền tay được).</summary>
         public float InkRunShare = 0.6f;
@@ -27,12 +27,15 @@ namespace PawAI.Battle
         public float InkFull = 4f;
         public float InkCheap = 0.5f;
         public float StrokeMax = 14f;
-        public float InkOnKill = 0.5f;
+        public float InkOnKill = 0.35f;
         public float InkOnPerfect = 4f;
 
         /// <summary>Khoanh trúng từ LoopInkFrom con: mỗi con trong vòng trả lại bấy nhiêu mực (vòng to tốn nhiều mực nên phải bõ).</summary>
         public int LoopInkFrom = 3;
-        public float InkPerRoped = 1f;
+        public float InkPerRoped = 0.6f;
+
+        /// <summary>G74: vẽ ra hình (đang sẵn sàng, hoặc đúng ấn trên đầu quái) thì tốn mực cố định, vẽ to nhỏ gì cũng vậy, hết mực vẫn vẽ được: hình đã có hồi riêng.</summary>
+        public float ShapeInk = 1.4f;
 
         // ---- lúc đang vẽ: quái chậm lại cho kịp ngắm
 
@@ -77,8 +80,11 @@ namespace PawAI.Battle
 
         // ---- vuốt né
 
-        /// <summary>Nét vẽ xong trong FlickSeconds giây, gần thẳng, không trúng con nào = lướt né theo hướng vuốt (dài FlickMin..FlickMax mét).</summary>
-        public float FlickSeconds = 0.26f;
+        /// <summary>
+        /// Nét vẽ xong trong FlickSeconds giây, gần thẳng = lướt né theo hướng vuốt (dài FlickMin..FlickMax mét) khi không trúng con nào, hoặc khi
+        /// bé đang đứng trong vùng đỏ (lúc đó vuốt là để thoát thân, có quẹt ngang con quái cũng vẫn là né).
+        /// </summary>
+        public float FlickSeconds = 0.34f;
         public float FlickStraight = 0.85f;
         public float FlickMin = 2f;
         public float FlickMax = 3.2f;
@@ -107,12 +113,11 @@ namespace PawAI.Battle
         public float WhirlMax = 1.7f;
         public float WhirlStun = 0.7f;
 
-        // ---- G71 đọc hình
+        // ---- G71 đọc hình (G74: HuntGlyph)
 
-        /// <summary>Nét dài từ bấy nhiêu mét, giống mẫu từ ShapeScore mới tính là hình; quay từ SpiralTurn rad là xoắn ốc. ViewSquash = bề dọc bãi nhìn trên màn hình.</summary>
+        /// <summary>Nét ngắn hơn thì không phải hình: GlyphMin tính bằng bề cao màn hình (điểm ngón tay), ShapeMinLength bằng mét bãi (test, máy chơi). ViewSquash = bề dọc bãi nhìn trên màn hình.</summary>
+        public float GlyphMin = 0.07f;
         public float ShapeMinLength = 1.8f;
-        public float ShapeScore = 0.8f;
-        public float SpiralTurn = 9.2f;
         public float ViewSquash = 0.7f;
 
         /// <summary>Vẽ nối: tối đa mấy nét chờ bé chạy.</summary>
@@ -130,7 +135,7 @@ namespace PawAI.Battle
         public float SealSplash = 1.5f;
         public float SealSplashPower = 1f;
         public float SealStun = 1.1f;
-        public float InkPerSeal = 1.2f;
+        public float InkPerSeal = 0.8f;
 
         /// <summary>Trùm còn BossSealAt phần máu thì bật ấn hộ thể; phá hết thì sụp BossBreak giây.</summary>
         public float[] BossSealAt = { 0.8f, 0.52f, 0.25f };
@@ -150,6 +155,37 @@ namespace PawAI.Battle
         public float ZapFirst = 5.5f, ZapRange = 3.4f, ZapPower = 1.1f, ZapStun = 0.3f;
         public float TwisterSeconds = 2.8f, TwisterRadius = 2.3f, TwisterEvery = 0.4f, TwisterPower = 0.45f, TwisterPull = 3.2f;
 
+        // ---- G74 hồi chiêu: mỗi hình có hồi riêng (giây). Đang hồi vẫn vẽ để PHÁ ẤN được, chỉ là không ra đòn của hình.
+
+        public float SlamCooldown = 4f, TossCooldown = 6f, ZapCooldown = 6f, TwisterCooldown = 11f, GatherCooldown = 4.5f;
+
+        /// <summary>Chiêu hệ hồi lâu gấp bấy nhiêu lần sách chiêu; Nộ đầy chậm còn bấy nhiêu phần (Tuyệt chiêu là để dành, không phải bấm liên tục).</summary>
+        public float SkillCooldownMul = 2f;
+        public float RageShare = 0.28f;
+
+        public float CooldownOf(Shape s)
+        {
+            switch (s)
+            {
+                case Shape.V: return SlamCooldown;
+                case Shape.Caret: return TossCooldown;
+                case Shape.Z: return ZapCooldown;
+                case Shape.Spiral: return TwisterCooldown;
+                case Shape.Circle: return GatherCooldown;
+                default: return 0f;
+            }
+        }
+
+        // ---- G74 chạm để chạy
+
+        /// <summary>
+        /// Chạm bãi: bé chạy tới đó (m/s), không tốn mực, vẫn có thể trúng đòn. Tới nơi thì giữ chỗ StaySeconds giây: chỉ cào con sát trong StayReach mét,
+        /// không tự lao đi. Chạm quái: chạy tới đánh đúng con đó tới khi nó gục.
+        /// </summary>
+        public float WalkSpeed = 6.8f;
+        public float StaySeconds = 1.6f;
+        public float StayReach = 0.9f;
+
         // ---- G71 nhịp vẽ
 
         public int FlowMax = 12;
@@ -162,7 +198,7 @@ namespace PawAI.Battle
 
         // ---- G71 Bão nét
 
-        public float StormMax = 100f, StormOnKill = 2.2f, StormOnSeal = 4f, StormOnCut = 0.8f;
+        public float StormMax = 100f, StormOnKill = 1.1f, StormOnSeal = 2f, StormOnCut = 0.3f;
         public float StormSeconds = 4.5f, StormScale = 0.3f, StormReach = 0.25f, StormGap = 0.16f, StormPower = 0.8f, StormBlast = 1.8f;
         public int StormSealHits = 3;
 
@@ -201,6 +237,10 @@ namespace PawAI.Battle
         public int TrailCount = 4;
         public float TrailGap = 1.15f;
         public float TrailEvery = 0.5f;
+
+        /// <summary>G74: dãy quả kế chỉ mọc sau khi hạ thêm TrailKills con (hoặc quá TrailWait giây): giờ chạm là chạy nhặt được, phải vừa đánh vừa hái.</summary>
+        public int TrailKills = 5;
+        public float TrailWait = 12f;
         public float FruitHeal = 0.015f;
         public int CollectRefill = 2;
 

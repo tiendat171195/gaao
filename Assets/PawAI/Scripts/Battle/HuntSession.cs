@@ -192,6 +192,9 @@ namespace PawAI.Battle
         /// <summary>G70 vẽ đường: nhấc tay, bé lao theo nét. seconds = vẽ mất bao lâu. false = nét quá ngắn / gần hết mực.</summary>
         public bool Stroke(HuntStroke s, float seconds) => !Finished && Sim.Stroke(s, seconds);
 
+        /// <summary>G74: chạm bãi, bé chạy tới (x, y); monster ≥ 0 = chạm vào con quái đó, chạy tới đánh nó.</summary>
+        public bool MoveTo(float x, float y, int monster = -1) => !Finished && Sim.MoveTo(x, y, monster);
+
         /// <summary>G71 Bão nét: chạm lúc đầy thanh thì bung; rồi ngón tay tới đâu bé chém tới đó.</summary>
         public bool StartStorm() => !Finished && Sim.StartStorm();
 

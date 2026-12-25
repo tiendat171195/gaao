@@ -10,21 +10,23 @@ namespace PawAI.Battle.View
     /// <summary>
     /// Kiểu "Vẽ đường săn" (G70, bản thử chương 1) của màn Săn quái: đọc ngón tay thành nét trên bãi, cho xem trước con nào sắp trúng,
     /// nhấc tay thì giao nét cho trận; chữ / tiếng / rung cho quét, nhát kết, khoanh, trọn dãy quả. Luật ở HuntSimulation.Path.
+    /// G74: chạm tại chỗ thì bé chạy tới đó (chạm quái = tới cào nó); phân biệt chạm với vẽ ở <see cref="PathTouch"/>.
     /// </summary>
     public sealed partial class HuntScene
     {
         // nhìn từ cao hơn kiểu cũ: nét vẽ trên đất ít bị dẹt, quái đứng sau không bị che
         private const float PathPitch = 44f, PathDistance = 19.5f;
         private static readonly Color CutColor = new Color(1f, 0.89f, 0.48f), RopeColor = new Color(0.7f, 0.95f, 1f), UltColor = new Color(1f, 0.66f, 0.3f),
-                                      KittenColor = new Color(1f, 0.62f, 0.82f), FruitColor = new Color(1f, 0.8f, 0.55f);
+                                      CoolColor = new Color(0.74f, 0.76f, 0.84f), KittenColor = new Color(1f, 0.62f, 0.82f), FruitColor = new Color(1f, 0.8f, 0.55f);
 
         private bool _path, _drawing, _wasLoop, _wasSeal;
         private readonly HuntStroke _stroke = new HuntStroke();
-        private float _drawAt, _plotAt, _idleT, _finishShown = -1f, _pathHurtT, _wordAt = -9f;
+        private readonly PathTouch _touch = new PathTouch();
+        private float _plotAt, _idleT, _finishShown = -1f, _pathHurtT, _wordAt = -9f;
         private int _plotPoints, _plotHits;
         private Vector2 _finger;
 
-        private string HowToKey => _path ? "hunt_path" : "hunt";
+        private string HowToKey => _path ? "hunt_path2" : "hunt";   // 2: G74 thêm chạm để chạy, ai xem mẹo cũ rồi vẫn xem lại 1 lần
 
         /// <summary>Tên việc sẽ xảy ra khi khoanh: 0 xoáy cào, 1 chiêu hệ, 2 Tuyệt chiêu (chưa có thì về xoáy cào).</summary>
         private string LoopName(int move)
@@ -41,43 +43,37 @@ namespace PawAI.Battle.View
             float now = Time.unscaledTime;
             if (_session.Finished || _hud.ResultShown)
             {
+                _touch.Cancel();
                 StopDrawing();
                 return;
             }
             if (ReadStorm(p)) return;
+            float hgt = Mathf.Max(1f, Screen.height);
             switch (p.Phase)
             {
                 case PointerPhase.Began:
                     StopDrawing();
+                    _touch.Cancel();
                     if (_hud.IsOverButton(p.Position) || p.Position.y > Screen.height * 0.9f) break;
-                    if (sim.Ink < sim.Config.Path.InkMinCost)
-                    {
-                        _layer.Say(p.Position, "Hết mực, chờ chút!", new Color(1f, 0.6f, 0.55f));
-                        _hud.InkDry();
-                        Sfx.Play(SoundId.Wrong, 0.25f, 1.3f);
-                        break;
-                    }
-                    _drawing = true;
-                    _drawAt = now;
-                    _wasLoop = _wasSeal = false;
-                    _plotHits = _plotPoints = 0;
-                    _stroke.Clear();
-                    _session.Draw(true);
-                    Extend(p.Position);
+                    _touch.Begin(p.Position.x / hgt, p.Position.y / hgt, now);
                     break;
                 case PointerPhase.Moved:
-                    if (_drawing) Extend(p.Position);
+                    Follow(p.Position, now, hgt);
                     break;
                 case PointerPhase.Ended:
-                    if (!_drawing) break;
-                    Extend(p.Position);
-                    float length = _stroke.Length;
-                    bool ok = _session.Stroke(_stroke, now - _drawAt);
-                    StopDrawing();
-                    if (ok) _idleT = 0f;
-                    else if (length < 0.35f) _layer.Say(p.Position, "Vẽ một đường nhé!", new Color(0.85f, 0.85f, 0.9f));
+                    Follow(p.Position, now, hgt);
+                    switch (_touch.End())
+                    {
+                        case PathTouch.Result.Tap:
+                            Tapped(p.Position);
+                            break;
+                        case PathTouch.Result.Stroke:
+                            Release(p.Position, now);
+                            break;
+                    }
                     break;
                 default:   // mất ngón tay mà không có tin nhấc tay (cuộc gọi tới, chuyển app): bỏ nét, không để bé đứng ngắm mãi
+                    _touch.Cancel();
                     StopDrawing();
                     break;
             }
@@ -85,20 +81,88 @@ namespace PawAI.Battle.View
             else if (sim.Route == null) IdleHint();
         }
 
-        /// <summary>Ngón tay tới đâu, nét dài tới đó (kéo ra ngoài bãi thì nét đi dọc mép, không phí mực).</summary>
+        /// <summary>Ngón tay đi tiếp: chưa rời chỗ chạm thì đợi, rời rồi thì thành nét vẽ (gồm cả đoạn vừa đi).</summary>
+        private void Follow(Vector2 at, float now, float hgt)
+        {
+            if (!_touch.Down) return;
+            if (_touch.Move(at.x / hgt, at.y / hgt, now))
+            {
+                _drawing = true;
+                _wasLoop = _wasSeal = false;
+                _plotHits = _plotPoints = 0;
+                _stroke.Clear();
+                _session.Draw(true);
+                foreach (GPoint g in _touch.Held) Extend(new Vector2(g.X, g.Y) * hgt);
+            }
+            else if (_drawing) Extend(at);
+        }
+
+        /// <summary>Nhấc tay sau khi vẽ: giao nét cho trận.</summary>
+        private void Release(Vector2 at, float now)
+        {
+            float length = _stroke.Length;
+            bool ok = _session.Stroke(_stroke, _touch.Seconds(now));
+            StopDrawing();
+            if (ok)
+            {
+                _idleT = 0f;
+                return;
+            }
+            if (length < 0.35f) return;
+            _layer.Say(at, "Hết mực, chờ chút!", new Color(1f, 0.6f, 0.55f));
+            _hud.InkDry();
+            Sfx.Play(SoundId.Wrong, 0.25f, 1.3f);
+        }
+
+        /// <summary>Chạm tại chỗ: trúng thẻ hình thì nhắc cách dùng, trúng quái thì bé tới cào con đó, còn lại thì bé chạy tới đó.</summary>
+        private void Tapped(Vector2 at)
+        {
+            Shape chip = _hud.ChipAt(at);
+            if (chip != Shape.None)
+            {
+                float left = _session.Sim.ShapeCooldown(chip);
+                _hud.Hint("Vẽ " + ShapeLook.Say(chip) + " lên bãi: " + ShapeLook.Deed(chip) + (left > 0.2f ? " (còn hồi " + Mathf.CeilToInt(left) + " giây)" : ""), 2.2f);
+                Sfx.Play(SoundId.UiTap, 0.4f);
+                return;
+            }
+            HuntMonster m = MonsterAt(at);
+            if (!GroundAt(at, out float x, out float y) || !_session.MoveTo(x, y, m != null ? m.Id : -1)) return;
+            _idleT = 0f;
+        }
+
+        /// <summary>Con quái ngay dưới ngón tay (đo trên màn hình, cả thân chứ không chỉ chỗ chân đứng); null = chạm vào đất.</summary>
+        private HuntMonster MonsterAt(Vector2 at)
+        {
+            HuntMonster hit = null;
+            float best = 1f;
+            foreach (KeyValuePair<int, MonsterView> kv in _monsters)
+            {
+                MonsterView v = kv.Value;
+                if (v == null || !v.Monster.IsAlive || !v.Monster.Entered) continue;
+                Vector3 c = _cam.WorldToScreenPoint(v.Center);
+                if (c.z <= 0f) continue;
+                float body = Mathf.Abs(_cam.WorldToScreenPoint(v.Center + _cam.transform.up * (v.Monster.Size + 0.12f)).y - c.y);
+                float d = Vector2.Distance(at, new Vector2(c.x, c.y)) / Mathf.Max(body, Screen.height * 0.016f);
+                if (d >= best) continue;
+                best = d;
+                hit = v.Monster;
+            }
+            return hit;
+        }
+
+        /// <summary>
+        /// Ngón tay tới đâu, nét dài tới đó (kéo ra ngoài bãi thì nét đi dọc mép). Quá mực vẫn ghi: vẽ ra hình thì dùng trọn nét,
+        /// không ra hình thì bé chỉ chạy tới chỗ hết mực (phần quá vẽ mờ đỏ). Hình thì đọc theo đúng chỗ ngón tay trên màn.
+        /// </summary>
         private void Extend(Vector2 screen)
         {
             _finger = screen;
+            float hgt = Mathf.Max(1f, Screen.height);
+            _stroke.See(screen.x / hgt, screen.y / hgt);
             if (!GroundAt(screen, out float x, out float y)) return;
             HuntSimulation sim = _session.Sim;
             sim.Arena.Clamp(ref x, ref y, sim.Config.HunterSize);
-            bool dry = _stroke.Dry;
             _stroke.Add(x, y, sim.InkReach, sim.Config.Path.StrokeMax);
-            if (_stroke.Dry && !dry)
-            {
-                _hud.InkDry();
-                Sfx.Play(SoundId.UiTap, 0.4f, 0.85f);
-            }
         }
 
         /// <summary>Con nào trên đường, vòng đã kín chưa: sáng dấu dưới chân + số cạnh ngón tay + tiếng "tinh" cao dần.</summary>
@@ -110,14 +174,14 @@ namespace PawAI.Battle.View
                 _plotAt = now;
                 _plotPoints = _stroke.Count;
                 _fx.Sketch = _stroke;
-                HuntRoute r = _stroke.Count >= 2 ? sim.Plot(_stroke, now - _drawAt) : null;
+                HuntRoute r = _stroke.Count >= 2 ? sim.Plot(_stroke, _touch.Seconds(now)) : null;
                 _fx.Plot = r;
                 _fx.PlotCut.Clear();
                 _fx.PlotRoped.Clear();
                 if (r != null && !r.Flick)
                 {
                     sim.Hits(r, _fx.PlotCut);
-                    sim.Roped(r, _fx.PlotRoped);
+                    if (r.Strike) sim.Roped(r, _fx.PlotRoped);
                 }
             }
             int cut = _fx.PlotCut.Count, roped = _fx.PlotRoped.Count;
@@ -128,11 +192,13 @@ namespace PawAI.Battle.View
             if (loop && !_wasLoop) Sfx.Play(SoundId.DrawOk, 0.45f);
             _wasLoop = loop;
             int move = sim.LoopMove;
-            Shape shape = _fx.Plot != null ? _fx.Plot.Shape : Shape.None;
+            Shape shape = _fx.Plot != null ? _fx.Plot.Seen : Shape.None;
+            bool strike = _fx.Plot != null && _fx.Plot.Strike;
             int seals = shape != Shape.None ? sim.Waiting(shape) : 0;
             if (seals > 0 && !_wasSeal) Sfx.Play(SoundId.Sparkle, 0.45f);
             _wasSeal = seals > 0;
             if (seals > 0) _hud.DrawTag(_finger, "PHÁ " + seals + " ẤN!", ShapeLook.Of(shape));   // nhấc tay lúc này là ấn vỡ
+            else if (shape != Shape.None && !strike) _hud.DrawTag(_finger, ShapeLook.Word(shape) + " còn hồi " + Mathf.CeilToInt(sim.ShapeCooldown(shape)) + "s", CoolColor);
             else if (shape != Shape.None && !loop) _hud.DrawTag(_finger, ShapeLook.Word(shape) + (cut > 0 ? " x" + cut : ""), ShapeLook.Of(shape));
             else if (loop) _hud.DrawTag(_finger, "GOM " + roped + (move == 2 ? "!!" : move == 1 ? "!" : ""), move == 2 ? UltColor : RopeColor);
             else _hud.DrawTag(_finger, cut > 0 && fruits > 0 ? "x" + cut + " · " + fruits + " quả" : fruits > 0 ? fruits + " quả" : cut > 0 ? "x" + cut : null, fruits > cut ? FruitColor : CutColor);
@@ -166,6 +232,11 @@ namespace PawAI.Battle.View
                 x = (x + end.X) * 0.5f;
                 y = (y + end.Y) * 0.5f;
             }
+            else if (sim.Walking)   // đang chạy tới chỗ vừa chạm
+            {
+                x = (x + sim.WalkGoal.X) * 0.5f;
+                y = (y + sim.WalkGoal.Y) * 0.5f;
+            }
             float mx = 0f, my = 0f;
             int n = 0;
             foreach (HuntMonster m in sim.Monsters)
@@ -194,14 +265,14 @@ namespace PawAI.Battle.View
             }
             if ((_idleT += Time.deltaTime) < 4.5f) return;
             _idleT = -5f;
-            _hud.Hint("Vẽ xuyên qua đàn quái, hoặc vẽ hình trên đầu chúng!", 2.4f);
+            _hud.Hint(_session.Sim.Moves == 0 && _session.Sim.Strokes > 0 ? "Chạm vào bãi: bé chạy tới đó!" : "Vẽ xuyên qua đàn quái, hoặc vẽ hình trên đầu chúng!", 2.4f);
         }
 
         private void PathHurt()
         {
             if (_pathHurtT > 0f) return;
             _pathHurtT = 9f;
-            _hud.Hint("Thấy vùng đỏ dưới chân: vẽ ra ngoài hoặc vuốt nhanh để né!", 2.2f);
+            _hud.Hint("Vùng đỏ dưới chân: vuốt nhanh để né, hoặc chạm chỗ khác để chạy ra!", 2.2f);
         }
 
         private void PathHud()
@@ -209,11 +280,13 @@ namespace PawAI.Battle.View
             HuntSimulation sim = _session.Sim;
             Hunter h = sim.Hunter;
             _pathHurtT -= Time.deltaTime;
-            float left = sim.Ink - (_drawing ? sim.Config.Path.InkCost(_stroke.Length) : 0f);
-            _hud.SetInk(Mathf.Clamp01(left / Mathf.Max(0.1f, sim.Config.Path.InkMax)), sim.Ink < sim.Config.Path.InkMinCost || _stroke.Dry && _drawing);
+            bool whole = _drawing && _fx.Plot != null && _fx.Plot.Whole;
+            float left = sim.Ink - (!_drawing ? 0f : whole ? sim.Config.Path.ShapeInk : sim.Config.Path.InkCost(_stroke.InkLength));
+            _hud.SetInk(Mathf.Clamp01(left / Mathf.Max(0.1f, sim.Config.Path.InkMax)), sim.Ink < sim.Config.Path.InkMinCost || _drawing && !whole && _stroke.Dry);
             int move = sim.LoopMove;
             float fill = move > 0 ? 1f : sim.UltimateDef != null ? h.Rage / Mathf.Max(1f, sim.Config.RageMax) : sim.SkillDef != null ? 1f - sim.SkillCooldown01 : 1f;
-            _hud.SetLoop(fill, move > 0, move == 2);
+            _hud.SetLoop(fill, move > 0, move == 2, sim.SkillDef != null ? h.SkillCd : 0f);
+            foreach (Shape s in ShapeLook.All) _hud.SetCooldown(s, sim.ShapeReady(s) ? 0f : sim.ShapeCooldown(s), sim.ShapeCooldown01(s));
             SyncSeals();
         }
 
@@ -224,6 +297,14 @@ namespace PawAI.Battle.View
             HuntSimulation sim = _session.Sim;
             switch (e.Kind)
             {
+                case HuntEventKind.MoveTo:
+                    Sfx.Play(e.Monster >= 0 ? SoundId.WhooshQuick : SoundId.UiTap, 0.4f, e.Monster >= 0 ? 1.1f : 1.25f);
+                    break;
+                case HuntEventKind.Cooling:   // đọc đúng hình rồi, chỉ là chưa hồi xong: nói rõ để khỏi tưởng nhận nhầm
+                    FxBurst.Popup(transform, at + Vector3.up * 0.8f, ShapeLook.Word((Shape)e.Value) + " còn hồi " + Mathf.CeilToInt(e.Amount) + "s", CoolColor, 0.24f);
+                    _hud.ShapeWait((Shape)e.Value);
+                    Sfx.Play(SoundId.Block, 0.3f, 1.25f);
+                    break;
                 case HuntEventKind.PathRun:
                     Sfx.Play(e.Value == 1 ? SoundId.Dash : SoundId.WhooshHeavy, 0.48f);
                     break;

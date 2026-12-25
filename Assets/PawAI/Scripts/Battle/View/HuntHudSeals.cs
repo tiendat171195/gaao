@@ -31,11 +31,11 @@ namespace PawAI.Battle.View
         private sealed class Chip
         {
             public RectTransform Root, Badge;
-            public Image Glow, Icon;
-            public Text Name, Count;
+            public Image Glow, Icon, Cooldown;
+            public Text Name, Count, Left;
             public UiBar Bar;
-            public float Flash;
-            public int Waiting = -1;
+            public float Flash, Shake;
+            public int Waiting = -1, Seconds, State = -9;
         }
 
         private RectTransform _sealLayer;
@@ -45,6 +45,8 @@ namespace PawAI.Battle.View
         private UiBar _stormBar;
         private RectTransform _stormRoot;
         private Text _stormText, _flowText;
+        private RectTransform _stormButton;
+        private Image _stormGlow;
         private bool _stormReady, _storming;
         private float _flowPop;
         private int _flow;
@@ -67,6 +69,16 @@ namespace PawAI.Battle.View
                 Ui.Stretch(Ui.Rounded(c.Root, BattleUi.PillColor, 36f, "Back").rectTransform);
                 c.Icon = Ui.Img(c.Root, ShapeLook.Badge(s), Color.white, "Glyph");
                 Ui.Place(c.Icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(92f, 92f));
+                // đang hồi: màn tối quét dần trên huy hiệu + số giây còn lại
+                c.Cooldown = Ui.Img(c.Root, UiSprites.Dot(), new Color(0.04f, 0.03f, 0.1f, 0.72f), "Cooldown");
+                Ui.Place(c.Cooldown.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(94f, 94f));
+                c.Cooldown.type = Image.Type.Filled;
+                c.Cooldown.fillMethod = Image.FillMethod.Radial360;
+                c.Cooldown.fillOrigin = 2;
+                c.Cooldown.fillClockwise = false;
+                c.Cooldown.fillAmount = 0f;
+                c.Left = BattleUi.Outlined(c.Root, "", 50, Color.white, TextAnchor.MiddleCenter, 3f);
+                Ui.Place(c.Left.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(110f, 70f));
                 c.Name = Ui.Fit(Ui.Label(c.Root, ShapeLook.Word(s), 28, Color.white, TextAnchor.MiddleCenter, true), 18);
                 Ui.Place(c.Name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(Wide - 16f, 36f));
                 c.Badge = Ui.Node(c.Root, "Count");
@@ -90,6 +102,16 @@ namespace PawAI.Battle.View
             _stormBar = Ui.Bar(_stormRoot, new Vector2(600f, 30f), UiTheme.Gold, new Color(0f, 0f, 0f, 0.45f), true, "StormBar");
             Ui.Place((RectTransform)_stormBar.transform, new Vector2(0f, 0.5f), new Vector2(170f + 300f, 0f), new Vector2(600f, 30f));
             _stormBar.Set(0f, true);
+            // đầy thanh: thanh đổi thành nút to, chạm đúng nút mới bung (G74: chạm bãi là để chạy, vẽ dở cũng không bị bão cướp nét)
+            _stormButton = Ui.Node(_safe, "StormButton");
+            Ui.Place(_stormButton, new Vector2(0.5f, 0f), new Vector2(0f, 306f), new Vector2(560f, 100f));
+            _stormGlow = Ui.Img(_stormButton, UiSprites.SoftGlow(), new Color(1f, 0.75f, 0.25f, 0.8f), "Glow");
+            Ui.Stretch(_stormGlow.rectTransform, -90f, -60f, -90f, -60f);
+            Ui.Stretch(Ui.Rounded(_stormButton, UiTheme.Gold, 50f, "Rim").rectTransform);
+            Ui.Stretch(Ui.Rounded(_stormButton, Prim.Hex("#5B2A8C"), 45f, "Face").rectTransform, 6f, 6f, 6f, 6f);
+            Text big = BattleUi.Outlined(_stormButton, "BÃO NÉT!", 54, Prim.Hex("#FFE27A"), TextAnchor.MiddleCenter, 3.5f);
+            Ui.Stretch(big.rectTransform);
+            _stormButton.gameObject.SetActive(false);
             _flowText = BattleUi.Outlined(_stormRoot, "", 42, Prim.Hex("#FFE27A"), TextAnchor.MiddleRight, 3f);
             Ui.Place(_flowText.rectTransform, new Vector2(1f, 0.5f), new Vector2(-95f, 4f), new Vector2(200f, 60f));
         }
@@ -208,9 +230,44 @@ namespace PawAI.Battle.View
             if (_chips.TryGetValue(s, out Chip c)) c.Flash = 0.4f;
         }
 
+        /// <summary>Hình này còn hồi mấy giây (0 = sẵn sàng) + phần còn lại 0..1.</summary>
+        public void SetCooldown(Shape s, float left, float left01)
+        {
+            Chip c = _chips[s];
+            int n = left > 0.02f ? Mathf.CeilToInt(left) : 0;
+            c.Cooldown.fillAmount = n > 0 ? Mathf.Clamp01(left01) : 0f;
+            if (c.Seconds == n) return;
+            if (n == 0) c.Flash = 0.3f;   // vừa hồi xong: thẻ nảy
+            c.Seconds = n;
+            c.Left.text = n > 0 ? n.ToString() : "";
+        }
+
+        /// <summary>Vẽ ra hình đang hồi: thẻ lắc.</summary>
+        public void ShapeWait(Shape s)
+        {
+            if (_chips.TryGetValue(s, out Chip c)) c.Shake = 0.35f;
+        }
+
+        /// <summary>Thẻ hình dưới ngón tay (None = không trúng thẻ nào).</summary>
+        public Shape ChipAt(Vector2 screen)
+        {
+            foreach (KeyValuePair<Shape, Chip> kv in _chips)
+                if (RectTransformUtility.RectangleContainsScreenPoint(kv.Value.Root, screen, null)) return kv.Key;
+            return Shape.None;
+        }
+
+        public bool IsOverStorm(Vector2 screen) => _stormReady && _stormButton != null && RectTransformUtility.RectangleContainsScreenPoint(_stormButton, screen, null);
+
         public void SetStorm(float v01, bool ready, bool on)
         {
             _stormBar.Set(Mathf.Clamp01(v01));
+            if (_stormReady != ready)
+            {
+                _stormButton.gameObject.SetActive(ready);
+                _hintBox.rectTransform.anchoredPosition = new Vector2(0f, ready ? 410f : 352f);   // nhường chỗ cho nút
+                _stormBar.gameObject.SetActive(!ready);
+                _stormText.gameObject.SetActive(!ready);
+            }
             _stormReady = ready;
             if (_storming == on) return;
             _storming = on;
@@ -235,6 +292,8 @@ namespace PawAI.Battle.View
                 Chip c = kv.Value;
                 c.Flash = Mathf.Max(0f, c.Flash - dt);
                 float hot = kv.Key == Shape.Circle && _loopUlt ? 1f : c.Waiting > 0 ? 0.75f : 0f;
+                c.Shake = Mathf.Max(0f, c.Shake - dt);
+                c.Root.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(c.Shake * 60f) * 9f * c.Shake / 0.35f);
                 c.Root.localScale = Vector3.one * (1f + 0.4f * c.Flash + 0.05f * hot * beat);
                 Color g = kv.Key == Shape.Circle && _loopUlt ? RageColor : ShapeLook.Of(kv.Key);
                 c.Glow.color = new Color(g.r, g.g, g.b, Mathf.Clamp01(c.Flash * 2.2f + hot * (0.45f + 0.4f * beat)));
@@ -252,8 +311,10 @@ namespace PawAI.Battle.View
             }
             _flowPop = Mathf.Max(0f, _flowPop - dt * 5f);
             _flowText.transform.localScale = Vector3.one * (1f + 0.5f * _flowPop * _flowPop);
-            _stormBar.FillImage.color = _stormReady || _storming ? Color.Lerp(UiTheme.Gold, Color.white, beat * 0.7f) : UiTheme.Gold;
-            _stormRoot.localScale = Vector3.one * (1f + (_stormReady ? 0.04f * beat : 0f));
+            _stormBar.FillImage.color = _storming ? Color.Lerp(UiTheme.Gold, Color.white, beat * 0.7f) : UiTheme.Gold;
+            if (!_stormReady) return;
+            _stormButton.localScale = Vector3.one * (1f + 0.06f * beat);
+            _stormGlow.color = new Color(1f, 0.75f, 0.25f, 0.45f + 0.5f * beat);
         }
     }
 }

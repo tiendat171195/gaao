@@ -1329,6 +1329,13 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **25/12/2026 — "Vẽ đường săn": chạm để chạy, nhận hình chuẩn hơn, hoạt cảnh nhanh gấp đôi, hồi chiêu chậm lại** (Dat: "mode pve đang k di chuyển được cũng hơi dở. Tap vào để di chuyển thì sao… detect sai… ultimate đang hơi lâu… hồi skill nhanh quá"; GDD G74, phim `Docs/art/35`):
+  - **Chạm:** `PathTouch` (chạm hay nét), `HuntSimulation.Walk.cs` (chạy tới chỗ chạm, đuổi con được chạm, giữ chỗ). `HuntScene.Path` đọc tay, `HuntFxPath` vẽ dấu chân mèo. Bão nét mở bằng nút riêng.
+  - **Nhận hình:** `HuntGlyph` thay bộ đọc cũ, làm việc trên điểm màn hình. `HandDrawn` (test) sinh nét tay nguệch ngoạc để đo.
+  - **Hồi chiêu:** mỗi hình một mức hồi, thẻ hiện giây; Nộ, Bão nét, mực đầy chậm lại.
+  - **Sửa lỗi:** `Waiting(Shape.None)` đếm nhầm quái không có ấn, làm nét chém thường được tính giá của hình.
+  - **Công cụ:** `Tools/UiPreview` giờ biết ngón tay có nằm trên nút không (bản giả cũ luôn trả lời không, nên nút Bão nét không bấm được khi xem thử); `HUNT_LOG=1` in giờ từng sự kiện để chọn đoạn quay; cảnh mới `chamduong<n>`.
+  - Test: 1712 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; không sửa shader nào. Chưa chạy trong Unity thật, chưa đo fps; độ chuẩn đo bằng nét tay giả, chưa phải ngón tay người.
 - **25/12/2026 — Làm lại toàn bộ âm thanh** (Dat: "làm lại phần âm thanh. Tiếng kêu của bé, tiếng lúc chạm vào, tiếng di chuyển… Bé mèo thì âm thanh về mèo. Nhạc nền cũng cần làm lại. Các tiếng phản hồi cũng nên làm lại cho hay"; GDD G73):
   - **Bỏ `SoundSynth`** (tạo tiếng bằng code). Thay bằng 395 file OGG (~16 MB) trong `Resources/Audio`: 133 tiếng ngắn, 9 tiếng lặp, 6 bài nhạc. Danh sách ở `SoundBank` (C# thuần), phát bằng `Sfx` viết lại, nhập vào Unity theo `AudioImportPostprocessor`.
   - **Tiếng mèo** cắt từ bản thu mèo thật (Wikimedia Commons, CC0 / phạm vi công cộng), 13 kiểu theo tâm trạng, 2–5 bản mỗi kiểu; thêm 4 tâm trạng Từ chối, Ra đòn, Đau, Gào.

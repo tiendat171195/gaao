@@ -19,11 +19,12 @@ namespace PawAI.Battle
         {
             public readonly HuntStroke Stroke = new HuntStroke();
             public float Seconds;
-            public bool Counted;
+            public bool Counted, Strike;   // đã tính nhịp lúc phá ấn; hình này ra đòn (không phải đang hồi)
+            public Shape Shape;
         }
 
         private readonly List<Queued> _queue = new List<Queued>();
-        private bool _flowDone;
+        private bool _flowDone, _strike;
 
         private HuntRoute _route;
         private int _routeAt;        // điểm kế tiếp của đường
@@ -42,7 +43,11 @@ namespace PawAI.Battle
         private readonly List<int> _pulled = new List<int>();
         private float _drawT;
         private readonly HashSet<int> _trail = new HashSet<int>();
-        private int _trailSize, _trailThisRun;
+        private int _trailSize, _trailThisRun, _trailKills;
+        private float _trailWait;
+
+        /// <summary>Màn hái quả: hạ thêm mấy con nữa thì dãy quả kế mới mọc (0 = đang có quả).</summary>
+        public int TrailNeeds => _path != null && _plan.Goal == HuntGoal.Collect && _pickups.Count == 0 ? Math.Max(0, _trailKills - Kills) : 0;
 
         private float WaveBreak => _path != null ? _path.WaveBreak : _cfg.WaveBreak;
 
@@ -114,19 +119,24 @@ namespace PawAI.Battle
 
         /// <summary>
         /// Nhấc tay: bé lao theo nét vừa vẽ. seconds = vẽ mất bao lâu (vuốt rất nhanh vào chỗ trống = lướt né). Bé đang bận thì nét chờ tới lượt.
-        /// false = nét quá ngắn / gần hết mực.
+        /// G74: hình đang sẵn sàng (hoặc đúng ấn đang chờ) thì chạy trọn nét, tốn mực cố định; đang hồi thì chỉ còn là 1 đường chém.
+        /// false = nét quá ngắn / đường thường mà gần hết mực.
         /// </summary>
         public bool Stroke(HuntStroke s, float seconds)
         {
             Drawing = false;
             if (_path == null || Outcome != HuntOutcome.None || s == null || s.Count < 2 || s.Length < 0.35f || Hunter.Action == HunterAction.Dead) return false;
-            if (Ink < _path.InkMinCost - 1e-3f) return false;
             if (Storming) return false;
-            Shape shape = seconds <= _path.FlickSeconds && s.Straight01 >= _path.FlickStraight ? Shape.None : s.Read(_path);
+            Shape shape = ShapeOf(s, seconds);
+            bool strike = ShapeReady(shape), whole = strike || Waiting(shape) > 0;
+            if (!whole && Ink < _path.InkMinCost - 1e-3f) return false;
             int broke = BreakSeals(shape);   // ấn vỡ ngay lúc nhấc tay, không phải đợi bé chạy hết nét
             if (broke > 0) Ink = Math.Min(_path.InkMax, Ink + _path.InkPerSeal * broke);   // trúng ấn: nét này không tốn mực, còn được thêm
-            else Ink = Math.Max(0f, Ink - Math.Max(_path.InkMinCost, _path.InkCost(s.Length)));
-            if (shape != Shape.None)
+            else Ink = Math.Max(0f, Ink - (whole ? _path.ShapeInk : Math.Max(_path.InkMinCost, _path.InkCost(s.InkLength))));
+            StopWalk();
+            if (strike) _shapeCd[(int)shape] = _path.CooldownOf(shape);
+            if (shape != Shape.None && !whole) Emit(HuntEventKind.Cooling, -1, ShapeCooldown(shape), false, s.Middle().X, s.Middle().Y, (int)shape);
+            if (whole)
             {
                 ShapesDrawn++;
                 PathPoint mid = s.Middle();
@@ -134,8 +144,9 @@ namespace PawAI.Battle
             }
             if (broke > 0) FlowHit(shape);
             while (_queue.Count >= _path.QueueMax) _queue.RemoveAt(_queue.Count - 1);
-            var q = new Queued { Seconds = seconds, Counted = broke > 0 };
+            var q = new Queued { Seconds = seconds, Counted = broke > 0, Strike = strike, Shape = whole ? shape : Shape.None };
             q.Stroke.CopyFrom(s);
+            if (!whole) q.Stroke.Cut();
             _queue.Add(q);
             Strokes++;
             return true;
@@ -156,15 +167,36 @@ namespace PawAI.Battle
                 x = _route.Points[_route.Points.Count - 1].X;
                 y = _route.Points[_route.Points.Count - 1].Y;
             }
-            return PlotFrom(s, seconds, x, y);
+            Shape shape = ShapeOf(s, seconds);
+            bool strike = ShapeReady(shape), whole = strike || Waiting(shape) > 0;
+            HuntRoute r = PlotFrom(s, seconds, x, y, whole ? shape : Shape.None, whole);
+            r.Seen = shape;
+            r.Strike = strike;
+            return r;
         }
 
-        private HuntRoute PlotFrom(HuntStroke s, float seconds, float x, float y)
+        private bool Quick(HuntStroke s, float seconds) => seconds <= _path.FlickSeconds && s.Straight01 >= _path.FlickStraight;
+
+        private Shape ShapeOf(HuntStroke s, float seconds) => Quick(s, seconds) ? Shape.None : s.Read(_path, Wanted);
+
+        /// <summary>Bé đang đứng trong vùng đỏ của con nào đó sắp ra đòn.</summary>
+        private bool Threatened()
         {
-            HuntRoute r = HuntRoute.Build(s, x, y, Arena, _cfg.HunterSize, _path, false);
-            if (seconds > _path.FlickSeconds || r.Loop || s.Straight01 < _path.FlickStraight) return r;
-            Hits(r, _scratch);
-            return _scratch.Count > 0 || Fruits(r) > 0 ? r : HuntRoute.Build(s, x, y, Arena, _cfg.HunterSize, _path, true);
+            foreach (HuntMonster m in _monsters)
+                if (m.IsAlive && m.Phase == MonsterPhase.Windup && m.HasTelegraph && InDanger(m)) return true;
+            return false;
+        }
+
+        private HuntRoute PlotFrom(HuntStroke s, float seconds, float x, float y, Shape shape, bool whole)
+        {
+            HuntRoute r = HuntRoute.Build(s, x, y, Arena, _cfg.HunterSize, _path, false, shape, whole);
+            if (shape != Shape.None || !Quick(s, seconds)) return r;
+            if (!Threatened())
+            {
+                Hits(r, _scratch);
+                if (_scratch.Count > 0 || Fruits(r) > 0) return r;
+            }
+            return HuntRoute.Build(s, x, y, Arena, _cfg.HunterSize, _path, true);
         }
 
         /// <summary>Quái nằm trên đường (theo chỗ đứng lúc này), mỗi con 1 lần, đúng thứ tự gặp.</summary>
@@ -209,6 +241,7 @@ namespace PawAI.Battle
         /// <summary>Mực, đồng hồ vẽ, nhát kết. Trả quái chạy nhanh mấy phần (đang vẽ thì chậm).</summary>
         private float PathTick(float dt)
         {
+            TickShapeCooldowns(dt);
             TickSeals(dt);
             TickFlow(dt);
             TickTwisters(dt);
@@ -259,9 +292,11 @@ namespace PawAI.Battle
                 Queued q = _queue[0];
                 _queue.RemoveAt(0);
                 _flowDone = q.Counted;
-                StartRun(PlotFrom(q.Stroke, q.Seconds, h.X, h.Y));
+                _strike = q.Strike;
+                StartRun(PlotFrom(q.Stroke, q.Seconds, h.X, h.Y, q.Shape, q.Shape != Shape.None));
                 return true;
             }
+            if (StepWalk(dt)) return true;   // G74: đang chạy tới chỗ vừa chạm (vừa chạy vừa vẽ nét kế được)
             if (!Drawing) return false;
             if (h.HurtLeft <= 0f && h.Action != HunterAction.Cast) SetAction(HunterAction.Idle);   // người chơi đang ngắm: bé đứng thủ thế
             h.BiteT = -1f;
@@ -283,7 +318,7 @@ namespace PawAI.Battle
             _cutAt.Clear();
             _marked.Clear();
             _trailThisRun = 0;
-            _tipDone = r.Shape != Shape.V && r.Shape != Shape.Caret;
+            _tipDone = !_strike || r.Shape != Shape.V && r.Shape != Shape.Caret;
             h.BiteT = -1f;
             h.LungeLeft = 0f;
             foreach (HuntMonster m in _monsters)   // đang đứng trong vùng đỏ con nào mà chạy ra: nhớ lại để tính né
@@ -362,7 +397,7 @@ namespace PawAI.Battle
             h.InvulnLeft = Math.Max(h.InvulnLeft, _path.SafeAfter);
             h.AttackCd = Math.Max(h.AttackCd, 0.12f);
             SetAction(HunterAction.Idle);
-            if (!_tipDone || r.Shape == Shape.Z || r.Shape == Shape.Spiral) ShapeStrike(r);
+            if (!_tipDone || _strike && (r.Shape == Shape.Z || r.Shape == Shape.Spiral)) ShapeStrike(r);
             _tipDone = true;
             if (_marked.Count >= _path.FinishFrom)
             {
@@ -384,7 +419,8 @@ namespace PawAI.Battle
                 Ink = _path.InkMax;
                 Emit(HuntEventKind.Trail, -1, 0f, false, h.X, h.Y, _trailThisRun);
             }
-            int roped = r.Loop && r.Shape != Shape.Spiral ? Rope(r) : 0;
+            int roped = _strike && r.Shape == Shape.Circle ? Rope(r) : 0;
+            if (_strike && r.Shape == Shape.Circle && roped == 0) _shapeCd[(int)Shape.Circle] = 0f;   // khoanh hụt: không phải hồi
             if (_marked.Count + roped > 0)
             {
                 FillStorm(_path.StormOnCut * (_marked.Count + roped));
@@ -558,8 +594,11 @@ namespace PawAI.Battle
             _pickups.RemoveAll(p => !p.Alive);
             if (_pickups.Count > 0 || Collected >= _plan.GoalCount || _route != null) return;
             _pickupTimer -= dt;
-            if (_pickupTimer > 0f) return;
+            _trailWait -= dt;
+            if (_pickupTimer > 0f || Kills < _trailKills && _trailWait > 0f) return;
             _pickupTimer = _path.TrailEvery;
+            _trailKills = Kills + _path.TrailKills;
+            _trailWait = _path.TrailWait;
             int n = Math.Min(_path.TrailCount, _plan.GoalCount - Collected);
             _trail.Clear();
             _trailSize = n;
