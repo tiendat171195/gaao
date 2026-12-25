@@ -38,19 +38,19 @@ namespace PawAI.App
         {
             switch (g)
             {
-                case ShopGood.Kibble: return UiIcon.Bowl;
+                case ShopGood.Kibble: return UiIcon.Kibble;
                 case ShopGood.Fish: return UiIcon.Fish;
                 case ShopGood.Apple: return UiIcon.Apple;
                 case ShopGood.Milk: return UiIcon.Milk;
-                case ShopGood.Pate: return UiIcon.Fish;
-                case ShopGood.Porridge: return UiIcon.Bowl;
+                case ShopGood.Pate: return UiIcon.Pate;
+                case ShopGood.Porridge: return UiIcon.Porridge;
                 case ShopGood.FireworksSmall:
-                case ShopGood.FireworksBig: return UiIcon.Sparkle;
-                case ShopGood.SkyLantern: return UiIcon.Flame;
+                case ShopGood.FireworksBig: return UiIcon.Firework;
+                case ShopGood.SkyLantern: return UiIcon.Lantern;
                 case ShopGood.Medicine:
-                case ShopGood.StrongMedicine: return UiIcon.Plus;
-                case ShopGood.Vitamin: return UiIcon.Heart;
-                case ShopGood.EnergyDrink: return UiIcon.Bolt;
+                case ShopGood.StrongMedicine: return UiIcon.Medicine;
+                case ShopGood.Vitamin: return UiIcon.Vitamin;
+                case ShopGood.EnergyDrink: return UiIcon.Energy;
                 default: return UiIcon.Bag;
             }
         }
@@ -80,9 +80,9 @@ namespace PawAI.App
             foreach (ShopEntry entry in ShopMenu.Entries(_services.TryGet(out FarmService _)))
                 switch (entry)
                 {
-                    case ShopEntry.Food: Add("Thức ăn · hạt, cá, táo, sữa, pate, cháo", UiIcon.Bowl, () => OpenShelf(ShopShelf.Food)); break;
-                    case ShopEntry.OneTimeToys: Add("Pháo hoa & đèn trời · đốt 1 lần cho bé xem", UiIcon.Sparkle, () => OpenShelf(ShopShelf.Toy)); break;
-                    case ShopEntry.Care: Add("Thuốc & vitamin · chữa bệnh, thêm sức", UiIcon.Plus, () => OpenShelf(ShopShelf.Care)); break;
+                    case ShopEntry.Food: Add("Thức ăn · hạt, cá, táo, sữa, pate, cháo", UiIcon.Kibble, () => OpenShelf(ShopShelf.Food)); break;
+                    case ShopEntry.OneTimeToys: Add("Pháo hoa & đèn trời · đốt 1 lần cho bé xem", UiIcon.Lantern, () => OpenShelf(ShopShelf.Toy)); break;
+                    case ShopEntry.Care: Add("Thuốc & vitamin · chữa bệnh, thêm sức", UiIcon.Medicine, () => OpenShelf(ShopShelf.Care)); break;
                     case ShopEntry.Bag: Add("Túi đồ" + (kinds > 0 ? " · " + kinds + " loại món" : " · trống"), UiIcon.Bag, OpenBag); break;
                     case ShopEntry.Seeds: Add("Hạt giống cho vườn rau...", UiIcon.Leaf, OpenSeeds); break;
                     case ShopEntry.GardenToys: Add("Đồ chơi trong vườn (mua 1 lần, có mãi)...", UiIcon.Ball, OpenToys); break;

@@ -72,8 +72,8 @@ namespace PawAI.Garden.View
             float lift = hasChips ? 60f : 0f;   // hàng gợi ý nằm giữa đoạn chat và ô gõ: thẻ cao thêm
             RectTransform card = BubbleCard(area, new Vector2(940f, 600f + lift * 2f), top: true);
             Head(card, "Nói chuyện với " + petName, Close, UiIcon.Chat);
-            Text log = Ui.Label(card, "", 34, UiTheme.InkSoft, TextAnchor.LowerLeft);
-            log.lineSpacing = 1.1f;
+            Text log = Ui.Label(card, "", 31, UiTheme.InkSoft, TextAnchor.LowerLeft);
+            log.lineSpacing = 1f;
             log.supportRichText = false;
             Box(log, new Vector2(0f, 38f + lift), new Vector2(840f, 262f));
             InputField input = Input(card, "Nói gì đó với " + petName + "...", new Vector2(-120f, -200f - lift), new Vector2(620f, 120f));
@@ -149,7 +149,7 @@ namespace PawAI.Garden.View
             const float W = 960f, Pad = 44f;
             float rowH = many ? 104f : 120f, gap = 14f, step = rowH + gap;
             float bodyW = W - Pad * 2f;
-            float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 32, bodyW) * 32f * 1.3f + 10f, 44f, 360f);
+            float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 32, bodyW) * 32f * 1.36f + 10f, 44f, 360f);
             float head = HeadH + (bodyH > 0f ? bodyH + 18f : 0f);
             float listH = pair ? 124f : rows * step - gap;
             float maxList = Mathf.Max(2.5f * step, 820f - bodyH);   // bong bóng thấp: chừa chỗ thấy bé ở trên
@@ -171,7 +171,7 @@ namespace PawAI.Garden.View
             if (bodyH > 0f)
             {
                 Text b = Ui.Label(card, body, 32, UiTheme.InkSoft, TextAnchor.UpperLeft);
-                b.lineSpacing = 1.08f;
+                b.lineSpacing = 1f;
                 Box(b, new Vector2(0f, top - HeadH - bodyH * 0.5f), new Vector2(bodyW, bodyH));
             }
 
@@ -228,7 +228,7 @@ namespace PawAI.Garden.View
             int n = names.Length;
             const float W = 960f, Pad = 44f, TileH = 236f, Gap = 22f;
             float bodyW = W - Pad * 2f;
-            float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 32, bodyW) * 32f * 1.3f + 10f, 44f, 300f);
+            float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 32, bodyW) * 32f * 1.36f + 10f, 44f, 300f);
             float head = HeadH + (bodyH > 0f ? bodyH + 18f : 0f);
             int lines = (n + 1) / 2;
             float gridH = lines * TileH + (lines - 1) * Gap;
@@ -245,7 +245,7 @@ namespace PawAI.Garden.View
             if (bodyH > 0f)
             {
                 Text b = Ui.Label(card, body, 32, UiTheme.InkSoft, TextAnchor.UpperLeft);
-                b.lineSpacing = 1.08f;
+                b.lineSpacing = 1f;
                 Box(b, new Vector2(0f, top - HeadH - bodyH * 0.5f), new Vector2(bodyW, bodyH));
             }
             float tileW = (bodyW - Gap) * 0.5f;
@@ -319,7 +319,11 @@ namespace PawAI.Garden.View
         /// 1 hàng lựa chọn rộng hết thẻ: mặt kính bo góc (hàng chính: vàng), icon tròn bên trái, tên đậm + dòng phụ (phần sau " · "),
         /// mũi tên › bên phải (khóa: ổ khóa). Bấm lún nhẹ, có tiếng "tách".
         /// </summary>
-        private static Button ChoiceRow(Transform parent, string text, UiIcon? icon, bool primary, bool on, Vector2 pos, Vector2 size)
+        private static Button ChoiceRow(Transform parent, string text, UiIcon? icon, bool primary, bool on, Vector2 pos, Vector2 size) =>
+            ChoiceRow(parent, text, icon, primary, on, pos, size, false, out _);
+
+        /// <summary>bare = không vẽ mũi tên bên phải (chỗ của công tắc); subText = dòng phụ, null nếu hàng chỉ có tên.</summary>
+        private static Button ChoiceRow(Transform parent, string text, UiIcon? icon, bool primary, bool on, Vector2 pos, Vector2 size, bool bare, out Text subText)
         {
             RectTransform root = Ui.Node(parent, "Row");
             Ui.Place(root, new Vector2(0.5f, 0.5f), pos, size);
@@ -347,18 +351,20 @@ namespace PawAI.Garden.View
                 sub = main.Substring(dot + 3).Trim();
                 main = main.Substring(0, dot).Trim();
             }
-            const float right = 76f;
+            float right = bare ? 150f : 76f;
+            subText = null;
             Text name = Ui.Fit(Ui.Label(face.rectTransform, main, sub != null ? 36 : 38, ink, TextAnchor.MiddleLeft, true), 22);
             name.horizontalOverflow = HorizontalWrapMode.Wrap;
             if (sub != null)
             {
-                Ui.Stretch(name.rectTransform, left, size.y * 0.44f, right, 8f);
+                Ui.Stretch(name.rectTransform, left, size.y * 0.41f, right, 2f);
                 name.alignment = TextAnchor.LowerLeft;
-                Text subText = Ui.Fit(Ui.Label(face.rectTransform, sub, 27, soft, TextAnchor.UpperLeft), 18);
-                Ui.Stretch(subText.rectTransform, left, 8f, right, size.y * 0.56f + 2f);
+                subText = Ui.Fit(Ui.Label(face.rectTransform, sub, 27, soft, TextAnchor.UpperLeft), 18);
+                Ui.Stretch(subText.rectTransform, left, 5f, right, size.y * 0.46f);
             }
             else Ui.Stretch(name.rectTransform, left, 4f, right, 4f);
             Image tail = Ui.Icon(face.rectTransform, on ? UiIcon.Chevron : UiIcon.Lock, primary ? ink : on ? Prim.Hex("#B98A54") : UiTheme.InkOff, 34f);
+            tail.enabled = !bare;
             Ui.Place(tail.rectTransform, new Vector2(1f, 0.5f), new Vector2(-38f, 0f), new Vector2(34f, 34f));
 
             var b = root.gameObject.AddComponent<Button>();
@@ -371,6 +377,95 @@ namespace PawAI.Garden.View
             press.Depth = on ? 5f : 0f;
             press.Inset = 3f;
             return b;
+        }
+
+        /// <summary>1 hàng của thẻ Cài đặt: On khác null = công tắc (bấm là đổi, thẻ vẫn mở); null = nút mở việc khác (thẻ đóng rồi mới gọi Act).</summary>
+        public sealed class Setting
+        {
+            public string Label;
+            public UiIcon Icon;
+            /// <summary>Dòng phụ, đọc lại liên tục (trạng thái đổi thì chữ đổi).</summary>
+            public Func<string> Sub;
+            public Func<bool> On;
+            public bool Enabled = true;
+            public Action Act;
+        }
+
+        /// <summary>
+        /// Thẻ Cài đặt (Dat 25/12: "Thêm phần setting"): danh sách cuộn được, mỗi hàng 1 icon + tên + dòng phụ + công tắc hoặc mũi tên. Không chặn vườn,
+        /// gạt công tắc thì thẻ vẫn mở. foot = dòng nhỏ dưới cùng (phiên bản, tài khoản).
+        /// </summary>
+        public static void ShowSettings(string title, IList<Setting> rows, string foot)
+        {
+            const float W = 960f, Pad = 44f, RowH = 112f, Gap = 14f;
+            int feet = string.IsNullOrEmpty(foot) ? 0 : foot.Split('\n').Length;
+            float bodyW = W - Pad * 2f, footH = feet > 0 ? feet * 38f + 14f : 0f, listH = rows.Count * (RowH + Gap) - Gap, shown = Mathf.Min(listH, 7.5f * (RowH + Gap));
+            float h = HeadH + shown + footH + Pad, top = h * 0.5f;
+            RectTransform area = Bubble("Settings");
+            if (area == null) return;
+            RectTransform card = BubbleCard(area, new Vector2(W, h));
+            Head(card, title, Close, UiIcon.Gear);
+            RectTransform list = ScrollBox(card, new Vector2(0f, top - HeadH - shown * 0.5f), new Vector2(bodyW + 16f, shown), listH);
+            var tick = new List<Action<float>>();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                Setting s = rows[i];
+                Button b = ChoiceRow(list, s.Label + " · " + (s.Sub?.Invoke() ?? " "), s.Icon, false, s.Enabled, new Vector2(0f, -RowH * 0.5f - i * (RowH + Gap)), new Vector2(bodyW, RowH), s.On != null, out Text sub);
+                Anchor(b.transform, new Vector2(0.5f, 1f));
+                if (s.On != null) tick.Add(Switch((RectTransform)b.targetGraphic.transform, s.On));
+                if (s.Sub != null)
+                    tick.Add(dt =>
+                    {
+                        string t = s.Sub();
+                        if (sub != null && sub.text != t) sub.text = t;
+                    });
+                if (!s.Enabled) continue;
+                b.onClick.AddListener(() =>
+                {
+                    if (s.On == null) Close();
+                    s.Act?.Invoke();
+                });
+            }
+            if (feet > 0)
+            {
+                Text f = Ui.Fit(Ui.Label(card, foot, 26, UiTheme.InkSoft, TextAnchor.MiddleCenter), 18);
+                Box(f, new Vector2(0f, -top + Pad * 0.5f + footH * 0.5f), new Vector2(bodyW, footH));
+            }
+            card.gameObject.AddComponent<UiTicker>().Tick = () =>
+            {
+                foreach (Action<float> t in tick) t(Time.unscaledDeltaTime);
+            };
+        }
+
+        /// <summary>Công tắc gạt bên phải hàng: rãnh gỗ, bật thì rãnh màu lá, núm giấy trượt qua. Trả hàm cập nhật mỗi frame.</summary>
+        private static Action<float> Switch(RectTransform row, Func<bool> on)
+        {
+            const float W = 108f, H = 58f, Travel = (W - H) * 0.5f;
+            Image rim = Ui.Rounded(row, UiTheme.LeafDeep, H * 0.5f, "Switch");
+            Ui.Place(rim.rectTransform, new Vector2(1f, 0.5f), new Vector2(-24f - W * 0.5f, 0f), new Vector2(W, H));
+            Image track = Ui.Rounded(rim.rectTransform, UiTheme.Leaf, H * 0.5f - 3f, "Track");
+            Ui.Stretch(track.rectTransform, 3f, 3f, 3f, 3f);
+            RectTransform knob = Ui.Node(rim.rectTransform, "Knob");
+            Ui.Place(knob, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(H - 8f, H - 8f));
+            Image edge = Ui.Img(knob, UiSprites.Dot(), Prim.Hex("#A9814F"), "Edge");
+            Ui.Stretch(edge.rectTransform, 0f, -2f, 0f, 0f);
+            Image face = Ui.Img(knob, UiSprites.Dot(), UiTheme.Card, "Face");
+            Ui.Stretch(face.rectTransform, 2.5f, 3f, 2.5f, 2.5f);
+            float k = on() ? 1f : 0f;
+            void Paint()
+            {
+                knob.anchoredPosition = new Vector2(Mathf.Lerp(-Travel, Travel, k), 1f);
+                track.color = Color.Lerp(Prim.Hex("#CDB48F"), UiTheme.Leaf, k);
+                rim.color = Color.Lerp(Prim.Hex("#A58658"), UiTheme.LeafDeep, k);
+            }
+            Paint();
+            return dt =>
+            {
+                float goal = on() ? 1f : 0f;
+                if (k == goal) return;
+                k = Mathf.MoveTowards(k, goal, dt * 7f);
+                Paint();
+            };
         }
 
         /// <summary>Icon đầu hàng đoán theo chữ của lựa chọn; null = hàng không có icon (đỡ rối hơn icon đoán sai).</summary>
@@ -970,7 +1065,7 @@ namespace PawAI.Garden.View
         private static float Lines(string text, int size, float width)
         {
             if (string.IsNullOrEmpty(text)) return 1f;
-            float perLine = Mathf.Max(8f, width / (size * 0.52f));
+            float perLine = Mathf.Max(8f, width / (size * 0.54f));
             float lines = 0f;
             foreach (string part in text.Split('\n')) lines += Mathf.Max(1f, Mathf.Ceil(part.Length / perLine));
             return lines;

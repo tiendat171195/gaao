@@ -43,16 +43,13 @@ namespace PawAI.Garden.View
             RectTransform head = Ui.Card(root, new Vector2(1000f, 250f), UiTheme.Paper, 44f, true, "Head");
             head.anchorMin = head.anchorMax = head.pivot = new Vector2(0.5f, 1f);
             head.anchoredPosition = new Vector2(0f, -30f);
-            Image badge = Ui.Rounded(head, UiTheme.Accent, 40f, "Badge");
-            Ui.Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(84f, 0f), new Vector2(112f, 112f));
-            Image star = Ui.Icon(badge.rectTransform, UiIcon.Sparkle, Color.white, 70f);
-            Ui.Place(star.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70f, 70f));
+            Ui.Disc(head, UiIcon.Sparkle, 108f, new Vector2(0f, 0.5f), new Vector2(88f, 0f), true);
             Text tt = Ui.Fit(Ui.Label(head, title, 48, UiTheme.Ink, TextAnchor.MiddleLeft, true), 26);
             Ui.Stretch(tt.rectTransform, 168f, 132f, 30f, 22f);
             Text th = Ui.Fit(Ui.Label(head, help, 29, UiTheme.InkSoft, TextAnchor.UpperLeft), 18);
             Ui.Stretch(th.rectTransform, 168f, 18f, 30f, 118f);
 
-            Image padBack = Ui.Rounded(root, new Color(1f, 1f, 1f, 0.06f), 60f, "PadBack");
+            Image padBack = Ui.Rounded(root, new Color(1f, 0.9f, 0.72f, 0.08f), 60f, "PadBack");
             Ui.Place(padBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(PadSize + 80f, PadSize + 80f));
             Image padRing = Ui.Img(padBack.rectTransform, UiSprites.Ring(3), new Color(1f, 1f, 1f, 0.12f), "Ring");
             Ui.Stretch(padRing.rectTransform, 30f, 30f, 30f, 30f);
@@ -73,7 +70,7 @@ namespace PawAI.Garden.View
             Text verdict = Ui.Fit(Ui.Label(root, "Vẽ thử đi!", 44, UiTheme.Gold, TextAnchor.MiddleCenter, true), 24);
             Ui.Place(verdict.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -330f), new Vector2(1000f, 110f));
             Ui.Outlined(verdict, new Color(0f, 0f, 0f, 0.35f), 2f);
-            Text count = Ui.Label(root, "", 32, new Color(0.85f, 0.85f, 0.92f));
+            Text count = Ui.Label(root, "", 32, UiTheme.OnWoodSoft);
             Ui.Place(count.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -420f), new Vector2(1000f, 60f));
 
             // nút: Ẩn mẫu + nút của bên gọi, xếp 1 hàng dưới cùng

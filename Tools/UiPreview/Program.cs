@@ -21,7 +21,15 @@ namespace UiPreview
             _out = args.Length > 0 ? args[0] : "ui-out";
             _only = args.Skip(1).ToArray();
             Resources.Loader = UiDump.LoadImage;
-            if (Environment.GetEnvironmentVariable("SKILL") == "B") PawAI.Battle.View.SkillFace.Look = PawAI.Battle.View.SkillFaceLook.Medal;   // xem thử kiểu ô chiêu kia
+            if (_only.Length > 0 && _only[0] == "glyphs")   // khoảng cách có dấu của mọi icon (384 × 384 số thực, dòng trên cùng trước): Tools/Icons/puff.py nặn thành khối
+            {
+                Directory.CreateDirectory(_out);
+                foreach (PawAI.Core.Unity.UiIcon i in Enum.GetValues(typeof(PawAI.Core.Unity.UiIcon)))
+                    using (var w = new BinaryWriter(File.Create(Path.Combine(_out, i + ".sdf"))))
+                        for (int y = 0; y < 384; y++)
+                            for (int x = 0; x < 384; x++) w.Write(PawAI.Core.Unity.UiIcons.Dist(i, (x + 0.5f) / 192f - 1f, 1f - (y + 0.5f) / 192f));
+                return 0;
+            }
             Directory.CreateDirectory(_out);
             foreach (string f in Directory.GetFiles(_out, "*.json")) File.Delete(f);
             if (Directory.Exists(Path.Combine(_out, "3d")))

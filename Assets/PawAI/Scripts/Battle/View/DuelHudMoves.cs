@@ -139,8 +139,8 @@ namespace PawAI.Battle.View
         {
             var c = new Chip { Tone = tone, Root = Ui.Node(_safe, "Chip" + i) };
             Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((i - 1.5f) * (CardW + CardGap), CardY), new Vector2(CardW, CardH));
-            c.Root.localRotation = Quaternion.Euler(0f, 0f, SkillFace.Paper ? (1.5f - i) * 2.2f : 0f);
-            c.Face = new SkillFace(c.Root, SkillFace.Paper ? new Vector2(CardW - 26f, CardH) : new Vector2(CardW - 8f, CardH), tone, 28);
+            c.Root.localRotation = Quaternion.Euler(0f, 0f, (1.5f - i) * 2.2f);
+            c.Face = new SkillFace(c.Root, new Vector2(CardW - 26f, CardH), tone, 28);
             c.Glow = c.Face.Glow;
             c.Rim = c.Face.Rim;
             c.Cooldown = c.Face.Cooldown;
@@ -149,7 +149,7 @@ namespace PawAI.Battle.View
             c.Icon = Ui.Icon(c.Root, UiIcon.Lock, new Color(1f, 1f, 1f, 0.75f), 62f);
             Ui.Place(c.Icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 24f), new Vector2(62f, 62f));
             c.Lock = Ui.Fit(Ui.Label(c.Root, "", 24, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 11);
-            Ui.Place(c.Lock.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, SkillFace.Paper ? 42f : 25f), new Vector2(CardW - 40f, 34f));
+            Ui.Place(c.Lock.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(CardW - 40f, 34f));
             foreach (Graphic g in c.Root.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
             return c;
         }
@@ -268,7 +268,7 @@ namespace PawAI.Battle.View
                 float hot = ult ? 1f : link ? 0.75f : live ? 0.35f : 0f;
                 c.Root.localScale = Vector3.one * (1f + 0.14f * c.Pop * c.Pop + (ult ? 0.045f * glow : 0f));
                 Color rim = ult || link ? SwipeGold : c.Tone;
-                c.Rim.color = hot > 0f ? new Color(rim.r, rim.g, rim.b, ult || link ? 0.35f + 0.65f * glow : SkillFace.Paper ? 0f : 0.7f) : Color.clear;
+                c.Rim.color = hot > 0f ? new Color(rim.r, rim.g, rim.b, ult || link ? 0.35f + 0.65f * glow : 0f) : Color.clear;
                 c.Glow.color = new Color(rim.r, rim.g, rim.b, ult ? 0.6f * glow : link ? 0.34f * glow : 0.55f * c.Pop);
                 c.Face.Light(live ? 1f : 0.5f, c.Locked ? 0f : live ? 0.8f : 0.1f);
                 c.Name.color = new Color(1f, 1f, 1f, live ? 1f : 0.75f);

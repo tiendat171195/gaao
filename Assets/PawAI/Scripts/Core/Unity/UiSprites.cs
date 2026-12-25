@@ -176,7 +176,7 @@ namespace PawAI.Core.Unity
             return _bevel;
         }
 
-        /// <summary>Vành gỗ tròn (khoanh gỗ còn vỏ): ruột rỗng, bóng đổ nhẹ vào trong. Nút tròn của menu, ấn chiêu.</summary>
+        /// <summary>Vành gỗ tròn (khoanh gỗ còn vỏ): ruột rỗng, bóng đổ nhẹ vào trong. Nút tròn của menu.</summary>
         public static Sprite Hoop()
         {
             if (_hoop != null) return _hoop;

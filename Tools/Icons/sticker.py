@@ -1,7 +1,11 @@
+"""
+Viền giấy + bóng đổ quanh hình nền trong (như miếng dán), ra 256 × 256 cho Assets/PawAI/Resources/UI/Icons.
+    python3 Tools/Icons/sticker.py <thư mục hình> <thư mục ra>
+"""
 import sys,glob,os
 from PIL import Image,ImageFilter,ImageChops,ImageDraw
-out=sys.argv[1]; os.makedirs(out,exist_ok=True)
-for p in glob.glob('/tmp/ui/ic/*.png'):
+src,out=sys.argv[1:3]; os.makedirs(out,exist_ok=True)
+for p in glob.glob(os.path.join(src,'*.png')):
     im=Image.open(p).convert('RGBA'); im=im.crop(im.getbbox()); N=512; k=430/max(im.size); im=im.resize((round(im.width*k),round(im.height*k)),Image.LANCZOS)
     c=Image.new('RGBA',(N,N)); c.paste(im,((N-im.width)//2,(N-im.height)//2),im); a=c.split()[3]
     def grow(a,r):

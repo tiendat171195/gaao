@@ -1,8 +1,14 @@
+"""
+Chụp icon màu từ chính model đồ vật của game (Blender nền, nền trong), cộng 3 hình nặn bằng khối cơ bản (bong bóng chat, Coin, dấu chân).
+    blender -b --python Tools/Icons/render_models.py -- <thư mục ra> <phần> <số phần> [tên icon ...]     (vd "ra 0 1" = chụp hết 1 lượt)
+Sau đó chạy Tools/Icons/sticker.py để viền giấy.
+"""
 import bpy,sys,math
 from mathutils import Vector,Matrix
-P='/home/claude/gaao/Assets/PawAI/Resources/Garden/Props/'
-part,parts=int(sys.argv[-2]),int(sys.argv[-1])
-ONLY={'feed'}
+import os
+P=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../Assets/PawAI/Resources/Garden/Props/')
+ARG=sys.argv[sys.argv.index('--')+1:]; OUT=ARG[0]; ONLY=set(ARG[3:])   # tên icon, bỏ trống = tất cả
+part,parts=int(ARG[1]),int(ARG[2])
 J=[('feed','Prop_FoodBowl+Prop_Kibble',25,32),('ball','Toy_Ball',25,20),('out','Walk_Signpost',20,10,.42),('train','Dummy_0',20,8,.3),('diary','NotebookStump',12,52,.45),('mail','Mailbox',38,14,.45),
 ('kibble','Shop_Kibble',25,12),('fish','Shop_Fish',25,30),('apple','Prop_Apple',25,20),('milk','Shop_Milk',25,12),('pate','Shop_Pate',25,25),('porridge','Shop_Porridge',25,30),
 ('fire','Shop_FireworksBig',25,15),('lantern','Shop_SkyLantern',25,8),('med','Shop_Medicine',25,12),('vita','Shop_Vitamin',25,12),('energy','Shop_EnergyDrink',25,12),('bag','Prop_FruitBasket',25,25),('chest','Prop_TreasureChest',30,20),
@@ -93,4 +99,4 @@ for k,row in enumerate(J):
     w=bpy.data.worlds.new('w'); w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(1,.97,.92,1); w.node_tree.nodes['Background'].inputs[1].default_value=.75; sc.world=w
     sc.render.engine='CYCLES'; sc.cycles.samples=40; sc.cycles.use_denoising=False; sc.render.film_transparent=True; sc.view_settings.view_transform='Standard'
     sc.render.resolution_x=sc.render.resolution_y=320; sc.render.threads_mode='FIXED'; sc.render.threads=1
-    sc.render.filepath='/tmp/ui/ic/'+name+'.png'; sc.render.image_settings.color_mode='RGBA'; bpy.ops.render.render(write_still=True)
+    sc.render.filepath=os.path.join(OUT,name+'.png'); sc.render.image_settings.color_mode='RGBA'; bpy.ops.render.render(write_still=True)

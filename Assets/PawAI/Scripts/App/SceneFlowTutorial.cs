@@ -33,7 +33,7 @@ namespace PawAI.App
             if (_services != null && _services.TryGet(out TutorialService tut)) tut.Signal(s);
         }
 
-        /// <summary>Hòm thư ▸ Xem lại hướng dẫn: học lại từ đầu (mẹo lẻ cũng hiện lại).</summary>
+        /// <summary>Cài đặt ▸ Xem lại hướng dẫn: học lại từ đầu (mẹo lẻ cũng hiện lại).</summary>
         private static void RestartTutorial()
         {
             if (_services.TryGet(out TipService tips)) tips.Restart();
@@ -52,7 +52,7 @@ namespace PawAI.App
                 if (_services.TryGet(out GrowthService growth)) growth.TutorialDone();   // +1 giờ lớn (Phase 23)
                 GardenUi.Toast("+" + reward + " Coin · +1 giờ lớn · quà chào mừng bạn tới PawAI!", 3.5f);
             }
-            else GardenUi.Toast("Xem lại hướng dẫn ở Hòm thư bất cứ lúc nào nhé", 2.5f);
+            else GardenUi.Toast("Xem lại hướng dẫn ở Cài đặt bất cứ lúc nào nhé", 2.5f);
         }
     }
 }

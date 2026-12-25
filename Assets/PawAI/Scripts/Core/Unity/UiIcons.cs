@@ -11,10 +11,11 @@ namespace PawAI.Core.Unity
         Fish, Bowl, Milk, Chevron,   // 17/12: khay đồ ăn chọn món (cá, tô hạt / cháo, sữa) + mũi tên hàng lựa chọn
         Skull, Crown, Chest, Tower,   // 22/12: bản đồ tháp (trùm, danh hiệu, rương, tầng cao nhất)
         Feed, Outing, Train, Kibble, Pate, Porridge, Lantern, Firework, Medicine, Vitamin, Energy,   // 25/12: chỉ có hình màu (UiArt)
+        Sound, Music, Bell, Phone, Tag,   // 25/12: thẻ Cài đặt
     }
 
     /// <summary>
-    /// Icon màu (25/12): chụp từ chính model đồ vật trong game rồi viền giấy như miếng dán (Tools/Blender/ui_icons.py), nằm ở Resources/UI/Icons.
+    /// Icon màu (25/12): chụp từ chính model đồ vật trong game rồi viền giấy như miếng dán hoặc nặn từ nét icon (Tools/Icons), nằm ở Resources/UI/Icons.
     /// Icon nào không có hình màu thì dùng nét 1 màu của <see cref="UiIcons"/>.
     /// </summary>
     public static class UiArt
@@ -47,7 +48,8 @@ namespace PawAI.Core.Unity
                 case UiIcon.Coin: return "coin";
                 case UiIcon.Gift: return "gift";
                 case UiIcon.Chest: return "chest";
-                default: return null;
+                case UiIcon.Paw: case UiIcon.Close: case UiIcon.Back: case UiIcon.Next: case UiIcon.Chevron: return null;   // dấu hiệu bấm: giữ nét 1 màu
+                default: return i.ToString().ToLowerInvariant();   // nặn từ chính nét icon (Tools/Icons/puff.py)
             }
         }
 
@@ -313,6 +315,27 @@ namespace PawAI.Core.Unity
                     float door = Min(Circle(x, y, 0f, -0.52f, 0.15f), Box(x, y, 0f, -0.74f, 0.15f, 0.22f, 0f));
                     float win = Box(x, y, 0f, 0f, 0.075f, 0.15f, 0.07f);
                     return Max(Max(Min(body, top), -notch), -Min(door, win));
+                }
+                case UiIcon.Sound:   // loa + 2 vạch tiếng
+                {
+                    float cone = Min(Box(x, y, -0.58f, 0f, 0.2f, 0.24f, 0.05f), Min(Tri(x, y, -0.72f, 0f, -0.02f, 0.62f, -0.02f, -0.62f), Box(x, y, -0.12f, 0f, 0.12f, 0.5f, 0.05f)) - 0.04f);
+                    float wave = Min(Mathf.Abs(Circle(x, y, -0.05f, 0f, 0.48f)) - 0.075f, Mathf.Abs(Circle(x, y, -0.05f, 0f, 0.8f)) - 0.075f);
+                    return Min(cone, Max(wave, Mathf.Abs(y) * 0.8f - (x + 0.05f) * 0.6f));
+                }
+                case UiIcon.Music:   // 2 nốt nối thanh ngang
+                    return Min(Min(Circle(x, y, -0.46f, -0.52f, 0.28f), Circle(x, y, 0.46f, -0.36f, 0.28f)),
+                               Min(Min(Seg(x, y, -0.27f, -0.5f, -0.27f, 0.58f, 0.09f), Seg(x, y, 0.65f, -0.34f, 0.65f, 0.72f, 0.09f)), Seg(x, y, -0.27f, 0.5f, 0.65f, 0.66f, 0.17f)));
+                case UiIcon.Bell:
+                {
+                    float dome = SMin(Circle(x, y, 0f, 0.22f, 0.46f), Max(Mathf.Abs(x) - (0.5f - (y + 0.1f) * 0.32f), Mathf.Abs(y + 0.16f) - 0.32f), 0.1f);
+                    return Min(Min(dome, Box(x, y, 0f, -0.52f, 0.76f, 0.1f, 0.1f)), Min(Circle(x, y, 0f, -0.72f, 0.17f), Circle(x, y, 0f, 0.74f, 0.13f)));
+                }
+                case UiIcon.Phone:
+                    return Min(Max(Box(x, y, 0f, 0f, 0.5f, 0.86f, 0.14f), -Box(x, y, 0f, 0.08f, 0.36f, 0.56f, 0.04f)), Tri(x, y, -0.16f, 0.34f, -0.16f, -0.18f, 0.24f, 0.08f) - 0.03f);
+                case UiIcon.Tag:   // thẻ tên có lỗ xỏ dây
+                {
+                    float body = Min(Box(x, y, 0.16f, 0f, 0.68f, 0.46f, 0.1f), Tri(x, y, -0.9f, 0f, -0.46f, 0.44f, -0.46f, -0.44f));
+                    return Max(Max(body, -Circle(x, y, -0.5f, 0f, 0.12f)), -Min(Seg(x, y, -0.1f, 0.14f, 0.58f, 0.14f, 0.05f), Seg(x, y, -0.1f, -0.14f, 0.36f, -0.14f, 0.05f)));
                 }
                 default: return Circle(x, y, 0f, 0f, 0.8f);
             }

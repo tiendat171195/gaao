@@ -45,15 +45,15 @@ namespace PawAI.Garden.View
             _group = safe.gameObject.AddComponent<CanvasGroup>();
 
             // chip tên bé (trên trái): ván gỗ, đĩa mật ong có dấu chân, thanh lớn mảnh
-            PetChip = Ui.Chip(safe, UiIcon.Paw, "", new Vector2(430f, 120f), out _name, UiStyle.Glass, "PetChip");
-            Ui.Place(PetChip, new Vector2(0f, 1f), new Vector2(239f, -100f), new Vector2(430f, 120f));
-            Ui.Stretch(_name.rectTransform, 128f, 53f, 26f, 8f);
+            PetChip = Ui.Chip(safe, UiIcon.Paw, "", new Vector2(480f, 120f), out _name, UiStyle.Glass, "PetChip");
+            Ui.Place(PetChip, new Vector2(0f, 1f), new Vector2(264f, -100f), new Vector2(480f, 120f));
+            Ui.Stretch(_name.rectTransform, 128f, 60f, 26f, 6f);
             _name.fontSize = 36;
             _name.alignment = TextAnchor.LowerLeft;
             _sub = Ui.Fit(Ui.Label(PetChip, "", 25, UiTheme.OnWoodSoft, TextAnchor.UpperLeft), 18);
             Ui.Shadowed(_sub, new Color(0.22f, 0.12f, 0.05f, 0.7f), -2f);
-            Ui.Stretch(_sub.rectTransform, 128f, 26f, 26f, 66f);
-            _growBar = Ui.Bar(PetChip, new Vector2(272f, 12f), UiTheme.Accent, new Color(0.2f, 0.11f, 0.05f, 0.6f), name: "GrowBar");
+            Ui.Stretch(_sub.rectTransform, 128f, 29f, 26f, 56f);
+            _growBar = Ui.Bar(PetChip, new Vector2(322f, 12f), UiTheme.Accent, new Color(0.2f, 0.11f, 0.05f, 0.6f), name: "GrowBar");
             var gr = (RectTransform)_growBar.transform;
             gr.anchorMin = gr.anchorMax = new Vector2(0f, 0f);
             gr.pivot = new Vector2(0f, 0f);
@@ -91,11 +91,11 @@ namespace PawAI.Garden.View
             _hint.gameObject.SetActive(false);
 
             // chip tải bộ não AI (dưới chip tên, chỉ hiện khi đang tải)
-            _aiChip = Ui.Chip(safe, UiIcon.Sparkle, "", new Vector2(430f, 92f), out _ai, UiStyle.Glass, "AiChip");
-            Ui.Place(_aiChip, new Vector2(0f, 1f), new Vector2(239f, -222f), new Vector2(430f, 92f));
+            _aiChip = Ui.Chip(safe, UiIcon.Sparkle, "", new Vector2(480f, 92f), out _ai, UiStyle.Glass, "AiChip");
+            Ui.Place(_aiChip, new Vector2(0f, 1f), new Vector2(264f, -222f), new Vector2(480f, 92f));
             _ai.fontSize = 28;
             Ui.Stretch(_ai.rectTransform, 98f, 34f, 24f, 6f);
-            _aiBar = Ui.Bar(_aiChip, new Vector2(302f, 12f), UiTheme.Accent, new Color(0.2f, 0.11f, 0.05f, 0.6f));
+            _aiBar = Ui.Bar(_aiChip, new Vector2(352f, 12f), UiTheme.Accent, new Color(0.2f, 0.11f, 0.05f, 0.6f));
             var br = (RectTransform)_aiBar.transform;
             br.anchorMin = br.anchorMax = new Vector2(0f, 0f);
             br.pivot = new Vector2(0f, 0f);

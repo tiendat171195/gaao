@@ -681,6 +681,7 @@ namespace UnityEngine
     public sealed class CanvasGroup : Behaviour { public float alpha { get; set; } = 1f; public bool blocksRaycasts { get; set; } = true; public bool interactable { get; set; } = true; }
     public static class RectTransformUtility
     {
+        public static Vector2 WorldToScreenPoint(Camera c, Vector3 p) => new Vector2(p.x, p.y);
         /// <summary>Điểm màn hình (gốc dưới trái) có nằm trong khung không. Bỏ qua góc xoay (nút không xoay).</summary>
         public static bool RectangleContainsScreenPoint(RectTransform r, Vector2 p, Camera c)
         {

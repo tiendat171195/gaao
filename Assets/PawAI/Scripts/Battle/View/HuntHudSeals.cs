@@ -59,14 +59,14 @@ namespace PawAI.Battle.View
             Ui.Stretch(_sealLayer);
             _sealLayer.SetAsFirstSibling();   // dưới mọi thanh / chữ của HUD
 
-            float Wide = SkillFace.Paper ? 190f : 188f, Gap = SkillFace.Paper ? 6f : 10f, High = SkillFace.Paper ? 222f : 206f;
+            float Wide = 190f, Gap = 6f, High = 222f;
             for (int i = 0; i < ShapeLook.All.Length; i++)
             {
                 Shape s = ShapeLook.All[i];
                 Color tone = ShapeLook.Of(s);
                 var c = new Chip { Root = Ui.Node(_safe, "Shape" + s) };
-                Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((i - 2f) * (Wide + Gap), 218f - (i - 2) * (i - 2) * (SkillFace.Paper ? 3.5f : 6f)), new Vector2(Wide, High));
-                c.Tilt = SkillFace.Paper ? (2f - i) * 2.4f : 0f;   // xòe nhẹ như xấp bùa cầm tay
+                Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((i - 2f) * (Wide + Gap), 218f - (i - 2) * (i - 2) * (3.5f)), new Vector2(Wide, High));
+                c.Tilt = (2f - i) * 2.4f;   // xòe nhẹ như xấp bùa cầm tay
                 c.Face = new SkillFace(c.Root, new Vector2(Wide, High), tone, 29);
                 c.Face.SetShape(s);
                 c.Glow = c.Face.Glow;
@@ -83,7 +83,7 @@ namespace PawAI.Battle.View
                 if (s == Shape.Circle)   // khoanh thì ra chiêu: thanh hồi chiêu / Nộ
                 {
                     c.Bar = Ui.Bar(c.Root, new Vector2(Wide - 44f, 8f), tone, new Color(0f, 0f, 0f, 0.4f), false, "LoopBar");
-                    Ui.Place((RectTransform)c.Bar.transform, new Vector2(0.5f, 0f), new Vector2(0f, SkillFace.Paper ? 11f : -8f), new Vector2(Wide - 44f, 8f));
+                    Ui.Place((RectTransform)c.Bar.transform, new Vector2(0.5f, 0f), new Vector2(0f, 11f), new Vector2(Wide - 44f, 8f));
                 }
                 _chips[s] = c;
             }
@@ -290,7 +290,7 @@ namespace PawAI.Battle.View
                 c.Root.localScale = Vector3.one * (1f + 0.4f * c.Flash + 0.05f * hot * beat);
                 Color g = kv.Key == Shape.Circle && _loopUlt ? RageColor : ShapeLook.Of(kv.Key);
                 c.Glow.color = new Color(g.r, g.g, g.b, Mathf.Clamp01(c.Flash * 2.2f + hot * (0.45f + 0.4f * beat)));
-                float on = _storming ? 0.4f : hot > 0f || c.Flash > 0f ? 1f : SkillFace.Paper ? 0.9f : 0.8f;   // không con nào chờ hình này: nét nhạt bớt
+                float on = _storming ? 0.4f : hot > 0f || c.Flash > 0f ? 1f : 0.9f;   // không con nào chờ hình này: nét nhạt bớt
                 c.Face.Light(on, hot > 0f ? 0.6f + 0.4f * beat : 0.25f);
             }
             foreach (SealTag t in _tags) t.Pop = Mathf.Max(0f, t.Pop - dt * 5f);

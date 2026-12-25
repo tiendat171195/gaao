@@ -25,17 +25,11 @@ namespace PawAI.Garden.View
             RectTransform area = Bubble("Postcards");
             if (area == null) return;
             RectTransform card = BubbleCard(area, new Vector2(960f, 1260f), color: UiTheme.Paper);
-            Badge(card, UiIcon.Camera, UiStyle.Sun);
-            Button close = Ui.IconButton(card, UiIcon.Close, UiStyle.Light, 88f, "PostcardsClose");
-            Ui.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(-70f, -70f), new Vector2(88f, 88f));
-            close.onClick.AddListener(Close);
-
-            Text title = Ui.Fit(Ui.Label(card, "Bưu thiếp của " + petName, 42, UiTheme.Ink, TextAnchor.MiddleCenter, true), 24);
-            Ui.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(700f, 64f));
+            Head(card, "Bưu thiếp của " + petName, Close, UiIcon.Camera);
 
             // tấm ảnh: viền trắng như ảnh in, hơi nghiêng
             RectTransform frame = Ui.Node(card, "Frame");
-            Ui.Place(frame, new Vector2(0.5f, 1f), new Vector2(0f, -470f), new Vector2(820f, 620f));
+            Ui.Place(frame, new Vector2(0.5f, 1f), new Vector2(0f, -462f), new Vector2(780f, 580f));
             frame.localRotation = Quaternion.Euler(0f, 0f, -1.5f);
             Ui.ShadowFor(frame, 16f, 0.22f, 8f);
             Image white = Ui.Rounded(frame, Color.white, 16f, "White");
@@ -51,7 +45,7 @@ namespace PawAI.Garden.View
             Text caption = Ui.Label(card, "", 38, UiTheme.Ink, TextAnchor.MiddleCenter);
             caption.supportRichText = false;
             caption.fontStyle = FontStyle.Italic;
-            Ui.Place(Ui.Fit(caption, 24).rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 430f), new Vector2(820f, 150f));
+            Ui.Place(Ui.Fit(caption, 24).rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 428f), new Vector2(820f, 130f));
             Text keep = Ui.Fit(Ui.Label(card, "", 32, UiTheme.InkSoft), 22);
             Ui.Place(keep.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 330f), new Vector2(820f, 50f));
             Text stamp = Ui.Fit(Ui.Label(card, "", 28, UiTheme.InkSoft), 20);

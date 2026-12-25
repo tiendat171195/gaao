@@ -5,6 +5,7 @@ using PawAI.Core.Unity;
 using PawAI.Garden.View;
 using UnityEngine;
 using UnityEngine.UI;
+using PawAI.Pet;
 
 namespace UiPreview
 {
@@ -23,34 +24,48 @@ namespace UiPreview
                 if (t.text.StartsWith("Chạm để chọn")) t.transform.parent.gameObject.SetActive(false);
             ActionMenu.Open(button, new List<ActionMenu.Item>
             {
-                new ActionMenu.Item("Cho ăn", UiIcon.Feed, null, true), new ActionMenu.Item("Chơi bóng", UiIcon.Ball, null), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, null),
+                new ActionMenu.Item("Cho ăn", UiIcon.Feed, null, true), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, null),
                 new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Tập & đấu", UiIcon.Train, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null),
-                new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, false, true),
+                new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, false, true), new ActionMenu.Item("Cài đặt", UiIcon.Gear, null),
             });
             ActionMenu menu = UnityEngine.Object.FindObjectsByType<ActionMenu>(FindObjectsSortMode.None)[0];
-            if (ActionMenu.Look == ActionMenu.MenuLook.Fan) Field<RectTransform>(menu, "_root").anchoredPosition = new Vector2(Screen.CanvasW * 0.5f - 104f, 124f - Screen.CanvasH * 0.5f);
+            Field<RectTransform>(menu, "_root").anchoredPosition = new Vector2(Screen.CanvasW * 0.5f - 104f, 124f - Screen.CanvasH * 0.5f);
             menu.enabled = false;
         }
 
         private static void GardenHuds()
         {
             Garden("vuon_hud", h => { });
-            foreach (ActionMenu.MenuLook look in new[] { ActionMenu.MenuLook.Fan, ActionMenu.MenuLook.Shelf })
+            Garden("vuon_menu", h => OpenMenu(h.MailButton));
+            Garden("vuon_phim", h =>   // phim lúc menu bung ra: 20 hình / giây
             {
-                ActionMenu.Look = look;
-                string tag = look == ActionMenu.MenuLook.Fan ? "vuon_menuA" : "vuon_menuB";
-                Garden(tag, h => OpenMenu(h.MailButton));
-                Garden(tag + "phim", h =>   // phim lúc menu bung ra: 15 hình / giây
+                UiDump.Write(_out, "vuon_f00", GardenBack);
+                OpenMenu(h.MailButton);
+                for (int i = 1; i < 14; i++)
                 {
-                    UiDump.Write(_out, tag + "_f00", GardenBack);
-                    OpenMenu(h.MailButton);
-                    for (int i = 1; i < 14; i++)
-                    {
-                        UiDump.Write(_out, tag + "_f" + i.ToString("00"), GardenBack);
-                        UiDump.Run(1f / 20f, 1f / 20f);
-                    }
-                });
-            }
+                    UiDump.Write(_out, "vuon_f" + i.ToString("00"), GardenBack);
+                    UiDump.Run(1f / 20f, 1f / 20f);
+                }
+            });
+            Garden("vuon_caidat", h =>
+            {
+                bool day = false;
+                GardenUi.ShowSettings("Cài đặt", new List<GardenUi.Setting>
+                {
+                    new GardenUi.Setting { Label = "Âm thanh", Icon = UiIcon.Sound, Sub = () => "Tiếng bé, vườn, trận đánh", On = () => true },
+                    new GardenUi.Setting { Label = "Nhạc nền", Icon = UiIcon.Music, Sub = () => "Đang bật", On = () => true },
+                    new GardenUi.Setting { Label = "Ngày đêm theo giờ máy", Icon = UiIcon.Moon, Sub = () => "Vườn luôn sáng như buổi trưa", On = () => day },
+                    new GardenUi.Setting { Label = "Nhắc chăm bé", Icon = UiIcon.Bell, Sub = () => "Báo khi bé đói, buồn ngủ, ốm", On = () => true },
+                    new GardenUi.Setting { Label = "Góc camera", Icon = UiIcon.Camera, Enabled = false, Sub = () => "Đang ở góc mặc định, dùng 2 ngón để chỉnh" },
+                    new GardenUi.Setting { Label = "Bộ não AI của bé", Icon = UiIcon.Sparkle, Sub = () => "Đang bật" },
+                    new GardenUi.Setting { Label = "Đổi biệt danh", Icon = UiIcon.Tag, Sub = () => "Minh Khang" },
+                    new GardenUi.Setting { Label = "Mã chuyển máy", Icon = UiIcon.Phone, Sub = () => "Lấy mã để mang bé sang máy mới" },
+                    new GardenUi.Setting { Label = "Nhập mã chuyển máy", Icon = UiIcon.Down, Sub = () => "Nhận bé từ máy cũ" },
+                    new GardenUi.Setting { Label = "Xem lại hướng dẫn", Icon = UiIcon.Info, Sub = () => "Học lại từ đầu, mẹo cũng hiện lại" },
+                    new GardenUi.Setting { Label = "Mã DNA của Mochi", Icon = UiIcon.Heart, Sub = () => "PF-7K2M9Q, chạm để copy" },
+                }, "Tài khoản: Minh Khang · đã nối máy chủ\nPawAI 0.9.0");
+            });
+            Garden("vuon_thu", h => GardenUi.ShowChoice("Hòm thư", "Có quà ngày 3/7 cho bạn!\nBạn đã mở game 3 ngày liên tiếp, ngày 7 quà to nhất.", new[] { "Nhận +20 Coin", "Để sau" }, i => { }, null, new[] { UiIcon.Gift, UiIcon.Close }));
             Garden("vuon_quay", h => GardenUi.ShowChoice("Quầy hàng", "Bạn có 1250 Coin\nĐồ ăn trong túi: 4 bát hạt, 2 chén sữa",
                 new[] { "Thức ăn · hạt, cá, táo, sữa, pate, cháo", "Pháo hoa & đèn trời · đốt 1 lần cho bé xem", "Thuốc & vitamin · chữa bệnh, thêm sức", "Túi đồ · 3 loại món", "Thôi" },
                 i => { }, null, new[] { UiIcon.Kibble, UiIcon.Lantern, UiIcon.Medicine, UiIcon.Bag, UiIcon.Close }));
@@ -70,6 +85,39 @@ namespace UiPreview
                 GardenUi.Tip("Chạm luống có sâu thì bé chạy ra vồ. Tưới đều cây lớn nhanh gấp đôi.");
             });
             Garden("vuon_toast", h => { GardenUi.Toast("+5 bát hạt vào túi · -20 Coin · còn 1230 Coin", 9f); h.SetAi("Đang tải bộ não AI 42%", 0.42f); });
+            string[] tabs = { "Tình thân", "Chỉ số", "Nhật ký", "Thói quen" };
+            var sun = new List<DiaryStamp>
+            {
+                new DiaryStamp { Mark = (int)DiaryMark.Fed, Count = 2 }, new DiaryStamp { Mark = (int)DiaryMark.Cuddle, Count = 1 }, new DiaryStamp { Mark = (int)DiaryMark.Bath, Count = 1 },
+                new DiaryStamp { Mark = (int)DiaryMark.Walk, Count = 1 }, new DiaryStamp { Mark = (int)DiaryMark.Win, Count = 1 },
+            };
+            Garden("vuon_so", h => GardenUi.ShowBook("Sổ tay của Mochi", "Mèo hệ Lửa · Thiếu niên · 5 ngày tuổi", 0.55f, tabs, 0, new List<BookRow>
+            {
+                BookRow.Head("Bé thích gì"), BookRow.Line("Món khoái: cá · đồ chơi khoái: quả bóng"),
+                new BookRow { Text = "Thân cấp 4 · còn 60 tim nữa lên cấp 5", Fill = 0.55f }, new BookRow { Text = "Bưu thiếp đi dạo · 3 tấm", Button = "Xem", Pressed = () => { } },
+                BookRow.Head("Kỷ niệm"), BookRow.Picture(sun, 1), BookRow.Line("Cấp 6 · bé tự ra đón bạn ở cổng vườn", true), BookRow.Line("Cấp 7 · bé ngậm quà về cho bạn", true),
+            }, i => { }));
+            Garden("vuon_buuthiep", h => GardenUi.ShowPostcards("Mochi", new List<PawAI.Core.WalkPostcard> { new PawAI.Core.WalkPostcard { Day = "2026-12-25", Hour = 16, Moment = 0, Keepsake = 0, Caption = "Suối hôm nay hát nhỏ xíu, mình nghe hết luôn." }, new PawAI.Core.WalkPostcard { Day = "2026-12-24" } }, 0, f => null));
+            Garden("vuon_ve", h => GardenUi.ShowDrawPad("Luyện ấn: Vồ", "Vẽ một nét chữ Z, từ trái sang phải rồi kéo chéo xuống.", new List<Vector2> { new Vector2(0.2f, 0.8f), new Vector2(0.8f, 0.8f), new Vector2(0.2f, 0.2f), new Vector2(0.8f, 0.2f) }, d => default, new[] { "Chiêu khác", "Xong" }, i => { }));
+            Garden("vuon_hoc", h => GardenUi.ShowLesson("Dạy trò: Ngồi", "Vuốt theo mũi tên, đúng 3 lần là bé nhớ.", new[] { "↑", "→", "↓" }, new[] { "Nghỉ" }, i => { }).SetStatus("Vuốt lên nào!"));
+            Garden("vuon_hd", h =>
+            {
+                var bus = new PawAI.Core.EventBus();
+                var save = new PawAI.Core.InMemorySaveService(new PawAI.Core.NewtonsoftSerializer());
+                var pets = new PetService(new PawAI.Core.ManualTimeProvider(new DateTime(2026, 12, 25, 8, 0, 0, DateTimeKind.Utc)), new PawAI.Core.SeededRandom(3), save, bus, PawAI.Core.GameConfig.CreateDefault());
+                pets.LoadOrCreate("Mochi");
+                var tut = new PawAI.Garden.TutorialService(new PawAI.Core.SettingsService(save, bus), pets, bus);
+                tut.Start();
+                TutorialView.Create(tut, null, h, pets, () => true);
+                for (int i = 0; i < 4 && tut.Step != PawAI.Garden.TutorialStep.Pet; i++)
+                {
+                    UiDump.Run(0.1f);
+                    if (tut.Card.WaitFor.HasValue) tut.Signal(tut.Card.WaitFor.Value);
+                    else tut.Next();
+                    GardenUi.Close();
+                }
+            });
+            Garden("vuon_tranh", h => GardenUi.ShowPicturePage("Trang nhật ký của Mochi", "Thứ Sáu 25/12 · trời nắng", sun, 1));
             Garden("vuon_cho", h => GardenUi.ShowLive("Đang tải bộ não AI", () => "Mochi sắp biết nói chuyện.\n231 / 550 MB", new[] { "Tải ngầm", "Dừng tải" }, i => { }));
         }
 
@@ -92,6 +140,20 @@ namespace UiPreview
             UiDump.Run(1.2f);
             UiDump.Write(_out, name, GardenBack);
         }
+    }
+}
+
+namespace PawAI.Garden.View
+{
+    /// <summary>Bản giả đủ cho TutorialView: không có vườn thật, chỉ xem thẻ lời dẫn.</summary>
+    public sealed class GardenScene : MonoBehaviour
+    {
+        public Camera Camera => null;
+        public bool InOpeningHatch => true;
+        public Vector3? AnchorOf(PawAI.Garden.TutorialTarget t) => null;
+        public void FocusOn(Vector3? at) { }
+        public void BeginOpeningHatch(Action tap, Action done) { }
+        public void EndOpeningHatch() { }
     }
 }
 
