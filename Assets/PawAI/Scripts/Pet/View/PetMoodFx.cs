@@ -48,15 +48,8 @@ namespace PawAI.Pet.View
         private readonly List<Glyph> _pluses = new List<Glyph>();
         private float _plusTimer, _towelT = -1f;
 
-        // ---- tiến hóa (Phase 2.2) ----
-        private readonly List<Transform> _burst = new List<Transform>();
-        private readonly List<Vector3> _burstVel = new List<Vector3>();
-        private Transform _glow;
-        private float _evolveT = -1f;
+        // ---- Ultimate ----
         private bool _aura;
-        private Transform _cocoon;
-        private Transform[] _cocoonMotes;
-        private bool _cocoonOn;
         private Transform[] _auraDots;
 
         public void Init(IPetAvatar avatar)
@@ -120,75 +113,6 @@ namespace PawAI.Pet.View
                 _hearts.Add(new Glyph { T = MakeHeart(), Start = head + new Vector3(Random.Range(-0.18f, 0.18f), 0.05f, Random.Range(-0.08f, 0.08f)), Age = -i * 0.12f });
         }
 
-        /// <summary>Tiến hóa: quầng sáng nở ra + tia lấp lánh bắn tung tóe + tiếng chuông.</summary>
-        public void Evolve(bool ultimate)
-        {
-            if (_root == null) return;
-            foreach (Transform t in _burst) Destroy(t.gameObject);
-            _burst.Clear();
-            _burstVel.Clear();
-            Color c = ultimate ? Prim.Hex("#FFD54A") : Prim.Hex("#FFF6C8");
-            for (int i = 0; i < 14; i++)
-            {
-                float a = i / 14f * Mathf.PI * 2f;
-                Transform s = Prim.Make(PrimitiveType.Sphere, _root, Vector3.zero, Vector3.one * 0.07f, c, smoothness: 0.9f).transform;
-                s.position = transform.position + Vector3.up * 0.6f;
-                _burst.Add(s);
-                _burstVel.Add(new Vector3(Mathf.Cos(a) * 1.6f, 1.2f + (i % 3) * 0.5f, Mathf.Sin(a) * 1.6f));
-            }
-            if (_glow == null)
-                _glow = Prim.Make(PrimitiveType.Sphere, _root, Vector3.zero, Vector3.zero, Prim.Hex("#FFFBEA"), smoothness: 0.95f).transform;
-            _evolveT = 0f;
-            Sfx.Play(SoundId.LevelUp, 0.55f);
-        }
-
-        /// <summary>
-        /// Kén lớn (Phase 23): bé đủ giờ lớn, chờ người chơi chạm để tiến hóa. Vòng sáng phập phồng dưới chân bé +
-        /// đốm sáng bay lên quanh bé (vật liệu tự sáng, không cần shader trong suốt). Tắt khi bé đã lớn.
-        /// </summary>
-        public void SetCocoon(bool on)
-        {
-            _cocoonOn = on;
-            if (!on || _root == null || _cocoon != null) return;
-            _cocoon = Prim.Make(PrimitiveType.Cylinder, _root, Vector3.zero, Vector3.zero, Prim.Hex("#FFF2B0"), smoothness: 0.9f).transform;
-            Glow(_cocoon, new Color(1.6f, 1.4f, 0.8f));
-            _cocoonMotes = new Transform[8];
-            for (int i = 0; i < _cocoonMotes.Length; i++)
-            {
-                _cocoonMotes[i] = Prim.Make(PrimitiveType.Sphere, _root, Vector3.zero, Vector3.zero, Prim.Hex("#FFE27A"), smoothness: 0.9f).transform;
-                Glow(_cocoonMotes[i], new Color(2f, 1.7f, 0.7f));
-            }
-        }
-
-        public bool CocoonOn => _cocoonOn;
-
-        private static void Glow(Transform t, Color c)
-        {
-            if (t.GetComponent<Collider>() is Collider col) Destroy(col);
-            if (t.GetComponent<Renderer>() is Renderer r)
-            {
-                r.sharedMaterial = MaterialFactory.Glow(c);
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-        }
-
-        private void UpdateCocoon(float time)
-        {
-            if (_cocoon == null && _cocoonOn) SetCocoon(true);   // bật trước lúc có hình: dựng khi đã có
-            if (_cocoon == null) return;
-            float s = _cocoonOn ? 1.25f + Mathf.Sin(time * 2.6f) * 0.08f : 0f;
-            _cocoon.position = transform.position + Vector3.up * 0.02f;
-            _cocoon.localScale = new Vector3(s, _cocoonOn ? 0.01f : 0f, s);
-            for (int i = 0; i < _cocoonMotes.Length; i++)
-            {
-                float k = time * 0.45f + i / (float)_cocoonMotes.Length;
-                k -= Mathf.Floor(k);
-                float a = i * 2.1f + time * 0.8f;
-                _cocoonMotes[i].position = transform.position + new Vector3(Mathf.Cos(a) * 0.55f, 0.1f + k * 1.3f, Mathf.Sin(a) * 0.55f);
-                _cocoonMotes[i].localScale = Vector3.one * (_cocoonOn ? 0.06f * Mathf.Sin(k * Mathf.PI) : 0f);
-            }
-        }
-
         /// <summary>Ultimate: 3 đốm vàng bay chậm quanh thú.</summary>
         public void SetAura(bool on) => _aura = on;
 
@@ -235,7 +159,6 @@ namespace PawAI.Pet.View
 
             UpdateHealth(dt, time, head);
             UpdateEvolve(dt, time);
-            UpdateCocoon(time);
 
             // Zzz khi ngủ
             if (_sleeping)
@@ -371,31 +294,6 @@ namespace PawAI.Pet.View
 
         private void UpdateEvolve(float dt, float time)
         {
-            if (_evolveT >= 0f)
-            {
-                _evolveT += dt;
-                float t = _evolveT / 1.8f;
-                if (_glow != null)
-                {
-                    _glow.position = transform.position + Vector3.up * 0.6f;
-                    float s = t < 0.35f ? t / 0.35f * 1.9f : 1.9f * Mathf.Max(0f, 1f - (t - 0.35f) / 0.65f);
-                    _glow.localScale = Vector3.one * s;
-                }
-                for (int i = 0; i < _burst.Count; i++)
-                {
-                    _burstVel[i] += Vector3.up * (-2.5f * dt);
-                    _burst[i].position += _burstVel[i] * dt;
-                    _burst[i].localScale = Vector3.one * (0.07f * Mathf.Max(0f, 1f - t));
-                }
-                if (t >= 1f)
-                {
-                    foreach (Transform b in _burst) Destroy(b.gameObject);
-                    _burst.Clear();
-                    _burstVel.Clear();
-                    if (_glow != null) _glow.localScale = Vector3.zero;
-                    _evolveT = -1f;
-                }
-            }
             if (_aura && _auraDots == null)
             {
                 _auraDots = new Transform[3];

@@ -93,6 +93,11 @@ namespace PawAI.Garden.View
     }
 }
 
+namespace UnityEngine
+{
+    public sealed class ParticleSystemRenderer : Renderer { }
+}
+
 namespace PawAI.Core.Unity
 {
     /// <summary>Tên icon mà mã vườn nhắc tới (ảnh vườn không vẽ giao diện).</summary>

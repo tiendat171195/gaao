@@ -15,6 +15,8 @@ namespace PawAI.Pet.View
         private static readonly Dictionary<string, EyeLidData> Cache = new Dictionary<string, EyeLidData>();
         private static readonly int CloseId = Shader.PropertyToID("_Close");
         private static readonly int TurnId = Shader.PropertyToID("_EyeTurn");
+        private static readonly int GazeId = Shader.PropertyToID("_EyeGaze");
+        private static readonly int LidsId = Shader.PropertyToID("_EyeLids");
         private static Shader _shader;
 
         /// <summary>Đọc (có nhớ đệm) dữ liệu mí của model; null = model này chưa có mí hoặc file hỏng (đã báo log).</summary>
@@ -115,6 +117,21 @@ namespace PawAI.Pet.View
             var v = new Vector4(q.x, q.y, q.z, q.w);
             foreach (Material m in b.PaintedEyes)
                 if (m != null) m.SetVector(TurnId, v);
+        }
+
+        /// <summary>Đưa ánh nhìn (<see cref="EyeGaze"/>) vào mắt vẽ bằng shader: 2 mống mắt lệch theo chỗ đang nhìn, mí trên dưới theo tâm trạng.</summary>
+        public static void Look(SpeciesModel.Built b, EyeGaze g)
+        {
+            if (b == null || g == null || b.PaintedEyes.Count == 0) return;
+            System.Numerics.Vector2 l = g.Offset(0), r = g.Offset(1);
+            var gaze = new Vector4(l.X, l.Y, r.X, r.Y);
+            var lids = new Vector4(g.UpperLid, g.LowerLid, 0f, 0f);
+            foreach (Material m in b.PaintedEyes)
+            {
+                if (m == null) continue;
+                m.SetVector(GazeId, gaze);
+                m.SetVector(LidsId, lids);
+            }
         }
 
         private static N3 N(Vector3 v) => new N3(v.x, v.y, v.z);

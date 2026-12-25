@@ -33,6 +33,9 @@ THREE_DIR=<nơi cài three> NODE_PATH=$(npm root -g) node Tools/TowerPreview/sho
 | `cute`, `cool` | phong cách 0..1 |
 | `yaw` | xoay bé (độ) |
 | `old` | vẽ theo cách cũ trước 24/12 (chỉ nhuộm 1 màu), để so sánh |
+| `look`, `happy`, `tired`, `alert` | mắt: nhìn lệch `[ngang, dọc]` độ (bỏ trống = nhìn vào máy), độ vui / mệt / tỉnh táo 0..1 |
+
+Đặt ở ngoài `pets`: `night: true` (trời tối, con ngươi nở), `high` (máy cao bao nhiêu mét, nhìn chếch xuống như ngoài vườn).
 
 ## Cảnh chuyển động (`film`)
 
@@ -44,6 +47,8 @@ THREE_DIR=<nơi cài three> NODE_PATH=$(npm root -g) node Tools/TowerPreview/sho
 | `at` / `from`, `to`, `n` | các thời điểm (giây) xếp cạnh nhau trong 1 ảnh |
 | `fps` + `to` | xuất từng khung `tên_0000` để ghép phim; `cam: [quanh, cao]`, `tall`, `follow` đặt ở ngoài `film` |
 | `steps` | lệnh theo giờ: `speed`, `face` (đổi hướng đích ngay), `turn` (độ/giây), `sleep`, `sit`, `belly`, `guard`, `attack` + `windup` + `hold`, `jump`, `leap`, `perch`, `rest` (đổi kiểu nằm; trên nệm / ghế game chỉ dùng `Sphinx`, `Loaf`, `Curl`), `knead` |
+| `steps` ▸ `look` | mắt nhìn vào điểm `[x, y, z]`, `false` = thôi nhìn |
+| `movie` | dùng với `at`: xuất từng mốc thành 1 cảnh riêng `tên_0000` thay vì xếp chung 1 ảnh |
 | `rest` | ép kiểu nằm: `Sphinx`, `Loaf`, `Curl`, `Side`, `Belly` |
 | `wind` | gió `[x, 0, z, sức]` |
 | `solids` | vật cứng: `at`, `size`, `yaw` |

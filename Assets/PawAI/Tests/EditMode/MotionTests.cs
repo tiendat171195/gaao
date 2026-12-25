@@ -163,6 +163,7 @@ namespace PawAI.Tests
                         if (lift < 0.006f) grounded++;
                     }
                 }
+                TestContext.Out.WriteLine($"{s}: chạm đất {100f * grounded / samples:F0}% thời gian, nhấc {maxLift * 100f:F1} cm");
                 Assert.Greater(maxLift, 0.015f, s + ": đi thì phải nhấc chân");
                 Assert.Greater(grounded, samples / 3, s + ": phần lớn thời gian vẫn có chân bám đất");
             }

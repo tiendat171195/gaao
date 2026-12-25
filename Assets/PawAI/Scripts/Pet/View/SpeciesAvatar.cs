@@ -1114,6 +1114,7 @@ namespace PawAI.Pet.View
             foreach (J e in _eyes) e.T.localScale = eye;
             ModelLids.Apply(_built, 1f - _cm.EyeOpen, ref _lidShown);   // model 3D: mí lông khép theo độ mở mắt (chớp, lim dim, ngủ)
             ModelLids.Aim(_built);
+            UpdateGaze(flat, dt);
             float glow = _cm.EyeGlow;
             if (Mathf.Abs(glow - _glowShown) > 0.02f)
             {
@@ -1266,20 +1267,52 @@ namespace PawAI.Pet.View
 
         private static System.Numerics.Vector3 Num(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
 
-        /// <summary>Đồng tử theo tâm trạng (mắt vẽ bằng shader): được vuốt ve thì giãn tròn long lanh, thủ thế / ra đòn thì co thành khe.</summary>
+        /// <summary>
+        /// Ánh nhìn (26/12, Dat: "mắt vẫn hơi vô hồn"): 2 mắt cùng nhắm vào chỗ bé đang để ý, rảnh thì đưa mắt quanh vườn hay ngước nhìn bạn.
+        /// Gọi sau khi xương đầu đã đặt.
+        /// </summary>
+        private void UpdateGaze(bool flat, float dt)
+        {
+            if (_built == null || _built.PaintedEyes.Count == 0 || _built.EyeHead == null || _built.EyeSpots == null || _built.EyeSpots.Length == 0) return;
+            if (_gaze == null) _gaze = new EyeGaze((int)(DnaGenerator.Mix(_dna) & 0xFFFFFF));
+            Vector3 eyes = Vector3.zero;
+            foreach (Vector3 e in _built.EyeSpots) eyes += _built.EyeHead.TransformPoint(e) / _built.EyeSpots.Length;
+            Quaternion q = _built.EyeHead.rotation * _built.EyeRest;
+            _gaze.Head = System.Numerics.Quaternion.Normalize(new System.Numerics.Quaternion(q.x, q.y, q.z, q.w)) * _cm.FaceRest;
+            _gaze.Target = _lookAt.HasValue && !flat ? Num(_lookAt.Value - eyes) : (System.Numerics.Vector3?)null;
+            Camera cam = MainCam();
+            Vector3 to = cam != null ? cam.transform.position - eyes : Vector3.zero;
+            _gaze.Owner = cam != null && to.sqrMagnitude < 15f * 15f ? Num(to) : (System.Numerics.Vector3?)null;
+            _gaze.Light = 1f - Mathf.Clamp01(Shader.GetGlobalFloat("_PawAINight"));
+            float fight = Mathf.Max(_guard, _atkT >= 0f ? 1f : 0f);
+            _gaze.Alert = Mathf.Max(fight, Mathf.Clamp01(_speed / 5f));
+            _gaze.Happy = Mathf.Max(_petted, 0.5f * Mathf.Clamp01(_look.Bounce)) * (1f - fight);
+            _gaze.Tired = Mathf.Clamp01(Mathf.Max(_look.Droop, _look.Sick)) * (1f - fight);
+            _gaze.Step(dt);
+            ModelLids.Look(_built, _gaze);
+        }
+
+        private EyeGaze _gaze;
+
+        /// <summary>
+        /// Con ngươi (mắt vẽ bằng shader): sáng thì thu lại, tối thì giãn, thấy thứ mới thì giãn một nhịp (<see cref="EyeGaze.Pupil"/>);
+        /// được vuốt ve thì giãn tròn long lanh, thủ thế / ra đòn thì co thành khe.
+        /// </summary>
         private void ApplyPupils()
         {
             if (_built == null || _built.PaintedEyes.Count == 0) return;
             float fight = Mathf.Max(_guard, _atkT >= 0f ? 1f : 0f), love = _petted * (1f - fight);
             _pupilK = Mathf.MoveTowards(_pupilK, 1f + 0.45f * love - 0.45f * fight, Time.deltaTime * 2.2f);
-            if (Mathf.Abs(_pupilK - _pupilShown) < 0.01f) return;
-            _pupilShown = _pupilK;
+            float k = _pupilK * (_gaze != null ? _gaze.Pupil : 1f);
+            if (Mathf.Abs(k - _pupilShown) < 0.004f) return;
+            _pupilShown = k;
             Vector4 v = _built.EyeLook;
-            v.x = Mathf.Clamp(v.x * _pupilK, 0.1f, 0.84f);
+            v.x = Mathf.Clamp(v.x * k, 0.1f, 0.84f);
             foreach (Material m in _built.PaintedEyes)
-                if (m != null) m.SetVector("_EyeLook", v);
+                if (m != null) m.SetVector(EyeLookId, v);
         }
 
+        private static readonly int EyeLookId = Shader.PropertyToID("_EyeLook");
         private float _pupilK = 1f, _pupilShown = 1f;
 
         /// <summary>

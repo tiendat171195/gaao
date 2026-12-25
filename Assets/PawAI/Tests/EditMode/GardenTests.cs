@@ -214,7 +214,7 @@ namespace PawAI.Tests
             {
                 Brain.Update(dt, Pos);
                 if (!Brain.IsMoving) continue;
-                float speed = Brain.Run ? Cfg.RunSpeed : Cfg.WalkSpeed;
+                float speed = (Brain.Run ? Cfg.RunSpeed : Cfg.WalkSpeed) * Brain.SpeedFactor;
                 Vector2 d = Brain.Target - Pos;
                 float len = d.Length();
                 Pos = len <= speed * dt ? Brain.Target : Pos + d / len * speed * dt;
@@ -541,15 +541,18 @@ namespace PawAI.Tests
         public void SickPet_WalksSlower_NeverRuns_AndRests()
         {
             GardenFixture f = SickFixture();
-            Assert.AreEqual(f.Cfg.SickSpeedFactor, f.Brain.SpeedFactor);
+            float age = f.Cfg.AgeSpeed[(int)f.Pets.Current.Growth.Stage];   // bé nhỏ vốn đi chậm hơn
+            Assert.AreEqual(Math.Max(f.Cfg.SlowestSpeed, f.Cfg.SickSpeedFactor * age), f.Brain.SpeedFactor, 1e-4f);
+            Assert.Less(f.Brain.SpeedFactor, age, "ốm đi chậm hơn lúc khỏe");
             f.Brain.CommandMoveTo(new Vector2(3f, 4f), f.Pos);
             Assert.IsFalse(f.Brain.Run, "ốm không chạy");
             f.Pets.Current.Needs.Energy = 30f;
             f.Pets.Current.Needs.Satiety = 90f;
-            f.Simulate(25f);
+            float wait = 0f;
+            for (; wait < 45f && f.Brain.Activity != PetActivity.Sleeping; wait += 1f) f.Simulate(1f);
             Assert.AreEqual(PetActivity.Sleeping, f.Brain.Activity, "mệt là tìm chỗ nằm nghỉ");
             GardenFixture c = SickFixture(130);
-            Assert.AreEqual(f.Cfg.CriticalSpeedFactor, c.Brain.SpeedFactor);
+            Assert.AreEqual(Math.Max(f.Cfg.SlowestSpeed, f.Cfg.CriticalSpeedFactor * age), c.Brain.SpeedFactor, 1e-4f);
         }
 
         [Test]
@@ -557,10 +560,11 @@ namespace PawAI.Tests
         {
             var f = new GardenFixture();
             f.Pets.SetNeglectForDebug(30);
-            Assert.AreEqual(f.Cfg.TiredSpeedFactor, f.Brain.SpeedFactor);
+            float age = f.Cfg.AgeSpeed[(int)f.Pets.Current.Growth.Stage];
+            Assert.AreEqual(f.Cfg.TiredSpeedFactor * age, f.Brain.SpeedFactor, 1e-4f);
             foreach (NeedType t in new[] { NeedType.Satiety, NeedType.Hygiene, NeedType.Energy, NeedType.Mood })
                 f.Pets.Care(t, 100f);
-            Assert.AreEqual(1f, f.Brain.SpeedFactor);
+            Assert.AreEqual(age, f.Brain.SpeedFactor, 1e-4f);
             f.Brain.CommandMoveTo(new Vector2(3f, 4f), f.Pos);
             Assert.IsTrue(f.Brain.Run);
         }
@@ -676,7 +680,7 @@ namespace PawAI.Tests
             f.Brain.BeginLead(f.Pos);
             Vector2 far = f.Pos + new Vector2(0f, 8f);
             f.Brain.Lead(far);
-            f.Simulate(4f);
+            f.Simulate(8f);   // bé con chạy chậm hơn, phần thưởng vẫn tính theo mét
             f.Brain.EndLead(far, f.Pos);
             Assert.AreEqual(8f * f.Pets.Config.Evolution.SpeedPerMeterLed, f.Evo.Training.Speed, 0.1f, "chạy theo tay 8 mét");
         }

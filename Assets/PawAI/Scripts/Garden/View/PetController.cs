@@ -149,21 +149,22 @@ namespace PawAI.Garden.View
             {
                 if (!pc._dead) pc.RebuildAvatar(e.Pet.Dna);
             });
-            // tiến hóa: quầng sáng + tiếng chuông (dáng tự đổi mượt theo SetGrowth); DNA trượt: dựng lại hình
+            // tiến hóa: chùm sáng + tiếng chuông (dáng tự đổi mượt theo SetGrowth); DNA trượt: dựng lại hình
             pc._evolvedSub = bus.Subscribe<PetEvolved>(e =>
             {
                 if (pc._dead) return;
-                pc._fx.SetCocoon(evo != null && evo.IsEvolutionPending);   // đủ giờ cho giai đoạn sau nữa thì kén hiện lại ngay
-                pc._fx.Evolve(e.To == EvolutionStage.Ultimate);
+                pc.ShowReady(evo != null && evo.IsEvolutionPending);   // đủ giờ cho giai đoạn sau nữa thì vòng sáng chờ hiện lại ngay
+                if (!pc.InCeremony) pc._ready.Pop(e.Form);   // lễ có hoa sáng riêng; lớn thẳng (bảng DEV) thì 1 chùm sáng ngắn
+                Sfx.Play(SoundId.LevelUp, 0.55f);
             });
             // đủ giờ lớn (Phase 23): bé vào kén, chờ bạn chạm vào bé để lớn (lễ tiến hóa)
             pc._readySub = bus.Subscribe<PetEvolutionReady>(e =>
             {
                 if (pc._dead) return;
-                pc._fx.SetCocoon(true);
+                pc.ShowReady(true);
                 GardenUi.Toast(e.Pet.Name + " đủ lớn rồi! Chạm vào bé để xem bé thành " + StageName(e.Next), 4f);
             });
-            if (evo != null && evo.IsEvolutionPending) pc._fx.SetCocoon(true);
+            if (evo != null && evo.IsEvolutionPending) pc.ShowReady(true);
             // giờ lớn thưởng (Phase 23): chữ "+5 phút lớn" bay lên trên đầu bé; chạm trần trong ngày thì báo 1 lần
             pc._growSub = bus.Subscribe<GrowthGained>(e => pc.OnGrowthGained(e));
             pc._dnaSub = bus.Subscribe<PetDnaChanged>(e =>

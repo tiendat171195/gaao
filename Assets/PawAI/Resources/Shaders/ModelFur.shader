@@ -54,6 +54,8 @@ Shader "PawAI/ModelFur"
         _EyeShape ("top, bottom, tilt, brow", Vector) = (1, 1, 0, 0)
         _EyeLook ("pupil, iris, liner, catchlight", Vector) = (0.5, 0.8, 0.12, 1)
         _EyeTurn ("head turn", Vector) = (0, 0, 0, 1)
+        _EyeGaze ("iris offset eye 0 xy, eye 1 xy", Vector) = (0, 0, 0, 0)
+        _EyeLids ("upper lid drop, lower lid raise", Vector) = (0.13, 0, 0, 0)
         _EyeGlow ("Iris glow", Range(0, 3)) = 0
         _NosePos ("Nose rest pos, 1/size", Vector) = (0, 0, 0, 0)
         _NoseColor ("Nose", Color) = (0.86, 0.5, 0.48, 1)
@@ -205,7 +207,7 @@ Shader "PawAI/ModelFur"
                 color += fres * _FuzzScale * (1.0 - 0.8 * wet) * (1.0 - 0.7 * mud) * lerp(albedo, half3(1.0, 1.0, 1.0), 0.2)
                          * (SampleSH(N) * 0.8 + light.color * (atten * (0.35 + 1.4 * through)));
                 color = CineLight(color, albedo, N, V);
-                color = lerp(color, half3(2.4h, 2.35h, 2.2h), _Flash);
+                color = EvolveLight(color, height, N, V);
                 color = MixFog(color, i.fogGrow.x);
                 return half4(color, a);
             }

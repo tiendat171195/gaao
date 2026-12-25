@@ -155,6 +155,13 @@ namespace PawAI.Pet
                 if (dna.EyeColor == 2 || dna.EyeColor == 8 || dna.EyeColor == 0) l.IrisR = PetColor.Hex("#F2B030");
             }
             EyeShapeOf(dna.EyeShape, l);
+            // mèo con: khe mắt tròn hơn, khoé ngoài chưa xếch, con ngươi to — không làm mắt rộng thêm
+            float young = stage == EvolutionStage.Baby ? 1f : stage == EvolutionStage.Child ? 0.75f : stage == EvolutionStage.Teen ? 0.3f : 0f;
+            l.EyeTop *= 1f + 0.1f * young;
+            l.EyeBottom *= 1f + 0.07f * young;
+            l.EyeTilt -= 0.07f * young;
+            l.EyeBrow *= 1f - 0.7f * young;
+            l.Pupil += (0.62f - l.Pupil) * 0.4f * young;
 
             // ---- mũi: hồng, gạch, hồng tím, nâu (gene miệng); mèo sẫm / chóp sẫm thì mũi sẫm theo
             PetColor nose = PetColor.Hex(new[] { "#E58C88", "#C9685A", "#D98FA6", "#8A5548" }[Idx(dna.Mouth, 4)]);

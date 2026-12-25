@@ -14,7 +14,11 @@ namespace GardenShot
     {
         private static readonly HashSet<string> Done = new HashSet<string>();
 
-        public static void Write(string dir, string name, Vector3 shadowCenter, float shadowRange, float bloom)
+        private static List<object> _base;
+        private static string _baseName;
+
+        /// <summary>`only` = phim: chỉ ghi vật này (vd hạt sáng của khung hình), cảnh vườn dùng lại từ lần ghi đủ gần nhất.</summary>
+        public static void Write(string dir, string name, Vector3 shadowCenter, float shadowRange, float bloom, GameObject only = null)
         {
             Directory.CreateDirectory(dir);
             var meshes = new List<object>();
@@ -24,7 +28,8 @@ namespace GardenShot
             long tris = 0;
             using (var w = new BinaryWriter(new BufferedStream(File.Create(Path.Combine(dir, name + ".bin")), 1 << 20)))
             {
-                foreach (GameObject g in GameObject.Roots) Walk(g);
+                if (only != null) Walk(only);
+                else foreach (GameObject g in GameObject.Roots) Walk(g);
 
                 void Walk(GameObject g)
                 {
@@ -84,7 +89,7 @@ namespace GardenShot
                         meshes.Add(new
                         {
                             name = r.shadowCastingMode == ShadowCastingMode.ShadowsOnly ? "Hidden" + g.name : g.name, e.at, e.verts, cast = r.shadowCastingMode != ShadowCastingMode.Off,
-                            subs = new[] { new { mat = kind, at = e.ia[k], count = m.Subs[k].Count } }, props, texs, model = g.transform.World.Rows,
+                            subs = new[] { new { mat = kind, at = e.ia[k], count = m.Subs[k].Count } }, props, texs, model = g.transform.World.Rows, bin = only != null ? name : "",
                         });
                     }
                 }
@@ -105,8 +110,18 @@ namespace GardenShot
                 ["far"] = cam.farClipPlane, ["time"] = Time.time, ["shadowCenter"] = V(shadowCenter), ["shadowRange"] = shadowRange, ["actors"] = actors, ["meshes"] = meshes,
                 ["cams"] = new Dictionary<string, object> { ["main"] = new { eye = V(cam.transform.position), look = V(cam.transform.position + cam.transform.forward * 10f), fov = cam.fieldOfView } },
             };
+            if (only != null)
+            {
+                meshes.InsertRange(0, _base);
+                o["main"] = _baseName;
+            }
+            else
+            {
+                _base = new List<object>(meshes);
+                _baseName = name;
+            }
             File.WriteAllText(Path.Combine(dir, name + ".json"), JsonConvert.SerializeObject(o));
-            Console.WriteLine(name + ": " + verts + " đỉnh, " + tris + " tam giác, " + draws + " lượt vẽ (chưa gộp lô), " + once.Count + " lưới khác nhau");
+            if (only == null) Console.WriteLine(name + ": " + verts + " đỉnh, " + tris + " tam giác, " + draws + " lượt vẽ (chưa gộp lô), " + once.Count + " lưới khác nhau");
         }
 
         private static string Key(Material m)

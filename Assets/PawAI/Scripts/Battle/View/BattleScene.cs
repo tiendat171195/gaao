@@ -757,7 +757,9 @@ namespace PawAI.Battle.View
                     break;
                 case SessionNoteKind.Learned:
                     _hud.Big("Thuộc chiêu " + MoveName(n.Skill) + "!", 2.2f);
-                    _playerFx.Evolve(false);   // quầng sáng + tiếng chuông
+                    _glow.Ring(_player.Center, new Color(2f, 1.6f, 0.8f), 0.4f, 3.4f, 0.7f);   // vòng sáng + sao bung + tiếng chuông
+                    _glow.Burst(_player.Center, new Color(2f, 1.6f, 0.8f), 26, 3f, 0.16f, 1.2f, new Color(1.6f, 0.9f, 0.5f), gravity: 1.2f, drag: 1.6f, shape: GlowShape.Star);
+                    Sfx.Play(SoundId.LevelUp, 0.55f);
                     if (n.Skill == (int)MoveKind.Ultimate) _hud.Hint("Đấu thật: thanh Nộ đầy mới ra được Tuyệt chiêu", 3f);
                     break;
                 case SessionNoteKind.AllLearned:

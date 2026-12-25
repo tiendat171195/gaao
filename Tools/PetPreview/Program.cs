@@ -244,11 +244,23 @@ namespace PetPreview
             }
         }
 
+        /// <summary>Ánh nhìn đứng yên cho ảnh tĩnh: đúng công thức của EyeGaze.</summary>
+        internal static void Eyes(Dictionary<string, float[]> props, float yaw, float pitch, float light, float happy, float tired, float alert)
+        {
+            var g = new EyeGaze(1) { Light = light, Happy = happy, Tired = tired, Alert = alert };
+            for (int i = 0; i < 300; i++) g.Step(1f / 60f);
+            Vector2 a = EyeGaze.Offset(0, yaw, pitch, 0.3f), b = EyeGaze.Offset(1, yaw, pitch, 0.3f);
+            props["_EyeGaze"] = new[] { a.X, a.Y, b.X, b.Y };
+            props["_EyeLids"] = new[] { g.UpperLid, g.LowerLid, 0f, 0f };
+            if (props.TryGetValue("_EyeLook", out float[] l)) props["_EyeLook"] = new[] { MotionMath.Clamp(l[0] * g.Pupil, 0.1f, 0.84f), l[1], l[2], l[3] };
+        }
+
         private static void Scene(string meshDir, string outDir, JObject scene)
         {
             string name = (string)scene["name"];
             int cols = (int?)scene["cols"] ?? 6;
             string view = (string)scene["view"] ?? "front";
+            bool night = (bool?)scene["night"] ?? false;
             float gapX = (float?)scene["gap"] ?? (view == "face" ? 0.52f : 0.95f), gapY = (float?)scene["row"] ?? (view == "face" ? 0.56f : 1.12f);
             var pets = (JArray)scene["pets"];
             int rows = (pets.Count + cols - 1) / cols;
@@ -275,6 +287,11 @@ namespace PetPreview
                     float yaw = ((float?)p["yaw"] ?? (view == "side" ? 90f : view == "face" ? 180f : 145f)) * MathF.PI / 180f, cs = MathF.Cos(yaw), sn = MathF.Sin(yaw);
                     Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw) * back;
                     z.Props["_EyeTurn"] = new[] { turn.X, turn.Y, turn.Z, turn.W };
+                    // mắt: mặc định nhìn vào máy; "look": [ngang, dọc] độ = nhìn chỗ khác; "happy", "tired", "alert" như trong game
+                    float high = (float?)scene["high"] ?? (view == "face" ? 1.6f : 13f), wide0 = (yaw * 180f / MathF.PI - 180f);
+                    JArray to = p["look"] as JArray;
+                    Eyes(z.Props, to != null ? (float)to[0] : MotionMath.Clamp(BodyTrack.Wrap(-wide0), -EyeGaze.MaxYaw, EyeGaze.MaxYaw), to != null ? (float)to[1] : MathF.Min(high, EyeGaze.MaxUp),
+                         night ? 0.1f : 0.8f, (float?)p["happy"] ?? 0f, (float?)p["tired"] ?? 0f, (float?)p["alert"] ?? 0f);
                     int col = k % cols, row = k / cols;
                     float px = (col - (cols - 1) / 2f) * gapX, py = (rows - 1 - row) * gapY - (view == "face" ? hb.Y + 0.09f : 0f);
                     float ox = 0f, oz = 0f;
@@ -292,11 +309,11 @@ namespace PetPreview
                 // nắng vườn buổi sáng (DayNightView): nắng ấm xiên, trời xanh dịu
                 ["look"] = new
                 {
-                    toSun = new[] { -0.42f, 0.72f, -0.55f }, sun = new[] { 1.55f, 1.42f, 1.18f }, shadow = 0.6f, ambSky = new[] { 0.36f, 0.44f, 0.56f }, ambSide = new[] { 0.32f, 0.34f, 0.33f }, ambGround = new[] { 0.17f, 0.18f, 0.12f },
+                    toSun = new[] { -0.42f, 0.72f, -0.55f }, sun = night ? new[] { 0.3f, 0.36f, 0.52f } : new[] { 1.55f, 1.42f, 1.18f }, shadow = 0.6f, ambSky = night ? new[] { 0.17f, 0.2f, 0.33f } : new[] { 0.36f, 0.44f, 0.56f }, ambSide = night ? new[] { 0.13f, 0.14f, 0.22f } : new[] { 0.32f, 0.34f, 0.33f }, ambGround = new[] { 0.17f, 0.18f, 0.12f },
                     fog = new[] { 0.36f, 0.47f, 0.42f }, fogStart = 100f, fogEnd = 200f, bloom = 0.35f, saturation = 8f, globals = new Dictionary<string, object> { ["_PawAIWind"] = scene["wind"] ?? new JArray(0f, 0f, 0f, 0f) }, mats = new { },
                 },
                 ["far"] = 60f, ["time"] = 1f, ["shadowCenter"] = new[] { 0f, midY, 0f }, ["shadowRange"] = MathF.Max(wide, tall) * 0.7f, ["actors"] = new object[0], ["meshes"] = list,
-                ["cams"] = new Dictionary<string, object> { ["main"] = new { eye = new[] { 0f, midY + (view == "face" ? 0.4f : 3.2f), -dist }, look = new[] { 0f, midY, 0f }, fov } },
+                ["cams"] = new Dictionary<string, object> { ["main"] = new { eye = scene["high"] != null ? new[] { 0f, midY + dist * MathF.Sin((float)scene["high"] * MathF.PI / 180f), -dist * MathF.Cos((float)scene["high"] * MathF.PI / 180f) } : new[] { 0f, midY + (view == "face" ? 0.4f : 3.2f), -dist }, look = new[] { 0f, midY, 0f }, fov } },
             };
             File.WriteAllText(Path.Combine(outDir, name + ".json"), JsonConvert.SerializeObject(json));
             Console.WriteLine(name + ": " + pets.Count + " bé, khung " + (wide / tall).ToString("0.00"));

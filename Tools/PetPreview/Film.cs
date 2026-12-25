@@ -26,17 +26,23 @@ namespace PetPreview
             public CreatureRig Shown;
             public string File;
             public float Scale = 1f, EyeGlow0;   // mắt sáng sẵn bao nhiêu (theo hệ / phong cách)
+            public float[] EyeLook0;
+            public float PettedNow;
             public Vector3 Pos;
             public float Yaw, Speed, Turn, Hold = 1e9f;
             public readonly List<Solid> Solids = new List<Solid>();
             public readonly FurSway Sway = new FurSway();
+            public readonly EyeGaze Gaze = new EyeGaze(5) { Light = 0.8f };
+            public Vector3? Look, Owner;   // điểm bé nhìn / chỗ máy quay (thế giới; Owner tính từ chân bé)
         }
 
         public static void Shoot(string meshDir, string outDir, JObject scene)
         {
             JObject f = (JObject)scene["film"];
             string name = (string)scene["name"];
+            float fps0 = (float?)f["fps"] ?? 0f;
             Actor a = Cast(meshDir, f);
+            if (scene["cam"] is JArray from0 && fps0 > 0f) a.Owner = new Vector3(MathF.Sin((float)from0[0] * MotionMath.Deg) * 9f, (float)from0[1] + 0.4f, -MathF.Cos((float)from0[0] * MotionMath.Deg) * 9f);
             var steps = ((JArray)f["steps"] ?? new JArray()).Cast<JObject>().OrderBy(s => (float?)s["t"] ?? 0f).ToList();
             float dt = 1f / 60f, end = (float?)f["to"] ?? 2f, from = (float?)f["from"] ?? 0f;
             float fps = (float?)f["fps"] ?? 0f;
@@ -67,7 +73,7 @@ namespace PetPreview
                 Pops(name, a, shots);
                 return;
             }
-            if (fps > 0f) Movie(outDir, name, scene, a, shots);
+            if (fps > 0f || (bool?)f["movie"] == true) Movie(outDir, name, scene, a, shots);
             else Strip(outDir, name, scene, a, shots);
         }
 
@@ -77,6 +83,8 @@ namespace PetPreview
             public Vector3 Pos, Sway;
             public Vector3[] P, N, C;
             public Quaternion Head;   // hướng xương đầu (cho bóng mắt)
+            public float[] Gaze, Lids;
+            public float Pupil = 1f;
         }
 
         internal static Actor Cast(string meshDir, JObject f)
@@ -150,6 +158,8 @@ namespace PetPreview
             if ((string)s["do"] == "bathe") a.Cm.PlayBathe();
             if (s["jump"] != null) a.Cm.PlayHop(Enum.Parse<CreatureMotion.JumpKind>((string)s["jump"]));
             if (s["leap"] != null) a.Cm.PlayLeap((float)s["leap"]);
+            if (s["look"] is JArray lo) a.Look = new Vector3((float)lo[0], (float)lo[1], (float)lo[2]);
+            else if (s["look"] != null) a.Look = null;   // "look": false = thôi nhìn, tự đưa mắt
         }
 
         private static void Tick(Actor a, float dt)
@@ -159,7 +169,24 @@ namespace PetPreview
             a.Pos += new Vector3(MathF.Sin(r), 0f, MathF.Cos(r)) * (a.Speed * dt);
             a.Cm.Speed = a.Speed;
             a.Cm.Place(a.Pos, a.Yaw);
+            Vector3 L(Vector3 world) => MotionMath.Rotate(MotionMath.Euler(0f, -a.Yaw, 0f), world - a.Pos);
+            a.Cm.LookAt = a.Look.HasValue ? L(a.Look.Value) : (Vector3?)null;
             a.Cm.Update(dt);
+            // mắt: như SpeciesAvatar.UpdateGaze
+            CreatureRig rig = a.Cm.Rig;
+            int head = rig["head"];
+            if (head >= 0)
+            {
+                Quaternion q = Quaternion.Normalize(MotionMath.Euler(0f, a.Yaw, 0f) * a.Cm.RootRot * rig.WorldRot[head] * a.Cm.FaceRest);
+                Vector3 eyes = a.Cm.ToWorld(rig.WorldPos[head]) + MotionMath.Rotate(q, new Vector3(0f, 0.05f, 0.12f) * a.Scale);
+                a.Gaze.Head = q;
+                a.Gaze.Target = a.Look.HasValue ? a.Look.Value - eyes : (Vector3?)null;
+                a.Gaze.Owner = a.Owner.HasValue ? a.Pos + a.Owner.Value - eyes : (Vector3?)null;
+                a.Gaze.Happy = a.PettedNow;
+                a.PettedNow = MotionMath.Damp(a.PettedNow, a.Cm.PettedGoal, 4f, dt);
+                a.Gaze.Alert = MotionMath.Clamp01(a.Speed / 5f);
+                a.Gaze.Step(dt);
+            }
             a.Sway.Step(a.Pos + MotionMath.Rotate(MotionMath.Euler(0f, a.Yaw, 0f), a.Cm.RootPos), dt);
         }
 
@@ -172,6 +199,10 @@ namespace PetPreview
             int n = a.D.Pos.Length;
             var s = new Shot { T = t, Shut = MotionMath.Clamp01(1f - a.Cm.EyeOpen), Pos = a.Pos, Yaw = a.Yaw, P = new Vector3[n], N = new Vector3[n], C = a.D.Fur != null ? new Vector3[n] : null, Sway = a.Sway.Lean };
             Matrix4x4.Decompose(skin[Array.IndexOf(a.M.Order, "head")], out _, out s.Head, out _);
+            Vector2 g0 = a.Gaze.Offset(0), g1 = a.Gaze.Offset(1);
+            s.Gaze = new[] { g0.X, g0.Y, g1.X, g1.Y };
+            s.Lids = new[] { a.Gaze.UpperLid, a.Gaze.LowerLid, 0f, 0f };
+            s.Pupil = a.Gaze.Pupil * (1f + 0.45f * a.PettedNow);
             for (int v = 0; v < n; v++)
             {
                 Vector3 p = Vector3.Zero, q = Vector3.Zero, c = Vector3.Zero;
@@ -340,6 +371,13 @@ namespace PetPreview
             var spin = new Matrix4x4(model[0], model[4], model[8], 0f, model[1], model[5], model[9], 0f, model[2], model[6], model[10], 0f, 0f, 0f, 0f, 1f);
             Quaternion h = Quaternion.CreateFromRotationMatrix(spin) * s.Head;
             a.D.Props = new Dictionary<string, float[]>(a.D.Props) { ["_Close"] = new[] { s.Shut }, ["_EyeTurn"] = new[] { h.X, h.Y, h.Z, h.W } };   // chớp mắt, ngủ nhắm mắt như ModelLids
+            if (s.Gaze != null)
+            {
+                a.D.Props["_EyeGaze"] = s.Gaze;
+                a.D.Props["_EyeLids"] = s.Lids;
+                if (a.EyeLook0 == null && a.D.Props.TryGetValue("_EyeLook", out float[] l0)) a.EyeLook0 = l0;
+                if (a.EyeLook0 != null) a.D.Props["_EyeLook"] = new[] { MotionMath.Clamp(a.EyeLook0[0] * s.Pupil, 0.1f, 0.84f), a.EyeLook0[1], a.EyeLook0[2], a.EyeLook0[3] };
+            }
             return PetPreviewProgram.Write(w, a.File, a.M, a.D, s.P, s.N, s.C, MotionMath.Rotate(MotionMath.Euler(0f, turn, 0f), s.Sway), model);
         }
 
@@ -435,7 +473,7 @@ namespace PetPreview
         {
             JObject f = (JObject)scene["film"];
             Vector3 lo = shots.Aggregate(shots[0].Pos, (m, s) => Vector3.Min(m, s.Pos)), hi = shots.Aggregate(shots[0].Pos, (m, s) => Vector3.Max(m, s.Pos));
-            float tall = (float?)scene["tall"] ?? 1.3f, dist = 9f;
+            float tall = (float?)scene["tall"] ?? 1.3f, dist = 9f, midY = (float?)scene["mid"] ?? 0.42f;
             JArray cam = scene["cam"] as JArray;   // hướng máy: [quanh Y, cao]
             float az = cam != null ? (float)cam[0] * MathF.PI / 180f : 0f, el = cam != null ? (float)cam[1] : 2.4f;
             Vector3 eye0 = new Vector3(MathF.Sin(az), 0f, -MathF.Cos(az)) * dist + new Vector3(0f, el, 0f);
@@ -457,7 +495,7 @@ namespace PetPreview
                     list.Add(blocks.Write(w));
                 }
                 Vector3 mid = follow ? s.Pos : (lo + hi) * 0.5f;
-                Save(outDir, part, list, Look(0f, f), new[] { mid.X, 0.4f, mid.Z }, 2.2f, new[] { mid.X + eye0.X, 0.42f + eye0.Y, mid.Z + eye0.Z }, new[] { mid.X, 0.42f, mid.Z },
+                Save(outDir, part, list, Look(0f, f), new[] { mid.X, 0.4f, mid.Z }, 2.2f, new[] { mid.X + eye0.X, midY + eye0.Y, mid.Z + eye0.Z }, new[] { mid.X, midY, mid.Z },
                      2f * MathF.Atan(tall * 0.5f / dist) * 180f / MathF.PI, s.T);
             }
             Console.WriteLine(name + ": " + shots.Count + " khung hình");
