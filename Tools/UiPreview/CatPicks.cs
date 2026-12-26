@@ -45,38 +45,21 @@ namespace UiPreview
         internal static List<PetDna> OpenCatPick(ulong seed, List<string> log, bool egg = false)
         {
             string shots = Environment.GetEnvironmentVariable("CAT_SHOTS");
-            var rng = new SeededRandom(seed);
             var four = new List<PetDna>(egg ? EggLitter(seed) : Litter(seed));
-            ulong at = seed;
-            int left = CatLitter.MaxRerolls, focus = 0;
-            bool grown = false;
-            Texture Shot(int i, bool teen, string o = "") => shots == null ? null : UiDump.LoadFile(Path.Combine(shots, (egg ? "e" : "") + at + "_" + i + (teen ? "_teen" : "_baby") + o + ".png"));
+            int focus = 0;
+            Texture Shot(int i, string o = "") => shots == null ? null : UiDump.LoadFile(Path.Combine(shots, (egg ? "e" : "") + seed + "_" + i + "_baby" + o + ".png"));
             GardenUi.ShowCatPick(new GardenUi.CatPick
             {
                 Title = egg ? "Chọn bé mèo mới" : "Chọn bé mèo của bạn",
                 Lead = egg ? "Trong trứng là bé nào?\nCả 4 bé đều mang gene đôi tai của Mochi." : "Bộ lông, màu mắt và dáng tai theo bé cả đời.\nBạn thích bé nào nhất?",
-                Options = () => four, Tile = i => Shot(i, false, "_o"), Big = () => Shot(focus, grown),
+                Options = four, Tile = i => Shot(i, "_o"), Big = () => Shot(focus),
                 Framed = a => { },
                 Focus = i =>
                 {
                     focus = i;
                     log?.Add("xem " + i);
                 },
-                Grown = g =>
-                {
-                    grown = g;
-                    log?.Add(g ? "lớn" : "nhỏ");
-                },
-                Turn = x => log?.Add("xoay"), RerollsLeft = () => left,
-                Reroll = () =>
-                {
-                    left--;
-                    at++;
-                    List<PetDna> next = shots != null ? Litter(at) : CatLitter.Roll(rng, before: four);
-                    four.Clear();
-                    four.AddRange(next);
-                    log?.Add("đổi");
-                },
+                Turn = x => log?.Add("xoay"),
                 Chosen = i => log?.Add("chọn " + i),
             });
             return four;
@@ -99,18 +82,12 @@ namespace UiPreview
                 GardenUi.Close();
             }
             Shot("chonmeo_1", null);
-            Shot("chonmeo_2", () => UiTap.TapText(CatWords.Short(Litter(CatSeed).Find(d => d.Ear == EarType.Round))));
-            Shot("chonmeo_3", () =>
-            {
-                UiTap.TapText(CatWords.Short(Litter(CatSeed).Find(d => d.Ear == EarType.Folded)));
-                UiTap.TapText("Lúc lớn");
-                UiTap.TapText(CatWords.Short(Litter(CatSeed).Find(d => d.Ear == EarType.Folded)));   // ảnh tĩnh: chọn lại để lấy hình lúc lớn
-            });
+            Shot("chonmeo_2", () => UiTap.TapText(CatWords.Short(Litter(CatSeed).Find(d => d.Ear == EarType.Folded))));
             Shot("chonmeo_dai", null, 1080, 2400, 90, 40);
             Shot("chonmeo_bang", null, 1536, 2048);
             Shot("chonmeo_trung", () => UiTap.TapText("Tam Thể"), egg: true, seed: 3);
         }
 
-        private static ulong CatSeed => ulong.TryParse(Environment.GetEnvironmentVariable("CAT_SEED"), out ulong s) ? s : 6UL;
+        private static ulong CatSeed => ulong.TryParse(Environment.GetEnvironmentVariable("CAT_SEED"), out ulong s) ? s : 5UL;
     }
 }

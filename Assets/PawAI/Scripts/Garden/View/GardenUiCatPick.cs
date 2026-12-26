@@ -26,7 +26,7 @@ namespace PawAI.Garden.View
         public sealed class CatPick
         {
             public string Title, Lead;
-            public Func<IList<PetDna>> Options;
+            public IList<PetDna> Options;
 
             /// <summary>Hình ô nhỏ thứ i / hình to của bé đang chọn.</summary>
             public Func<int, Texture> Tile;
@@ -35,17 +35,13 @@ namespace PawAI.Garden.View
             /// <summary>Khung xem to vừa đổi tỉ lệ (rộng / cao).</summary>
             public Action<float> Framed;
             public Action<int> Focus;
-            public Action<bool> Grown;
             public Action<float> Turn;
-
-            public Func<int> RerollsLeft;
-            public Action Reroll;
             public Action<int> Chosen;
         }
 
         /// <summary>
-        /// Màn chọn 1 trong 4 mẫu mèo (Dat 26/12), phủ kín màn: khung xem to của bé đang chọn (kéo để xoay, xem lúc nhỏ / lúc lớn), tên giống + nét nhìn thấy được,
-        /// 4 ô cùng màu giấy (ô đang chọn màu mật ong), "Xem 4 bé khác" và "Chọn bé này". Bắt buộc chọn nên không có nút X.
+        /// Màn chọn 1 trong 4 mẫu mèo (Dat 26/12), phủ kín màn: khung xem to của bé đang chọn lúc vừa nở (kéo để xoay), tên giống + nét nhìn thấy được,
+        /// 4 ô cùng màu giấy (ô đang chọn màu mật ong) và "Chọn bé này". Bắt buộc chọn nên không có nút X.
         /// </summary>
         public static void ShowCatPick(CatPick p)
         {
@@ -88,23 +84,6 @@ namespace PawAI.Garden.View
             Image rim = Ui.Rounded(big, Color.white, 34f, "Frame");
             rim.sprite = UiSprites.Frame();
             Ui.Stretch(rim.rectTransform);
-
-            // lúc nhỏ / lúc lớn: 2 nhãn ngang hàng, nhãn đang xem màu mật ong
-            bool grown = false;
-            Button small = Ui.Button(big, "Lúc nhỏ", UiStyle.Sun, new Vector2(190f, 76f), null, 30);
-            Ui.Place((RectTransform)small.transform, new Vector2(0.5f, 0f), new Vector2(-102f, 66f), new Vector2(190f, 76f));
-            Button tall = Ui.Button(big, "Lúc lớn", UiStyle.Light, new Vector2(190f, 76f), null, 30);
-            Ui.Place((RectTransform)tall.transform, new Vector2(0.5f, 0f), new Vector2(102f, 66f), new Vector2(190f, 76f));
-            void Age(bool g)
-            {
-                if (g == grown) return;
-                grown = g;
-                Ui.Restyle(small, g ? UiStyle.Light : UiStyle.Sun);
-                Ui.Restyle(tall, g ? UiStyle.Sun : UiStyle.Light);
-                p.Grown?.Invoke(g);
-            }
-            small.onClick.AddListener(() => Age(false));
-            tall.onClick.AddListener(() => Age(true));
 
             Text name = Ui.Fit(Ui.Label(card, "", 50, UiTheme.Ink, TextAnchor.MiddleCenter, true), 30);
             Ui.Place(name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 594f), new Vector2(W, 66f));
@@ -160,15 +139,13 @@ namespace PawAI.Garden.View
                 press.Inset = 4f;
             }
 
-            Button other = Ui.Button(card, "Xem 4 bé khác", UiStyle.Light, new Vector2(440f, 116f), null, 36);
-            Ui.Place((RectTransform)other.transform, new Vector2(0.5f, 0f), new Vector2(-250f, 98f), new Vector2(440f, 116f));
-            Button take = Ui.Button(card, "Chọn bé này", UiStyle.Mint, new Vector2(480f, 116f), UiIcon.Check, 42);
-            Ui.Place((RectTransform)take.transform, new Vector2(0.5f, 0f), new Vector2(230f, 98f), new Vector2(480f, 116f));
+            Button take = Ui.Button(card, "Chọn bé này", UiStyle.Mint, new Vector2(600f, 116f), UiIcon.Check, 42);
+            Ui.Place((RectTransform)take.transform, new Vector2(0.5f, 0f), new Vector2(0f, 98f), new Vector2(600f, 116f));
 
             void Select(int i)
             {
                 at = i;
-                PetDna d = p.Options()[i];
+                PetDna d = p.Options[i];
                 name.text = SpeciesCatalog.NameOf(d);
                 line.text = CatWords.Line(d);
                 for (int k = 0; k < CatLitter.Count; k++)
@@ -181,27 +158,6 @@ namespace PawAI.Garden.View
                 view.texture = p.Big?.Invoke();
             }
 
-            void Fill()
-            {
-                IList<PetDna> four = p.Options();
-                for (int i = 0; i < CatLitter.Count; i++)
-                {
-                    names[i].text = CatWords.Short(four[i]);
-                    views[i].texture = p.Tile?.Invoke(i);
-                }
-                int left = p.RerollsLeft?.Invoke() ?? 0;
-                Ui.SetLabel(other, left > 0 ? "Xem 4 bé khác (" + left + ")" : "Hết lượt đổi");
-                Ui.Restyle(other, UiStyle.Light, left > 0);
-                Select(0);
-            }
-
-            other.onClick.AddListener(() =>
-            {
-                if ((p.RerollsLeft?.Invoke() ?? 0) <= 0) return;
-                p.Reroll?.Invoke();
-                Sfx.Play(SoundId.PageTurn, 0.45f);
-                Fill();
-            });
             bool done = false;
             take.onClick.AddListener(() =>
             {
@@ -210,7 +166,12 @@ namespace PawAI.Garden.View
                 Close();
                 p.Chosen?.Invoke(at);
             });
-            Fill();
+            for (int i = 0; i < CatLitter.Count; i++)
+            {
+                names[i].text = CatWords.Short(p.Options[i]);
+                views[i].texture = p.Tile?.Invoke(i);
+            }
+            Select(0);
 
             float shape = 0f;
             card.gameObject.AddComponent<UiTicker>().Tick = () =>

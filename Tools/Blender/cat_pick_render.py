@@ -90,7 +90,7 @@ for part in sorted(glob.glob(os.path.join(folder, "*.json"))):
     me.materials.append(mat)
     pet = bpy.data.objects.new(name, me)
     scn.collection.objects.link(pet)
-    radius, mid = (0.62, 0.37) if teen else (0.57, 0.3)   # như CatPickBooth.Measure
+    radius, mid = (0.62, 0.37) if teen else (0.56, 0.32)   # Baby: như CatPickBooth.Radius, Middle; Teen chỉ để kiểm hình
     look = mathutils.Vector((0, 0, mid))
     for tail, k, px in (("", 1.0, int(size)), ("_o", 0.84, min(int(size), 288))):   # khung to, ô nhỏ
         cam.location = look + mathutils.Vector((0, -1, 0.2)).normalized() * (radius * k / math.tan(math.radians(12)))

@@ -105,6 +105,9 @@ namespace PawAI.Pet
         /// <summary>Sổ giao dịch tiền thật đã giao hàng (GDD G90, của người chơi). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public PurchaseLedger Purchases;
 
+        /// <summary>Ví Ngọc Mắt Mèo, tiền tệ mua bằng tiền thật (GDD G90, của người chơi). File cũ chưa có thì tạo rỗng khi cần.</summary>
+        public GemData Gems;
+
         /// <summary>Phụ kiện + đồ trang trí đã mua (còn nguyên khi thú mất). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public CosmeticsData Cosmetics;
 
@@ -251,6 +254,9 @@ namespace PawAI.Pet
 
         /// <summary>Sổ giao dịch tiền thật đã giao hàng. null khi chưa nạp game.</summary>
         public PurchaseLedger Purchases => _game == null ? null : _game.Purchases ?? (_game.Purchases = new PurchaseLedger());
+
+        /// <summary>Ví Ngọc Mắt Mèo (đọc / ghi qua IGemWallet). null khi chưa nạp game.</summary>
+        public GemData Gems => _game == null ? null : _game.Gems ?? (_game.Gems = new GemData());
 
         /// <summary>Rank của người chơi (RankService đọc / ghi qua đây). null nếu chưa nạp file lưu.</summary>
         public RankData Rank
@@ -437,21 +443,6 @@ namespace PawAI.Pet
                 Save();
             }
             return _game.Litter;
-        }
-
-        /// <summary>Còn xem 4 bé khác được mấy lần.</summary>
-        public int RerollsLeft => Litter == null ? 0 : Math.Max(0, CatLitter.MaxRerolls - Litter.Rerolls);
-
-        /// <summary>"Xem 4 bé khác". false = hết lượt / không có lứa nào.</summary>
-        public bool RerollLitter()
-        {
-            if (RerollsLeft <= 0) return false;
-            LitterData l = Litter;
-            PetDna line = HasPet ? null : Egg?.Dna;
-            l.Options = CatLitter.Roll(_rng, 1, line, Egg != null ? Egg.Trait : default, l.Options);
-            l.Rerolls++;
-            Save();
-            return true;
         }
 
         /// <summary>Chọn mẫu thứ `index`: đầu game thì bé tạm được thay bằng bé này (vừa chào đời), trứng thì mang DNA này. Trả DNA đã chọn, null nếu không có.</summary>

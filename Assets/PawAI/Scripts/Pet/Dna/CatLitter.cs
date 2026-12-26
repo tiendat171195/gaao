@@ -8,33 +8,30 @@ namespace PawAI.Pet
     public sealed class LitterData
     {
         public List<PetDna> Options = new List<PetDna>();
-
-        /// <summary>Đã bấm "Xem 4 bé khác" mấy lần.</summary>
-        public int Rerolls;
     }
 
     /// <summary>
     /// 4 mẫu mèo cho người chơi chọn lúc đầu game và mỗi lần nở trứng mới (Dat 26/12: "cho người chơi 4 option dna để chọn. Xem họ thích mẫu dna mèo nào").
-    /// 4 bé luôn khác giống; mỗi giống bốc nhiều DNA rồi lấy bé KHÁC 3 bé kia nhất (đo trên màu lông, mặt, bụng, hoa văn, mắt thật sự hiện ra), nên nhìn là phân biệt được. Dáng tai cũng mỗi bé một kiểu.
-    /// "Xem 4 bé khác": 2 giống chưa thấy ở lứa trước chắc chắn có mặt. C# thuần.
+    /// 4 DNA bốc ngẫu nhiên như mọi bé khác, chỉ giữ 2 luật cho dễ chọn: 4 giống và 4 dáng tai khác nhau, và bé nào bốc ra na ná bé đã có thì bốc lại
+    /// (đo trên màu lông, mặt, bụng, hoa văn, mắt thật sự hiện ra). C# thuần.
     /// </summary>
     public static class CatLitter
     {
         public const int Count = 4;
 
-        /// <summary>Số lần "Xem 4 bé khác" (miễn phí).</summary>
-        public const int MaxRerolls = 3;
+        /// <summary>Khác 3 bé kia ít hơn mức này là na ná nhau (<see cref="Difference(PetDna, PetDna)"/>): bốc lại.</summary>
+        private const float Alike = 0.55f;
 
-        /// <summary>Mỗi giống bốc bấy nhiêu DNA rồi chọn 1.</summary>
+        /// <summary>Bốc lại tối đa bấy nhiêu lần, vẫn na ná thì lấy bé khác nhất trong số đã bốc.</summary>
         private const int Tries = 16;
 
-        /// <summary>4 DNA mới. parent + trait: cả 4 mang nét thừa hưởng của bé cũ (trứng). before: lứa vừa xem (null = lứa đầu).</summary>
-        public static List<PetDna> Roll(IRandom rng, int gen = 1, PetDna parent = null, InheritedTrait trait = default, IList<PetDna> before = null)
+        /// <summary>4 DNA mới. parent + trait: cả 4 mang nét thừa hưởng của bé cũ (trứng).</summary>
+        public static List<PetDna> Roll(IRandom rng, int gen = 1, PetDna parent = null, InheritedTrait trait = default)
         {
             if (rng == null) throw new ArgumentNullException(nameof(rng));
             var picked = new List<PetDna>();
             var looks = new List<CoatLook>();
-            List<int> order = Breeds(rng, before), byRange = new List<int>(order);
+            List<int> order = Breeds(rng), byRange = new List<int>(order);
             byRange.Sort((a, b) => b.CompareTo(a));   // Mướp (giống 0) đủ dải màu nên chọn sau cùng: né được màu của 3 bé kia
             // 4 bé, 4 dáng tai (nhọn, tròn, cụp, xòe); trứng thừa hưởng đôi tai thì cả lứa giữ tai của bé cũ
             Dictionary<int, EarType> ears = parent == null || trait != InheritedTrait.Ears ? EarsFor(order, rng) : null;
@@ -51,14 +48,11 @@ namespace PawAI.Pet
                     CoatLook l = LookOf(d);
                     float gap = float.MaxValue;
                     for (int k = 0; k < picked.Count; k++) gap = Math.Min(gap, Difference(d, l, picked[k], looks[k]));
-                    if (before != null)
-                        foreach (PetDna b in before)   // cùng giống với lứa trước: cũng phải khác bé đó
-                            if (b.Variant == breed) gap = Math.Min(gap, Difference(d, l, b, LookOf(b)) * 1.5f);
                     if (gap <= bestGap) continue;
                     best = d;
                     bestLook = l;
                     bestGap = gap;
-                    if (picked.Count == 0 && before == null) break;   // bé đầu tiên: chưa có ai để so
+                    if (gap >= Alike) break;
                 }
                 picked.Add(best);
                 looks.Add(bestLook);
@@ -68,29 +62,13 @@ namespace PawAI.Pet
             return four;
         }
 
-        /// <summary>4 trong 6 giống mèo, thứ tự ngẫu nhiên, không trùng; giống chưa có ở lứa trước đứng trong danh sách trước.</summary>
-        private static List<int> Breeds(IRandom rng, IList<PetDna> before)
+        /// <summary>4 trong 6 giống mèo, ngẫu nhiên, không trùng.</summary>
+        private static List<int> Breeds(IRandom rng)
         {
-            int n = SpeciesCatalog.Get(Species.Cat).Variants.Length;
             var all = new List<int>();
-            for (int i = 0; i < n; i++) all.Add(i);
+            for (int i = 0; i < SpeciesCatalog.Get(Species.Cat).Variants.Length; i++) all.Add(i);
             Shuffle(all, rng);
-            if (before != null)
-            {
-                var fresh = new List<int>();
-                var seen = new List<int>();
-                foreach (int b in all)
-                {
-                    bool was = false;
-                    foreach (PetDna d in before) was |= d.Variant == b;
-                    (was ? seen : fresh).Add(b);
-                }
-                fresh.AddRange(seen);
-                all = fresh;
-            }
-            List<int> four = all.GetRange(0, Math.Min(Count, n));
-            Shuffle(four, rng);   // giống mới không phải lúc nào cũng nằm ô đầu
-            return four;
+            return all.GetRange(0, Math.Min(Count, all.Count));
         }
 
         private static Dictionary<int, EarType> EarsFor(List<int> breeds, IRandom rng)

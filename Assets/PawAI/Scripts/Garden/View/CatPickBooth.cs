@@ -16,6 +16,10 @@ namespace PawAI.Garden.View
     {
         private static readonly Vector3 Studio = new Vector3(600f, 0f, -600f);   // xa vườn, xa góc chụp chân dung (600, 0, 600)
         private const float Apart = 12f, Fov = 24f;
+
+        /// <summary>Nửa khung và tâm khung (m) vừa bé Baby: dài ~1 m, cao 0,65 m, chừa đủ cho lúc bé quay ngang.</summary>
+        private const float Radius = 0.56f, Middle = 0.32f;
+
         /// <summary>Phông: xanh lá mạ dịu. Bé trắng, kem, đen đều nổi lên được.</summary>
         public static readonly Color Backdrop = GardenUi.CatPickBack;
         private static readonly Color Grass = Prim.Hex("#8DB56C"), Rim = Prim.Hex("#C79A64");
@@ -34,9 +38,7 @@ namespace PawAI.Garden.View
         private RenderTexture _bigShot;
         private EvolutionConfig _evo;
         private int _focus, _warm;
-        private bool _grown;
-        private float _aspect = 1f, _turn, _turnShown, _radius = 0.57f, _middle = 0.3f, _radiusGoal = 0.57f, _middleGoal = 0.3f, _clock;
-        private Coroutine _building;
+        private float _aspect = 1f, _turn, _turnShown, _clock;
 
         public Texture Tile(int i) => _stalls[i].Shot;
         public Texture Big => _bigShot;
@@ -50,7 +52,7 @@ namespace PawAI.Garden.View
             int size = FurShell.LowEnd ? 640 : 1024;
             b._bigShot = Film(size, 24);
             b._big = MakeCamera(b.transform, "Big", b._bigShot);
-            b.Show(four);
+            b.StartCoroutine(b.Build(new List<PetDna>(four)));
             return b;
         }
 
@@ -87,21 +89,7 @@ namespace PawAI.Garden.View
             return cam;
         }
 
-        /// <summary>Bày 4 bé (mở màn / "Xem 4 bé khác"). Dựng mỗi khung hình 1 bé cho khỏi khựng, bé đang chọn trước.</summary>
-        public void Show(IList<PetDna> four)
-        {
-            _focus = 0;
-            _turn = _turnShown = 0f;
-            if (_building != null) StopCoroutine(_building);
-            foreach (Stall s in _stalls)
-            {
-                if (s.Pet != null) Destroy(s.Pet);
-                s.Pet = null;
-                s.Avatar = null;
-            }
-            _building = StartCoroutine(Build(new List<PetDna>(four)));
-        }
-
+        /// <summary>Bày 4 bé vừa nở. Dựng mỗi khung hình 1 bé cho khỏi khựng, bé đang chọn trước.</summary>
         private IEnumerator Build(List<PetDna> four)
         {
             for (int i = 0; i < _stalls.Length && i < four.Count; i++)
@@ -114,29 +102,16 @@ namespace PawAI.Garden.View
                 s.Avatar.SetPose(AvatarPose.Idle);
                 Aim(i);
                 _warm = Time.frameCount + 12;
-                if (i == 0) Measure(true);
                 yield return null;
             }
-            _building = null;
-            Measure(false);
         }
 
-        /// <summary>Dáng của bé vừa nở / của bé Teen nuôi bình thường (chưa có hệ), đúng luật như bé trong vườn.</summary>
+        /// <summary>Dáng của bé vừa nở, đúng luật như bé trong vườn.</summary>
         private GrowthLook Look()
         {
-            EvolutionStage stage = _grown ? EvolutionStage.Teen : EvolutionStage.Baby;
-            GrowthLook look = EvolutionRules.LookOf(stage, AdultForm.None, _evo);
-            look.Style = new PetStyle(PetStyleRules.CuteFloor(stage), 0f);
+            GrowthLook look = EvolutionRules.LookOf(EvolutionStage.Baby, AdultForm.None, _evo);
+            look.Style = new PetStyle(PetStyleRules.CuteFloor(EvolutionStage.Baby), 0f);
             return look;
-        }
-
-        public void SetGrown(bool grown)
-        {
-            if (_grown == grown) return;
-            _grown = grown;
-            foreach (Stall s in _stalls) s.Avatar?.SetGrowth(Look());
-            _warm = Time.frameCount + 12;
-            Measure(false);
         }
 
         public void Focus(int i)
@@ -166,32 +141,18 @@ namespace PawAI.Garden.View
             if (s.Avatar is SpeciesAvatar a) a.ViewFrom = cam;
         }
 
-        /// <summary>
-        /// Khung vừa bé ở giai đoạn đang xem (cùng 1 cỡ máy cho cả 4 bé). Model mèo dài ~1 m, cao 0,65 m (Baby) / 0,85 m (Teen): nửa khung chừa đủ cho lúc bé quay ngang.
-        /// </summary>
-        private void Measure(bool now)
-        {
-            _radiusGoal = _grown ? 0.62f : 0.57f;
-            _middleGoal = _grown ? 0.37f : 0.3f;   // hơi thấp cho chân bé nằm trên 2 nhãn Lúc nhỏ / Lúc lớn
-            if (!now) return;
-            _radius = _radiusGoal;
-            _middle = _middleGoal;
-        }
-
         private void LateUpdate()
         {
-            float dt = Time.unscaledDeltaTime, k = 1f - Mathf.Exp(-6f * dt);
+            float dt = Time.unscaledDeltaTime;
             _clock += dt;
-            _radius = Mathf.Lerp(_radius, _radiusGoal, k);
-            _middle = Mathf.Lerp(_middle, _middleGoal, k);
             _turnShown = Mathf.Lerp(_turnShown, _turn, 1f - Mathf.Exp(-14f * dt));
             bool warm = Time.frameCount < _warm;
             for (int i = 0; i < _stalls.Length; i++)
             {
                 Stall s = _stalls[i];
                 bool big = i == _focus;
-                Place(s.Cam, s.Root, _radius * 0.84f, 1f);   // ô nhỏ: bé không xoay ngang nên đứng sát hơn
-                if (big) Place(_big, s.Root, _radius, _aspect);
+                Place(s.Cam, s.Root, Radius * 0.84f, 1f);   // ô nhỏ: bé không xoay ngang nên đứng sát hơn
+                if (big) Place(_big, s.Root, Radius, _aspect);
                 s.Cam.enabled = warm || Time.frameCount % _stalls.Length == i;
                 if (s.Pet == null) continue;
                 // đứng chếch 3/4; bé đang xem đung đưa chậm + xoay theo tay kéo
@@ -206,7 +167,7 @@ namespace PawAI.Garden.View
         private void Place(Camera cam, Transform root, float radius, float aspect)
         {
             float d = radius / Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad) / Mathf.Min(1f, aspect);
-            Vector3 mid = root.position + Vector3.up * _middle;
+            Vector3 mid = root.position + Vector3.up * Middle;
             cam.transform.position = mid + new Vector3(0f, 0.2f, 1f).normalized * d;
             cam.transform.rotation = Quaternion.LookRotation(mid - cam.transform.position);
         }
