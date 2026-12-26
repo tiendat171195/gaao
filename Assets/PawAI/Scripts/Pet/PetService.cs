@@ -85,6 +85,12 @@ namespace PawAI.Pet
         /// <summary>Trứng chờ nở (sau khi thú mất).</summary>
         public EggData Egg;
 
+        /// <summary>
+        /// 4 mẫu mèo đang chờ người chơi chọn (26/12): lúc đầu game (kèm bé tạm ở Pet) hoặc trứng sắp nở. null = không có gì phải chọn.
+        /// File cũ đọc ra null: người đang nuôi bé không bị hỏi lại.
+        /// </summary>
+        public LitterData Litter;
+
         public List<MemorialEntry> Memorials = new List<MemorialEntry>();
 
         /// <summary>
@@ -402,8 +408,82 @@ namespace PawAI.Pet
         /// <summary>"Chăm đủ": cả 4 nhu cầu đạt ngưỡng cùng lúc (GDD G2).</summary>
         public bool IsFullyCared => HasPet && Current.Needs.AllAtLeast(_cfg.Needs.FullCareThreshold);
 
-        /// <summary>Nạp file lưu; chưa có thì cho nở thú mới. Tự tính bù thời gian đã trôi qua khi tắt app.</summary>
-        public void LoadOrCreate(string defaultName)
+        // ------------------------------------------------------------------ chọn 1 trong 4 mẫu mèo (26/12)
+
+        /// <summary>4 mẫu đang chờ chọn (null = không có).</summary>
+        public LitterData Litter => _game?.Litter;
+
+        /// <summary>
+        /// Người chơi mới chưa chọn mẫu mèo: bé tạm chỉ giữ chỗ, giờ của bé đứng yên (không đói, không ốm, không lớn) tới lúc chọn xong.
+        /// </summary>
+        public bool IsChoosing => _game != null && _game.Litter != null && HasPet;
+
+        /// <summary>Trứng tới lúc nở mà chưa chọn mẫu (chạm trứng thì mở màn chọn trước khi nở).</summary>
+        public bool EggNeedsChoice => !HasPet && IsEggReady && !Egg.Chosen;
+
+        /// <summary>Lứa đang chờ; trứng chưa có lứa thì bốc luôn (cả 4 mang nét thừa hưởng của trứng) và lưu lại. null = không có gì phải chọn.</summary>
+        public LitterData OpenLitter()
+        {
+            if (_game == null) return null;
+            if (_game.Litter == null && EggNeedsChoice)
+            {
+                _game.Litter = new LitterData { Options = CatLitter.Roll(_rng, Egg.Dna.Gen, Egg.Dna, Egg.Trait) };
+                Save();
+            }
+            return _game.Litter;
+        }
+
+        /// <summary>Còn xem 4 bé khác được mấy lần.</summary>
+        public int RerollsLeft => Litter == null ? 0 : Math.Max(0, CatLitter.MaxRerolls - Litter.Rerolls);
+
+        /// <summary>"Xem 4 bé khác". false = hết lượt / không có lứa nào.</summary>
+        public bool RerollLitter()
+        {
+            if (RerollsLeft <= 0) return false;
+            LitterData l = Litter;
+            PetDna line = HasPet ? null : Egg?.Dna;
+            l.Options = CatLitter.Roll(_rng, 1, line, Egg != null ? Egg.Trait : default, l.Options);
+            l.Rerolls++;
+            Save();
+            return true;
+        }
+
+        /// <summary>Chọn mẫu thứ `index`: đầu game thì bé tạm được thay bằng bé này (vừa chào đời), trứng thì mang DNA này. Trả DNA đã chọn, null nếu không có.</summary>
+        public PetDna ChooseFromLitter(int index)
+        {
+            LitterData l = Litter;
+            if (l?.Options == null || index < 0 || index >= l.Options.Count || (!HasPet && Egg == null)) return null;
+            PetDna dna = l.Options[index].Clone();
+            _game.Litter = null;
+            if (!HasPet)
+            {
+                Egg.Dna = dna;
+                Egg.Chosen = true;
+                Save();
+                _log.Info("[PawAI] Đã chọn mẫu cho trứng: " + DnaCodec.Encode(dna));
+                return dna;
+            }
+            PetData pet = NewPet(Current.Name, dna, DnaGenerator.RandomHidden(_rng));
+            _game.Pet = pet;
+            Save();
+            _log.Info("[PawAI] Đã chọn mẫu mèo đầu tiên: DNA " + DnaCodec.Encode(dna));
+            _bus.Publish(new PetCreated(pet));
+            return dna;
+        }
+
+        /// <summary>Bày 4 mẫu ra chọn lại cho bé đang có (người mới lúc vào game; bảng DEV để xem thử màn chọn).</summary>
+        public void OfferLitter()
+        {
+            RequirePet();
+            _game.Litter = new LitterData { Options = CatLitter.Roll(_rng) };
+            Save();
+        }
+
+        /// <summary>
+        /// Nạp file lưu; chưa có thì cho nở thú mới. Tự tính bù thời gian đã trôi qua khi tắt app.
+        /// offerChoice = người chơi mới được chọn 1 trong 4 mẫu mèo trước (<see cref="IsChoosing"/>); false = bốc thẳng 1 bé (test, công cụ).
+        /// </summary>
+        public void LoadOrCreate(string defaultName, bool offerChoice = false)
         {
             if (_save.TryLoad(SaveKey, out GameSave loaded) && loaded != null)
             {
@@ -412,6 +492,7 @@ namespace PawAI.Pet
                 if (!HasPet && Egg == null)   // file không có thú lẫn trứng: nở thú mới, vẫn giữ bia mộ cũ
                 {
                     CreateNewPet(defaultName);
+                    if (offerChoice) OfferLitter();
                     return;
                 }
                 if (!HasPet)
@@ -422,7 +503,7 @@ namespace PawAI.Pet
                 }
                 PetData pet = Current;
                 if (pet.IsSleeping && pet.SleepPlace == SleepPlace.None) pet.SleepPlace = SleepPlace.Hut;   // file trước 25/12: ngủ = trong chòi
-                double hoursAway = Math.Max(0.0, (_time.UtcNow - pet.LastSimulatedUtc).TotalHours);
+                double hoursAway = IsChoosing ? 0.0 : Math.Max(0.0, (_time.UtcNow - pet.LastSimulatedUtc).TotalHours);
                 LastAwayHours = hoursAway;
                 TickAway();
                 _log.Info("[PawAI] Nạp thú '" + pet.Name + "', vắng " + hoursAway.ToString("0.0") + " giờ");
@@ -430,6 +511,7 @@ namespace PawAI.Pet
                 return;
             }
             CreateNewPet(defaultName);
+            if (offerChoice) OfferLitter();
         }
 
         /// <summary>Cho nở 1 con thú mới với DNA ngẫu nhiên (lần đầu chơi / công cụ test). Bia mộ cũ vẫn giữ.</summary>
@@ -439,6 +521,7 @@ namespace PawAI.Pet
             if (_game == null) _game = new GameSave();
             _game.Pet = pet;
             _game.Egg = null;
+            _game.Litter = null;
             Save();
             _log.Info("[PawAI] Thú mới '" + pet.Name + "' DNA " + DnaCodec.Encode(pet.Dna));
             _bus.Publish(new PetCreated(pet));
@@ -453,6 +536,7 @@ namespace PawAI.Pet
             PetData pet = NewPet(name, egg.Dna, egg.Hidden ?? DnaGenerator.RandomHidden(_rng));
             _game.Pet = pet;
             _game.Egg = null;
+            _game.Litter = null;
             Save();
             _log.Info("[PawAI] Trứng nở: '" + pet.Name + "' DNA " + DnaCodec.Encode(pet.Dna) +
                       " · thừa hưởng " + egg.Trait + " từ '" + egg.ParentName + "'");
@@ -469,6 +553,11 @@ namespace PawAI.Pet
             if (_game == null) return;
             DateTime now = _time.UtcNow;
             PetData pet = Current;
+            if (IsChoosing)   // chưa chọn mẫu mèo: giờ của bé chưa chạy
+            {
+                pet.LastSimulatedUtc = now;
+                return;
+            }
             if (pet != null)
             {
                 double hours = (now - pet.LastSimulatedUtc).TotalHours;

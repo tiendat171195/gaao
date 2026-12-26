@@ -1331,6 +1331,12 @@
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
 - **26/12/2026 — Bé nằm trọn trên nệm chòi**: nệm kê theo đáy trũng làm thân lún 13–18 cm, nay kê ngang vành nệm và nằm chếch với camera (GDD G85). Test `HutNest_HoldsTheBodyOnTopOfThePillow` (lưới nệm thật), `SleepHut_PetLiesHeadToDoor_AndSlantedToCamera`. Chưa chạy trong Unity thật.
+- **26/12/2026 — Chọn 1 trong 4 mẫu mèo lúc đầu game** (Dat; GDD G88, ảnh `Docs/art/48_chon_meo.jpg`)
+  - Người mới chọn mèo trước, rồi trứng của đúng bé đó nở. Bé mất thì trứng mới cũng cho chọn, 4 bé cùng giữ 1 nét của bé cũ. Đổi 4 bé khác miễn phí 3 lần.
+  - Màn chọn quay bé thật bằng `CatPickBooth` (1 máy to + 4 ô, mỗi khung hình chỉ vẽ 2 máy). `SpeciesAvatar.ViewFrom` để lớp lông tính theo máy của sân khấu này.
+  - Công cụ: `Tools/UiPreview` cảnh `chonmeo_*` + `catscenes`, `Tools/Blender/cat_pick_render.py`; `coat_bake.py` thêm mảng tam thể, mặt nạ, vệt trắng.
+  - Test: `CatLitterTests` (10), `CatPickTapTests` (5, chạm thật ở 4 cỡ màn). Tổng 1809 logic + 10 server + 36 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi.
+  - Chưa chạy trong Unity thật: chưa thấy 5 máy quay vào RenderTexture bằng URP, chưa đo fps lúc bày 4 bé có lông.
 - **26/12/2026 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật, 2 ô 1vs1 · Leo tháp** (Dat; GDD G87, ảnh `Docs/art/47_cong_thi_dau.jpg`)
   - Xóa hẳn màn đấu hình nộm, sổ chiêu, bảng luyện vẽ. Chạm hình nộm thì bé ra cào móng / khoe chiêu, vẫn 6 Sức mạnh mỗi lần, trần 30 / ngày.
   - Sửa kèm: bé cào cây / hình nộm giờ đứng yên hẳn rồi mới chồm lên; trước đó động tác có thể bị hủy vì bé còn đang bước.

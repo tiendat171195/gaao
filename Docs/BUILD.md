@@ -436,3 +436,16 @@ Bảng DEV có 4 nút cho bé ngủ ngay ở **Cỏ / Cây / Ghế / Chòi**.
 - [ ] Lửa và màn sáng của cổng không quá chói khi có Bloom, buổi tối cũng vậy.
 - [ ] Chạm hình nộm: bé chạy ra, đứng yên rồi mới chồm lên cào, móng chạm vào hình nộm. Không mở đấu trường.
 - [ ] Bé Adult: chạm vài lần phải thấy bé khoe chiêu của hệ mình vào hình nộm.
+
+## 23. Màn chọn 4 mẫu mèo (GDD G88)
+
+Xem nhanh: bảng DEV ▸ **Màn chọn 4 mèo (thay bé này)**. Bé đang nuôi bị thay, nên thử trên máy test. Xem đúng luồng người mới: gỡ app cài lại, hoặc xóa thư mục `save`.
+
+- [ ] Mở game lần đầu: màn chọn hiện ngay, 4 ô đều có hình bé, không ô nào trống hay đen. Lông không bị trong suốt nhìn thấy giấy phía sau.
+- [ ] Chạm từng ô: bé lên khung to, nhún 1 cái. Kéo ngang: bé xoay theo ngón tay, quay ngang vẫn lọt khung.
+- [ ] Lúc lớn: cả 4 bé đổi sang dáng Teen, chân không bị 2 nhãn che.
+- [ ] Xem 4 bé khác: đổi được 3 lần rồi nút xám đi. Máy yếu có khựng lúc đổi không.
+- [ ] Chọn bé này: vườn hiện lại đúng giờ trong ngày, trứng có đốm màu lông của bé, nở ra đúng bé đã chọn.
+- [ ] Tắt hẳn app ở màn chọn, mở lại: vẫn 4 bé cũ và số lần đổi còn lại.
+- [ ] Buổi tối vào màn chọn: bé vẫn sáng rõ như ban ngày.
+- [ ] Bảng DEV cho bé mất ▸ Trứng nở được ngay ▸ chạm trứng: màn chọn hiện, chọn xong trứng đổi màu đốm, nở, hỏi tên.

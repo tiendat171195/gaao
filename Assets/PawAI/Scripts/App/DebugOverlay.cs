@@ -898,6 +898,12 @@ namespace PawAI.App
                 if (GUILayout.Button("Nhẹ", _button)) guard.Force(2);
                 GUILayout.EndHorizontal();
             }
+            if (S.Get<PetService>().HasPet && SceneFlow.AtGarden && GUILayout.Button("Màn chọn 4 mèo (thay bé này)", _button))
+            {
+                GardenUi.Close();
+                S.Get<PetService>().OfferLitter();
+                SceneFlow.PickStarter();
+            }
             if (GUILayout.Button("Thú mới (DNA ngẫu nhiên)", _button)) S.Get<PetService>().CreateNewPet("Bé " + UnityEngine.Random.Range(1, 99));
         }
 

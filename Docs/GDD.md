@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G87)
+## 2. Số liệu & giả định (G1–G88)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -53,7 +53,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Ốm mà chưa chữa thì chăm đủ chỉ làm bệnh dừng nặng thêm, không tự khỏi.
   - Khỏi bệnh: đồng hồ bỏ bê về 0.
   - Thú ốm đi chậm (mệt ×0.85, ốm ×0.65, nguy kịch ×0.45), không chạy, mệt chút là nằm nghỉ (trong vườn, G85).
-- **G5 · Chết & trứng:** bia mộ ghi tên, tuổi, rank cao nhất, mã DNA. Sau 24h có trứng thừa hưởng 1 gene hình dạng; chạm trứng để nở và đặt tên.
+- **G5 · Chết & trứng:** bia mộ ghi tên, tuổi, rank cao nhất, mã DNA. Sau 24h có trứng thừa hưởng 1 gene hình dạng; chạm trứng để chọn 1 trong 4 mẫu mèo (G88), nở và đặt tên.
   - **Bé mất thì chơi lại từ đầu** (Dat, 13/12: "Bé chết thì reset toàn bộ (kể cả rank), reset brain cho bé mới. Chỉ giữ lại coin và thức ăn hoặc vật phẩm đã mua"; `PetService.ResetProgressOnDeath`):
     - Về 0: bản đồ săn quái (sao, mở màn, số trận) + sổ tay quái (lại có Coin mốc), rank (Elo khởi đầu, 0 trận, cả trên máy chủ: `POST /v1/me/rank/reset`, bé mất lúc offline thì báo ở lần nối sau), chuỗi quà ngày (mai bắt đầu lại ngày 1), vườn rau (luống trống, số lần thu hoạch, sổ công thức), đi dạo (sổ hoa, sương mù, mốc). Bộ não, tình thân, kỷ niệm, trí nhớ trận đấu theo từng bé nên bé mới có bộ mới.
     - Giữ: Coin, đồ đã mua (phụ kiện, trang trí, đồ chơi), thức ăn (quả trong giỏ, món đã nấu), hạt giống, bia mộ, trứng thừa hưởng 1 nét. Quà / nhiệm vụ đã nhận hôm nay vẫn tính đã nhận; thuốc tặng lần ốm đầu vẫn chỉ 1 lần / người chơi.
@@ -871,7 +871,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Lễ tiến hóa:** đủ giờ lớn thì vòng phép sáng nhẹ hiện dưới chân bé (từ 26/12 không còn kén / quả cầu, xem G86), báo "Kem đủ lớn rồi! Chạm vào bé…"; chạm bé mới lớn (`EvolveOnTap`). Ultimate: 1 sao mỗi 96 giờ lớn, tối đa 5 (chỉ là hình).
   - **Quà mỗi giai đoạn:** Child 30 Coin · Teen 60 Coin + 3 hạt việt quất · Adult 100 Coin + 1 đồ trang trí theo hệ (Nước, Thép cối xay gió, còn lại dây đèn lồng; ghế gỗ và vòm hồng vườn nào cũng có sẵn nên không tặng) · Ultimate 200 Coin + vương miện (đã có thì đổi ra Coin; 22/12 phụ kiện đang ẩn: +120 Coin thay vương miện). Thẻ mừng báo giai đoạn sau còn bao lâu.
   - **Lưới an toàn người mới:** 72 giờ đầu nhu cầu hao ×0,75; thuốc đầu tiên miễn phí; bé mất khi vắng nhà thì trứng nở ngay khi quay lại; chuỗi điểm danh lỡ ngày chỉ lùi 1 bậc mỗi ngày (không về 0); ngày 7 chuỗi = 150 Coin.
-  - **Mở đầu bằng trứng nở:** người chơi mới vào game thấy quả trứng trên ổ, chạm 3 lần cho trứng nở (ô model `Prop_Egg`, chưa có thì trứng dựng bằng code). Hướng dẫn còn 8 bước: Nở trứng → Chào → Đặt tên → Đi lại → Vuốt ve → Cho ăn → Tắm → Trồng cây → Xong (+Coin và 1 giờ lớn).
+  - **Mở đầu bằng trứng nở:** người chơi mới chọn 1 trong 4 mẫu mèo (từ 26/12, G88) rồi thấy quả trứng trên ổ, chạm 3 lần cho trứng nở (ô model `Prop_Egg`, chưa có thì trứng dựng bằng code). Hướng dẫn còn 8 bước: Nở trứng → Chào → Đặt tên → Đi lại → Vuốt ve → Cho ăn → Tắm → Trồng cây → Xong (+Coin và 1 giờ lớn).
   - **HUD:** chip tên bé ghi "Teen · lớn sau ~2 ngày" (hoặc "chạm bé để lớn!") và thanh vòng lớn mảnh; chữ "+5 phút lớn" bay lên trên đầu bé; chạm trần thưởng thì báo 1 lần / ngày.
   - **Thông báo tuần đầu:** tối đa 2 / ngày trong 7 ngày đầu, ưu tiên "Kem sắp lớn rồi!" (khi đủ giờ lớn mà chưa chạm kén). Hỏi quyền thông báo 20 giây sau khi xong hướng dẫn (trước 90 giây).
   - **PvP mở từ Teen** (`RankConfig.PvpMinStage`); trước đó chỉ đấu hình nộm.
@@ -1341,6 +1341,17 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Cổng thi đấu:** to hơn 1,3 lần, thêm huy hiệu 2 kiếm trên nóc, thảm đỏ dẫn vào, 2 chậu lửa, màn sáng vàng trong lòng cổng và vòng sáng trên đất. Không có bảng chữ. Cả khung cổng, màn sáng và chậu lửa đều nhận chạm; nền sân trước cổng vẫn là đi tới đó.
   - **2 ô chọn:** cổng và mục Đấu trường trong menu mở 2 ô vuông có hình, 1vs1 (bậc, Elo) và Leo tháp (tầng, sao), cùng kiểu với Ra ngoài. Đóng bản đồ tháp hoặc bấm mũi tên ở sảnh 1vs1 thì về lại 2 ô này.
   - **Code xóa:** `BattleScene`, `BattleHud`, `BattleFighters`, `SkillFx*`, `SkillBook`, `SceneFlowSkills`, bảng luyện vẽ. Giữ `BattleSimulation` / `BattleSession` (chỉ còn luật tính, dùng cho test, cân bằng và vài hàm chung).
+
+- **G88 — Chọn 1 trong 4 mẫu mèo lúc đầu game** (26/12/2026, `Pet/Dna/CatLitter.cs`, `PetService.OfferLitter / ChooseFromLitter`, `Garden/View/{CatPickBooth,GardenUiCatPick}.cs`, ảnh `Docs/art/48_chon_meo.jpg`; Dat: "Lúc đầu game tôi nghĩ nên cho người chơi 4 option dna để chọn. Xem họ thích mẫu dna mèo nào. Cho họ lựa chọn để phù hợp với thị hiếu của người chơi. Sau đó họ sẽ nuôi bình thường").
+  - **Lúc nào:** người mới vào game, trước cả quả trứng. Chọn xong thì trứng lốm đốm màu lông của đúng bé đó, chạm 3 lần là nở (G48), rồi hướng dẫn như cũ. Bắt buộc chọn, không có nút X.
+  - **4 bé luôn khác giống** (trong 6 giống mèo của G67). Mỗi giống bốc 16 DNA rồi lấy bé khác 3 bé kia nhất, đo trên màu thân, mặt, bụng, hoa văn, mắt thật sự hiện ra (`CatLitter.Difference`). Mướp có đủ dải màu nên bốc sau cùng để né màu của 3 bé kia. Thử 400 lứa: cặp giống nhau nhất vẫn phân biệt được ngay.
+  - **Độ hiếm không áp dụng ở đây:** 6 giống ra đều nhau, vì chọn theo gu và giống mèo không đổi chỉ số.
+  - **"Xem 4 bé khác":** miễn phí, 3 lần (`MaxRerolls`). 2 giống chưa thấy ở lứa trước chắc chắn có mặt, nên bấm 1 lần là đã xem đủ 6 giống.
+  - **Màn chọn:** 1 khung to quay bé thật (kéo ngang để xoay, 2 nhãn Lúc nhỏ / Lúc lớn = dáng Baby / Teen), tên giống + màu lông, mắt, tai; 4 ô cùng màu giấy, ô đang chọn màu mật ong. Màu lông còn ngả thêm về màu hệ từ Adult (30%) như luật cũ.
+  - **Bé mất:** trứng mới tới lúc nở thì chạm vào cũng được chọn 1 trong 4, cả 4 bé đều mang nét thừa hưởng của bé cũ (G5), chọn xong mới nở và đặt tên. Gene sừng chưa hiện trên model nên màn chọn không nhắc.
+  - **Chưa chọn thì giờ đứng yên:** thoát game ở màn chọn, mở lại vẫn đúng 4 bé đó; bé tạm không đói, không ốm, không có thông báo nhắc. Bé chào đời lúc bấm chọn.
+  - **Người đang nuôi bé** (file cũ) không bị hỏi. Bảng DEV ▸ "Màn chọn 4 mèo (thay bé này)" để xem lại.
+  - **Lưu:** `GameSave.Litter` (4 DNA + số lần đổi), `EggData.Chosen`; không đổi phiên bản file.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

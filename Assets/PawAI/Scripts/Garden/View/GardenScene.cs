@@ -895,7 +895,54 @@ namespace PawAI.Garden.View
             });
         }
 
-        /// <summary>Chạm trứng: chưa tới lúc thì trứng chỉ nhúc nhích; tới lúc thì nở + hỏi tên.</summary>
+        // ------------------------------------------------------------------ chọn mẫu mèo (26/12)
+
+        private CatPickBooth _booth;
+
+        /// <summary>
+        /// Mở màn chọn 1 trong 4 mẫu mèo: người mới lúc vào game, hoặc trứng sắp nở. Vườn tạm dừng (đèn trưa cho rõ màu lông, máy chính thôi vẽ vườn vì bị che kín).
+        /// `chosen` chạy sau khi đã lưu mẫu và vườn chạy lại. false = không có gì phải chọn.
+        /// </summary>
+        public bool PickCat(string title, string lead, Action chosen)
+        {
+            LitterData litter = _pets.OpenLitter();
+            if (_booth != null || litter?.Options == null || litter.Options.Count < CatLitter.Count) return false;
+            SetPaused(true);
+            int mask = Camera.cullingMask;
+            Camera.cullingMask = 0;
+            CatPickBooth booth = _booth = CatPickBooth.Create(litter.Options, _pets.Config.Evolution);
+            GardenUi.ShowCatPick(new GardenUi.CatPick
+            {
+                Title = title, Lead = lead, Options = () => _pets.Litter.Options, Tile = booth.Tile, Big = () => booth.Big,
+                Framed = booth.SetAspect, Focus = booth.Focus, Grown = booth.SetGrown, Turn = booth.Turn,
+                RerollsLeft = () => _pets.RerollsLeft,
+                Reroll = () =>
+                {
+                    if (_pets.RerollLitter()) booth.Show(_pets.Litter.Options);
+                },
+                Chosen = i =>
+                {
+                    bool starter = _pets.IsChoosing;
+                    _pets.ChooseFromLitter(i);
+                    if (starter) _s.Get<PetBrain>().Reset();   // bé khác hẳn: bỏ việc bé tạm đang làm
+                    Destroy(booth.gameObject);
+                    _booth = null;
+                    Camera.cullingMask = mask;
+                    SetPaused(false);
+                    chosen?.Invoke();
+                },
+            });
+            return true;
+        }
+
+        /// <summary>Lời dẫn màn chọn cho trứng: nhắc nét thừa hưởng từ bé cũ (gene chưa hiện trên model thì chỉ nhắc tên bé).</summary>
+        private static string EggLead(EggData egg)
+        {
+            string trait = CatWords.Trait(egg.Trait), parent = string.IsNullOrEmpty(egg.ParentName) ? "bé trước" : egg.ParentName;
+            return trait != null ? "Trong trứng là bé nào?\nCả 4 bé đều mang gene " + trait + " của " + parent + "." : "Trong trứng là bé nào?\nBạn chọn bé hợp ý mình nhé.";
+        }
+
+        /// <summary>Chạm trứng: chưa tới lúc thì trứng chỉ nhúc nhích; tới lúc thì chọn 1 trong 4 mẫu, rồi nở + hỏi tên.</summary>
         private void OnEggTapped(EggView egg)
         {
             if (egg != null && egg == _opening)
@@ -904,6 +951,15 @@ namespace PawAI.Garden.View
                 return;
             }
             if (egg != _egg || egg.IsHatching) return;
+            if (_pets.EggNeedsChoice && PickCat("Chọn bé mèo mới", EggLead(_pets.Egg), () =>
+                {
+                    if (_egg != null) Destroy(_egg.gameObject);   // vỏ trứng đổi sang màu lông của bé vừa chọn
+                    _egg = null;
+                    ShowEgg();
+                    if (_egg == null) return;
+                    _camCtl.SetFollow(_egg.transform);
+                    OnEggTapped(_egg);
+                })) return;
             egg.Tap(() => GardenUi.AskName("Trứng nở rồi! Đặt tên cho bé nhé", name =>
             {
                 if (_pets.HatchEgg(name) == null) _log.Warn("[PawAI] Trứng chưa nở được (chưa tới lúc?)");

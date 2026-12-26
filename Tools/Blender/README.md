@@ -108,6 +108,7 @@ blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blende
 | `species_kit.py` | Phase 19–20: dựng thú từ bản vẽ kỹ thuật (JSON của `Tools/SpeciesPreview`), ảnh xem trước + FBX khuôn (`species_templates/`) |
 | `garden_render.py` | Phase 21: ảnh xem trước vườn từ lưới game (địa hình, hồ, cảnh vật) |
 | `yard_film.py` | Phim sân sau (cổng thi đấu, bé với hình nộm) làm nền cho `Tools/FxRender` mode `yard` |
+| `cat_pick_render.py` | Dựng hình 4 bé cho màn chọn mèo (thay máy quay của `CatPickBooth` khi xem ngoài Unity) |
 | `coat_bake.py` | Nướng gần đúng màu lông DNA + mắt của khung `Tools/PetPreview` ra ảnh cho Blender |
 | `garden_slots.py` | Phase 21: khuôn FBX 34 ô cảnh vật (`templates`), đưa model ngoài về chuẩn ô (`fit`), xuất model tự dựng (`export`) |
 | `monster_parts.py` | Phase 1: thêm xương phần cho model quái đã khớp cỡ (dơi `bat`: Wing0/1, người đá `golem`: Arm0/1 + tách tay khỏi hông, nấm `mushroom`: Cap), trọng số mượt quanh khớp, ảnh rest / pose / trọng số |

@@ -14,6 +14,13 @@ namespace PawAI.App
         private static TutorialView _tutorialView;
         private static bool _tutorialHooked;
 
+        /// <summary>Người mới chưa có mẫu mèo: mở màn chọn, chọn xong thì vào hướng dẫn (trứng của đúng bé đó nở). false = không phải chọn.</summary>
+        internal static bool PickStarter()
+        {
+            if (_services == null || Garden == null || !_services.Get<PetService>().IsChoosing) return false;
+            return Garden.PickCat("Chọn bé mèo của bạn", "Bộ lông, màu mắt và dáng tai theo bé cả đời.\nBạn thích bé nào nhất?", StartTutorial);
+        }
+
         private static void StartTutorial()
         {
             if (_services == null || !_services.TryGet(out TutorialService tut)) return;

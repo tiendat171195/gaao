@@ -30,6 +30,11 @@ namespace UiPreview
                             for (int x = 0; x < 384; x++) w.Write(PawAI.Core.Unity.UiIcons.Dist(i, (x + 0.5f) / 192f - 1f, 1f - (y + 0.5f) / 192f));
                 return 0;
             }
+            if (_only.Length > 1 && _only[0] == "catscenes")   // file cảnh PetPreview cho 4 bé của màn chọn mèo
+            {
+                CatScenes(_out, _only.Skip(1));
+                return 0;
+            }
             Directory.CreateDirectory(_out);
             foreach (string f in Directory.GetFiles(_out, "*.json")) File.Delete(f);
             if (Directory.Exists(Path.Combine(_out, "3d")))
@@ -65,6 +70,7 @@ namespace UiPreview
             WalkHuds();
             GardenHuds();
             Lobbies();
+            CatPicks();
             foreach (string f in UiDump.Faults) Console.WriteLine("NÚT KHÔNG ĂN: " + f);
             Console.WriteLine((UiDump.Faults.Count == 0 ? "UI_OK " : "UI_LỖI ") + _out);
             return UiDump.Faults.Count == 0 ? 0 : 1;

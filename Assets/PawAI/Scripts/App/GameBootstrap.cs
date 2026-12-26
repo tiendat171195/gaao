@@ -86,7 +86,7 @@ namespace PawAI.App
             var evo = new EvolutionService(_pets, health, time, bus, cfg);   // tự gắn vào PetService (chạy mỗi bước thời gian)
             Services.Register(evo);
 
-            _pets.LoadOrCreate("Kem");
+            _pets.LoadOrCreate("Kem", offerChoice: true);   // người mới: chọn 1 trong 4 mẫu mèo (SceneFlow.PickStarter)
             LogPet(time);
 
             // Vườn (Phase 1.2): luật chăm sóc + "bộ não" thú đều là C# thuần
