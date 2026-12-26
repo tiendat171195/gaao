@@ -1331,6 +1331,14 @@
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
 - **26/12/2026 — Bé nằm trọn trên nệm chòi**: nệm kê theo đáy trũng làm thân lún 13–18 cm, nay kê ngang vành nệm và nằm chếch với camera (GDD G85). Test `HutNest_HoldsTheBodyOnTopOfThePillow` (lưới nệm thật), `SleepHut_PetLiesHeadToDoor_AndSlantedToCamera`. Chưa chạy trong Unity thật.
+- **26/12/2026 — Đá chọn hệ + nạp tiền** (Dat: "Đến lúc thú trưởng thành chọn hệ thì sẽ hỏi họ có muốn mua đá để tiến hóa theo hệ mong muốn không, nếu không sẽ tiến hóa theo rule hiện tại. Đá chọn hệ bán giá cao, hoặc phải nạp tiền"; GDD G89, G90, ảnh `Docs/art/49_da_chon_he.jpg`)
+  - Chạm bé Teen đủ lớn: để bé tự chọn (luật cũ) hoặc dùng đá. Đá 1.200 Coin, hoặc bằng tiền (gợi ý 49.000 ₫). Đóng thẻ thì bé chờ ở Teen.
+  - Gói mới: `com.unity.purchasing` 5.6.2 (Unity In-App Purchasing). Chỉ `Store/UnityStore.cs` dùng, có `PAWAI_IAP` nên gỡ gói vẫn biên dịch.
+  - Máy chủ: `POST/GET /v1/purchases`, bảng `purchases`, kiểm với Google Play Developer API và chữ ký của Apple. **Cần deploy lại** và cài khóa (`Server/README.md` mục 6).
+  - Công cụ: `Tools/Icons/render_stone.py`, `Tools/UiPreview` cảnh `vuon_da_*`, `Tools/UnityCompileCheck/IapStubs.cs`; DEV ▸ Lớn ▸ "Tới lúc chọn hệ", cửa hàng giả ở bảng DEV.
+  - Test: `StoneTests` (23), `PurchaseTests` máy chủ (6), `UiTapTests` thẻ đá ở 3 cỡ màn. Tổng 1833 logic + 16 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android + iOS) 0 lỗi.
+  - **Chưa chạy:** Unity thật, Google Play thật, App Store thật. Gói In-App Purchasing không tải được ở máy test nên phần nối cửa hàng mới biên dịch với API chép từ tài liệu Unity, chưa biên dịch với gói thật.
+  - Việc Dat phải tự làm + phần pháp lý: `Docs/BUILD.md` mục 24.
 - **26/12/2026 — Chọn 1 trong 4 mẫu mèo lúc đầu game** (Dat; GDD G88, ảnh `Docs/art/48_chon_meo.jpg`)
   - Người mới chọn mèo trước, rồi trứng của đúng bé đó nở. Bé mất thì trứng mới cũng cho chọn, 4 bé cùng giữ 1 nét của bé cũ. Đổi 4 bé khác miễn phí 3 lần.
   - Màn chọn quay bé thật bằng `CatPickBooth` (1 máy to + 4 ô, mỗi khung hình chỉ vẽ 2 máy). `SpeciesAvatar.ViewFrom` để lớp lông tính theo máy của sân khấu này.

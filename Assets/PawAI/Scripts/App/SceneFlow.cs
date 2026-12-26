@@ -113,6 +113,7 @@ namespace PawAI.App
                 FlushUnlockToast();
                 FlushCareNews();
             });
+            HookStone();   // đá chọn hệ + nạp tiền (GDD G89, G90)
             HookShop();   // quầy hàng 18/12: pháo hoa / đèn trời diễn trong vườn
             HookCare(services);   // tình thân, sổ tay, dạy trò, đi dạo (Phase 12)
             if (services.TryGet(out TipService tips))   // vào game sau 1 thời gian vắng: "trong lúc bạn vắng..."

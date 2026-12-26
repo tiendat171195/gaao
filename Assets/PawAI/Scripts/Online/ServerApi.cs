@@ -79,6 +79,12 @@ namespace PawAI.Online
 
         public void Redeem(string code, Action<ApiResult<AuthReply>> done) => Call("POST", "/v1/auth/redeem", new RedeemRequest { Code = code }, done, false);
 
+        /// <summary>Nạp tiền: nhờ máy chủ hỏi cửa hàng xem đơn này đã trả tiền thật chưa.</summary>
+        public void CheckPurchase(PurchaseRequest body, Action<ApiResult<PurchaseReply>> done) => Call("POST", "/v1/purchases", body, done);
+
+        /// <summary>Mọi đơn đã trả tiền của tài khoản + cửa hàng nào máy chủ kiểm được.</summary>
+        public void Purchases(Action<ApiResult<PurchasesReply>> done) => Call("GET", "/v1/purchases", null, done);
+
         /// <summary>Gọi 1 API bất kỳ. `auth` = gửi kèm Token.</summary>
         public void Call<T>(string method, string path, object body, Action<ApiResult<T>> done, bool auth = true)
         {

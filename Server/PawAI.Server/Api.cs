@@ -25,6 +25,8 @@ namespace PawAI.Server
     ///   POST /v1/me/rank/reset    bé mất: rank về như người mới                    (cần đăng nhập)
     ///   GET  /v1/save, PUT /v1/save   tải về / tải lên file game                   (cần đăng nhập)
     ///   POST /v1/transfer-code    xin mã chuyển máy                                (cần đăng nhập)
+    ///   POST /v1/purchases        kiểm 1 biên lai nạp tiền với cửa hàng            (cần đăng nhập)
+    ///   GET  /v1/purchases        mọi đơn đã trả tiền + cửa hàng kiểm được         (cần đăng nhập)
     ///   GET  /v1/pvp              WebSocket tìm trận + PvP (PvpHub)
     /// Đăng nhập = header "Authorization: Bearer &lt;mã đăng nhập&gt;".
     /// </summary>
@@ -127,6 +129,29 @@ namespace PawAI.Server
                 string code = store.CreateTransferCode(p.Id, expires);
                 return Json(new TransferCodeReply { Code = NetProto.FormatCode(code), ExpiresUtcMs = NetProto.ToMs(expires) });
             });
+
+            ReceiptVerifier receipts = app.Services.GetRequiredService<ReceiptVerifier>();
+
+            app.MapGet("/v1/purchases", (HttpContext ctx) =>
+            {
+                PlayerRow p = Auth(ctx, store, time);
+                return p == null ? Unauthorized() : Json(new PurchasesReply { Stores = receipts.Stores, Items = store.PurchasesOf(p.Id) });
+            });
+
+            app.MapPost("/v1/purchases", async (HttpContext ctx) =>
+            {
+                PlayerRow p = Auth(ctx, store, time);
+                if (p == null) return Unauthorized();
+                PurchaseRequest req = await ReadAsync<PurchaseRequest>(ctx);
+                if (req == null || string.IsNullOrEmpty(req.Store) || string.IsNullOrEmpty(req.ProductId) || string.IsNullOrEmpty(req.Proof))
+                    return Err(400, "bad", "Thiếu biên lai");
+                ReceiptVerdict v = await receipts.CheckAsync(req);
+                string key = v.State == PurchaseStates.Valid ? PurchaseKeys.Of(req.Store, v.TransactionId) : null;
+                if (key != null && !store.ClaimPurchase(key, p.Id, req.ProductId, v.Sandbox, time.UtcNow)) v = ReceiptVerdict.Invalid("used");
+                log.LogInformation("Nạp tiền {Id}: {Store} {Product} → {State} {Reason}{Sandbox}", p.Id, req.Store == PurchaseKeys.Google || req.Store == PurchaseKeys.Apple ? req.Store : "?",
+                                   StoreProducts.Of(req.ProductId)?.Id ?? "?", v.State, v.Reason, v.Sandbox ? " (đơn thử)" : "");
+                return Json(new PurchaseReply { State = v.State, Reason = v.Reason, Key = v.State == PurchaseStates.Valid ? key : null });
+            }).RequireRateLimiting("purchase");
 
             app.Map("/v1/pvp", async (HttpContext ctx) =>
             {

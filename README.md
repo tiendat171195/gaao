@@ -271,7 +271,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 
 ## Coin, quầy hàng (làm lại 18/12, gọn lại 22/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
 
-- **Ví Coin:** khởi đầu 200 Coin. Ví là của người chơi nên thú mất vẫn còn. Không có nạp tiền.
+- **Ví Coin:** khởi đầu 200 Coin. Ví là của người chơi nên thú mất vẫn còn. Không bán gói Coin.
 - **Kiếm Coin:** quà mở game theo chuỗi ngày (10–60), kho báu (5–10), quà tình thân (4–8), điều ước (4), Thám hiểm (4 + số màn, lần đầu), Leo tháp (3 + 0,2 × tầng, boss ×2,5, có rương), sổ tay quái, thắng 1vs1 (+20). Người chơi thường ≈ 85 Coin / ngày, thêm ≈ 70 / ngày thưởng 1 lần trong tháng đầu.
 - **Quầy hàng** (chạm quầy ở góc trái phía trước vườn, hoặc chạm Coin trên HUD): mua theo gói, cất vào **túi đồ**. Món chưa mua được thì xám, lý do ghi trong ngoặc.
 
@@ -280,6 +280,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
   | Thức ăn | Hạt 5 bát · 40 · Táo 4 quả · 24 · Sữa 4 chén · 28 · Cá 3 con · 33 · Pate 3 hộp · 42 · Cháo 3 bát · 27 | **Mọi món ở khay chòi ăn đều lấy từ túi**: thẻ chọn món ghi "còn 3" / "hết", hết thì nút "Ra quầy mua". Túi hết + không đủ tiền + bé đói: khay vẫn cho 1 **bát cứu đói** (2 bát / ngày). Bắt đầu chơi có sẵn 6 bát hạt, 2 chén sữa, 2 quả táo, 1 viên vitamin |
   | Đồ chơi 1 lần | Pháo hoa nhỏ (3 quả) · 40 · Pháo hoa lớn (8 quả) · 90 · Đèn trời · 30 | Máy quay ngước lên trời, mỗi quả một kiểu nổ, quả cuối là dấu chân mèo; đèn trời ghi được điều ước (tối đa 50 chữ) hiện trên mặt đèn. Kéo màn hình là về góc cũ. Bé gan thì ngồi ngắm reo (+vui); bé nhát thì núp sau gốc cây, chui bụi hoặc trốn vào góc (xem nhiều lần quen dần) |
   | Thuốc & vitamin | Thuốc cảm · 50 · Thuốc đặc trị · 120 · Vitamin 3 viên · 36 · Nước tăng lực · 25 | Thuốc cảm chữa Ốm, thuốc đặc trị chữa cả Nguy kịch (lần ốm đầu được tặng 1 lọ). Vitamin +15 sức +10 vui (1 viên / ngày). Nước +35 sức |
+  | Đá chọn hệ | 1 viên · 1.200 Coin, hoặc mua bằng tiền | Lúc bé Teen sắp lên Adult, tự chọn 1 trong 5 hệ thay vì để bé tự chọn. Giữ tối đa 3 viên, bé mất vẫn còn (GDD G89). Nạp tiền: GDD G90, cài đặt ở `Docs/BUILD.md` mục 24 |
 
   Mua thuốc / pháo xong hỏi "Dùng ngay?" hoặc cất vào túi. Quầy ▸ **Túi đồ**: chạm món để dùng. 
 - **Không còn trong quầy (22/12):** hạt giống, đồ chơi vườn, phụ kiện, trang trí, quảng cáo. Món đã mua từ trước vẫn còn trong vườn / trên người bé. Bật lại: `Features.SeedShop`, `Features.DurableGoods`, `Features.ShopAds`.

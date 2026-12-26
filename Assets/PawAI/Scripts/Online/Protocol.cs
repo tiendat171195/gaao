@@ -196,6 +196,47 @@ namespace PawAI.Online
         public long ExpiresUtcMs;
     }
 
+    /// <summary>Máy chủ nói gì về 1 biên lai (26/12, nạp tiền).</summary>
+    public static class PurchaseStates
+    {
+        public const string Valid = "valid", Invalid = "invalid", Unknown = "unknown";
+    }
+
+    /// <summary>Máy gửi 1 đơn đã trả tiền để máy chủ hỏi lại cửa hàng.</summary>
+    public sealed class PurchaseRequest
+    {
+        /// <summary>"google" hoặc "apple" (PurchaseKeys).</summary>
+        public string Store;
+        public string ProductId;
+
+        /// <summary>Google = purchase token, Apple = giao dịch đã ký (JWS).</summary>
+        public string Proof;
+    }
+
+    public sealed class PurchaseReply
+    {
+        public string State;
+
+        /// <summary>Khóa giao dịch để ghi vào sổ trên máy (PurchaseKeys.Of).</summary>
+        public string Key;
+
+        /// <summary>Lý do ngắn khi không phải "valid" (để ghi log).</summary>
+        public string Reason;
+    }
+
+    public sealed class PurchaseItem
+    {
+        public string Key;
+        public string ProductId;
+    }
+
+    /// <summary>Mọi đơn đã trả tiền của tài khoản + các cửa hàng mà máy chủ này kiểm được biên lai.</summary>
+    public sealed class PurchasesReply
+    {
+        public System.Collections.Generic.List<string> Stores = new System.Collections.Generic.List<string>();
+        public System.Collections.Generic.List<PurchaseItem> Items = new System.Collections.Generic.List<PurchaseItem>();
+    }
+
     public sealed class RedeemRequest
     {
         public string Code;

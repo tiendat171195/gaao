@@ -102,6 +102,9 @@ namespace PawAI.Pet
         /// <summary>Túi đồ mua ở quầy (bản 16): thức ăn, đồ chơi 1 lần, thuốc / vitamin. Cố ý không khởi tạo sẵn (xem PetService.Bag).</summary>
         public BagData Bag;
 
+        /// <summary>Sổ giao dịch tiền thật đã giao hàng (GDD G90, của người chơi). File cũ chưa có thì tạo rỗng khi cần.</summary>
+        public PurchaseLedger Purchases;
+
         /// <summary>Phụ kiện + đồ trang trí đã mua (còn nguyên khi thú mất). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public CosmeticsData Cosmetics;
 
@@ -245,6 +248,9 @@ namespace PawAI.Pet
                 return _game.Bag = b;
             }
         }
+
+        /// <summary>Sổ giao dịch tiền thật đã giao hàng. null khi chưa nạp game.</summary>
+        public PurchaseLedger Purchases => _game == null ? null : _game.Purchases ?? (_game.Purchases = new PurchaseLedger());
 
         /// <summary>Rank của người chơi (RankService đọc / ghi qua đây). null nếu chưa nạp file lưu.</summary>
         public RankData Rank

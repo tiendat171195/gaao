@@ -66,6 +66,9 @@ namespace PawAI.Pet
         /// <summary>Dạng Adult đã chốt lúc lên Adult (None khi chưa tới).</summary>
         public AdultForm Form = AdultForm.None;
 
+        /// <summary>Hệ do người chơi chọn bằng đá (GDD G89), không phải theo thang đo.</summary>
+        public bool FormByStone;
+
         public TrainingVector Training = new TrainingVector();
 
         /// <summary>Điểm tập chủ động trong ngày tuổi `TrainingDay` (để giới hạn mỗi ngày).</summary>
@@ -277,13 +280,18 @@ namespace PawAI.Pet
         /// <summary>
         /// Lên 1 giai đoạn (lễ tiến hóa xong, hoặc lớn ngay khi EvolveOnTap = false): Adult thì chốt dạng theo hướng tập,
         /// Ultimate thì ghi giờ lớn để tính sao. Bỏ cờ chờ. Trả false nếu đã Ultimate.
+        /// `chosen` = hệ người chơi chọn bằng đá, chỉ có nghĩa ở lần lên Adult; None = theo thang đo như thường.
         /// </summary>
-        public static bool Advance(PetData pet, EvolutionConfig c)
+        public static bool Advance(PetData pet, EvolutionConfig c, AdultForm chosen = AdultForm.None)
         {
             PetGrowth g = pet?.Growth;
             if (g == null || g.Stage >= EvolutionStage.Ultimate) return false;
             g.Stage = (EvolutionStage)((int)g.Stage + 1);
-            if (g.Stage == EvolutionStage.Adult) g.Form = FormFor(pet, c);
+            if (g.Stage == EvolutionStage.Adult)
+            {
+                g.FormByStone = chosen != AdultForm.None;
+                g.Form = g.FormByStone ? chosen : FormFor(pet, c);
+            }
             if (g.Stage == EvolutionStage.Ultimate)
             {
                 g.UltimateAtGrowthHours = g.GrowthHours;

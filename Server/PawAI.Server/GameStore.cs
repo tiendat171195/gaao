@@ -78,7 +78,15 @@ CREATE TABLE IF NOT EXISTS matches (
   a_elo_after INTEGER NOT NULL,
   b_elo_before INTEGER NOT NULL,
   b_elo_after INTEGER NOT NULL
-);";
+);
+CREATE TABLE IF NOT EXISTS purchases (
+  key TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL REFERENCES players(id),
+  product TEXT NOT NULL,
+  sandbox INTEGER NOT NULL DEFAULT 0,
+  created_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS purchases_player ON purchases(player_id);";
 
         private readonly string _cs;
         private readonly RankConfig _rank;
@@ -244,6 +252,42 @@ CREATE TABLE IF NOT EXISTS matches (
                 using (SqliteConnection db = Open())
                     return (int)Scalar(db, null, "SELECT COUNT(*) FROM matches");
             }
+        }
+
+        // ------------------------------------------------------------------
+        // Đơn mua bằng tiền thật (chỉ giữ khóa băm, không giữ biên lai)
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Ghi 1 đơn hợp lệ cho người chơi. Cùng người gửi lại đơn cũ: vẫn true (máy đang làm nốt việc dở). Người khác đã nhận đơn này: false.
+        /// </summary>
+        public bool ClaimPurchase(string key, string playerId, string product, bool sandbox, DateTime now)
+        {
+            lock (_gate)
+            {
+                using (SqliteConnection db = Open())
+                using (SqliteTransaction tx = db.BeginTransaction())
+                {
+                    Exec(db, tx, "INSERT OR IGNORE INTO purchases (key, player_id, product, sandbox, created_ms) VALUES ($k, $id, $p, $s, $ms)",
+                         ("$k", key), ("$id", playerId), ("$p", product), ("$s", sandbox ? 1 : 0), ("$ms", NetProto.ToMs(now)));
+                    bool mine = Scalar(db, tx, "SELECT COUNT(*) FROM purchases WHERE key = $k AND player_id = $id", ("$k", key), ("$id", playerId)) == 1;
+                    tx.Commit();
+                    return mine;
+                }
+            }
+        }
+
+        public System.Collections.Generic.List<PurchaseItem> PurchasesOf(string playerId)
+        {
+            var list = new System.Collections.Generic.List<PurchaseItem>();
+            lock (_gate)
+            {
+                using (SqliteConnection db = Open())
+                using (SqliteCommand cmd = Cmd(db, null, "SELECT key, product FROM purchases WHERE player_id = $id ORDER BY created_ms", ("$id", playerId)))
+                using (SqliteDataReader r = cmd.ExecuteReader())
+                    while (r.Read()) list.Add(new PurchaseItem { Key = r.GetString(0), ProductId = r.GetString(1) });
+            }
+            return list;
         }
 
         // ------------------------------------------------------------------

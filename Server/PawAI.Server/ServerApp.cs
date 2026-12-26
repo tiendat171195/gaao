@@ -44,6 +44,28 @@ namespace PawAI.Server
         /// <summary>Mã chuyển máy hết hạn sau bấy nhiêu ngày.</summary>
         public int TransferCodeDays = 7;
 
+        // ---- nạp tiền (Purchases.cs, Server/README.md mục 6). Trống = chưa kiểm được biên lai của cửa hàng đó, game không cho trả tiền
+
+        /// <summary>File khóa JSON của tài khoản dịch vụ Google Cloud có quyền xem đơn hàng ở Play Console. BÍ MẬT, không đưa lên git.</summary>
+        public string GoogleKeyFile = "";
+        public string GooglePackage = "com.tiedee.pawai";
+
+        /// <summary>File chứng thư "Apple Root CA - G3" tải ở trang chứng thư của Apple (công khai, không bí mật).</summary>
+        public string AppleRootCert = "";
+        public string AppleBundle = "com.tiedee.pawai";
+
+        /// <summary>
+        /// Nhận đơn thử (người thử của Play Console, Sandbox / TestFlight của Apple). Chỉ người Dat mời mới tạo được đơn thử, nhưng họ không mất tiền,
+        /// nên để false khi không thử. Phải bật lúc Apple duyệt app: người duyệt mua bằng đơn Sandbox.
+        /// </summary>
+        public bool AllowSandbox;
+
+        /// <summary>Test: đường mạng giả tới Google.</summary>
+        public System.Net.Http.HttpMessageHandler StoreHttp;
+
+        /// <summary>Mỗi IP gửi tối đa bấy nhiêu biên lai mỗi giờ.</summary>
+        public int PurchasesPerHourPerIp = 240;
+
         /// <summary>Người chơi ảo (cùng số liệu với mạng giả lập trên máy).</summary>
         public LocalNetworkConfig Ghosts = new LocalNetworkConfig();
     }
@@ -66,11 +88,13 @@ namespace PawAI.Server
             builder.Services.AddSingleton<MatchService>();
             builder.Services.AddHostedService(sp => sp.GetRequiredService<MatchService>());
             builder.Services.AddSingleton<PvpHub>();
+            builder.Services.AddSingleton<ReceiptVerifier>();
             builder.Services.AddRateLimiter(o =>
             {
                 o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 o.AddPolicy("guest", ctx => PerIp(ctx, opt.GuestPerHourPerIp));
                 o.AddPolicy("redeem", ctx => PerIp(ctx, opt.RedeemPerHourPerIp));
+                o.AddPolicy("purchase", ctx => PerIp(ctx, opt.PurchasesPerHourPerIp));
             });
             builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = Math.Max(64 * 1024, opt.MaxSaveBytes * 2 + 4096));
             // cổng mặc định 5080 (mọi địa chỉ mạng); đổi bằng --urls hoặc biến ASPNETCORE_URLS
@@ -102,6 +126,11 @@ namespace PawAI.Server
             if (double.TryParse(s["ReadyTimeoutSeconds"], NumberStyles.Float, CultureInfo.InvariantCulture, out double rt)) o.ReadyTimeoutSeconds = rt;
             if (int.TryParse(s["FrameEveryTicks"], NumberStyles.Integer, CultureInfo.InvariantCulture, out int f)) o.FrameEveryTicks = Math.Max(1, f);
             if (int.TryParse(s["TransferCodeDays"], NumberStyles.Integer, CultureInfo.InvariantCulture, out int days)) o.TransferCodeDays = Math.Max(1, days);
+            if (!string.IsNullOrWhiteSpace(s["GoogleKeyFile"])) o.GoogleKeyFile = s["GoogleKeyFile"];
+            if (!string.IsNullOrWhiteSpace(s["GooglePackage"])) o.GooglePackage = s["GooglePackage"];
+            if (!string.IsNullOrWhiteSpace(s["AppleRootCert"])) o.AppleRootCert = s["AppleRootCert"];
+            if (!string.IsNullOrWhiteSpace(s["AppleBundle"])) o.AppleBundle = s["AppleBundle"];
+            if (bool.TryParse(s["AllowSandbox"], out bool sandbox)) o.AllowSandbox = sandbox;
             return o;
         }
 

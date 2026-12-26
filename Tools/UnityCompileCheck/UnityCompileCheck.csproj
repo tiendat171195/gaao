@@ -17,12 +17,13 @@
          dotnet build Tools/UnityCompileCheck "-p:DefineConstants=UNITY_ANDROID%3BPAWAI_NOTIFICATIONS%3BPAWAI_LLM" -o <thư mục tạm>
          (iOS: UNITY_IOS thay cho UNITY_ANDROID) -->
     <!-- PAWAI_LLM = đã cài plugin LLMUnity (asmdef PawAI.Mind.Llama, versionDefines); stub ở LlmUnityStubs.cs. -->
-    <DefineConstants>$(DefineConstants);UNITY_EDITOR;PAWAI_NOTIFICATIONS;PAWAI_LLM</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;PAWAI_NOTIFICATIONS;PAWAI_LLM;PAWAI_IAP</DefineConstants>
     <RootNamespace>PawAI.CompileCheck</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="UnityStubs.cs" />
     <Compile Include="LlmUnityStubs.cs" />
+    <Compile Include="IapStubs.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/**/*.cs" />
     <Compile Include="../../Assets/PawAI/Editor/**/*.cs" />
   </ItemGroup>

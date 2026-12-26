@@ -11,8 +11,13 @@ services:
     restart: unless-stopped
     environment:
       - PawAI__BehindProxy=true
+      # nạp tiền (Server/README.md mục 6): để trống = game không cho trả tiền ở cửa hàng đó
+      - PawAI__GoogleKeyFile=${PAWAI_GOOGLE_KEY:-}
+      - PawAI__AppleRootCert=${PAWAI_APPLE_ROOT:-}
+      - PawAI__AllowSandbox=${PAWAI_ALLOW_SANDBOX:-false}
     volumes:
       - pawai-data:/data
+      - ./secrets:/secrets:ro
     expose:
       - "5080"
 

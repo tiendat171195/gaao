@@ -25,9 +25,9 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Mode Huấn luyện có bóng mờ gesture, slow-mo, cho vuốt lại, vuốt đúng 10 lần thì thuộc chiêu.
   - PvP 90 giây, màn hình chỉ có 2 thú + vạch HP mờ.
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
-- **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
+- **Kinh tế:** Coin; không bán gói Coin (từ 26/12 bán đá chọn hệ bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G88)
+## 2. Số liệu & giả định (G1–G90)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1341,7 +1341,6 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Cổng thi đấu:** to hơn 1,3 lần, thêm huy hiệu 2 kiếm trên nóc, thảm đỏ dẫn vào, 2 chậu lửa, màn sáng vàng trong lòng cổng và vòng sáng trên đất. Không có bảng chữ. Cả khung cổng, màn sáng và chậu lửa đều nhận chạm; nền sân trước cổng vẫn là đi tới đó.
   - **2 ô chọn:** cổng và mục Đấu trường trong menu mở 2 ô vuông có hình, 1vs1 (bậc, Elo) và Leo tháp (tầng, sao), cùng kiểu với Ra ngoài. Đóng bản đồ tháp hoặc bấm mũi tên ở sảnh 1vs1 thì về lại 2 ô này.
   - **Code xóa:** `BattleScene`, `BattleHud`, `BattleFighters`, `SkillFx*`, `SkillBook`, `SceneFlowSkills`, bảng luyện vẽ. Giữ `BattleSimulation` / `BattleSession` (chỉ còn luật tính, dùng cho test, cân bằng và vài hàm chung).
-
 - **G88 — Chọn 1 trong 4 mẫu mèo lúc đầu game** (26/12/2026, `Pet/Dna/CatLitter.cs`, `PetService.OfferLitter / ChooseFromLitter`, `Garden/View/{CatPickBooth,GardenUiCatPick}.cs`, ảnh `Docs/art/48_chon_meo.jpg`; Dat: "Lúc đầu game tôi nghĩ nên cho người chơi 4 option dna để chọn. Xem họ thích mẫu dna mèo nào. Cho họ lựa chọn để phù hợp với thị hiếu của người chơi. Sau đó họ sẽ nuôi bình thường").
   - **Lúc nào:** người mới vào game, trước cả quả trứng. Chọn xong thì trứng lốm đốm màu lông của đúng bé đó, chạm 3 lần là nở (G48), rồi hướng dẫn như cũ. Bắt buộc chọn, không có nút X.
   - **4 bé luôn khác giống** (trong 6 giống mèo của G67). Mỗi giống bốc 16 DNA rồi lấy bé khác 3 bé kia nhất, đo trên màu thân, mặt, bụng, hoa văn, mắt thật sự hiện ra (`CatLitter.Difference`). Mướp có đủ dải màu nên bốc sau cùng để né màu của 3 bé kia. Thử 400 lứa: cặp giống nhau nhất vẫn phân biệt được ngay.
@@ -1352,6 +1351,22 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chưa chọn thì giờ đứng yên:** thoát game ở màn chọn, mở lại vẫn đúng 4 bé đó; bé tạm không đói, không ốm, không có thông báo nhắc. Bé chào đời lúc bấm chọn.
   - **Người đang nuôi bé** (file cũ) không bị hỏi. Bảng DEV ▸ "Màn chọn 4 mèo (thay bé này)" để xem lại.
   - **Lưu:** `GameSave.Litter` (4 DNA + số lần đổi), `EggData.Chosen`; không đổi phiên bản file.
+- **G89 — Đá chọn hệ** (26/12/2026, `Core/Economy/ShopGoods.cs`, `EvolutionService.ChooseElement`, `StoneCards.cs`, `SceneFlowStone.cs`; Dat: "Đến lúc thú trưởng thành chọn hệ thì sẽ hỏi họ có muốn mua đá để tiến hóa theo hệ mong muốn không, nếu không sẽ tiến hóa theo rule hiện tại. Đá chọn hệ bán giá cao, hoặc phải nạp tiền").
+  - **Lúc hỏi:** bé Teen đủ giờ lớn, vòng phép hiện dưới chân, người chơi chạm bé. Thẻ hiện 2 ô ngang hàng: **Để bé tự chọn** (ghi rõ đang nghiêng về hệ nào, theo đúng luật cũ: 50% tập, 25% thói quen, 25% bé muốn) và **Dùng đá chọn hệ**.
+  - **Chưa quyết:** thẻ là bong bóng đóng được. Đóng, tắt app hay để đó thì bé cứ chờ ở Teen, vẫn chơi và vẫn tích giờ lớn. Không tự tiến hóa thay người chơi, không trừ gì.
+  - **Dùng đá:** 1 loại đá dùng cho cả 5 hệ. Chọn 1 trong 5 ô cùng màu, xác nhận 1 lần, rồi vào lễ tiến hóa như thường. Đá chỉ bị trừ ở giây bé đổi hình, cùng 1 lần lưu: thoát giữa lễ thì đá còn nguyên.
+  - **Đá chỉ đổi hệ.** Điểm tập, chỉ số, thói quen, chiêu đã học giữ nguyên. Lên Ultimate theo hệ đang có như cũ.
+  - **Giá:** 1.200 Coin / viên, giữ tối đa 3 viên trong túi. Bé đầu tiên lên Adult (ngày 5–7) thì ví thường ở khoảng 780 Coin nên chưa đủ; dành dụm không mua pháo hoa thì có ở tuần thứ 2–3 (`Docs/ECONOMY.md`).
+  - **Bé mất:** đá nằm trong túi của người chơi nên vẫn còn, dùng cho bé sau.
+  - Tắt cả tính năng: `Features.ElementStone = false`, game về đúng luật cũ, không hỏi.
+- **G90 — Nạp tiền** (26/12/2026, `Economy/PaymentService.cs`, `Store/UnityStore.cs`, `Server/PawAI.Server/Purchases.cs`; Dat: "Làm thêm tính năng nạp tiền được không").
+  - **Bán gì:** bán thẳng 1 viên đá chọn hệ (`com.tiedee.pawai.elementstone`, loại dùng 1 lần), giá gợi ý 49.000 ₫. Game luôn hiện giá do cửa hàng trả về. **Không bán gói Coin**: Coin mua được mọi thứ trong quầy, bán Coin là phá cân bằng và thành trả tiền để mạnh.
+  - **Đường đi:** Google Play Billing / App Store qua gói chính thức Unity In-App Purchasing. Trả tiền → máy chủ kiểm biên lai với cửa hàng → đá vào túi và ghi mã giao dịch trong cùng 1 lần lưu → mới báo cửa hàng là đã giao.
+  - **Mất mạng, văng app:** cửa hàng giữ đơn chưa giao và báo lại ở lần mở sau, game hỏi lại máy chủ (3 giây, gấp đôi dần tới 5 phút). Mã giao dịch đã có trong sổ thì không giao lần 2. Máy chủ nhớ 1 biên lai chỉ thuộc 1 tài khoản.
+  - **Khi nào có nút:** có mạng, cửa hàng sẵn sàng và máy chủ kiểm được cửa hàng đó. Thiếu 1 trong 3 thì ô tiền xám kèm lý do. Không bao giờ nhận tiền khi biết là chưa giao được hàng. Bé đã có hệ thì ô tiền cũng khóa, để không ai trả tiền cho món chưa dùng tới.
+  - **Bản thử:** cửa hàng giả chỉ được biên dịch trong Editor và bản Development (`#if`), ghi rõ "BẢN THỬ". Máy chủ từ chối đơn của cửa hàng giả, và từ chối đơn Sandbox trừ khi bật `AllowSandbox`.
+  - **Chưa làm:** tự thu lại đá khi khách được hoàn tiền sau khi đã dùng; đăng nhập tài khoản (xóa app mà chưa lấy mã chuyển máy thì mất đá trong túi, giống mọi món khác).
+  - Tắt riêng phần tiền, giữ phần Coin: `Features.RealMoney = false`.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

@@ -1,0 +1,25 @@
+{
+    "name": "PawAI.Store",
+    "rootNamespace": "PawAI.Store",
+    "references": [
+        "PawAI.Core",
+        "PawAI.Economy",
+        "Unity.Purchasing",
+        "Unity.Purchasing.Stores"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.purchasing",
+            "expression": "5.0.0",
+            "define": "PAWAI_IAP"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -7,6 +7,7 @@ using PawAI.Battle.View;
 using PawAI.Core.Unity;
 using PawAI.Garden;
 using PawAI.Garden.View;
+using PawAI.Pet;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -108,6 +109,63 @@ namespace UiPreview.Tests
                 Assert.That(faces.Distinct().Count(), Is.EqualTo(1), "mọi ô cùng màu");
                 Assert.That(UiTap.TapText("Ô " + k));
                 Assert.That(got, Is.EqualTo(k));
+                UiDump.Run(0.3f);
+            }
+        }
+
+        private static List<Color> Faces() =>
+            UnityEngine.Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(g => g.name == "Face" && g.transform.parent.name == "Tile").Select(g => g.color).ToList();
+
+        /// <summary>Đá chọn hệ (GDD G89): hỏi → mua bằng Coin / tiền → 5 hệ → xác nhận, chạm đúng chỗ trên màn ở 3 cỡ máy, và các lựa chọn ngang hàng cùng 1 màu.</summary>
+        [TestCase(1080, 1920, 0, 0)]
+        [TestCase(1080, 2400, 90, 40)]
+        [TestCase(1536, 2048, 0, 0)]
+        public void Stone_ask_buy_pick_confirm(int w, int h, int top, int bottom)
+        {
+            Screen.Set(w, h, top, bottom);
+            Func<AdultForm, string> form = f => SpeciesForms.DisplayName(null, EvolutionStage.Adult, f);
+            foreach ((string text, int want) in new[] { ("Để bé tự chọn", 0), ("Dùng đá chọn hệ", 1) })
+            {
+                int got = -9;
+                StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), 0, "1.200 Coin", "49.000 ₫", i => got = i);
+                UiDump.Run(0.6f);
+                Assert.That(Faces().Count, Is.EqualTo(2));
+                Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "2 lựa chọn ngang hàng cùng màu");
+                Assert.That(UiTap.TapText(text), text);
+                Assert.That(got, Is.EqualTo(want));
+                UiDump.Run(0.3f);
+            }
+            foreach ((string text, int want) in new[] { ("Bằng Coin", 0), ("Bằng tiền", 1) })
+            {
+                int got = -9;
+                StoneCards.Buy(780, 0, 1200, "Thiếu 420 Coin", "49.000 ₫", null, false, false, i => got = i);
+                UiDump.Run(0.6f);
+                Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "Coin và tiền ngang hàng, không mời bên nào hơn");
+                Assert.That(UiTap.Sees("49.000 ₫"), "giá của cửa hàng hiện trên ô");
+                Assert.That(UiTap.TapText(text), text);
+                Assert.That(got, Is.EqualTo(want));
+                UiDump.Run(0.3f);
+            }
+            StoneCards.Buy(780, 0, 1200, null, null, null, false, false, i => { });
+            UiDump.Run(0.6f);
+            Assert.That(Faces().Count, Is.EqualTo(1), "bản không bán bằng tiền thì không có ô tiền");
+            GardenUi.Close();
+            UiDump.Run(0.3f);
+            foreach (AdultForm f in EvolutionRules.Forms)
+            {
+                AdultForm got = AdultForm.None;
+                bool? yes = null;
+                StoneCards.Pick("Mochi", 1, form, x => got = x);
+                UiDump.Run(0.6f);
+                Assert.That(Faces().Count, Is.EqualTo(5));
+                Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "5 hệ cùng màu");
+                Assert.That(UiTap.TapText(StoneCards.ElementName(f)), f.ToString());
+                Assert.That(got, Is.EqualTo(f));
+                UiDump.Run(0.3f);
+                StoneCards.Confirm("Mochi", f, form(f), x => yes = x);
+                UiDump.Run(0.6f);
+                Assert.That(UiTap.TapText(f == AdultForm.Fire ? "Chọn lại" : "Dùng đá"));
+                Assert.That(yes, Is.EqualTo(f != AdultForm.Fire));
                 UiDump.Run(0.3f);
             }
         }
