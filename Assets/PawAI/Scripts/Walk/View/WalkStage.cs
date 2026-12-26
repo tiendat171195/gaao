@@ -109,8 +109,13 @@ namespace PawAI.Walk.View
                 Vector3 at = transform.TransformPoint(new Vector3(b.X, scene.Map.Height(b.X, b.Y) + 0.5f * height, b.Y));
                 list.Add(Solid.Post(new System.Numerics.Vector3(at.x, at.y, at.z), b.Z, 0.5f * height));
             }
+            foreach (WalkSeat seat in scene.Seats.Values)
+                foreach (Solid s in WalkBench.Solids(seat.Spot, seat.Y, seat.Back))
+                    list.Add(Solid.Box(Out(transform.TransformPoint(new Vector3(s.Center.X, s.Center.Y, s.Center.Z))), s.Half, s.Rot));
             MotionSolids.Set(list);
         }
+
+        private static System.Numerics.Vector3 Out(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
 
         // ------------------------------------------------------------------ ra cổng
 
@@ -180,7 +185,7 @@ namespace PawAI.Walk.View
                                       _services.TryGet(out WeatherService weather) ? weather : null, () => _pet.Feet);
             _pet.Steps.Ground = _ => StepGrounds.Walk(scene.Map, _runner.Pos);
             BuildNooks(scene);
-            _rig = new WalkCamera((x, z) => scene.Map.Height(x, z), p => scene.Blocked(new NVec2(p.x, p.y), 0.12f));
+            _rig = new WalkCamera((x, z) => scene.Map.Height(x, z), p => scene.Blocked(new NVec2(p.x, p.y), 0.12f, false));
             _rig.Orbit.Load(PlayerPrefs.GetString(ViewKey, ""));   // góc máy bạn để lại từ chuyến trước
             _rig.PetHeight = _pet.Height;
             _rig.Snap(_pet.transform.localPosition, ToU(_runner.Facing));
@@ -280,10 +285,9 @@ namespace PawAI.Walk.View
             if (_leaving) return;
             if (_moments.Active && _runner.CurrentMoment < 0) _moments.End();
             WalkMap map = _runner.Map;
-            Vector3? seat = null;
-            if (_runner.Phase == WalkPhase.Resting && _runner.CurrentSpot != null &&
-                _world.Scene.Seats.TryGetValue(_runner.CurrentSpot.Id, out System.Numerics.Vector3 st))
-                seat = new Vector3(st.X, st.Y, st.Z);
+            WalkSeat? seat = null;
+            if (_runner.Phase == WalkPhase.Resting && _runner.CurrentSpot != null && _world.Scene.Seats.TryGetValue(_runner.CurrentSpot.Id, out WalkSeat st))
+                seat = st;
             UpdateNooks(dt);
             _pet.Tick(_runner, seat, dt);
             _pet.Steps.Wet = _sky.Wetness;

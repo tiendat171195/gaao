@@ -263,12 +263,13 @@ namespace PawAI.Pet
             if (Fit?.Skin == null || SwimBlend > 0f || Hover > 0f) return;
             _drape ??= new LiftFlow(Rig, 60f);
             bool low = MathF.Abs(p.RollSide) > 2f || p.Lie > 0.01f;
-            for (int i = 0; i < Tail.Length && !low; i++) low = SkinLow(Tail[i], out _) < -2f * LieSink;   // đo da thật, không theo độ cao khớp: chùm lông chóp đuôi dài hơn cả đốt
+            int tail = Plank.HasValue ? 0 : Tail.Length;   // ngồi ván xích đu: chóp đuôi buông dưới mặt ván là đúng
+            for (int i = 0; i < tail && !low; i++) low = SkinLow(Tail[i], out _) < -2f * LieSink;   // đo da thật, không theo độ cao khớp: chùm lông chóp đuôi dài hơn cả đốt
             if (!low && _drape.Idle) return;   // đứng, đi: tai và đuôi ở trên cao
             _drape.Begin();
             LiftEar(EarL);
             LiftEar(EarR);
-            for (int i = 0; i < Tail.Length; i++)
+            for (int i = 0; i < tail; i++)
             {
                 int b = Tail[i], next = i + 1 < Tail.Length ? Tail[i + 1] : -1;
                 Quaternion keep = next >= 0 ? Rig.WorldRot[next] : Quaternion.Identity;

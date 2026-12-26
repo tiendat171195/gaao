@@ -1,5 +1,6 @@
 using PawAI.Core.Unity;
 using PawAI.Garden;
+using PawAI.Garden.Scenery;
 using PawAI.Garden.View;
 using UnityEngine;
 
@@ -174,65 +175,14 @@ namespace PawAI.Walk.View
 
         // ------------------------------------------------------------------ kỷ vật bé ngậm về
 
-        /// <summary>Món kỷ vật nhỏ (khoảng 5 cm) bé ngậm ở miệng tới cuối chuyến. Gốc ở giữa món.</summary>
-        public static Transform Keepsake(int k, Transform parent)
+        /// <summary>
+        /// Món kỷ vật bé ngậm ở miệng tới cuối chuyến (<see cref="KeepsakeGen"/>): đơn vị = bán kính đầu bé, gốc = chỗ ngậm. `held` = false: chỉ riêng món
+        /// (chưa ngậm: quả thông vừa rơi xuống đất).
+        /// </summary>
+        public static Transform Keepsake(int k, Transform parent, bool held = true)
         {
             Transform t = Prim.Group(parent, "Keepsake");
-            switch ((WalkKeepsake)k)
-            {
-                case WalkKeepsake.MapleLeaf:
-                    S(t, Vector3.zero, new Vector3(0.07f, 0.006f, 0.06f), Prim.Hex("#D9502E"));
-                    S(t, new Vector3(0f, 0f, -0.04f), new Vector3(0.004f, 0.004f, 0.03f), Prim.Hex("#8A3A22"), null, PrimitiveType.Cube);
-                    break;
-                case WalkKeepsake.PineNeedle:
-                    S(t, Vector3.zero, new Vector3(0.006f, 0.006f, 0.08f), Prim.Hex("#4F7A3A"), Quaternion.Euler(0f, 20f, 0f), PrimitiveType.Cube);
-                    S(t, Vector3.zero, new Vector3(0.006f, 0.006f, 0.08f), Prim.Hex("#5C8A44"), Quaternion.Euler(0f, -20f, 0f), PrimitiveType.Cube);
-                    break;
-                case WalkKeepsake.RoundPebble:
-                    S(t, Vector3.zero, new Vector3(0.045f, 0.03f, 0.04f), Prim.Hex("#8F8A84"));
-                    break;
-                case WalkKeepsake.WhitePebble:
-                    S(t, Vector3.zero, new Vector3(0.04f, 0.028f, 0.035f), Prim.Hex("#F1EEE8"));
-                    break;
-                case WalkKeepsake.DuckFeather:
-                    S(t, Vector3.zero, new Vector3(0.025f, 0.006f, 0.08f), Prim.Hex("#9C7A5A"));
-                    S(t, new Vector3(0f, 0.002f, -0.005f), new Vector3(0.003f, 0.003f, 0.085f), Prim.Hex("#E8DCCB"), null, PrimitiveType.Cube);
-                    break;
-                case WalkKeepsake.Pinecone:
-                    S(t, Vector3.zero, new Vector3(0.04f, 0.035f, 0.04f), Prim.Hex("#7A5232"), Quaternion.Euler(90f, 0f, 0f), PrimitiveType.Capsule);
-                    break;
-                case WalkKeepsake.DryDandelion:
-                    S(t, new Vector3(0f, 0f, -0.02f), new Vector3(0.004f, 0.004f, 0.05f), Prim.Hex("#7FA35A"), null, PrimitiveType.Cube);
-                    S(t, new Vector3(0f, 0f, 0.015f), Vector3.one * 0.04f, Prim.Hex("#F7F5EE"));
-                    break;
-                case WalkKeepsake.SnailShell:
-                    S(t, Vector3.zero, new Vector3(0.035f, 0.035f, 0.03f), Prim.Hex("#C9A57A"));
-                    S(t, new Vector3(0.008f, 0.006f, 0.008f), Vector3.one * 0.018f, Prim.Hex("#E3CBA6"));
-                    break;
-                case WalkKeepsake.PressedFlower:
-                    S(t, new Vector3(0f, 0f, -0.025f), new Vector3(0.004f, 0.004f, 0.05f), Prim.Hex("#6E9A4E"), null, PrimitiveType.Cube);
-                    for (int i = 0; i < 5; i++)
-                    {
-                        float a = i * 72f * Mathf.Deg2Rad;
-                        S(t, new Vector3(Mathf.Cos(a) * 0.012f, 0f, 0.012f + Mathf.Sin(a) * 0.012f), new Vector3(0.016f, 0.004f, 0.016f), Prim.Hex("#F2A7C3"));
-                    }
-                    S(t, new Vector3(0f, 0.002f, 0.012f), Vector3.one * 0.01f, Prim.Hex("#F6D24A"));
-                    break;
-                case WalkKeepsake.WillowTwig:
-                    S(t, Vector3.zero, new Vector3(0.006f, 0.006f, 0.09f), Prim.Hex("#7A6040"), null, PrimitiveType.Cube);
-                    S(t, new Vector3(0.008f, 0f, 0.02f), new Vector3(0.012f, 0.003f, 0.03f), Prim.Hex("#9CC46A"));
-                    break;
-                case WalkKeepsake.Acorn:
-                    S(t, new Vector3(0f, 0f, -0.004f), new Vector3(0.03f, 0.03f, 0.036f), Prim.Hex("#A8753E"));
-                    S(t, new Vector3(0f, 0f, 0.012f), new Vector3(0.033f, 0.02f, 0.02f), Prim.Hex("#6A4A2A"));
-                    break;
-                case WalkKeepsake.GlowStone:
-                    S(t, Vector3.zero, new Vector3(0.035f, 0.03f, 0.035f), Prim.Hex("#BFE4FF"));
-                    break;
-                default:
-                    S(t, Vector3.zero, Vector3.one * 0.03f, Prim.Hex("#C8C0B0"));
-                    break;
-            }
+            SceneryUnity.Spawn(KeepsakeGen.Make((WalkKeepsake)k, held), t, "Model");
             return t;
         }
     }

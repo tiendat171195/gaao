@@ -27,7 +27,8 @@ namespace PawAI.Tests
                 Assert.That(k.S, Is.InRange(4f, m.Edges[k.Edge].Length - 4f), k.Name + " không rẽ ngay ngã ba");
                 Vector2 start = k.Point(0f, out _), end = k.Point(k.Length, out _);
                 Assert.That(m.PathDistance(start.X, start.Y), Is.LessThan(1.2f), k.Name + ": lối rẽ bắt đầu ở mép đường mòn");
-                Assert.That(Vector2.Distance(end, k.At), Is.LessThan(0.05f), k.Name);
+                Assert.That(Vector2.Distance(end, k.Stand), Is.LessThan(0.05f), k.Name);
+                Assert.That(Vector2.Distance(k.Stand, k.At), k.Act == NookAct.Swing ? Is.InRange(1.2f, 1.6f) : Is.LessThan(0.05f), k.Name + ": bé đứng ngay chỗ ngồi, riêng xích đu thì đứng sau ván rồi nhảy lên");
                 Assert.That(m.PathDistance(k.At.X, k.At.Y), Is.GreaterThan(3.5f), k.Name + ": khuất khỏi đường mòn");
                 NookFrame f = WalkNookProps.Frame(k.Act);
                 Assert.That(f.Dist, Is.InRange(2f, 4.5f));

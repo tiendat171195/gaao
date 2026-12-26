@@ -33,6 +33,11 @@ namespace PetPreview
             public readonly List<Solid> Solids = new List<Solid>();
             public readonly FurSway Sway = new FurSway();
             public readonly EyeGaze Gaze = new EyeGaze(5) { Light = 0.8f };
+            public Vector4? Perch;   // chỗ ngồi trên ghế vườn: x y z + hướng ("seat")
+            public bool Seated;
+            public bool Up;   // đang ngồi / đang lên ghế ("mount")
+            public Vector3 Seat, Floor;
+            public float SeatYaw, Stand, Aim, Rise, Ride, RideTime = 0.5f;
             public Vector3? Look, Owner;   // điểm bé nhìn / chỗ máy quay (thế giới; Owner tính từ chân bé)
         }
 
@@ -68,6 +73,22 @@ namespace PetPreview
                 }
             }
             if ((bool?)f["log"] ?? false) Depths(a, shots);
+            if ((bool?)f["head"] ?? false) HeadLine(name, a);
+            if ((bool?)f["size"] ?? false)
+            {
+                Warp.Size(name, a, shots[shots.Count - 1]);
+                SitBox b = a.Cm.MeasureSit();
+                HeadWear hw = WearOf(a, out Vector3 hc, out float hr);
+                Console.WriteLine($"    đầu r {hr:0.000} (da {a.Cm.Fit.HeadRadius:0.000}) đỉnh {a.Cm.Fit.HeadSkin.Count}  vương miện {hw.CrownAt.X:0.00} {hw.CrownAt.Y:0.00} {hw.CrownAt.Z:0.00} hướng {hw.CrownUp.X:0.00} {hw.CrownUp.Z:0.00}  nơ {hw.BowAt.Length():0.00}  sọ {hw.Skull:0.00}  mũi {hw.Nose.X:0.00} {hw.Nose.Y:0.00} {hw.Nose.Z:0.00}  miệng {hw.Mouth.X:0.00} {hw.Mouth.Y:0.00} {hw.Mouth.Z:0.00}  mũi thật {(a.M.Anchors.Nose - a.M.Bones["head"]) / hr:0.00} miệng {(a.M.Anchors.Mouth - a.M.Bones["head"]) / hr:0.00} mặt {MotionMath.Rotate(a.M.FaceRest, Vector3.UnitZ):0.00} C {(hc-a.D.Bones["head"])/hr:0.00}");
+                Console.WriteLine("    -box=" + string.Join(",", new[] { b.FootBack, b.FootFront, b.FootHalf, b.BodyBack, b.BodyFront, b.BodyHalf, b.HeadFront, b.HeadHalf, b.Top }.Select(v => v.ToString("0.000"))));
+                Console.WriteLine($"    SitBox chân {b.FootBack:0.00}..{b.FootFront:0.00} ±{b.FootHalf:0.00}  thân {b.BodyBack:0.00}..{b.BodyFront:0.00} ±{b.BodyHalf:0.00}  đầu {b.HeadFront:0.00} ±{b.HeadHalf:0.00} cao {b.Top:0.00}");
+                return;
+            }
+            if ((bool?)f["warp"] ?? false)   // chỉ đo độ méo, không xuất cảnh
+            {
+                Warp.Measure(name, a, shots);
+                return;
+            }
             if ((bool?)f["pops"] ?? false)   // chỉ đo, không xuất cảnh
             {
                 Pops(name, a, shots);
@@ -75,6 +96,34 @@ namespace PetPreview
             }
             if (fps > 0f || (bool?)f["movie"] == true) Movie(outDir, name, scene, a, shots);
             else Strip(outDir, name, scene, a, shots);
+        }
+
+        private static HeadWear WearOf(Actor a, out Vector3 center, out float r)
+        {
+            Vector3 up = a.D.Bones["socket_head_top"] - a.D.Bones["head"], hc = a.D.Bones["head"] + up * 0.35f;   // như ModelDress.Head
+            float hr = MathF.Max(0.03f, up.Length() * 0.75f);
+            center = hc;
+            r = hr;
+            return HeadWear.Measure(a.Cm.Fit.HeadSkin.Select(v => MotionMath.Rotate(Quaternion.Inverse(a.M.FaceRest), (v - hc) / hr)).ToList());
+        }
+
+        /// <summary>Khung đầu lúc này (vị trí, hướng, bán kính) + chỗ đội mũ / ngậm đồ: dán vào `-head=` của GardenShot để gắn phụ kiện thật của game.</summary>
+        private static void HeadLine(string name, Actor a)
+        {
+            HeadWear w = WearOf(a, out Vector3 hc, out float hr);
+            Matrix4x4 m = a.Shown.SkinMatrices(MotionSkin.RootMatrix(a.Cm))[Array.IndexOf(a.M.Order, "head")];
+            Vector3 p = Vector3.Transform(hc, m), x = Vector3.TransformNormal(MotionMath.Rotate(a.M.FaceRest, Vector3.UnitX), m);
+            Vector3 y = Vector3.TransformNormal(MotionMath.Rotate(a.M.FaceRest, Vector3.UnitY), m), z = Vector3.TransformNormal(MotionMath.Rotate(a.M.FaceRest, Vector3.UnitZ), m);
+            float s = y.Length();
+            x = Vector3.Normalize(x);
+            y = Vector3.Normalize(y);
+            z = Vector3.Normalize(z);
+            Quaternion q = Quaternion.CreateFromRotationMatrix(new Matrix4x4(x.X, x.Y, x.Z, 0f, y.X, y.Y, y.Z, 0f, z.X, z.Y, z.Z, 0f, 0f, 0f, 0f, 1f));
+            var v = new List<float> { p.X, p.Y, p.Z, q.X, q.Y, q.Z, q.W, hr * s };
+            foreach (Vector3 k in new[] { w.CrownAt, w.CrownUp, w.BowAt, w.BowUp, w.Nose, w.Mouth }) v.AddRange(new[] { k.X, k.Y, k.Z });
+            v.Add(w.Skull);
+            v.Add(w.CrownRing);
+            Console.WriteLine(name + " -head=" + string.Join(",", v.Select(n => n.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture))));
         }
 
         internal sealed class Shot
@@ -128,6 +177,7 @@ namespace PetPreview
 
         private static void Joints(Actor a, float t)
         {
+            Console.WriteLine("    t " + t.ToString("0.00") + " đích " + a.Cm.Track.Goal.ToString("0") + " thân " + a.Cm.Track.Yaw.ToString("0") + " gốc " + a.Cm.RootPos.ToString("0.00") + " chỗ " + a.Pos.ToString("0.00"));
             string o = "    đuôi r " + a.Cm.Fit.TailRadius.ToString("0.000");
             for (int i = 0; i < 6; i++) { Vector3 p = a.Cm.ToWorld(a.Cm.Rig.WorldPos[a.Cm.Rig["tail_" + i]]); o += "  (" + p.X.ToString("0.00") + " " + p.Y.ToString("0.00") + " " + p.Z.ToString("0.00") + ")"; }
             Console.WriteLine(o);
@@ -149,7 +199,9 @@ namespace PetPreview
             if (s["belly"] != null) a.Cm.BellyGoal = (float)s["belly"];
             if (s["guard"] != null) a.Cm.SetGuard((float)s["guard"]);
             if (s["prowl"] != null) a.Cm.Prowl = (float)s["prowl"];
+            if (s["plank"] is JArray pl) a.Cm.Plank = new Vector3((float)pl[0], (float)pl[1], (float)pl[2]);
             if (s["petted"] != null) a.Cm.PettedGoal = (float)s["petted"];
+            if (s["lean"] != null) a.Cm.Lean = (float)s["lean"];
             if (s["perch"] is JArray pe) a.Cm.SetPerch(new Vector3((float)pe[0], (float)pe[1], (float)pe[2]));
             if (s["emote"] != null) a.Cm.PlayEmote(Enum.Parse<PetEmote>((string)s["emote"]));
             if (s["idle"] != null) a.Cm.PlayIdle(Enum.Parse<IdleAct>((string)s["idle"]), (float?)s["sec"] ?? 2.6f);
@@ -158,6 +210,15 @@ namespace PetPreview
             if ((string)s["do"] == "bathe") a.Cm.PlayBathe();
             if (s["jump"] != null) a.Cm.PlayHop(Enum.Parse<CreatureMotion.JumpKind>((string)s["jump"]));
             if (s["leap"] != null) a.Cm.PlayLeap((float)s["leap"]);
+            if (s["mount"] is JArray mo)   // [x, y, z, hướng]: lên ghế / xích đu đúng như WalkPetView.Mount (quay về phía ghế, bật nhảy, đáp xuống)
+            {
+                a.Seat = new Vector3((float)mo[0], (float)mo[1], (float)mo[2]);
+                a.SeatYaw = (float)mo[3];
+                a.Up = true;
+            }
+            if (s["dismount"] != null) a.Up = false;
+            if (s["seat"] is JArray st) a.Perch = new Vector4((float)st[0], (float)st[1], (float)st[2], (float)st[3]);   // như PetController.UpdatePerch: bé đứng yên, hình nhảy lên chỗ ngồi
+            else if (s["seat"] != null) a.Perch = null;
             if (s["look"] is JArray lo) a.Look = new Vector3((float)lo[0], (float)lo[1], (float)lo[2]);
             else if (s["look"] != null) a.Look = null;   // "look": false = thôi nhìn, tự đưa mắt
         }
@@ -167,6 +228,19 @@ namespace PetPreview
             a.Yaw += a.Turn * dt;
             float r = a.Yaw * MathF.PI / 180f;
             a.Pos += new Vector3(MathF.Sin(r), 0f, MathF.Cos(r)) * (a.Speed * dt);
+            if (a.Up || a.Ride > 0f) Mount(a, dt);
+            if (a.Perch.HasValue)
+            {
+                Vector4 st = a.Perch.Value;
+                a.Yaw += BodyTrack.Wrap(st.W - a.Yaw) * MathF.Min(1f, dt * 6f);
+                a.Cm.SetPerch(MotionMath.Rotate(MotionMath.Euler(0f, -a.Yaw, 0f), new Vector3(st.X, st.Y, st.Z) - a.Pos));
+                a.Seated = true;
+            }
+            else if (a.Seated)
+            {
+                a.Cm.SetPerch(Vector3.Zero);
+                a.Seated = false;
+            }
             a.Cm.Speed = a.Speed;
             a.Cm.Place(a.Pos, a.Yaw);
             Vector3 L(Vector3 world) => MotionMath.Rotate(MotionMath.Euler(0f, -a.Yaw, 0f), world - a.Pos);
@@ -188,6 +262,44 @@ namespace PetPreview
                 a.Gaze.Step(dt);
             }
             a.Sway.Step(a.Pos + MotionMath.Rotate(MotionMath.Euler(0f, a.Yaw, 0f), a.Cm.RootPos), dt);
+        }
+
+        /// <summary>Như WalkPetView.Mount + Tick: `Floor` = chỗ đứng dưới đất, `Ride` 0..1 = đi được bao nhiêu đường lên ghế.</summary>
+        private static void Mount(Actor a, float dt)
+        {
+            if (a.Ride <= 0f && a.Aim <= 0f) a.Floor = a.Pos;
+            Vector3 way = a.Seat - a.Floor;
+            float flat = new Vector2(way.X, way.Z).Length(), to = MathF.Atan2(way.X, way.Z) * 180f / MathF.PI;
+            if (a.Up && a.Ride < 1f) 
+            {
+                if (a.Aim <= 0f) a.Stand = a.Yaw;
+                a.Stand += BodyTrack.Wrap(to - a.Stand) * (1f - MathF.Exp(-dt * 9f));
+            }
+            if (a.Up && a.Ride <= 0f)
+            {
+                a.Aim += dt;
+                a.Yaw = a.Stand;
+                if (flat > 0.3f && MathF.Abs(BodyTrack.Wrap(a.Stand - to)) > 20f && a.Aim < 0.7f) return;
+            }
+            a.Rise = !a.Up && a.Ride >= 1f ? a.Rise + dt : 0f;
+            if (!a.Up && a.Ride >= 1f && a.Rise < SeatFit.RiseTime)
+            {
+                a.Cm.SitGoal = 0f;
+                return;
+            }
+            if (a.Up && a.Ride <= 0f || !a.Up && a.Ride >= 1f)
+            {
+                a.RideTime = MotionMath.Clamp(0.4f + 0.16f * flat, 0.42f, 0.7f);
+                a.Cm.PlayLeap(a.RideTime);
+            }
+            a.Ride = MotionMath.Clamp01(a.Ride + (a.Up ? dt : -dt) / a.RideTime);
+            float k = a.Ride;
+            a.Pos = Vector3.Lerp(a.Floor, a.Seat, k);
+            a.Pos.Y = a.Floor.Y + SeatFit.Hop(k, a.Seat.Y - a.Floor.Y);
+            a.Yaw = a.Stand + BodyTrack.Wrap(a.SeatYaw - a.Stand) * SeatFit.Swivel(k);
+            a.Cm.Solids = k > 0f && k < 1f ? null : a.Solids;   // như MotionSolids.Quiet lúc đang bay
+            a.Cm.SitGoal = k >= 1f ? 1f : 0f;
+            if (k <= 0f) a.Aim = 0f;
         }
 
         /// <summary>Bọc da ở tư thế hiện tại (toạ độ của avatar: gốc dưới chân, chưa nhân vị trí / hướng trong vườn).</summary>
@@ -244,7 +356,7 @@ namespace PetPreview
                         float d = MathF.Min(b.Half.X - MathF.Abs(l.X), MathF.Min(b.Half.Y - MathF.Abs(l.Y), b.Half.Z - MathF.Abs(l.Z)));
                         if (d <= worst) continue;
                         worst = d;
-                        at = a.M.Order[a.M.Bone[4 * v]];
+                        at = a.M.Order[a.M.Bone[4 * v]] + ")(khối " + a.Solids.IndexOf(b) + " chỗ " + p.X.ToString("0.00") + " " + p.Y.ToString("0.00") + " " + p.Z.ToString("0.00");
                     }
                 }
                 Console.WriteLine("  t " + s.T.ToString("0.00") + "  vật cứng " + (worst * 1000f).ToString("0") + " mm (" + at + ")   đất " + (low * 1000f).ToString("0") + " mm (" + lowAt + ")");

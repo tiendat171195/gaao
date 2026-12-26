@@ -160,7 +160,8 @@ namespace PawAI.Pet
         public override float NeckShareLeft => 0f;
 
         /// <summary>Đi dạo xoay vừa phải (thấy rõ đầu dẫn, thân cong theo); chạy / ra đòn thì xoay gấp.</summary>
-        protected override float TurnSpeed => Attacking || GuardK > 0.1f ? 900f : Lerp(330f, 620f, Clamp01(Speed / 3f));
+        protected override float TurnSpeed => Attacking || GuardK > 0.1f || Jump.On ? 900f :   // đang bật nhảy: xoay người trên không, đáp xuống là đã đúng hướng
+            Lerp(330f, 620f, Clamp01(Speed / 3f));
 
         protected override void OnFit()
         {
@@ -539,7 +540,7 @@ namespace PawAI.Pet
         {
             float rear = Clamp01(p.Rear), sit = Clamp01(p.Sit) * (1f - Clamp01(p.Lie)), lie = Clamp01(p.Lie), crouch = Clamp01(p.Crouch);
             float curl = Clamp(p.Curl, -1f, 1f), side = Clamp(p.Side, -1f, 1f);
-            float bend = Clamp(p.Bend - 92f * curl, -118f, 118f);   // cuộn tròn: cong về phía curl
+            float bend = Clamp(p.Bend - 86f * curl, -118f, 118f);   // cuộn tròn: cong về phía curl
             float air = Smooth(0.008f, 0.05f, Loft / Math.Max(0.2f, Scale));
             if (Jump.On)   // cú nhảy biết trước lúc chạm đất: chân về đúng chỗ đáp TRƯỚC khi chạm, chạm rồi không trượt nữa
             {
@@ -679,32 +680,54 @@ namespace PawAI.Pet
             return low;
         }
 
-        /// <summary>Đầu không chìm xuống đất; ngủ thì cằm tựa hẳn lên đất / lên chân.</summary>
+        /// <summary>Nằm thì cổ gập / ngẩng thêm nhiều nhất bấy nhiêu độ, đầu quay so với ngực nhiều nhất bấy nhiêu độ: hơn nữa là da cổ xoắn lại như vắt khăn.</summary>
+        private const float NeckBendMost = 30f, NeckTurnMost = 46f;
+
+        /// <summary>
+        /// Đầu trượt được bấy nhiêu lần bán kính đầu (m = × Fit.HeadRadius). Hạ xuống đất: chúi ra trước ngực rồi mới xuống nên gáy gần như không giãn, đi được xa;
+        /// nâng lên (nằm nghiêng, đầu to hơn thân) thì ít hơn.
+        /// </summary>
+        private const float SlideDown = 0.9f, SlideUp = 0.42f, SlideAhead = 0.5f;
+
+        /// <summary>
+        /// Đầu không chìm xuống đất; ngủ thì cằm gối lên đất / lên chân. Cổ gập 1 ít, còn lại cả đầu trượt xuống (cổ rút trong lớp lông) và mặt giữ
+        /// nguyên hướng: gập cổ cho bằng tới đất thì bé con úp mặt, gáy chổng lên cao, da cổ xoắn (26/12, Dat: "hình dạng biến đổi khi ngủ").
+        /// </summary>
         private void RestHead(ref MotionPose p)
         {
             if (Neck < 0 || Head < 0 || Fit.Head.Count == 0) return;
             float chin = Clamp01(p.Chin), floor = Lerp(0.006f, 0.004f + 0.55f * PawThick * (1f - Math.Abs(Clamp(p.Side, -1f, 1f))), chin);
-            float low = LowHead(), d = floor - low;
+            float d = floor - LowHead(), k = d < 0f ? chin : 1f;
             if (d < 0f && chin <= 0f) return;
             if (Math.Abs(d) < 0.002f) return;
-            // gập cổ theo hướng ngực (cúi xuống / ngẩng lên) cho tới khi cằm vừa chạm; đầu giữ gần nguyên hướng nhìn
             Vector3 up = Up, fwd = Rotate(Rig.ParentRot(Neck), Vector3.UnitZ);   // "lên" thật, không phải lưng: nằm ngửa thì cằm mới là phía trên
             fwd -= up * Vector3.Dot(fwd, up);
             if (fwd.LengthSquared() < 1e-6f) return;
-            Vector3 axis = Vector3.Normalize(Vector3.Cross(up, fwd));
+            fwd = Vector3.Normalize(fwd);
+            Vector3 axis = Vector3.Cross(up, fwd);
             Quaternion neck0 = Rig.WorldRot[Neck], head0 = Rig.WorldRot[Head];
-            float a = d < 0f ? 0f : Lerp(-40f, -100f, _roll), b = d < 0f ? 74f : 0f;   // góc cúi thêm; nằm ngửa thì cổ gập hẳn về phía bụng
-            for (int k = 0; k < 8; k++)
+            float a = d < 0f ? 0f : -NeckBendMost, b = d < 0f ? NeckBendMost : 0f;
+            for (int n = 0; n < 7; n++)
             {
                 float mid = 0.5f * (a + b);
                 BendNeck(axis, mid, neck0, head0);
                 if (LowHead() > floor) a = mid;   // còn cao: cúi thêm
                 else b = mid;
             }
-            BendNeck(axis, 0.5f * (a + b) * (d < 0f ? chin : 1f), neck0, head0);
-            d = (floor - LowHead()) * (d < 0f ? chin : 1f);
+            BendNeck(axis, 0.5f * (a + b) * k, neck0, head0);
+            d = (floor - LowHead()) * k;
             if (Math.Abs(d) < 0.002f) return;
-            Rig.Offset[Neck] += Rotate(Inv(Rig.ParentRot(Neck)), Up * Clamp(d, -0.4f * NeckLen, 0.5f * NeckLen));
+            float most = (d < 0f ? SlideDown * (1f - 0.35f * MathF.Abs(Clamp(p.Side, -1f, 1f))) : SlideUp) * Fit.HeadRadius + 0.3f * NeckLen, far = Math.Abs(d);
+            d *= far > 0.7f * most ? (0.7f * most + 0.3f * most * MathF.Tanh((far - 0.7f * most) / (0.3f * most))) / far : 1f;   // chặn mềm
+            Vector3 slide = up * d;
+            if (d < 0f)
+            {
+                Vector3 face = Rotate(head0 * FaceRest, Vector3.UnitZ);   // cuộn tròn thì đầu trượt về phía mặt đang quay tới
+                face -= up * Vector3.Dot(face, up);
+                Vector3 way = fwd + face;
+                if (way.LengthSquared() > 1e-6f) slide -= Vector3.Normalize(way) * (SlideAhead * d);
+            }
+            Rig.Offset[Neck] += Rotate(Inv(Rig.ParentRot(Neck)), slide);
             Rig.FkFrom(Neck);
         }
 
@@ -716,7 +739,7 @@ namespace PawAI.Pet
             Quaternion q = Axis(axis, deg);
             Rig.SetWorldRot(Neck, Quaternion.Normalize(q * neck0));
             Rig.FkFrom(Neck);
-            Rig.SetWorldRot(Head, Quaternion.Normalize(Slerp(Quaternion.Identity, q, Lerp(0.22f, 0.7f, _roll)) * head0));
+            Rig.SetWorldRot(Head, Quaternion.Normalize(Slerp(Quaternion.Identity, q, Lerp(0.25f, 0.6f, _roll)) * head0));
             Rig.FkFrom(Head);
         }
 
@@ -1017,6 +1040,26 @@ namespace PawAI.Pet
             return true;
         }
 
+        protected override SitBox SitExtent()
+        {
+            var body = new List<Vector3>();
+            var head = new List<Vector3>();
+            Quaternion back = Inv(Euler(0f, Track.Goal, 0f));
+            void Put(List<Vector3> into, List<BodyFit.Point> pts)
+            {
+                foreach (BodyFit.Point p in pts)
+                {
+                    int b = Rig[p.Bone];
+                    if (b >= 0) into.Add(Rotate(back, ToWorld(Rig.WorldPos[b] + Rotate(Rig.WorldRot[b], p.At - Rig.Rest[b])) - Track.Pos));
+                }
+            }
+            Put(body, Fit.Torso);
+            Put(body, Fit.Rump);
+            foreach (KeyValuePair<string, List<BodyFit.Point>> leg in Fit.Legs) Put(body, leg.Value);
+            Put(head, Fit.Head);
+            return SeatFit.Of(body, head, 0.06f);
+        }
+
         // ---------------------------------------------------------------- đuôi, tai chạy trễ
 
         protected override void Swing(float dt, ref MotionPose p)
@@ -1040,6 +1083,16 @@ namespace PawAI.Pet
             _chain.BodyB = World(Rig.WorldPos[to]);
             _chain.BodyRadius = Fit != null ? Fit.HalfWidth * 0.86f * Scale : 0f;
             float loose = Math.Max(Clamp01(p.Lie), 0.6f * _air);
+            _chain.OnPlank = Plank.HasValue;
+            if (Plank.HasValue)
+            {
+                Quaternion face = Euler(0f, Track.Goal, 0f);
+                _chain.PlankAt = Track.Pos + Rotate(face, new Vector3(0f, 0f, Plank.Value.Z));
+                _chain.PlankRight = Rotate(face, Vector3.UnitX);
+                _chain.PlankHalf = Plank.Value.X;
+                _chain.PlankDeep = Plank.Value.Y;
+                loose = Math.Max(loose, 0.5f);
+            }
             _chain.Step(dt, Scale, Track.Pos.Y + FloorY, Wind * 2.2f, loose, Bathing ? null : Solids, World, Model);
             Drape(dt, ref p);
         }
@@ -1205,9 +1258,11 @@ namespace PawAI.Pet
                 int top = neck >= 0 ? Rig.Parent[neck] : Rig.Parent[head];
                 Quaternion cw = top >= 0 ? Rig.WorldRot[top] : Quaternion.Identity;
                 float own = Heads.Count > 1 ? MathF.Sin(Clock * 1.3f + k * 2.1f) * 8f : 0f;   // nhiều đầu: mỗi đầu ngó 1 kiểu
-                Quaternion want = Slerp(cw, Quaternion.Identity, Stab) * Euler(p.HeadPitch + HeadBase + own * 0.3f, p.HeadYaw + own, p.HeadRoll)
+                float loose = Math.Max(MathF.Abs(Clamp(p.Side, -1f, 1f)), Clamp01(p.Belly));   // nằm nghiêng, nằm ngửa: đầu buông theo ngực, không cố giữ thẳng đứng
+                Quaternion want = Slerp(cw, Quaternion.Identity, Lerp(Stab, 0.2f, loose)) * Euler(p.HeadPitch + HeadBase + own * 0.3f, p.HeadYaw + own, p.HeadRoll)
                                   * Inv(FaceRest);   // model gen sẵn đầu ngoái: bù để mặt nhìn đúng hướng muốn
                 Quaternion rel = Inv(cw) * want;
+                if (RigidMesh && p.Lie > 0f) rel = Within(rel, Lerp(180f, NeckTurnMost, Smooth(0f, 0.8f, p.Lie)));
                 float reach = Clamp(p.NeckReach, -1f, 1f), raise = Clamp(p.NeckRaise, -1f, 1f);
                 if (neck >= 0)
                 {
@@ -1232,6 +1287,15 @@ namespace PawAI.Pet
                 else Rig.Local[head] = rel;
             }
             Rig.Fk();
+        }
+
+        /// <summary>Góc quay không quá `most` độ (chặn mềm: tới gần mới bắt đầu hãm).</summary>
+        private static Quaternion Within(Quaternion q, float most)
+        {
+            float deg = 2f * MathF.Acos(Math.Min(1f, MathF.Abs(q.W))) / Deg;
+            if (deg < 1e-3f || most >= 180f) return q;
+            float soft = 0.6f * most, to = deg <= soft ? deg : soft + (most - soft) * MathF.Tanh((deg - soft) / (most - soft));
+            return Slerp(Quaternion.Identity, q, to / deg);
         }
 
         private Vector3 _headCalm;

@@ -99,7 +99,7 @@ namespace PawAI.Tests
                 }
                 last = x.Pos;
                 if (x.InNook) Assert.That(x.Nook, Is.Not.Null);
-                if (x.Phase == WalkPhase.AtNook) Assert.That(Vector2.Distance(x.Pos, x.Nook.At), Is.LessThan(0.02f));
+                if (x.Phase == WalkPhase.AtNook) Assert.That(Vector2.Distance(x.Pos, x.Nook.Stand), Is.LessThan(0.02f));
             });
             Assert.That(jump, Is.LessThan(0.12f), "bé không nhảy cóc giữa các nhịp: " + where);
             int i = phases.IndexOf(WalkPhase.TrailIn);

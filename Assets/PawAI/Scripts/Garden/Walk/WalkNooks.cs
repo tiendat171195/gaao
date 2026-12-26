@@ -26,6 +26,9 @@ namespace PawAI.Garden
         public float Length;
         public Vector2 At, Look;
 
+        /// <summary>Chỗ bé dừng chân (cuối lối cỏ). Thường chính là At; xích đu thì đứng sau lưng ván rồi nhảy lên, không chui từ dưới ván lên (26/12).</summary>
+        public Vector2 Stand;
+
         public Vector2 Point(float s, out Vector2 dir)
         {
             s = Clamp(s, 0f, Length);
@@ -86,7 +89,8 @@ namespace PawAI.Garden
             OldOak = V(13.4f, 52.6f);
             LoneTree = V(45.4f, 70.6f);
             // thứ tự = Id lưu trong sổ: chỉ thêm vào cuối
-            Nook(0, "Xích đu gốc sồi", NookAct.Swing, V(12.4f, 48f), V(3f, 50f), V(6.6f, 51.6f), V(10.2f, 51.3f));
+            Nook(0, "Xích đu gốc sồi", NookAct.Swing, V(12.4f, 48f), V(3f, 50f), V(6.2f, 51.8f), V(8.4f, 52.8f), V(10.125f, 52.69f));
+            Nooks[0].At = V(10.2f, 51.3f);   // ván treo ở đây; bé dừng cách ván 1 bước, phía sau lưng ván
             Nook(1, "Thác thì thầm", NookAct.Breathe, V(-63.4f, 96.6f), V(-45.9f, 93.1f), V(-50f, 95.4f), V(-55f, 97.8f), V(-58.8f, 97.3f));
             Nook(2, "Cây cô đơn", NookAct.Chimes, V(47.4f, 69f), V(33.6f, 74.4f), V(38.6f, 71.4f), V(43.6f, 70.2f));
             Nook(3, "Miếu mèo đá", NookAct.Lamps, V(-22.4f, 132.4f), V(-20.4f, 120f), V(-18.8f, 124.6f), V(-21.4f, 129.4f));
@@ -105,7 +109,7 @@ namespace PawAI.Garden
             List<Vector2> pts = CatmullRom(ctrl, 8);
             var cum = new float[pts.Count];
             for (int i = 1; i < pts.Count; i++) cum[i] = cum[i - 1] + Vector2.Distance(pts[i - 1], pts[i]);
-            Nooks.Add(new WalkNook { Id = Nooks.Count, Edge = edge, Name = name, Act = act, S = s, Trail = pts, Cum = cum, Length = cum[cum.Length - 1], At = ctrl[ctrl.Length - 1], Look = look });
+            Nooks.Add(new WalkNook { Id = Nooks.Count, Edge = edge, Name = name, Act = act, S = s, Trail = pts, Cum = cum, Length = cum[cum.Length - 1], At = ctrl[ctrl.Length - 1], Stand = ctrl[ctrl.Length - 1], Look = look });
         }
 
         /// <summary>Phần gọi trong Finish() sau khi có mực nước: lưới tìm lối nhỏ, độ cao sàn gỗ.</summary>

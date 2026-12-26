@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không bán gói Coin (từ 26/12 có Ngọc Mắt Mèo mua bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G90)
+## 2. Số liệu & giả định (G1–G91)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1371,6 +1371,14 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Khi nào mua được:** có mạng, cửa hàng sẵn sàng và máy chủ kiểm được cửa hàng đó. Thiếu 1 trong 3 thì các gói xám kèm lý do. Không nhận tiền khi biết là chưa giao được hàng.
   - **Bản thử:** cửa hàng giả chỉ được biên dịch trong Editor và bản Development, ghi rõ "BẢN THỬ". Máy chủ từ chối đơn của cửa hàng giả, và từ chối đơn Sandbox trừ khi bật `AllowSandbox`.
   - Tắt bán Ngọc: `Features.RealMoney = false`, Ngọc đã có vẫn tiêu được.
+- **G91 — Xích đu, ghế gỗ vừa khổ người bé; mũi, vương miện đúng chỗ; dáng ngủ hết vặn** (26/12/2026, `Pet/Motion/{SeatFit,HeadWear}.cs`, `Garden/Walk/WalkBench.cs`, `Garden/Scenery/KeepsakeGen.cs`, ảnh `Docs/art/50_xich_du_ghe_go.jpg`; Dat: "Bé ngồi xích đu ko vừa, đi xuyên qua ghế và ngồi xuyên qua ghế, mũi bé lỗi khi đi dạo, hình dạng biến đổi khi ngủ. Sửa lại hết").
+  - **Đo khổ người:** mỗi bé (12 model × DNA × mập ốm) được dựng ngồi 1 lần rồi đo da thật (`SitBox`): vai, hông, chiều dài, đuôi. Mọi chỗ ngồi xếp theo số đo này, không theo số chung.
+  - **Ghế gỗ** (đi dạo và trong vườn): mặt ghế sâu 48 cm, bé nào cũng dài hơn nên ngồi dọc theo ghế, mặt ngoái ra cảnh. Ngủ trên ghế thì cuộn mặt ra trước, không úp vào lưng tựa. Ghế là vật cứng: bé đi vòng qua, dừng trước ghế 1,25 m (vườn: 1,1 m), quay lại rồi nhảy lên; xong thì đứng dậy mới nhảy xuống. Đo 12 model từ lúc nhảy lên tới lúc xuống: chỗ lấn sâu nhất vào ghế đi dạo là 12 mm (ghế vườn 12 mm, riêng bờm `Cat_Ultimate_Water` 28 mm thoáng qua lúc đáp).
+  - **Xích đu:** ván và khoảng cách dây nới theo khổ người, 4 chân đặt trọn trên ván, đuôi vắt qua mép ván. Bé ngồi yên 1,7 giây rồi mới bắt đầu đu.
+  - **Cục nâu ở mũi** là quả thông bé nhặt được, bị gắn xuyên vào mõm. 12 kỷ vật được vẽ lại, bé ngậm ngang miệng, luôn thấp hơn chóp mũi.
+  - **Vương miện, nơ, mũ len, khăn:** đặt theo da đầu đo được và theo hướng mặt thật, không lún; có sừng thì vòng qua gốc sừng.
+  - **Dáng ngủ:** đầu, cổ, sống lưng chia nhau góc gập (trước đây dồn hết vào cổ nên cổ bị xoắn, thân bị bóp). Gáy mèo lông tối hết mảng xám lúc cúi đầu (`FaceView` trong `PawAIModelCoat.hlsl`).
+  - Bé rủ vào góc chơi chờ 8 giây (trước 9) để cả vòng đi dạo vẫn trong 8 phút.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

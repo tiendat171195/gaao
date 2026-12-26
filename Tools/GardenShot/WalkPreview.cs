@@ -6,6 +6,7 @@ using PawAI.Battle.View;
 using PawAI.Garden;
 using PawAI.Garden.Scenery;
 using PawAI.Garden.View;
+using PawAI.Pet;
 using PawAI.Walk.View;
 using UnityEngine;
 using NVec2 = System.Numerics.Vector2;
@@ -233,6 +234,14 @@ internal static class WalkPreview
                 focus = at + dir;
                 shot = WalkShot.Trail;
             }
+            else if (what == 'b')   // b0, b1: bé ngồi ghế gỗ ven đường (khổ người lấy ở -box=)
+            {
+                WalkSpot k = map.Spots.Where(s => s.Rest).ElementAt(int.Parse(es[0]));
+                at = k.At;
+                focus = k.Look;
+                dir = WalkBench.Facing(k);
+                shot = WalkShot.Rest;
+            }
             else if (what == 'e')
             {
                 WalkNook k = map.Nooks[int.Parse(es[0])];
@@ -264,10 +273,17 @@ internal static class WalkPreview
             WalkLeaves leaves = WalkLeaves.Create(stage.transform, prep.Scene, 150);
             WalkNookView nooks = WalkNookView.Create(new NookHost
             {
-                Stage = stage.transform, Map = map, Cam = cam, Fx = glow, Leaves = leaves, PetFeet = () => cat.transform.position, Night = () => sky.Night, Rain = () => sky.Rain, Name = "Mochi",
+                Stage = stage.transform, Map = map, Cam = cam, Fx = glow, Leaves = leaves, PetFeet = () => cat.transform.position, PetSit = () => Box(args), Night = () => sky.Night, Rain = () => sky.Rain, Name = "Mochi",
             }, i => visits);
             var rig = new WalkCamera((x, z) => map.Height(x, z), q => prep.Scene.Blocked(new NVec2(q.x, q.y), 0.12f));
             if (what == 'n') rig.Nook = WalkNookProps.Frame(map.Nooks[int.Parse(es[0])].Act);
+            if (what == 'b')
+            {
+                WalkSeat seat = prep.Scene.Seats.Values.Where(s => s.Spot.At == at).First();
+                NVec2 q = WalkBench.Sit(seat.Spot, args.Contains("-lie") ? SeatFit.Lying(Box(args)) : Box(args), seat.Back, seat.Front, Opt(args, "-side=", 1f), out float yaw);
+                cat.transform.localPosition = new Vector3(q.X, seat.Y, q.Y);
+                cat.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            }
             rig.PetHeight = Opt(args, "-tall=", WalkCamera.RefHeight);
             rig.PetSpeed = shot == WalkShot.Follow ? 1.2f : 0f;
             string pick = args.FirstOrDefault(v => v.StartsWith("-view="));   // góc máy sẵn: behind, side, front, high, low, close
@@ -293,7 +309,7 @@ internal static class WalkPreview
             UnityEngine.Random.InitState(11);
             if (what == 'n') nooks.Enter(int.Parse(es[0]));
             int frames = Mathf.RoundToInt(30f * seconds);
-            int edge = what == 'w' || what == 'd' ? int.Parse(es[0]) : what == 'n' || what == 't' || what == 'e' ? map.Nooks[int.Parse(es[0])].Edge : 0;
+            int edge = what == 'w' || what == 'd' ? int.Parse(es[0]) : what == 'n' || what == 't' || what == 'e' ? map.Nooks[int.Parse(es[0])].Edge : what == 'b' ? 4 : 0;
             float along = what == 'w' || what == 'd' ? float.Parse(es[1], CultureInfo.InvariantCulture) : map.Nooks[int.Parse(es[0])].S, came = what == 'd' ? Mathf.Min(along, 0.9f * seconds) : 0f;
             string poke = args.FirstOrDefault(v => v.StartsWith("-poke="));
             float flock = Opt(args, "-flock=", -1f);
@@ -333,8 +349,11 @@ internal static class WalkPreview
             float orbit = Opt(args, "-orbit=", -999f);   // soi món bé đang mang: máy quay đứng cách bé 1,5 m, góc 0 = trước mặt, 90 = bên phải
             if (orbit > -998f)
             {
-                Vector3 mid = cat.transform.position + Vector3.up * 0.5f;
-                cam.transform.position = mid + cat.transform.rotation * Quaternion.Euler(0f, orbit, 0f) * new Vector3(0f, 0.12f, 1.5f);
+                Transform wearing = HeadWearShot.Dress(cat.transform, args);
+                bool close = wearing != null && args.Contains("-face");   // -face: máy ngắm tâm đầu, góc xoay tính từ hướng mặt
+                Vector3 mid = close ? wearing.position : cat.transform.position + Vector3.up * 0.5f;
+                Vector3 ahead = close ? wearing.forward : cat.transform.forward;
+                cam.transform.position = mid + Quaternion.LookRotation(new Vector3(ahead.x, 0f, ahead.z)) * Quaternion.Euler(0f, orbit, 0f) * new Vector3(0f, Opt(args, "-oup=", 0.12f), Opt(args, "-odist=", 1.5f));
                 cam.transform.rotation = Quaternion.LookRotation(mid - cam.transform.position);
                 Shader.SetGlobalVector("_PawAINear", new Vector4(cam.transform.position.x, cam.transform.position.y, cam.transform.position.z, rig.PartNow));
             }
@@ -390,6 +409,15 @@ internal static class WalkPreview
 
     /// <summary>Bán kính đầu của mèo mẫu (Cat_Teen cao 0,62 m).</summary>
     private const float HeadR = 0.11f;
+
+    /// <summary>-box= khổ người lúc ngồi (9 số, dòng "SitBox" của PetPreview "size": true); không có thì cỡ trung bình.</summary>
+    private static SitBox Box(string[] args)
+    {
+        string v = args.FirstOrDefault(a => a.StartsWith("-box="));
+        if (v == null) return SitBox.Default;
+        float[] f = v.Substring(5).Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+        return new SitBox { FootBack = f[0], FootFront = f[1], FootHalf = f[2], BodyBack = f[3], BodyFront = f[4], BodyHalf = f[5], HeadFront = f[6], HeadHalf = f[7], Top = f[8] };
+    }
 
     private static float Opt(string[] args, string key, float def)
     {

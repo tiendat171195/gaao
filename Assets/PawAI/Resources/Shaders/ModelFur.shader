@@ -166,7 +166,7 @@ Shader "PawAI/ModelFur"
                 a *= i.fogGrow.y * smoothstep(0.35h, 0.75h, coat.r);
                 // nhìn sượt qua mép: các lớp tách ra thành vân sọc, nên lớp ngoài mờ dần ở đó, chỉ còn ngọn sợi cao lởm chởm
                 float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
-                half graze = saturate(dot(normalize(i.normalWS), V));
+                half graze = FaceView(i.positionWS, normalize(i.normalWS), V);
                 half close = _PawAICineKey.a;   // cận mặt (G72): các lớp tách xa nhau trên màn hình, mép phải tan nhanh hơn kẻo lộ răng cưa
                 a *= lerp(1.0h, saturate(graze * (2.6h - 0.7h * close) + strand.r * 0.9h - 0.35h - 0.25h * close), h);
                 clip(a - 0.04h);
@@ -202,7 +202,7 @@ Shader "PawAI/ModelFur"
                 half wrap = saturate((dot(N, light.direction) + _Wrap) / (1.0 + _Wrap));
                 half3 color = albedo * (light.color * (wrap * atten) + SampleSH(N));
                 // nắng xuyên qua ngọn lông ở viền (ngược sáng thì viền lông rực lên)
-                half fres = pow(1.0 - saturate(dot(N, V)), 3.0);
+                half fres = pow(1.0h - graze, 3.0h);
                 half through = pow(saturate(dot(-V, light.direction)), 3.0) * h;
                 color += fres * _FuzzScale * (1.0 - 0.8 * wet) * (1.0 - 0.7 * mud) * lerp(albedo, half3(1.0, 1.0, 1.0), 0.2)
                          * (SampleSH(N) * 0.8 + light.color * (atten * (0.35 + 1.4 * through)));

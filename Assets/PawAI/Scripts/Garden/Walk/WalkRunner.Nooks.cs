@@ -225,7 +225,7 @@ namespace PawAI.Garden
             bool first = VisitsOf(Nook.Id) == 0;
             Phase = WalkPhase.AtNook;
             Speed = 0f;
-            Pos = Nook.At;
+            Pos = Nook.Stand;
             _timer = _nookSpent = 0f;
             NookBusy = false;
             if (!Nooks.Contains(Nook.Id)) Nooks.Add(Nook.Id);

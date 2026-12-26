@@ -26,6 +26,9 @@ namespace PawAI.Walk.View
         /// <summary>Chân bé (thế giới).</summary>
         public Func<Vector3> PetFeet = () => Vector3.zero;
 
+        /// <summary>Khổ người bé lúc ngồi (xích đu đo ván, dây theo số này).</summary>
+        public Func<SitBox> PetSit = () => SitBox.Default;
+
         /// <summary>0 = ngày .. 1 = đêm; 0 = tạnh .. 1 = mưa rào.</summary>
         public Func<float> Night = () => 0f, Rain = () => 0f;
 
@@ -176,6 +179,9 @@ namespace PawAI.Walk.View
 
         /// <summary>Chỗ bé dõi mắt nhìn (thế giới), null = nhìn cảnh.</summary>
         public virtual Vector3? Gaze => null;
+
+        /// <summary>Khổ tấm ván bé đang ngồi (SpeciesAvatar.Plank), null = không phải ván treo.</summary>
+        public virtual Vector3? Plank => null;
 
         /// <summary>Bé đang cưỡi / ngồi trên món gì đó: vị trí chân + hướng (toạ độ trong cảnh). false = đứng trên đất.</summary>
         public virtual bool Seat(out Vector3 at, out Quaternion facing)

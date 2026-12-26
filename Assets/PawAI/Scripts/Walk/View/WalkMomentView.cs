@@ -216,8 +216,8 @@ namespace PawAI.Walk.View
                     t.localPosition = sq.A;
                     t.localRotation = Quaternion.LookRotation(Flat(_at - tree));
                     _actors.Add(sq);
-                    Transform cone = WalkCritters.Keepsake((int)WalkKeepsake.Pinecone, transform);
-                    cone.localScale = Vector3.one * 1.6f;
+                    Transform cone = WalkCritters.Keepsake((int)WalkKeepsake.Pinecone, transform, false);
+                    cone.localScale = Vector3.one * 0.2f;
                     cone.gameObject.SetActive(false);
                     _actors.Add(new Actor { T = cone, A = sq.B, B = G(_at + _fwd * 0.6f + _side * 0.15f) });
                     break;
@@ -302,14 +302,11 @@ namespace PawAI.Walk.View
 
         private void LateUpdate()
         {
-            if (_carry == null || _pet == null || _pet.Avatar == null) return;
-            // kỷ vật ngậm ngang miệng, quay theo thân bé
-            _carry.position = _pet.Avatar.MouthPosition;
-            _carry.rotation = _pet.Facing * Quaternion.Euler(0f, 90f, 0f);
+            if (_carry == null) return;
             if (_carryGlow && _glow != null)
             {
                 float p = 0.75f + 0.25f * Mathf.Sin(Time.time * 3f);
-                _glow.Draw(new Glow { Pos = _carry.position, Color = GlowFx.Hdr(new Color(0.6f, 0.85f, 1f, 0.5f), 1.4f), Size = 0.16f * p, Shape = GlowShape.Dot });
+                _glow.Draw(new Glow { Pos = _carry.position, Color = GlowFx.Hdr(new Color(0.6f, 0.85f, 1f, 0.35f), 1.2f), Size = 0.1f * p, Shape = GlowShape.Dot });
             }
         }
 
@@ -928,11 +925,15 @@ namespace PawAI.Walk.View
             int k = _pendingKeep;
             _pendingKeep = -1;
             if (k < 0 || _carry != null || _pet == null || _pet.Avatar == null) return;
-            _carry = WalkCritters.Keepsake(k, transform);
+            Transform head = _pet.Avatar.HeadAnchor;
+            if (head == null) return;
+            Vector3 at = _pet.Avatar.MouthPosition;
+            _carry = WalkCritters.Keepsake(k, head);   // gắn hẳn vào đầu: bé cúi, ngoái, chạy thì món vẫn nằm đúng trong miệng
+            _carry.localPosition = head.InverseTransformPoint(at);
+            _carry.localRotation = Quaternion.identity;
+            _carry.localScale = Vector3.one * _pet.Avatar.HeadRadius;
             _carryKeep = k;
             _carryGlow = WalkCatalog.RareKeepsake(k);
-            Vector3 at = _pet.Avatar.MouthPosition;
-            _carry.position = at;
             _glow.Twinkle(at + Vector3.up * 0.08f, GlowFx.Hdr(new Color(1f, 0.95f, 0.7f, 1f), 1.8f), 0.35f, 0.7f);
             Sfx.Play(SoundId.Treasure, 0.35f);
             Picked?.Invoke(k);
