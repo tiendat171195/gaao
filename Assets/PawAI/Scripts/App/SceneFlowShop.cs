@@ -35,7 +35,6 @@ namespace PawAI.App
         }
 
         private static UiIcon IconOf(ShopGood g) => GardenUi.GoodIcon(g);
-        }
 
         /// <summary>Chạm quầy hàng / Coin trên HUD: thẻ chính của quầy.</summary>
         public static void OpenShop()

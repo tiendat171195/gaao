@@ -314,8 +314,8 @@ namespace PawAI.Garden.View
     }
 
     /// <summary>
-    /// Cờ đỏ của hòm thư (Phase 7.3): dựng lên + dấu "!" nhấp nhô khi có quà / thưởng nhiệm vụ chờ nhận, hạ xuống khi đã nhận hết.
-    /// Chỉ hỏi `raised` (DailyService.HasSomethingToClaim) mỗi nửa giây.
+    /// Cờ đỏ của hòm thư (Phase 7.3): dựng lên + dấu "!" nhấp nhô khi có thư chưa đọc, hạ xuống khi đã đọc hết.
+    /// Chỉ hỏi `raised` (NoticeService.Unread) mỗi nửa giây.
     /// </summary>
     public sealed class MailboxFlag : MonoBehaviour
     {

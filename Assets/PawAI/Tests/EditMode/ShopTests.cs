@@ -447,6 +447,13 @@ namespace PawAI.Tests
             Assert.That(EconomyForecast.PacksTheBedsTake(new FarmConfig()), Is.InRange(0.2f, 0.4f), "3 luống, cây 1 đến 7 ngày: chừng 3 đến 4 ngày hết 1 gói hạt");
         }
 
+        private static ForecastResult Pass(Func<ForecastResult> off)
+        {
+            Features.BattlePass = false;
+            try { return off(); }
+            finally { Features.BattlePass = true; }
+        }
+
         [Test]
         public void Forecast_FollowsFeatureSwitches()
         {
@@ -456,11 +463,15 @@ namespace PawAI.Tests
                 ForecastResult now = EconomyForecast.Run(PlayerProfile.Normal);
                 Features.EnableAll();
                 ForecastResult all = EconomyForecast.Run(PlayerProfile.Normal);
-                Assert.Greater(all.AvgDailyIncome(3, 29), now.AvgDailyIncome(3, 29), "bật nhiệm vụ + quảng cáo thì thu nhiều hơn");
+                Assert.Greater(all.AvgDailyIncome(3, 29), now.AvgDailyIncome(3, 29), "bật quảng cáo thì thu nhiều hơn");
                 Assert.AreEqual(2410f, all.CosmeticsTotal, 0.5f, "đồ lâu dài bán lại: có chỗ tiêu 1 lần");
-                Assert.Greater(all.AllCosmeticsDay, 5, "không sắm hết trong vài ngày đầu");
+                Assert.IsTrue(all.AllCosmeticsDay < 0 || all.AllCosmeticsDay > 5, "không sắm hết trong vài ngày đầu (-1 = 30 ngày chưa sắm đủ)");
                 Assert.Greater(all.Days[10].Seeds, 0f);
                 Features.Reset();
+                Assert.That(now.AvgDailyIncome(3, 29) - Pass(() => EconomyForecast.Run(PlayerProfile.Normal)).AvgDailyIncome(3, 29), Is.InRange(8f, 16f), "đường thường của battle pass: chừng 15 Coin mỗi ngày trở lại");
+                PlayerProfile vip = PlayerProfile.Normal;
+                vip.Vip = true;
+                Assert.Less(EconomyForecast.Run(vip, 90).Days[89].Balance, 1800f, "có VIP 3 tháng liền ví vẫn không phình");
                 Features.Tower = false;
                 Assert.AreEqual(0f, EconomyForecast.Run(PlayerProfile.Normal).AvgTower(0, 29));
             }

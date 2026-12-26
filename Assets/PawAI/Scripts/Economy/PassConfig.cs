@@ -66,9 +66,9 @@ namespace PawAI.Economy
 
         private static readonly Dictionary<int, PassReward> FreeTrack = new Dictionary<int, PassReward>
         {
-            [1] = G(ShopGood.Kibble, 3), [3] = C(20), [5] = G(ShopGood.Apple, 2), [7] = C(20), [9] = G(ShopGood.Vitamin), [10] = G(ShopGood.FireworksSmall),
+            [1] = G(ShopGood.Kibble, 3), [3] = C(15), [5] = G(ShopGood.Apple, 2), [7] = C(15), [9] = G(ShopGood.Vitamin), [10] = G(ShopGood.FireworksSmall),
             [12] = G(ShopGood.Milk, 2), [14] = C(20), [16] = G(ShopGood.Fish, 2), [18] = G(ShopGood.EnergyDrink), [20] = G(ShopGood.SkyLantern),
-            [22] = C(20), [24] = G(ShopGood.Kibble, 3), [26] = G(ShopGood.Vitamin), [28] = G(ShopGood.Pate, 2), [30] = G(ShopGood.FireworksBig),
+            [22] = C(20), [24] = G(ShopGood.Milk, 2), [26] = G(ShopGood.Vitamin), [28] = G(ShopGood.Pate, 2), [30] = G(ShopGood.FireworksBig),
         };
 
         private static readonly PassReward[] VipTrack =

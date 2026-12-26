@@ -2,5 +2,9 @@ using Microsoft.AspNetCore.Builder;
 using PawAI.Server;
 
 // Máy chủ PawAI: cấu hình ở appsettings.json / biến môi trường (PawAI__DbPath, PawAI__BehindProxy, ...).
+// "notice ..." = gửi / xem / gỡ thư trong hòm thư của người chơi rồi thoát (README mục 7), không mở máy chủ thứ hai.
+if (args.Length > 0 && args[0] == "notice") return NoticeBoard.Run(args, ServerApp.DbPath(), System.Console.Out);
+
 WebApplication app = ServerApp.Build(args);
 app.Run();
+return 0;

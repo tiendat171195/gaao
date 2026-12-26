@@ -82,7 +82,7 @@ namespace PawAI.App
             Garden.DummyTapped = () => TipDone(TipId.Training);   // hình nộm: bé tự chạy ra cào móng / khoe chiêu (GardenInputRouter)
             // Phase 1 (Features): quầy hàng + cổng đấu trường không dựng trong vườn; gác lại thì cũng không nối lối vào
             Garden.ShopTapped = Features.Shop ? OpenShop : (Action)null;
-            Garden.MailboxTapped = OpenMail;
+            Garden.MailboxTapped = () => OpenMail();
             // 26/12: cổng thi đấu là lối vào duy nhất trong vườn (hình nộm giờ là chỗ bé chơi): mở 2 ô 1vs1 · Leo tháp
             Garden.ArenaTapped = Features.Pvp ? () => OpenArena()
                                : Features.Tower ? () => OpenTower() : (Action)null;   // chỉ bật tháp: cổng mở thẳng bản đồ tháp
@@ -98,12 +98,7 @@ namespace PawAI.App
             BuildHud();   // thanh nhỏ trên cùng: tên bé, Coin, hòm thư, tải AI (Phase 18)
             bool picking = PickStarter();   // người mới: chọn 1 trong 4 mẫu mèo trước, rồi mới tới trứng nở (26/12)
             if (!picking) StartTutorial();   // lần đầu chơi: hướng dẫn từng bước (Phase 18)
-            if (services.TryGet(out DailyService daily))   // việc mỗi ngày (Phase 7.3): báo xong nhiệm vụ / có quà
-            {
-                SnapshotQuests(daily);
-                services.Get<EventBus>().Subscribe<DailyChanged>(_ => OnDailyChanged(daily));
-                if (daily.GiftReady && !picking) GardenUi.Toast("Hòm thư có quà ngày " + daily.GiftDay + "/7 cho bạn!", 3f);
-            }
+            HookPass();   // battle pass, điểm danh, hòm thư (GDD G92, G93)
             services.Get<EventBus>().Subscribe<PetEvolved>(e => OnEvolved(services));   // lên giai đoạn: báo chiêu mới mở (Phase 11)
             _inCeremony = false;
             services.Get<EventBus>().Subscribe<EvolutionCeremonyStarted>(_ => _inCeremony = true);   // lễ tiến hóa ~10s: giữ thẻ + dòng báo
@@ -123,7 +118,7 @@ namespace PawAI.App
             }
         }
 
-        /// <summary>Rời màn đấu (mọi kiểu trận): mở lại vườn, báo nhiệm vụ ngày vừa xong trong trận.</summary>
+        /// <summary>Rời màn đấu (mọi kiểu trận): mở lại vườn, báo nhiệm vụ battle pass vừa xong trong trận.</summary>
         private static void BattleClosed()
         {
             Hunt = null;
@@ -131,36 +126,9 @@ namespace PawAI.App
             Duel = null;
             if (Garden != null) Garden.SetPaused(false);
             PawAI.Core.Unity.MemorySweep.Later();   // lưới + ảnh của sân đấu / cảnh đi dạo vừa rời
-            FlushQuestToast();
+            FlushPassNews();
             FlushUnlockToast();
             FlushCareNews();
-        }
-
-        // ------------------------------------------------------------------
-        // Việc mỗi ngày (Phase 7.3): quà mở game + 3 nhiệm vụ nhận ở hòm thư
-        // ------------------------------------------------------------------
-
-        private static bool[] _questDone = new bool[0];
-        private static string _questDay;
-        private static readonly List<string> _questToasts = new List<string>();
-
-        private static void SnapshotQuests(DailyService daily)
-        {
-            IReadOnlyList<QuestState> q = daily.Quests;
-            _questDay = daily.Today;
-            _questDone = new bool[q.Count];
-            for (int i = 0; i < q.Count; i++) _questDone[i] = q[i].Done;
-        }
-
-        /// <summary>Nhiệm vụ vừa xong: báo ngay ở vườn; đang đấu thì để lúc về vườn mới báo.</summary>
-        private static void OnDailyChanged(DailyService daily)
-        {
-            IReadOnlyList<QuestState> q = daily.Quests;
-            if (Features.Quests && daily.Today == _questDay && q.Count == _questDone.Length)   // Phase 1 ẩn nhiệm vụ: không báo xong
-                for (int i = 0; i < q.Count; i++)
-                    if (q[i].Done && !_questDone[i]) _questToasts.Add(DailyService.QuestText(q[i]));
-            SnapshotQuests(daily);
-            if (!InFight) FlushQuestToast();
         }
 
         private static string _unlockToast;
@@ -182,79 +150,6 @@ namespace PawAI.App
             if (string.IsNullOrEmpty(_unlockToast) || Garden == null || _inCeremony) return;
             GardenUi.Toast(_unlockToast, 5f);
             _unlockToast = null;
-        }
-
-        private static void FlushQuestToast()
-        {
-            if (_questToasts.Count == 0 || Garden == null) return;
-            GardenUi.Toast("Xong nhiệm vụ: " + string.Join(" · ", _questToasts) + ". Mở hòm thư nhận Coin!", 3.5f);
-            _questToasts.Clear();
-        }
-
-        /// <summary>Thẻ nhiệm vụ hôm nay: mỗi nhiệm vụ 1 dòng (xong thì bấm nhận Coin), thưởng thêm khi xong cả 3.</summary>
-        private static void OpenQuests()
-        {
-            var daily = _services.Get<DailyService>();
-            IReadOnlyList<QuestState> quests = daily.Quests;
-            var labels = new List<string>();
-            var enabled = new List<bool>();
-            var actions = new List<Action>();
-            for (int i = 0; i < quests.Count; i++)
-            {
-                QuestState q = quests[i];
-                int qi = i;
-                string text = DailyService.QuestText(q);
-                if (q.Claimed) labels.Add("Đã nhận: " + text);
-                else if (q.Done) labels.Add("Nhận +" + q.Coins + " Coin: " + text);
-                else labels.Add(text + " · " + q.Progress + "/" + q.Target + " · +" + q.Coins + " Coin");
-                enabled.Add(daily.CanClaim(i));
-                actions.Add(() =>
-                {
-                    int coins = daily.Claim(qi);
-                    if (coins > 0) GardenUi.Toast("+" + coins + " Coin");
-                    OpenQuests();
-                });
-            }
-            labels.Add(daily.BonusReady ? "Nhận thưởng xong cả 3: +" + daily.Config.AllDoneBonusCoins + " Coin"
-                                        : "Xong cả 3 nhiệm vụ: thêm +" + daily.Config.AllDoneBonusCoins + " Coin");
-            enabled.Add(daily.BonusReady);
-            actions.Add(() =>
-            {
-                int coins = daily.ClaimBonus();
-                if (coins > 0) GardenUi.Toast("+" + coins + " Coin · giỏi lắm!");
-                OpenQuests();
-            });
-            int swap = SwapCandidate(daily);   // Phase 12: mỗi ngày đổi được 1 nhiệm vụ (ưu tiên nhiệm vụ đấu) sang 1 việc chăm bé
-            if (swap >= 0)
-            {
-                labels.Add("Đổi nhiệm vụ \"" + DailyService.QuestText(quests[swap]) + "\" sang việc chăm bé");
-                enabled.Add(true);
-                actions.Add(() =>
-                {
-                    if (daily.Swap(swap)) GardenUi.Toast("Nhiệm vụ mới: " + DailyService.QuestText(daily.Quests[swap]), 3f);
-                    OpenQuests();
-                });
-            }
-            labels.Add("Quay lại");
-            enabled.Add(true);
-            actions.Add(OpenMail);
-            string body = "Đã xong " + daily.DoneCount + "/" + quests.Count + " · nhiệm vụ mới mỗi ngày\n" +
-                          "Kho báu trong vườn hôm nay còn " + daily.DigsLeft;
-            GardenUi.ShowChoice("Nhiệm vụ hôm nay", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
-        }
-
-        /// <summary>Nhiệm vụ nên gợi ý đổi: nhiệm vụ đấu chưa xong (người thích chăm bé không phải đánh nhau), không có thì -1.</summary>
-        private static int SwapCandidate(DailyService daily)
-        {
-            IReadOnlyList<QuestState> q = daily.Quests;
-            for (int i = 0; i < q.Count; i++)
-            {
-                QuestKind k = q[i].Kind;
-                bool battle = k == QuestKind.WinAdventure || k == QuestKind.AdventureStar || k == QuestKind.WinBattle || k == QuestKind.PlayPvp ||
-                              k == QuestKind.Hunt;
-                if (battle && daily.CanSwap(i)) return i;
-            }
-            return -1;
         }
 
         // ------------------------------------------------------------------
@@ -1018,7 +913,7 @@ namespace PawAI.App
 
         private static string TierName(int elo) => TierName(RankRules.TierOf(elo, _services.Get<GameConfig>().Rank));
 
-        private static string TierName(RankTier t)
+        internal static string TierName(RankTier t)
         {
             switch (t)
             {
@@ -1031,57 +926,8 @@ namespace PawAI.App
         }
 
         // ------------------------------------------------------------------
-        // Hòm thư (quà, nhiệm vụ) + thẻ Cài đặt
+        // Thẻ Cài đặt (hòm thư ở SceneFlowPass)
         // ------------------------------------------------------------------
-
-        /// <summary>Chạm hòm thư (ngoài vườn hoặc trong menu chân mèo): quà mỗi ngày + nhiệm vụ ngày. Cài đặt có mục riêng từ 25/12 (<see cref="OpenSettings"/>).</summary>
-        public static void OpenMail()
-        {
-            if (Garden == null || InFight) return;
-            TutorialDid(TutorialSignal.MailOpened);
-            if (!_services.TryGet(out DailyService daily))
-            {
-                GardenUi.ShowCard("Hòm thư", "Chưa có thư nào.");
-                return;
-            }
-            string streak = "Bạn đã mở game " + daily.Streak + " ngày liên tiếp, ngày 7 quà to nhất.";
-            if (!daily.GiftReady && !Features.Quests)
-            {
-                GardenUi.ShowCard("Hòm thư", "Quà ngày " + daily.GiftDay + "/7 đã nhận, mai quay lại nhé.\n" + streak);
-                return;
-            }
-            var labels = new List<string>();
-            var enabled = new List<bool>();
-            var icons = new List<UiIcon>();
-            var actions = new List<Action>();
-            string gift = "Quà ngày " + daily.GiftDay + "/7 · ";
-            labels.Add(!daily.GiftReady ? gift + "đã nhận, mai quay lại nhé" : Features.Quests ? gift + "+" + daily.GiftCoins + " Coin" : "Nhận +" + daily.GiftCoins + " Coin");
-            enabled.Add(daily.GiftReady);
-            icons.Add(UiIcon.Gift);
-            actions.Add(() =>
-            {
-                int coins = daily.ClaimGift();
-                if (coins > 0) GardenUi.Toast("+" + coins + " Coin · chuỗi " + daily.Streak + " ngày liên tiếp");
-                if (Features.Quests) OpenMail();
-            });
-            if (Features.Quests)   // Phase 1 ẩn nhiệm vụ ngày (Dat 12/12), làm lại ở phase sau
-            {
-                int claimable = 0;
-                for (int i = 0; i < daily.Quests.Count; i++)
-                    if (daily.CanClaim(i)) claimable++;
-                if (daily.BonusReady) claimable++;
-                labels.Add("Nhiệm vụ hôm nay · xong " + daily.DoneCount + "/" + daily.Quests.Count + (claimable > 0 ? ", " + claimable + " phần thưởng chờ nhận" : ""));
-                enabled.Add(true);
-                icons.Add(UiIcon.Star);
-                actions.Add(OpenQuests);
-            }
-            labels.Add("Để sau");
-            enabled.Add(true);
-            icons.Add(UiIcon.Close);
-            actions.Add(null);
-            GardenUi.ShowChoice("Hòm thư", (daily.GiftReady && !Features.Quests ? "Có quà ngày " + daily.GiftDay + "/7 cho bạn!\n" : "") + streak, labels.ToArray(), i => actions[i]?.Invoke(),
-                                enabled.ToArray(), icons.ToArray());
-        }
 
         /// <summary>
         /// Menu chân mèo ▸ Cài đặt (Dat 25/12): tiếng, nhạc, ngày / đêm, nhắc chăm bé (công tắc); góc camera, bộ não AI, tài khoản (biệt danh, mã chuyển máy),

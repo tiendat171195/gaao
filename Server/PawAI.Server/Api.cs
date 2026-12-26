@@ -18,6 +18,7 @@ namespace PawAI.Server
     /// REST của máy chủ (JSON, cùng DTO với game ở Assets/PawAI/Scripts/Online/Protocol.cs):
     ///   GET  /                    kiểm tra máy chủ sống
     ///   GET  /v1/time             giờ máy chủ
+    ///   GET  /v1/notices          thư gửi mọi người chơi (hòm thư)
     ///   POST /v1/auth/guest       tạo tài khoản khách (giới hạn theo IP)
     ///   POST /v1/auth/redeem      nhập mã chuyển máy (giới hạn theo IP)
     ///   GET  /v1/me               hồ sơ + giờ + rank + bản lưu mới nhất          (cần đăng nhập)
@@ -44,6 +45,9 @@ namespace PawAI.Server
             app.MapGet("/", () => Results.Text("PawAI server OK · proto " + NetProto.Version + "\n", "text/plain", Encoding.UTF8));
 
             app.MapGet("/v1/time", () => Json(new TimeReply { UtcMs = NetProto.ToMs(time.UtcNow) }));
+
+            NoticeBoard board = app.Services.GetRequiredService<NoticeBoard>();
+            app.MapGet("/v1/notices", () => Json(new NoticesReply { Items = board.Current(time.UtcNow) }));
 
             app.MapPost("/v1/auth/guest", async (HttpContext ctx) =>
             {

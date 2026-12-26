@@ -62,6 +62,9 @@ namespace PawAI.Online
 
         public void Time(Action<ApiResult<TimeReply>> done) => Call("GET", "/v1/time", null, done, false);
 
+        /// <summary>Thư gửi mọi người chơi. Máy chủ bản cũ chưa có đường dẫn này thì trả 404, game bỏ qua.</summary>
+        public void Notices(Action<ApiResult<NoticesReply>> done) => Call("GET", "/v1/notices", null, done, false);
+
         public void Guest(GuestRequest body, Action<ApiResult<AuthReply>> done) => Call("POST", "/v1/auth/guest", body, done, false);
 
         public void Me(Action<ApiResult<MeReply>> done) => Call("GET", "/v1/me", null, done);

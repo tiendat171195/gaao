@@ -503,3 +503,15 @@ Làm xong mục "Việc phải tự làm" bên dưới, đặt `PAWAI_ALLOW_SAND
 ### Gỡ phần nạp tiền
 
 Xóa dòng `com.unity.purchasing` trong `Packages/manifest.json` là game vẫn biên dịch và chạy, chỉ mất cửa hàng thật. Hoặc đặt `Features.RealMoney = false`.
+
+## 25. Battle pass, điểm danh, hòm thư (GDD G92, G93)
+
+Không cần cài thêm gì. Muốn gửi thư cho người chơi thì cập nhật máy chủ (mục 14) rồi làm theo `Server/README.md` mục 7.
+
+Thử trên điện thoại:
+
+1. Mở game lần đầu trong ngày: sau khoảng 2 giây bảng **Điểm danh** tự mở. Nhận xong, tắt hẳn rồi mở lại: không tự mở nữa.
+2. Chân mèo ▸ **Battle pass**: 3 thẻ Phần quà, Nhiệm vụ, Điểm danh. Vuốt ve, cho ăn, đi dạo rồi xem điểm tự cộng.
+3. Bản Dev, nút **DEV** ▸ mục Coin: `+100 điểm`, `Xong 1 nhiệm vụ`, `Sang mùa mới` (quà chưa nhận tự vào túi, có thư), `Thư thử`, `Điểm danh lại (ngày mới)`.
+4. Có Ngọc thử (mục 24) thì mở VIP, xem Ngọc bị trừ đúng 100 và quà VIP các mốc cũ nhận được ngay.
+5. Tua giờ bằng DEV rồi mở lại app mà ngày bị lệch: bấm `Lấy hôm nay làm mốc`.

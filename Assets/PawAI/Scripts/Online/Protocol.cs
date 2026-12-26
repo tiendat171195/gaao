@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 using Newtonsoft.Json;
@@ -164,6 +165,12 @@ namespace PawAI.Online
     public sealed class TimeReply
     {
         public long UtcMs;
+    }
+
+    /// <summary>GET /v1/notices: mọi thư còn hạn của hòm thư, mới nhất trước.</summary>
+    public sealed class NoticesReply
+    {
+        public List<PawAI.Core.Notice> Items;
     }
 
     /// <summary>GET /v1/me: hồ sơ + giờ máy chủ + rank (đã tính sang mùa) + bản lưu game mới nhất trên máy chủ.</summary>

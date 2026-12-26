@@ -85,7 +85,11 @@ namespace PawAI.App
             // chỉ tính nhu cầu + sức khỏe, bé không lớn khi app bị tắt hẳn (soát Phase 1, 12/12/2026).
             var health = new HealthService(_pets, time, cfg);
             Services.Register(health);
-            var evo = new EvolutionService(_pets, health, time, bus, cfg);   // tự gắn vào PetService (chạy mỗi bước thời gian)
+            // Ngày game đổi lúc 6 giờ sáng GMT+7 (GDD G92): mọi giới hạn thưởng "mỗi ngày" dùng chung lịch này. Nhật ký, trời, thói quen vẫn theo giờ máy.
+            // Bản Dev tua giờ rồi mở lại app thì về đúng ngày luôn, bản phát hành phải có giờ máy chủ (hoặc tối đa 3 lần khi không mạng)
+            var calendar = new GameCalendar(_pets, time, () => clock.Synced || Debug.isDebugBuild);
+            Services.Register(calendar);
+            var evo = new EvolutionService(_pets, health, time, bus, cfg) { DayClock = calendar.Clock };   // tự gắn vào PetService (chạy mỗi bước thời gian)
             Services.Register(evo);
 
             _pets.LoadOrCreate("Kem", offerChoice: true);   // người mới: chọn 1 trong 4 mẫu mèo (SceneFlow.PickStarter)
@@ -115,14 +119,14 @@ namespace PawAI.App
 #else
             IAdService ads = new NoAdService();
 #endif
-            var economy = new EconomyService(_pets, ads, time, bus, cfg, log);
+            var economy = new EconomyService(_pets, ads, time, bus, cfg, log, calendar.Clock);
             Services.Register(ads);
             Services.Register(economy);
             Services.Register<ICoinWallet>(economy);   // màn đấu cộng Coin khi thắng Bot qua interface này
             var gems = new GemWallet(_pets, bus, log);   // tiền tệ mua bằng tiền thật (GDD G90): đá chọn hệ, thẻ VIP
             Services.Register(gems);
             Services.Register<IGemWallet>(gems);
-            var shop = new ShopService(_pets, health, economy, time, bus, cfg, log);   // quầy hàng làm lại 18/12: mua vào túi đồ
+            var shop = new ShopService(_pets, health, economy, time, bus, cfg, log, calendar.Clock);   // quầy hàng làm lại 18/12: mua vào túi đồ
             Services.Register(shop);
             var cosmetics = new CosmeticsService(_pets, economy, bus, cfg, log);   // phụ kiện + trang trí (Phase 5.2)
             Services.Register(cosmetics);
@@ -131,36 +135,60 @@ namespace PawAI.App
             Services.Register(rank);
             var adventure = new PawAI.Battle.AdventureService(_pets, evo, health, economy, bus);   // Thám hiểm (Phase 7.2)
             Services.Register(adventure);
-            Services.Register(new PawAI.Battle.TowerService(_pets, evo, health, economy, time, bus));   // Leo tháp (G53): tiến độ 100 tầng
+            Services.Register(new PawAI.Battle.TowerService(_pets, evo, health, economy, time, bus, calendar.Clock));   // Leo tháp (G53): tiến độ 100 tầng
             var play = new PlayService(_pets, health, evo, time, bus);   // đồ chơi + trò chơi trong vườn (Phase 8.3)
             Services.Register(play);
             var farm = new FarmService(_pets, care, time, bus, economy, null, log);   // vườn rau: gieo, tưới, hái, bé ăn quả (Phase 10.2)
             Services.Register(farm);
             adventure.Seeds = farm;   // săn quái rơi hạt giống vào vườn rau (Phase 10.3)
             // Phase 12 — cho người thích chăm bé hơn đánh nhau: tình thân + món khoái, dạy trò, sổ kỷ niệm, đi dạo (đều C# thuần)
-            var bond = new BondService(_pets, health, time, bus, economy, farm, null, log);
+            var bond = new BondService(_pets, health, time, bus, economy, farm, calendar.Clock, log);
             Services.Register(bond);
-            var tricks = new TrickService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), null, null, log);
+            var tricks = new TrickService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), null, calendar.Clock, log);
             Services.Register(tricks);
             Services.Register(new MemoryService(_pets, time, bus, economy, null, log));
             Services.Register(new PhotoMoments(_pets, bus));   // lúc đáng chụp ảnh bé (Phase 15.4): bia mộ + album có ảnh của bé
-            var walks = new WalkService(_pets, evo, health, time, bus, null, null, log);   // dạo cùng bé (làm lại từ đầu): không Coin, không thua
+            var walks = new WalkService(_pets, evo, health, time, bus, null, null, log) { DayClock = calendar.Clock };   // dạo cùng bé (làm lại từ đầu): không Coin, không thua
             Services.Register(walks);
             // Album ảnh nuôi bé (GDD G83): ảnh chụp màn hình, nút chụp lúc đi dạo, bưu thiếp, mốc lớn. File riêng nên bé mất vẫn còn ảnh
             var album = new AlbumService(Application.persistentDataPath, save, _pets, time, log);
             int old = album.ImportOld(walks.Data?.Postcards, PawAI.Walk.View.WalkPhotoStore.Folder(_pets.Current?.Id), PhotoStore.Folder);
             if (old > 0) Debug.Log("[PawAI] Đã gom " + old + " ảnh có từ trước vào album");
             Services.Register(album);
+            album.Kept = p => bus.Publish(new PhotoKept());
             AlbumCamera.Create(gameObject, album, () => SceneFlow.AtGarden || SceneFlow.Walking);
-            var daily = new DailyService(_pets, time, bus, economy, layout,   // quà ngày + nhiệm vụ + kho báu (Phase 7.3)
-                                         starsLeft: () => adventure.TotalStars < adventure.MaxStars, log: log,
-                                         hasToys: () => _pets.Cosmetics != null && _pets.Cosmetics.Toys.Count > 0,
-                                         hasFarm: () => true, hasTricks: () => Features.Tricks, hasWalks: () => Features.Walks,
-                                         hasWishes: () => true)
-            {
-                HasPvp = () => Features.Pvp,   // Phase 1: PvP gác lại → không ra nhiệm vụ đấu PvP
-            };
+            var daily = new DailyService(_pets, time, bus, economy, layout, toLocal: calendar.Clock, log: log);   // điểm danh + kho báu (Phase 7.3)
             Services.Register(daily);
+            var mail = new NoticeService(_pets, time, bus);   // hòm thư chứa thông báo thật (GDD G93)
+            Services.Register(mail);
+            bus.Subscribe<RankChanged>(e =>
+            {
+                if (!e.NewSeason || _pets.Rank == null || _pets.Rank.LastSeasonTier == RankTier.None) return;
+                mail.Post("rank" + _pets.Rank.Season, "Mùa đấu 1vs1 mới", "Mùa trước bạn kết thúc ở bậc " + SceneFlow.TierName(_pets.Rank.LastSeasonTier) + ". Elo mùa này bắt đầu từ " + e.EloAfter + ". Chúc bạn và bé leo hạng vui!");
+            });
+            // Battle pass (GDD G92): mùa theo tháng, nhiệm vụ kiếm điểm, VIP mua bằng Ngọc
+            var pass = new PassService(_pets, calendar, time, bus, economy, shop, gems, mail, log)
+            {
+                CanDo = k =>
+                {
+                    switch (k)
+                    {
+                        case QuestKind.Play: return _pets.Cosmetics != null && _pets.Cosmetics.Toys.Contains(ToyKind.Ball);
+                        case QuestKind.Workout: return Features.TrainingGround;
+                        case QuestKind.Fight: return Features.Pvp || Features.Tower;
+                        case QuestKind.Walk: return Features.Walks;
+                        case QuestKind.Water:   // có ít nhất 2 luống đang trồng
+                        {
+                            int planted = 0;
+                            for (int i = 0; i < farm.PlotCount; i++)
+                                if (farm.Plot(i)?.Planted == true) planted++;
+                            return planted >= 2;
+                        }
+                        default: return true;
+                    }
+                },
+            };
+            Services.Register(pass);
             // Phase 23 — nhịp lớn mấy ngày đầu: việc tốt cộng phút lớn (trần 8 giờ / ngày) + quà mỗi lần lớn
             Services.Register(new GrowthService(evo, bus, cfg, economy, farm, cosmetics, log));
             // Phase 13 — đời sống của bé: bếp nhỏ, thời tiết theo ngày, mong muốn, nhật ký, bé nói chuyện (đều C# thuần)
@@ -170,7 +198,7 @@ namespace PawAI.App
             Services.Register(weather);
             walks.Weather = () => weather.Now;   // đi dạo: khoảnh khắc + bưu thiếp theo trời của vườn
             walks.DaySalt = () => _pets.Daily?.Salt ?? 0U;
-            var wishes = new WishService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), economy, null, null, log)
+            var wishes = new WishService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), economy, null, calendar.Clock, log)
             {
                 CanWalk = () => Features.Walks && walks.CanStart(out _),   // Phase 1: 3 tính năng dưới đang gác (Features)
                 CanTrick = () => Features.Tricks,
@@ -198,7 +226,7 @@ namespace PawAI.App
             if (url != null)
             {
                 var api = new ServerApi(url, new UnityHttpTransport());
-                _online = new OnlineService(api, save, serializer, _pets, rank, clock, bus, log);
+                _online = new OnlineService(api, save, serializer, _pets, rank, clock, bus, log) { Mail = mail };
                 Services.Register(_online);
                 var serverNet = new ServerNetworkManager(api.PvpUrl, () => _online.Account.Token, time, cfg, null, log, Application.version);
                 Services.Register(serverNet);

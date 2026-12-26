@@ -352,6 +352,12 @@ namespace PawAI.Economy
             return true;
         }
 
+        /// <summary>Quà battle pass vào túi. Không xét MaxStock: quà đã hứa thì luôn vào đủ.</summary>
+        public void Deliver(ShopGood g, int n)
+        {
+            if (n > 0) Change(g, n);
+        }
+
         // ------------------------------------------------------------------ DEV
 
         /// <summary>Bảng DEV: thêm / bớt món trong túi không tốn tiền.</summary>

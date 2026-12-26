@@ -251,10 +251,24 @@ namespace PawAI.Online
                 _resyncIn = _cfg.ResyncEverySeconds;
                 _uploadIn = _cfg.UploadEverySeconds;
                 SetState(OnlineState.Online);
+                FetchNotices();
                 _log.Info("[PawAI] Đã nối máy chủ " + _api.BaseUrl + " · " + _account.Name + " · lệch giờ " +
                           _clock.OffsetSeconds.ToString("0.0") + " giây");
                 if (_account.NeedsDownload) DownloadForRestart(null);
                 else UploadIfChanged();
+            });
+        }
+
+        /// <summary>Hòm thư (GDD G93). null = không tải thư (test, công cụ).</summary>
+        public NoticeService Mail { get; set; }
+
+        /// <summary>Tải thư của máy chủ: lúc nối được, lúc quay lại app và mỗi lần đồng bộ giờ (10 phút).</summary>
+        private void FetchNotices()
+        {
+            if (Mail == null) return;
+            _api.Notices(r =>
+            {
+                if (r.Ok && r.Value?.Items != null) Mail.Receive(r.Value.Items);
             });
         }
 
@@ -277,6 +291,7 @@ namespace PawAI.Online
 
         private void SyncTime()
         {
+            FetchNotices();
             _api.Time(r =>
             {
                 if (!r.Ok || r.Value == null) return;

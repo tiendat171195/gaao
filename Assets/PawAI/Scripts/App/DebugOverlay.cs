@@ -545,7 +545,7 @@ namespace PawAI.App
             float h = day.Hour;
             GUILayout.Label($"Giờ vườn: {(int)h:00}:{(int)((h - (int)h) * 60f):00} · {day.Phase} · tối {day.Night:0.00}" +
                             (day.IsBedtime ? " · giờ đi ngủ" : "") + (day.DebugHour.HasValue ? " (ép giờ)" : "") +
-                            (day.Enabled ? "" : " · đang tắt ở hòm thư"), _label);
+                            (day.Enabled ? "" : " · đang tắt ở Cài đặt"), _label);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Thật", _button)) day.DebugHour = null;
             foreach (float hour in new[] { 6f, 12f, 17.75f, 19f, 22f })
@@ -746,15 +746,20 @@ namespace PawAI.App
             if (S.TryGet(out DailyService daily))   // quà mở game theo chuỗi ngày (Phase 7.3); nhiệm vụ ngày gác ở Phase 1
             {
                 GUILayout.Label($"Ngày {daily.Today} · chuỗi {daily.Streak} (quà ngày {daily.GiftDay}{(daily.GiftReady ? ", chưa nhận" : "")}) · kho báu còn {daily.DigsLeft}", _small);
-                if (Features.Quests)
-                {
-                    var sb = new System.Text.StringBuilder();
-                    foreach (QuestState q in daily.Quests) sb.Append(q.Kind).Append(' ').Append(q.Progress).Append('/').Append(q.Target).Append(q.Claimed ? "✓ " : " ");
-                    GUILayout.Label("Nhiệm vụ: " + sb, _small);
-                }
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Sang ngày mới", _button)) daily.StartNewDayForDebug();
-                if (Features.Quests && GUILayout.Button("Xong hết nhiệm vụ", _button)) daily.CompleteAllForDebug();
+                if (GUILayout.Button("Điểm danh lại (ngày mới)", _button)) daily.StartNewDayForDebug();   // bảng điểm danh tự mở lại khi về vườn
+                if (GUILayout.Button("Lấy hôm nay làm mốc", _button)) S.Get<GameCalendar>().ResetForDebug();   // sau khi tua giờ rồi trả về giờ thật
+                GUILayout.EndHorizontal();
+            }
+            if (Features.BattlePass && S.TryGet(out PassService pass) && pass.Season != null)   // battle pass + hòm thư (GDD G92, G93)
+            {
+                GUILayout.Label($"{pass.SeasonName}: {pass.Points} điểm, mốc {pass.Level}{(pass.Vip ? ", VIP" : "")} · còn {pass.DaysLeft} ngày · {pass.Waiting} quà chờ nhận", _small);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("+100 điểm", _button)) pass.AddPointsForDebug(100);
+                if (GUILayout.Button("Xong 1 nhiệm vụ", _button)) pass.FinishOneForDebug();
+                if (GUILayout.Button("Sang mùa mới", _button)) pass.NextSeasonForDebug();
+                if (GUILayout.Button("Thư thử", _button))
+                    S.Get<NoticeService>().Post("dev" + System.DateTime.UtcNow.Ticks, "Thư thử từ bảng DEV", "Đây là thư để thử hòm thư.\nThư thật gửi từ máy chủ, xem Server/README.md mục 7.");
                 GUILayout.EndHorizontal();
             }
             if (Features.Shop)
