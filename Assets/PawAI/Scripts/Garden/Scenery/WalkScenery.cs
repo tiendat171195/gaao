@@ -43,8 +43,8 @@ namespace PawAI.Garden.Scenery
         /// <summary>Vật cản tròn (x, z, bán kính): gốc cây, đá, biển, cột đèn → bé không đi xuyên khi rẽ ra cỏ.</summary>
         public readonly List<Vector3> Blockers = new List<Vector3>();
 
-        /// <summary>Vị trí mặt ghế (bé nhảy lên ngồi) theo Id góc nhỏ.</summary>
-        public readonly Dictionary<int, Vector3> Seats = new Dictionary<int, Vector3>();
+        /// <summary>Ghế gỗ ven đường (bé nhảy lên ngồi) theo Id góc nhỏ.</summary>
+        public readonly Dictionary<int, WalkSeat> Seats = new Dictionary<int, WalkSeat>();
 
         /// <summary>Biển chỉ đường ở ngã rẽ (theo Id ngã rẽ): chân cột + hướng 2 lối.</summary>
         public readonly Dictionary<int, Vector3> Signs = new Dictionary<int, Vector3>();
@@ -62,8 +62,12 @@ namespace PawAI.Garden.Scenery
 
         public float HeightAt(float x, float z) => Map.Height(x, z);
 
-        public bool Blocked(Vector2 p, float pad = 0.25f)
+        /// <param name="benches">Tính cả ghế gỗ (máy quay thì không: bé đang ngồi ngay trên ghế).</param>
+        public bool Blocked(Vector2 p, float pad = 0.25f, bool benches = true)
         {
+            if (benches)
+                foreach (WalkSeat s in Seats.Values)
+                    if (WalkBench.Distance(s.Spot, p) < pad) return true;
             if (_blockGrid == null) return false;
             int cx = (int)Math.Floor(p.X / 4f), cz = (int)Math.Floor(p.Y / 4f);
             for (int x = cx - 1; x <= cx + 1; x++)
@@ -114,6 +118,16 @@ namespace PawAI.Garden.Scenery
             _shadeGrid = new Dictionary<long, List<int>>();
             for (int i = 0; i < Shades.Count; i++) Index(_shadeGrid, i, Shades[i].X, Shades[i].Y, Shades[i].Z);
         }
+    }
+
+    /// <summary>1 ghế gỗ: chỗ đặt, độ cao mặt ghế và phần mặt ghế ngồi được (m từ tâm, theo hướng ghế quay mặt; `Back` = mặt trước lưng tựa).</summary>
+    public struct WalkSeat
+    {
+        public WalkSpot Spot;
+        public float Y, Back, Front;
+
+        /// <summary>Tâm mặt ghế (toạ độ cảnh).</summary>
+        public Vector3 At => new Vector3(Spot.At.X, Y, Spot.At.Y);
     }
 
     /// <summary>
@@ -432,9 +446,14 @@ namespace PawAI.Garden.Scenery
                 float yaw = (float)Math.Atan2(-r.Y, r.X);   // trục X của ghế dọc theo r
                 const float seat = 0.44f;
                 Matrix4x4 Frame(Vector2 q, float y) => Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(new Vector3(q.X, y, q.Y));
-                if (Has("Walk_Bench")) Place("Walk_Bench", new Vector3(p.At.X, y0 - 0.02f, p.At.Y), WalkPlacement.YawFacing(f));   // ghế quay mặt ra cảnh
+                bool model = Has("Walk_Bench");
+                if (model) Place("Walk_Bench", new Vector3(p.At.X, y0 - 0.02f, p.At.Y), WalkPlacement.YawFacing(f));   // ghế quay mặt ra cảnh
                 else BenchMesh(p, f, r, y0, seat, Frame);
-                _s.Seats[p.Id] = new Vector3(p.At.X, y0 + seat + 0.03f, p.At.Y);
+                _s.Seats[p.Id] = new WalkSeat
+                {
+                    Spot = p, Y = y0 + seat + 0.03f,
+                    Back = model ? WalkBench.SeatBack : WalkBench.CodeSeatBack, Front = model ? WalkBench.SeatFront : WalkBench.CodeSeatFront,
+                };
                 // hoa nhỏ quanh chân ghế
                 for (int i = 0; i < 8; i++)
                 {

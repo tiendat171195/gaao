@@ -28,13 +28,14 @@ namespace PawAI.Pet.View
             Transform root = Prim.Group(head, NodeName);
             root.localRotation = Quaternion.identity;
             root.localScale = Vector3.one * Mathf.Max(0.01f, avatar.HeadRadius);
-            if (MountModel(root, kind)) return root;   // model ngoài Resources/Garden/Props/Acc_*
+            HeadWear w = avatar.Wear;
+            if (MountModel(root, kind, w)) return root;   // model ngoài Resources/Garden/Props/Acc_*
             switch (kind)
             {
-                case AccessoryKind.Bow: BuildBow(root); break;
-                case AccessoryKind.Beanie: BuildBeanie(root); break;
+                case AccessoryKind.Bow: BuildBow(root, w); break;
+                case AccessoryKind.Beanie: BuildBeanie(root, w); break;
                 case AccessoryKind.Scarf: BuildScarf(root); break;
-                case AccessoryKind.Crown: BuildCrown(root); break;
+                case AccessoryKind.Crown: BuildCrown(root, w); break;
             }
             return root;
         }
@@ -43,7 +44,7 @@ namespace PawAI.Pet.View
         /// Phụ kiện model ngoài (Acc_Bow / Acc_Beanie / Acc_Scarf / Acc_Crown): khung đầu bán kính 1, mặt trước +Z (hướng mặt bé), game co theo
         /// đầu thật rồi đặt đúng chỗ bản code đang đeo — nơ cài lệch phải đỉnh đầu, mũ / vương miện đặt đáy lên đầu, khăn quanh cổ dưới cằm.
         /// </summary>
-        private static bool MountModel(Transform root, AccessoryKind kind)
+        private static bool MountModel(Transform root, AccessoryKind kind, HeadWear w)
         {
             string slot = PropCatalog.AccessorySlot(kind);
             if (!PropModels.Has(slot)) return false;
@@ -51,30 +52,66 @@ namespace PawAI.Pet.View
             switch (kind)
             {
                 case AccessoryKind.Bow:
-                    at = Prim.Group(root, "Bow", new Vector3(0.52f, 0.86f, 0.1f));
-                    at.localRotation = Quaternion.Euler(0f, 0f, -30f);
+                    at = BowSpot(root, w);
                     break;
                 case AccessoryKind.Beanie:
                     at = Prim.Group(root, "Beanie", new Vector3(0f, 0.35f, -0.05f));
+                    at.localScale = BeanieFit(w);
                     break;
                 case AccessoryKind.Scarf:
                     at = Prim.Group(root, "Scarf", new Vector3(0f, -0.95f, -0.25f));
                     at.localRotation = Quaternion.Euler(18f, 0f, 0f);
                     break;
                 default:
-                    at = Prim.Group(root, "Crown", new Vector3(0f, 0.8f, 0f));
-                    at.localRotation = Quaternion.Euler(-6f, 0f, 10f);
+                    at = CrownSpot(root, w, 0f);
                     break;
             }
             return PropModels.Mount(slot, at) != null;
         }
 
+        /// <summary>
+        /// Chỗ đội vương miện: vành dưới nằm trên lông, nghiêng theo chỏm đầu thật (đo ở <see cref="HeadWear"/>). `half` = tâm món cao hơn vành dưới bao nhiêu.
+        /// Đặt theo bán kính đầu như trước thì có bé vành chìm trong lông, có bé lơ lửng.
+        /// </summary>
+        private static Transform CrownSpot(Transform root, HeadWear w, float half)
+        {
+            if (w == null)
+            {
+                Transform old = Prim.Group(root, "Crown", new Vector3(0f, 0.8f + half, 0f));
+                old.localRotation = Quaternion.Euler(-6f, 0f, 10f);
+                return old;
+            }
+            Vector3 up = V(w.CrownUp);
+            Transform at = Prim.Group(root, "Crown", V(w.CrownAt) + up * (half + FurGap));
+            at.localRotation = Quaternion.LookRotation(Vector3.Cross(Vector3.right, up), up) * Quaternion.Euler(0f, 0f, 4f);
+            return at;
+        }
+
+        private static Transform BowSpot(Transform root, HeadWear w)
+        {
+            Transform bow = Prim.Group(root, "Bow", w != null ? V(w.BowAt) + V(w.BowUp) * (2f * FurGap) : new Vector3(0.52f, 0.86f, 0.1f));
+            bow.localRotation = Quaternion.Euler(0f, 0f, -30f);
+            return bow;
+        }
+
+        /// <summary>Mũ len co giãn theo sọ thật: rộng trùm hết trán, cao vừa chạm chỏm đầu; mép mũ giữ nguyên trên mắt.</summary>
+        private static Vector3 BeanieFit(HeadWear w)
+        {
+            if (w == null) return Vector3.one;
+            float wide = Mathf.Clamp((w.Skull + 0.04f) / 1.0f, 0.88f, 1.22f), high = Mathf.Clamp((w.CrownAt.Y + 0.42f - 0.4f) / 0.925f, 0.62f, 1.15f);
+            return new Vector3(wide, high, wide);
+        }
+
+        /// <summary>Lớp lông dày chừng này (theo bán kính đầu): đồ đội nằm trên lông chứ không chìm vào.</summary>
+        private const float FurGap = 0.05f;
+
+        private static Vector3 V(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
+
         /// <summary>Nơ hồng đỏ cài lệch 1 bên đỉnh đầu.</summary>
-        private static void BuildBow(Transform root)
+        private static void BuildBow(Transform root, HeadWear w)
         {
             Color ribbon = Prim.Hex("#E8456B"), knot = Prim.Hex("#C7304F");
-            Transform bow = Prim.Group(root, "Bow", new Vector3(0.52f, 0.86f, 0.1f));
-            bow.localRotation = Quaternion.Euler(0f, 0f, -30f);
+            Transform bow = BowSpot(root, w);
             bow.localScale = Vector3.one * 1.25f;
             Prim.Make(PrimitiveType.Sphere, bow, new Vector3(-0.25f, 0.02f, 0f), new Vector3(0.38f, 0.27f, 0.15f), ribbon, smoothness: 0.55f,
                       rotation: Quaternion.Euler(0f, 0f, 15f));
@@ -88,12 +125,14 @@ namespace PawAI.Pet.View
         }
 
         /// <summary>Mũ len xanh có viền gập + quả bông trắng. Mép mũ nằm trên mắt.</summary>
-        private static void BuildBeanie(Transform root)
+        private static void BuildBeanie(Transform head, HeadWear w)
         {
+            Transform root = Prim.Group(head, "Beanie", new Vector3(0f, 0.4f, -0.04f));
+            root.localScale = BeanieFit(w);
             Color knit = Prim.Hex("#4A90D9"), rim = Prim.Hex("#3A78BE"), pom = Prim.Hex("#F5F0E6");
-            Prim.Make(PrimitiveType.Sphere, root, new Vector3(0f, 0.6f, -0.06f), new Vector3(2.06f, 1.45f, 2.06f), knit, smoothness: 0.05f);
-            Prim.Make(PrimitiveType.Cylinder, root, new Vector3(0f, 0.4f, -0.04f), new Vector3(2.1f, 0.07f, 2.1f), rim, smoothness: 0.05f);
-            Prim.Make(PrimitiveType.Sphere, root, new Vector3(0f, 1.38f, -0.1f), Vector3.one * 0.44f, pom, smoothness: 0.02f);
+            Prim.Make(PrimitiveType.Sphere, root, new Vector3(0f, 0.2f, -0.02f), new Vector3(2.06f, 1.45f, 2.06f), knit, smoothness: 0.05f);
+            Prim.Make(PrimitiveType.Cylinder, root, Vector3.zero, new Vector3(2.1f, 0.07f, 2.1f), rim, smoothness: 0.05f);
+            Prim.Make(PrimitiveType.Sphere, root, new Vector3(0f, 0.98f, -0.06f), new Vector3(0.44f / root.localScale.x, 0.44f / root.localScale.y, 0.44f / root.localScale.z), pom, smoothness: 0.02f);
         }
 
         /// <summary>Khăn quàng sọc đỏ kem quanh cổ (dưới cằm), có 1 đuôi khăn thả trước ngực.</summary>
@@ -114,11 +153,10 @@ namespace PawAI.Pet.View
         }
 
         /// <summary>Vương miện vàng: vòng 12 mảnh + 6 chóp hình thoi có hạt ngọc, đội hơi lệch.</summary>
-        private static void BuildCrown(Transform root)
+        private static void BuildCrown(Transform root, HeadWear w)
         {
             Color gold = Prim.Hex("#F2C84B"), ruby = Prim.Hex("#E2463F"), sapphire = Prim.Hex("#3D7BD9");
-            Transform crown = Prim.Group(root, "Crown", new Vector3(0f, 0.9f, 0f));
-            crown.localRotation = Quaternion.Euler(-6f, 0f, 10f);
+            Transform crown = CrownSpot(root, w, 0.1f);
             const int n = 12;
             for (int i = 0; i < n; i++)
             {

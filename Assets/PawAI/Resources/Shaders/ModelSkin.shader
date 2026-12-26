@@ -342,7 +342,7 @@ Shader "PawAI/ModelSkin"
                 half3 diffuse = albedo * light.color * (wrap * atten);
                 half3 ambient = albedo * SampleSH(N);
 
-                half fres = pow(1.0 - saturate(dot(N, V)), 3.0);
+                half fres = pow(1.0h - FaceView(i.positionWS, N, V), 3.0h);
                 half3 fuzz = fres * _FuzzScale * (1.0 - 0.8 * wet) * (1.0 - 0.7 * mud) * (1.0 - eyeCover) * lerp(albedo, half3(1.0, 1.0, 1.0), _HasCoat > 0.5h ? 0.2 : 0.45)
                              * (SampleSH(N) * 0.8 + light.color * (0.35 * atten));
 

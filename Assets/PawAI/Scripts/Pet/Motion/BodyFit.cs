@@ -44,6 +44,9 @@ namespace PawAI.Pet
 
         public Vector3 HeadCenter;
 
+        /// <summary>Đỉnh da đầu (không tai): đặt mũ, nơ, đồ ngậm (<see cref="HeadWear"/>).</summary>
+        public readonly List<Vector3> HeadSkin = new List<Vector3>();
+
         /// <summary>Đỉnh da thật kèm trọng số: đo chỗ chạm đất đúng tới từng mm ở dáng đang hiện.</summary>
         public GroundSkin Skin;
 
@@ -139,6 +142,7 @@ namespace PawAI.Pet
                 Vector3 p = pos[v];
                 if (top == SpeciesBones.Head)
                 {
+                    fit.HeadSkin.Add(p);
                     lo = Vector3.Min(lo, p);
                     hi = Vector3.Max(hi, p);
                 }

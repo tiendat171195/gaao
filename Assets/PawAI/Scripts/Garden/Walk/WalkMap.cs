@@ -65,6 +65,9 @@ namespace PawAI.Garden
         public float S;
         public Vector2 At, Look;
         public bool Rest;
+
+        /// <summary>Chỗ bé dừng chân: chính là At, riêng ghế thì đứng trước ghế rồi nhảy lên (ghế là vật cứng, không đi vào giữa ghế).</summary>
+        public Vector2 Stand => Rest ? WalkBench.World(this, new Vector2(0f, WalkBench.Step)) : At;
     }
 
     /// <summary>Chỗ qua suối: cầu gỗ vồng hoặc hàng đá bước (bé đi trên mặt cầu / mặt đá, không lội).</summary>
@@ -176,11 +179,11 @@ namespace PawAI.Garden
             m.Spot(3, WalkSpotKind.Pinecones, V(-49.8f, 116.4f), V(-51f, 119f));
             m.Spot(3, WalkSpotKind.Clearing, V(-81.8f, 92.6f), V(-86f, 94f));
             m.Spot(3, WalkSpotKind.Willow, V(-79.6f, 82f), V(-82.2f, 81.2f));
-            m.Spot(4, WalkSpotKind.Bench, V(-70.4f, 69f), V(-58f, 58f), true);
+            m.Spot(4, WalkSpotKind.Bench, V(-69.4f, 69.3f), V(-58f, 58f), true);   // ghế đứng lùi khỏi đường gần 1 m, đường không chạy qua ghế (26/12)
             m.Spot(5, WalkSpotKind.Wildflowers, V(-45.6f, 40.4f), V(-43.6f, 42.6f));
             m.Spot(5, WalkSpotKind.Meadow, V(-19.4f, 15.6f), V(-17f, 18f));
             m.Spot(6, WalkSpotKind.Pond, V(-63.2f, 21.8f), V(-59.8f, 25f));
-            m.Spot(6, WalkSpotKind.Bench, V(-52f, 16.2f), V(-56f, 23f), true);
+            m.Spot(6, WalkSpotKind.Bench, V(-51.9f, 16.7f), V(-56f, 23f), true);
             m.Spot(6, WalkSpotKind.Flowers, V(-34.6f, 12.6f), V(-33f, 15f));
 
             m.AddNooks();

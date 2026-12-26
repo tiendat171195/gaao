@@ -52,7 +52,7 @@ namespace PawAI.Garden
         public int NookCalls = 3, NookMax = 2;
 
         /// <summary>Bé đứng đánh hơi, ngoái nhìn chờ bạn (giây); 2 lần rủ cách nhau ít nhất (giây).</summary>
-        public float NookWait = 9f, NookGap = 35f;
+        public float NookWait = 8f, NookGap = 35f;
 
         /// <summary>Khả năng rủ vào chỗ mới thứ 2 trong chuyến / rủ quay lại chỗ quen khi không còn chỗ mới.</summary>
         public float NookSecond = 0.75f, NookAgain = 0.45f;
@@ -253,6 +253,7 @@ namespace PawAI.Garden
         private float _timer, _lingerFor, _weavePhase, _speedJitter = 1f, _jitterTimer;
         private float _returnS;
         private Vector2 _target;
+        private readonly List<Vector2> _way = new List<Vector2>();   // các góc ghế phải vòng qua trước khi tới đích
         private int _noticedFork = -1;
         private bool _tired, _onCrossing;
         private float _sinceStop = 999f;
@@ -327,8 +328,8 @@ namespace PawAI.Garden
             if (Phase != WalkPhase.Walking && Phase != WalkPhase.Linger && Phase != WalkPhase.Return && Phase != WalkPhase.Sniff) return false;
             WalkSpot spot = Map.Spots[spotId];
             if (spot.Edge != Edge || CurrentSpot == spot) return false;
-            if (Vector2.Distance(Pos, spot.At) > Config.InspectRange) return false;
-            if (Map.CrossesWater(Pos, spot.At)) return false;
+            if (Vector2.Distance(Pos, spot.Stand) > Config.InspectRange) return false;
+            if (Map.CrossesWater(Pos, spot.Stand)) return false;
             PassNook();   // đang rủ vào chốn nhỏ mà bạn chạm chỗ khác
             bool fresh = !Visited.Contains(spot.Id);
             if (fresh)
@@ -340,7 +341,7 @@ namespace PawAI.Garden
             // quay lại đường ở chỗ xa hơn (không lùi lại đoạn đã đi)
             _returnS = Math.Max(S, spot.S);
             if (!Inspected.Contains(spot.Id)) Inspected.Add(spot.Id);
-            BeginApproach(spot.At, WalkLinger.Inspect, Scaled(spot, Lerp(Config.InspectMin, Config.InspectMax, (float)_rng.NextDouble())));
+            BeginApproach(spot.Stand, WalkLinger.Inspect, Scaled(spot, Lerp(Config.InspectMin, Config.InspectMax, (float)_rng.NextDouble())));
             Emit(WalkEventKind.Inspect, spot.Id);
             return true;
         }
@@ -402,7 +403,7 @@ namespace PawAI.Garden
                 Stops++;
             }
             _returnS = Math.Max(S, bench.S);
-            BeginApproach(bench.At, WalkLinger.Rest, Config.RestMax);
+            BeginApproach(bench.Stand, WalkLinger.Rest, Config.RestMax);
             return true;
         }
 
@@ -598,7 +599,7 @@ namespace PawAI.Garden
                     Stops++;
                     CurrentSpot = p;
                     _returnS = Math.Max(S, p.S);
-                    BeginApproach(p.At, WalkLinger.Spot, Scaled(p, Lerp(Config.PauseMin, Config.PauseMax, (float)_rng.NextDouble())));
+                    BeginApproach(p.Stand, WalkLinger.Spot, Scaled(p, Lerp(Config.PauseMin, Config.PauseMax, (float)_rng.NextDouble())));
                     Emit(WalkEventKind.Stop, p.Id);
                     return;
                 }
@@ -687,22 +688,44 @@ namespace PawAI.Garden
             LingerKind = kind;
             _lingerFor = linger;
             _drawn = -1;
+            FindWay(target);
             if (kind == WalkLinger.Spot || kind == WalkLinger.Inspect || kind == WalkLinger.Detour) _paceLeft = Math.Min(_paceLeft, 1.5f);   // xem xong thì nghĩ lại nhịp mới
             Phase = WalkPhase.Approach;
         }
 
+        /// <summary>Lối đi vòng quanh ghế gỗ khi đường thẳng tới đích cắt qua ghế.</summary>
+        private void FindWay(Vector2 target)
+        {
+            _way.Clear();
+            foreach (WalkSpot p in Map.Spots)
+                if (p.Rest && Vector2.DistanceSquared(p.At, Pos) < 900f) _way.AddRange(WalkBench.Around(p, Pos, target));
+        }
+
         private void TickMove(float dt, Vector2 target, float pace, Action arrived)
         {
+            while (_way.Count > 0 && Vector2.DistanceSquared(Pos, _way[0]) < 0.0064f) _way.RemoveAt(0);
+            bool turning = _way.Count > 0;   // còn góc ghế phải vòng qua
+            if (turning)
+            {
+                target = _way[0];
+                arrived = null;
+            }
             Vector2 d = target - Pos;
             float dist = d.Length();
             float v = pace;
             if (Phase == WalkPhase.Approach) v = Math.Max(v, 0.9f * GaitFactor());   // đang chạy tới thì chạy luôn tới nơi
             if (LingerKind == WalkLinger.Inspect && Phase == WalkPhase.Approach) v = Math.Max(v, 1.35f);
             Vector2 dir = dist > 1e-4f ? d / dist : Facing;
-            float sp = Ease(Config.Speed * v * _speedJitter * SlopeFactor(Pos, dir), dt, Phase == WalkPhase.Approach ? dist : float.MaxValue);
+            float sp = Ease(Config.Speed * v * _speedJitter * SlopeFactor(Pos, dir), dt, Phase == WalkPhase.Approach && !turning ? dist : float.MaxValue);
             if (dist <= sp * dt || dist < 0.05f)   // bước bằng đúng tốc độ thật: không vọt qua đích rồi lắc qua lại
             {
                 Pos = target;
+                if (turning)
+                {
+                    _way.RemoveAt(0);
+                    Speed = sp;
+                    return;
+                }
                 Speed = Phase == WalkPhase.Return ? sp : 0f;   // về lại đường thì đi tiếp luôn, không khựng 1 khung hình
                 arrived();
                 return;
@@ -820,6 +843,7 @@ namespace PawAI.Garden
             // lối vào chốn nhỏ nằm ngay giữa chỗ rời đường và chỗ quay lại: quay lại sớm hơn chút để còn đi ngang lối đó
             foreach (WalkNook k in Map.Nooks)
                 if (k.Edge == Edge && k.S > S && k.S <= _returnS && _returnS - k.S < 4f) _returnS = Math.Max(S, k.S - 0.4f);
+            FindWay(PathPos(_returnS, out _));
         }
 
         private void BackOnPath()

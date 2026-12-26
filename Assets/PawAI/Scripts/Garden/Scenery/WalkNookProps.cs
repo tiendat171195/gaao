@@ -71,41 +71,64 @@ namespace PawAI.Garden.Scenery
 
         // ------------------------------------------------------------------ xích đu
 
-        public const float SwingHalf = 0.33f, SwingSeat = 0.42f;
+        /// <summary>Dây cách giữa ván (bé chưa đo được), mặt ván cách đất, chỗ dây tách đôi cách mặt ván (m).</summary>
+        public const float SwingHalf = 0.33f, SwingSeat = 0.42f, SwingRing = 1.15f;
 
-        /// <summary>Trục xích đu (giữa 2 mối buộc dưới cành), hướng cành, chiều dài dây tới mặt ván.</summary>
-        public static Vector3 SwingPivot(WalkMap m, out Vector2 along, out float rope)
+        /// <summary>Trục xích đu (giữa 2 mối buộc dưới cành), hướng cành, chiều dài dây tới mặt ván. `half` = dây cách giữa ván bao nhiêu.</summary>
+        public static Vector3 SwingPivot(WalkMap m, out Vector2 along, out float rope, float half = SwingHalf)
         {
             WalkNook k = Nook(m, NookAct.Swing);
             along = Vector2.Normalize(k.At - m.OldOak);
-            Vector3 a = Limb(m, m.OldOak, along, OakScale(NookAct.Swing), 3f - SwingHalf), b = Limb(m, m.OldOak, along, OakScale(NookAct.Swing), 3f + SwingHalf), c = (a + b) * 0.5f;
+            Vector3 a = Limb(m, m.OldOak, along, OakScale(NookAct.Swing), 3f - half), b = Limb(m, m.OldOak, along, OakScale(NookAct.Swing), 3f + half), c = (a + b) * 0.5f;
             rope = c.Y - m.Height(c.X, c.Z) - SwingSeat;
             return c;
         }
 
-        /// <summary>Xích đu: ván gỗ + 2 dây thừng, gốc ở trục treo, ván nằm dọc trục X ở y = −rope.</summary>
-        public static MeshData Swing(float rope)
+        /// <summary>
+        /// Xích đu, gốc ở trục treo, ván nằm dọc trục X ở y = −rope. 26/12 (Dat: "bé ngồi xích đu ko vừa"): ván ghép nhiều thanh, sâu `deep` m theo khổ người
+        /// của bé; mỗi bên 1 dây thừng xuống tới vòng nút rồi tách đôi ra 4 góc ván, nên đầu và thân bé nằm lọt giữa các dây.
+        /// </summary>
+        public static MeshData Swing(float rope, float half = SwingHalf, float deep = 0.6f)
         {
             var m = new MeshData("Swing");
             var wood = new Vector4(0.1f, 0f, 0.75f, 0f);
-            PaintFn plank = (p, n) => Pal.Mul(Pal.Hex("#A9855A"), (0.84f + 0.28f * Fbm(p.X * 3f, p.Y * 9f + p.Z * 14f, 2, 77)) * (n.Y < -0.5f ? 0.7f : 1f));
-            Shapes.RoundedBox(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(0f, -rope - 0.02f, 0f), new Vector3(0.84f, 0.042f, 0.3f), plank, 0.02f, wood);
+            int slats = Math.Max(2, (int)Math.Round(deep / 0.15f));
+            float step = deep / slats, wide = 2f * half + 0.18f;
+            for (int i = 0; i < slats; i++)
+            {
+                float z = (i + 0.5f) * step - 0.5f * deep, tone = 0.95f + 0.1f * ((i * 7) % 5) / 4f;
+                PaintFn slat = (p, n) => Pal.Mul(Pal.Hex("#A9855A"), tone * (0.84f + 0.28f * Fbm(p.X * 3f + i * 3.7f, p.Y * 9f + p.Z * 14f, 2, 77)) * (n.Y < -0.5f ? 0.7f : 1f));
+                Shapes.RoundedBox(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(0f, -rope - 0.02f, z), new Vector3(wide, 0.04f, step - 0.008f), slat, 0.014f, wood);
+            }
+            PaintFn beam = (p, n) => Pal.Mul(Pal.Hex("#8E6B45"), 0.84f + 0.28f * Fbm(p.X * 9f, p.Y * 9f + p.Z * 4f, 2, 78));
+            PaintFn hemp = (p, n) => Pal.Mul(Pal.Hex("#BFA277"), 0.8f + 0.3f * (float)Math.Sin((p.Y * 60f + p.X + p.Z * 20f) * 6.283f) * 0.5f);
+            float ring = -rope + Math.Min(SwingRing, rope - 0.4f), foot = 0.5f * deep - 0.05f;
+            void Knot(float x, float y, float z, float r) =>
+                Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(x, y, z), new Vector3(r, r * 0.8f, r), 1, null, (p, n) => Pal.Mul(Pal.Hex("#B3966B"), 0.85f + 0.15f * n.Y));
+            void Rope(Vector3 a, Vector3 b, float r, int seg, float sway)
+            {
+                var line = new List<Vector3>();
+                var rad = new List<float>();
+                for (int i = 0; i <= seg; i++)
+                {
+                    float t = i / (float)seg;
+                    line.Add(Vector3.Lerp(a, b, t) + new Vector3(sway * (float)Math.Sin(t * Pi * 3f), 0f, 0f));
+                    rad.Add(r);
+                }
+                Shapes.Tube(m, SceneryMat.Solid, line, rad, 6, hemp, true, true, 0f, 0f, new Vector4(0.02f, 0f, 0.4f, 0f));
+            }
             foreach (float sg in new[] { -1f, 1f })
             {
-                float x = sg * SwingHalf;
-                Shapes.RoundedBox(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(x, -rope - 0.055f, 0f), new Vector3(0.06f, 0.035f, 0.26f), plank, 0f, wood);
-                PaintFn hemp = (p, n) => Pal.Mul(Pal.Hex("#BFA277"), 0.8f + 0.3f * (float)Math.Sin((p.Y * 60f + p.X) * 6.283f) * 0.5f);
-                var line = new List<Vector3>();
-                var r = new List<float>();
-                for (int i = 0; i <= 8; i++)
+                float x = sg * half;
+                Shapes.RoundedBox(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(x, -rope - 0.057f, 0f), new Vector3(0.06f, 0.036f, deep - 0.03f), beam, 0f, wood);
+                Rope(new Vector3(x, 0.06f, 0f), new Vector3(x, ring, 0f), 0.0135f, 7, 0.006f * sg);
+                foreach (float y in new[] { 0f, 0.05f, ring + 0.012f, ring - 0.02f }) Knot(x, y, 0f, 0.03f);
+                foreach (float sz in new[] { -1f, 1f })
                 {
-                    float t = i / 8f;
-                    line.Add(new Vector3(x + 0.006f * (float)Math.Sin(t * 9f + sg), Lerp(0.06f, -rope - 0.075f, t), 0f));
-                    r.Add(0.0125f);
+                    Rope(new Vector3(x, ring, 0f), new Vector3(x, -rope - 0.075f, sz * foot), 0.0105f, 3, 0f);
+                    Knot(x, -rope + 0.012f, sz * foot, 0.022f);
+                    Knot(x, -rope - 0.09f, sz * foot, 0.026f);
                 }
-                Shapes.Tube(m, SceneryMat.Solid, line, r, 6, hemp, true, true, 0f, 0f, new Vector4(0.02f, 0f, 0.4f, 0f));
-                foreach (float y in new[] { 0.0f, 0.05f, -rope + 0.05f, -rope - 0.085f })   // vòng dây quấn cành + nút thắt trên, dưới ván
-                    Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(x, y, 0f), new Vector3(0.03f, 0.024f, 0.03f), 1, null, (p, n) => Pal.Mul(Pal.Hex("#B3966B"), 0.85f + 0.15f * n.Y));
             }
             return m;
         }

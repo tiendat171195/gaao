@@ -190,6 +190,7 @@ namespace PawAI.Pet.View
         public Transform Bone(string name) => null;
         public Transform HeadAnchor => transform;
         public float HeadRadius => 0.25f;
+        public HeadWear Wear => null;
 
         /// <summary>2 mắt ở đâu trong thế giới (như SpeciesAvatar thật).</summary>
         public bool Eyes(out Vector3 left, out Vector3 right)

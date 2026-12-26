@@ -349,6 +349,9 @@ namespace PawAI.Pet
         /// <summary>Cử chỉ đang diễn (None = không).</summary>
         public PetEmote CurrentEmote => EmoteT >= 0f ? Emote : PetEmote.None;
 
+        /// <summary>Nằm cuộn / nằm nghiêng quay mặt về bên nào của bé: +1 phải, −1 trái, 0 = tự chọn (nằm ghế: quay ra trước, không úp mặt vào lưng tựa).</summary>
+        public float Lean;
+
         /// <summary>Đậu lên vật (local của avatar): đổi chỗ đậu thì nhảy 1 cái theo vòng cung qua khỏi mép vật.</summary>
         public void SetPerch(Vector3 localOffset)
         {
@@ -359,6 +362,28 @@ namespace PawAI.Pet
             if (HasWeight) StartJump(up < -0.08f ? JumpKind.Down : JumpKind.Up);
             else HopT = 0f;
         }
+
+        /// <summary>
+        /// Khổ người của bé này lúc ngồi, ở cỡ gốc (Scale = 1): dựng 1 bản y hệt, cho ngồi xuống rồi đo da. Tốn vài chục nghìn phép tính: gọi 1 lần rồi giữ.
+        /// </summary>
+        public SitBox MeasureSit()
+        {
+            CreatureMotion m = Create(Spec, Def, 3);
+            if (m == null || Fit == null) return SitBox.Default;
+            m.RigidMesh = RigidMesh;
+            m.FaceRest = FaceRest;
+            m.TailRootShare = TailRootShare;
+            m.HardBack = HardBack;
+            m.Cute = Cute;
+            m.Cool = Cool;
+            m.Fit = Fit;
+            m.Flab = Flab;
+            m.SitGoal = 1f;
+            for (int i = 0; i < 90; i++) m.Update(1f / 30f);
+            return m.SitExtent();
+        }
+
+        protected virtual SitBox SitExtent() => SitBox.Default;
 
         // ================================================================ nhảy (24/12)
 
@@ -586,6 +611,12 @@ namespace PawAI.Pet
         protected float FloorY => _perch.Y;
         protected Vector3 Stand => _perch + _push;
 
+        /// <summary>
+        /// Đang ngồi trên ván xích đu (màn chơi tự dời cả avatar): X = nửa bề ngang ván, Y = nửa chiều sâu, Z = tâm ván ở trước gốc avatar bao xa (m thế giới).
+        /// Không tránh vật quanh đó; đuôi nằm trên ván, ra khỏi mép thì buông thõng. null = không ngồi ván.
+        /// </summary>
+        public Vector3? Plank;
+
         /// <summary>Đang đậu trên ghế / trong ổ hoặc đang nhảy lên đó.</summary>
         protected bool Perched => _perchGoal.LengthSquared() > 0.0025f || _perch.LengthSquared() > 0.0025f;
 
@@ -605,7 +636,7 @@ namespace PawAI.Pet
         public float Pushed => _push.Length();
 
         /// <summary>Lúc này có tránh vật cứng không: đang ăn thì mặt phải vào tô, đang ngồi trên vật / tắm / nhảy thì thôi.</summary>
-        protected bool AvoidsSolids => Solids != null && Solids.Count > 0 && !Perched && !Bathing && EatT < 0f && !(EmoteT >= 0f && PetEmotes.IsMeal(Emote));
+        protected bool AvoidsSolids => Solids != null && Solids.Count > 0 && !Perched && !Plank.HasValue && !Bathing && EatT < 0f && !(EmoteT >= 0f && PetEmotes.IsMeal(Emote));
 
         /// <summary>Đầu, ngực, hông là 3 quả cầu: đẩy ngang cả hình bé cho tới khi không quả nào nằm trong vật cứng (tối đa 0,45 m).</summary>
         private void Avoid(float dt)

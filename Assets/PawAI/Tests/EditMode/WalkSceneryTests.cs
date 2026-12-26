@@ -141,7 +141,7 @@ namespace PawAI.Tests
                     Assert.That(Scene.Blocked(p, 0f), Is.False, $"{e.Name} bị chắn ở {p}");
                 }
             foreach (WalkSpot p in m.Spots)
-                Assert.That(Scene.Blocked(p.At, 0f), Is.False, $"góc {p.Kind} bị chắn");
+                Assert.That(Scene.Blocked(p.Stand, 0f), Is.False, $"góc {p.Kind} bị chắn");
         }
 
         [Test]
@@ -149,7 +149,7 @@ namespace PawAI.Tests
         {
             foreach (var kv in Scene.Seats)
             {
-                float g = Scene.HeightAt(kv.Value.X, kv.Value.Z);
+                float g = Scene.HeightAt(kv.Value.At.X, kv.Value.At.Z);
                 Assert.That(kv.Value.Y - g, Is.InRange(0.35f, 0.6f));
             }
         }

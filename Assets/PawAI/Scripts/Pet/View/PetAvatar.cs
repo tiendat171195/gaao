@@ -117,6 +117,9 @@ namespace PawAI.Pet.View
 
         /// <summary>Bán kính đầu tính theo đơn vị local của <see cref="HeadAnchor"/> (để phụ kiện vừa khít đầu).</summary>
         float HeadRadius { get; }
+
+        /// <summary>Chỗ đội mũ, cài nơ, ngậm đồ đo trên da đầu thật (khung <see cref="HeadAnchor"/>, đơn vị <see cref="HeadRadius"/>); null = không đo được, đặt theo bán kính.</summary>
+        HeadWear Wear { get; }
     }
 
     /// <summary>Màu thú suy ra từ DNA — dùng chung cho thú tạm và model Gen 1.</summary>
@@ -185,6 +188,7 @@ namespace PawAI.Pet.View
         public Vector3 HeadTop => _head != null ? _head.position + Vector3.up * 0.45f : transform.position + Vector3.up * 1.2f;
         public Transform HeadAnchor => _head;
         public float HeadRadius { get; private set; } = 0.25f;
+        public HeadWear Wear => null;
 
         public void Build(PetDna dna)
         {

@@ -73,6 +73,14 @@ half3 EvolveLight(half3 color, half height, float3 N, float3 V)
     return lerp(color, body, fill * fill) + tint * (rim * 1.5h * smoothstep(0.0h, 0.45h, _Flash));
 }
 
+// Da nhìn thẳng (1) hay nhìn sượt qua mép (0), cho viền lông bắt sáng. Chỗ da bị kéo giãn mạnh (gáy lúc cúi đầu ngủ, nách lúc duỗi chân) thì
+// pháp tuyến theo xương không quay kịp mặt da: ở đó lấy hướng mặt lưới thật, không thì cả mảng gáy sáng xám như viền (thấy rõ ở mèo đen).
+half FaceView(float3 P, float3 N, float3 V)
+{
+    half n = saturate((half)dot(N, V)), face = abs((half)dot(normalize(cross(ddy(P), ddx(P))), V));
+    return lerp(n, saturate(face * 1.5h), smoothstep(0.08h, 0.3h, face - n));
+}
+
 half3 CineLight(half3 color, half3 albedo, float3 N, float3 V)
 {
     half k = _PawAICineKey.a;
