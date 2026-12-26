@@ -29,9 +29,11 @@ namespace PawAI.App
         private NotificationService _notifications;
         private BrainService _brain;
         private InstinctService _instinct;
+        private PaymentService _payments;
         private MindHost _mindHost;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private MockAdService _mockAds;   // chỉ bản Dev / Editor có quảng cáo giả lập
+        public const string RealStoreKey = "PawAI.Dev.RealStore";   // bản Dev: 1 = dùng cửa hàng thật (sandbox) thay cửa hàng giả
 #endif
         private float _tickTimer;
 
@@ -207,6 +209,8 @@ namespace PawAI.App
                 Debug.Log("[PawAI] Chưa cấu hình máy chủ: chơi offline, PvP với người chơi ảo trên máy");
             }
             Services.Register(_net);
+            _payments = CreatePayments(save, shop, bus, log);   // đá chọn hệ mua bằng tiền thật (GDD G90)
+            Services.Register(_payments);
             gameObject.AddComponent<FrameGuard>();       // máy tụt khung hình thì tự giảm độ nét cảnh 3D
             gameObject.AddComponent<UiSounds>().Init(bus);   // tiếng "ting" khi nhận / tiêu Coin
 
@@ -365,6 +369,40 @@ namespace PawAI.App
             gameObject.AddComponent<DebugOverlay>();   // công cụ test, không có trong bản phát hành
 #endif
             SceneFlow.EnterGarden(Services);
+            _payments.Start();   // vào vườn rồi mới nối cửa hàng: đơn cũ chưa giao được báo lại thì có chỗ để báo người chơi
+        }
+
+        /// <summary>
+        /// Nạp tiền. Bản phát hành: cửa hàng thật + máy chủ riêng kiểm biên lai; thiếu 1 trong 2 thì đá chỉ bán bằng Coin.
+        /// Editor / bản Dev: cửa hàng giả (không trừ tiền), bảng DEV đổi sang cửa hàng thật được để thử đơn sandbox. Bản phát hành không có mã của cửa hàng giả.
+        /// </summary>
+        private PaymentService CreatePayments(ISaveService save, ShopService shop, EventBus bus, ILog log)
+        {
+            IStorePlatform store = null;
+            IReceiptChecker checker = null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Application.isEditor || PlayerPrefs.GetInt(RealStoreKey, 0) == 0)
+            {
+                store = new TestStore(save);
+                checker = new TestReceiptChecker();
+                Services.Register((TestStore)store);
+                Services.Register((TestReceiptChecker)checker);
+            }
+#endif
+            ServerReceiptChecker server = null;
+            if (store == null && _online != null && StorePlatforms.Real != null)
+            {
+                store = StorePlatforms.Real();
+                checker = server = new ServerReceiptChecker(_online, bus);
+            }
+            var pay = new PaymentService(store, checker, _pets, shop, bus, log) { Backup = () => _online?.UploadIfChanged() };
+            if (server != null)
+                server.Connected = items =>
+                {
+                    pay.Reconcile(items);
+                    pay.RetryNow();
+                };
+            return pay;
         }
 
         private void LogPet(ITimeProvider time)
@@ -390,6 +428,7 @@ namespace PawAI.App
             _mockAds?.Update(Time.unscaledDeltaTime);   // quảng cáo giả lập chạy theo giờ thật
 #endif
             _online?.Update(Time.unscaledDeltaTime);   // tài khoản, giờ máy chủ, sao lưu
+            _payments?.Update(Time.unscaledDeltaTime);   // cửa hàng tiền thật: nối lại, hỏi lại đơn đang chờ
             _net?.Update();   // tìm trận / nhịp trận PvP (mạng giả lập: người chơi ảo vào hàng chờ)
             _notifyOs?.Tick();   // chờ người chơi trả lời hộp thoại xin quyền thông báo
             _mindHost?.Tick(Time.unscaledDeltaTime);   // tải model, nạp model khi bé cần nghĩ, giải phóng khi nghỉ lâu
@@ -430,6 +469,7 @@ namespace PawAI.App
                 _brain?.BeginVisit();
                 _instinct?.BeginVisit();   // bạn quay lại: bé ra đón
                 _online?.OnResume();   // đồng bộ giờ lại / nối lại máy chủ
+                _payments?.RetryNow();
                 _notifications?.OnForeground();   // đang ở trong game: xóa lịch + thông báo đang hiện
             }
         }

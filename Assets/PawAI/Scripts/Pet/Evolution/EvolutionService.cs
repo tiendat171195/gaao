@@ -232,16 +232,59 @@ namespace PawAI.Pet
             return add;
         }
 
+        // ------------------------------------------------------------------ đá chọn hệ (GDD G89)
+
+        /// <summary>Bé Teen đủ giờ lớn, sắp lên Adult nên sắp có hệ: hỏi người chơi trước khi làm lễ. Không trả lời thì bé cứ chờ, không mất gì.</summary>
+        public bool AsksElement => Features.ElementStone && IsEvolutionPending && Stage == EvolutionStage.Teen;
+
+        /// <summary>Số đá chọn hệ trong túi.</summary>
+        public int Stones
+        {
+            get
+            {
+                BagData b = _pets.Bag;
+                return b == null || b.Counts.Count <= (int)ShopGood.ElementStone ? 0 : b.Counts[(int)ShopGood.ElementStone];
+            }
+        }
+
+        /// <summary>Hệ đã chọn cho lần lên Adult sắp tới (chỉ nhớ trong lúc làm lễ, chưa trừ đá). None = để bé tự chọn.</summary>
+        public AdultForm Chosen { get; private set; }
+
+        /// <summary>Hệ bé sẽ thành ở lần lớn tới (màu của lễ tiến hóa): hệ đã chọn bằng đá, không thì hệ đang nghiêng.</summary>
+        public AdultForm NextElement => Chosen != AdultForm.None ? Chosen : LeaningForm;
+
+        /// <summary>Chọn hệ bằng đá. Đá chỉ bị trừ đúng lúc bé lớn (<see cref="Evolve"/>). false = không phải lúc chọn hoặc hết đá.</summary>
+        public bool ChooseElement(AdultForm form)
+        {
+            if (!AsksElement || Stones <= 0 || Array.IndexOf(EvolutionRules.Forms, form) < 0) return false;
+            Chosen = form;
+            return true;
+        }
+
+        /// <summary>Thôi chọn: bé tự thành hệ theo cách nuôi (luật cũ).</summary>
+        public void ClearChoice() => Chosen = AdultForm.None;
+
         /// <summary>
         /// Lễ tiến hóa xong (bạn chạm vào kén): bé lên giai đoạn kế. Không có bé / không đang chờ thì false.
+        /// Đã chọn hệ bằng đá: trừ đá và chốt hệ trong CÙNG 1 lần lưu, nên tắt app lúc nào cũng không mất đá oan.
         /// </summary>
         public bool Evolve()
         {
             if (!_pets.HasPet || !IsEvolutionPending) return false;
             PetData pet = _pets.Current;
             EvolutionStage before = pet.Growth.Stage;
-            if (!EvolutionRules.Advance(pet, _cfg.Evolution)) return false;
+            AdultForm chosen = before == EvolutionStage.Teen ? Chosen : AdultForm.None;
+            Chosen = AdultForm.None;
+            if (chosen != AdultForm.None && Stones <= 0) return false;   // đá vừa hết (không nên xảy ra): thôi lễ, hỏi lại
+            if (!EvolutionRules.Advance(pet, _cfg.Evolution, chosen)) return false;
+            if (chosen != AdultForm.None)
+            {
+                BagData b = _pets.Bag;
+                b.Counts[(int)ShopGood.ElementStone]--;
+                b.Used++;
+            }
             _pets.Save();
+            if (chosen != AdultForm.None) _bus.Publish(new BagChanged(ShopGood.ElementStone, Stones, -1));
             _bus.Publish(new PetEvolved(pet, before, pet.Growth.Stage, pet.Growth.Form));
             Publish(pet, pet.Growth.Stage, EvolutionRules.CheckGrowth(pet, _time.UtcNow, _cfg.Evolution));   // tắt app lâu: có thể đủ giờ cho bậc sau
             return true;

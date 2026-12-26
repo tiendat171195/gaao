@@ -380,10 +380,10 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Menu_OnlyFoodFireworksMedicineBag_OldShopHidden()
+        public void Menu_OnlyFoodFireworksMedicineBagStone_OldShopHidden()
         {
             Features.Reset();
-            CollectionAssert.AreEqual(new[] { ShopEntry.Food, ShopEntry.OneTimeToys, ShopEntry.Care, ShopEntry.Bag }, ShopMenu.Entries(),
+            CollectionAssert.AreEqual(new[] { ShopEntry.Food, ShopEntry.OneTimeToys, ShopEntry.Care, ShopEntry.Bag, ShopEntry.Stone }, ShopMenu.Entries(),
                                       "Dat 18/12: làm lại quầy, không giữ các phần trước đó (phụ kiện, trang trí, đồ chơi vườn, hạt giống, quảng cáo)");
             // 3 kệ chỉ có thức ăn / pháo hoa + đèn trời / thuốc + vitamin + nước tăng lực
             foreach (ShopGoodDef d in ShopCatalog.OnShelf(ShopShelf.Toy))
@@ -399,7 +399,7 @@ namespace PawAI.Tests
             try
             {
                 Features.EnableAll();
-                Assert.AreEqual(10, ShopMenu.Entries().Count);
+                Assert.AreEqual(11, ShopMenu.Entries().Count);
                 CollectionAssert.DoesNotContain(ShopMenu.Entries(false), ShopEntry.Seeds, "chưa có vườn rau thì không bán hạt");
                 Features.Reset();
                 Features.DurableGoods = true;

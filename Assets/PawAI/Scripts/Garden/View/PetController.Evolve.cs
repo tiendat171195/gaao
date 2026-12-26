@@ -33,9 +33,20 @@ namespace PawAI.Garden.View
         /// <summary>Hệ của bé sau lần lớn tới: lên Adult thì theo hướng đang nghiêng, lên Ultimate thì hệ đang có, còn nhỏ thì chưa có hệ.</summary>
         private AdultForm NextForm =>
             _evo == null ? AdultForm.None
-            : _evo.NextStage == EvolutionStage.Adult ? _evo.LeaningForm
+            : _evo.NextStage == EvolutionStage.Adult ? _evo.NextElement
             : _evo.NextStage == EvolutionStage.Ultimate ? _evo.Form
             : AdultForm.None;
+
+        /// <summary>
+        /// Hỏi trước khi bé lớn (SceneFlow nối: thẻ chọn hệ, GDD G89). Trả true = đã mở thẻ hỏi, chưa làm lễ; trả lời xong thì gọi <see cref="StartGrowing"/>. Chung cho mọi bé (bé mới nở vẫn hỏi).
+        /// </summary>
+        public static System.Func<bool> AskBeforeGrowing;
+
+        private bool AskedFirst() =>
+            _evo != null && _evo.IsEvolutionPending && !IsIll && !_dead && !_ceremony.Running && AskBeforeGrowing != null && AskBeforeGrowing();
+
+        /// <summary>Làm lễ ngay, không hỏi nữa. false = lúc này không làm được (bé vừa ốm, vừa mất...).</summary>
+        public bool StartGrowing() => TryStartCeremony();
 
         private bool TryStartCeremony()
         {
@@ -74,6 +85,7 @@ namespace PawAI.Garden.View
         private void FinishCeremony()
         {
             _ceremonyFx?.End();
+            _evo?.ClearChoice();   // lễ bị bỏ dở: hỏi lại từ đầu, đá còn nguyên
             ShowReady(!_dead && _evo != null && _evo.IsEvolutionPending);
             if (!_dead && _brain != null) _brain.EndPetting();
             _bus?.Publish(new EvolutionCeremonyDone());

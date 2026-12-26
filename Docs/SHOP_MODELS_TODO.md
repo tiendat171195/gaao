@@ -1,6 +1,6 @@
 # PawAI — Model quầy hàng (quầy làm lại 18/12/2026, GDD G62)
 
-> **22/12: danh sách model còn thiếu nay gộp ở `Docs/MODELS_TODO.md`.** File này giữ để tra cỡ và prompt hàng quầy (14 món đã có đủ).
+> **22/12: danh sách model còn thiếu nay gộp ở `Docs/MODELS_TODO.md`.** File này giữ để tra cỡ và prompt hàng quầy (14 món đã có đủ; món 15 `Shop_ElementStone` thêm 26/12, chưa có model).
 
 > **18/12:** đã có đủ `Zone_Shop` + 13 `Shop_*` trong `Resources/Garden/Props`. Xem `Docs/RAW_GLB.md` mục 18/12 tối.
 
@@ -28,6 +28,7 @@ Bảng DEV ▸ Đồ vật có dòng soát cỡ / tam giác từng ô.
 | 12 | `Shop_StrongMedicine` | Lọ thuốc đặc trị | 0,11 × 0,2 × 0,11 | tâm | ≤ 800 | — | `a small dark blue medicine bottle with a gold cap and a star label` |
 | 13 | `Shop_Vitamin` | Lọ vitamin | 0,1 × 0,16 × 0,1 | tâm | ≤ 800 | — | `a small jar of colorful vitamin gummies shaped like paws` |
 | 14 | `Shop_EnergyDrink` | Chai nước tăng lực | 0,1 × 0,24 × 0,1 | tâm | ≤ 800 | — | `a small bottle of energy drink with a lightning bolt label` |
+| 15 | `Shop_ElementStone` | Đá chọn hệ (đá mài 5 màu) | 0,2 × 0,22 × 0,2 | tâm | ≤ 800 | — | `a chunky faceted magic gemstone split into five color wedges: red, blue, golden yellow, steel grey and purple` |
 
 - Mỗi ô có thể thêm kiểu phụ `<Tên>_2` … `<Tên>_4` (game bốc ngẫu nhiên).
 - Thiếu phần `Fuse` / `Flame`: game tự đặt điểm đó ở đỉnh hộp / đáy đèn.

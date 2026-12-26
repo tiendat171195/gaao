@@ -89,7 +89,7 @@ nhật 770 mỗi hồ sơ.
 - **Không thiếu tiền**: chơi ít vẫn thu gấp đôi tiền ăn; ví thấp nhất luôn > 270 Coin.
 - **Hơi dư, và sẽ dư dần**: chỗ tiêu còn lại toàn là đồ dùng 1 lần. Người chơi thường không thích pháo hoa thì ngày 30 có ~3.100 Coin
   mà không có gì để mua. Cắt thưởng thêm nữa thì thắng trận gần như không có quà, nên dừng ở mức này.
-- **Việc cần quyết sau**: thêm 1 chỗ tiêu lâu dài mới (món mới cho quầy hoặc sự kiện), nếu không Coin mất ý nghĩa sau khoảng 1 tháng.
+- **Chỗ tiêu lớn (26/12)**: đá chọn hệ, 1.200 Coin (mục 5). Mỗi bé cần tối đa 1 viên nên đây là chỗ tiêu theo từng đời bé, chưa phải chỗ tiêu hằng ngày.
 
 ## 4. Chỉnh số ở đâu
 
@@ -105,3 +105,14 @@ nhật 770 mỗi hồ sơ.
 | Giá đồ lâu dài (đang ẩn) | `EconomyConfig.AccessoryPrices / DecorPrices / ToyPrices`, `FarmService` (gói hạt) |
 
 Sửa xong chạy `Tools/EconomyBalance` + `dotnet test Tools/LogicTests` (test dự báo báo ngay nếu lệch khỏi khoảng an toàn).
+
+## 5. Đá chọn hệ (26/12, GDD G89)
+
+Giá 1.200 Coin, tính từ bảng mô phỏng ở mục 3 với người chơi dành dụm (không mua thêm pháo hoa):
+
+- Lúc bé đầu tiên lên Adult (ngày 5–7) ví khoảng 780 Coin: **chưa đủ**, đúng ý "bán giá cao". Muốn ngay thì mua bằng tiền, hoặc đóng thẻ cho bé chờ.
+- Để dành thì mua được trong khoảng 3 tuần. Người mua sắm bình thường có khoảng 1.266 Coin ở ngày 30, vừa đủ 1 viên.
+- Test `StoneTests` giữ 2 mốc này: đổi giá món khác hay cắt thưởng làm lệch thì test báo.
+- Mô phỏng 30 ngày ở mục 3 chưa trừ tiền mua đá.
+
+Bằng tiền thật: 49.000 ₫ gợi ý, bán thẳng viên đá, không bán gói Coin (GDD G90). Giá thật sửa ở Play Console / App Store Connect, không sửa trong code.

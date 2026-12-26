@@ -489,6 +489,41 @@
    "anchors": {},
    "perches": [],
    "block": null
+  },
+  {
+   "name": "Shop_ElementStone",
+   "title": "Đá chọn hệ (đá mài 5 màu)",
+   "kind": "Prop",
+   "size": [
+    0.2,
+    0.22,
+    0.2
+   ],
+   "min": [
+    -0.1,
+    -0.11,
+    -0.1
+   ],
+   "max": [
+    0.1,
+    0.11,
+    0.1
+   ],
+   "catalog": [
+    0.2,
+    0.22,
+    0.2
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
   }
  ]
 }

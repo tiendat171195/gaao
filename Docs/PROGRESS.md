@@ -1335,7 +1335,15 @@
   - **Nguyên nhân nằm trong game, không phải do ảnh dựng:** phép gập cũ quay từng đỉnh quanh 1 điểm theo góc tăng dần, nhân thẳng với trọng số xương tai (không đều). Tai mèo dày như hình nón nên lòng tai chui qua điểm quay, 16-42 mặt lưới mỗi bé lộn ngược. Ở vườn, đi săn, đấu đều bị vì dùng chung `CoatDress`.
   - **Sửa:** `ModelMorph.Fold` uốn quanh ống tròn, `MorphAnchors.FindEars` đo hướng lòng tai, `SmoothFold` vuốt lưới và tính lại pháp tuyến. Còn 0-1 mặt lộn trên Baby, Teen, Adult Light, Adult Shadow.
   - **Sửa kèm:** mèo Lửa trưởng thành tai cụp bị gập luôn 2 sừng, giờ giữ tai đứng như Nước và Thép.
-  - Test: `Morph_FoldedEar_IsSmooth`, `Morph_HornedForms_KeepEarsUp`, `CatLitterTests` thêm 4 dáng tai. Tổng 1811 logic + 10 server + 36 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi. Chưa chạy trong Unity thật.
+  - Test: `Morph_FoldedEar_IsSmooth`, `Morph_HornedForms_KeepEarsUp`, `CatLitterTests` thêm 4 dáng tai. Tổng sau khi gộp với đá chọn hệ: 1834 logic + 16 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi. Chưa chạy trong Unity thật.
+- **26/12/2026 — Đá chọn hệ + nạp tiền** (Dat: "Đến lúc thú trưởng thành chọn hệ thì sẽ hỏi họ có muốn mua đá để tiến hóa theo hệ mong muốn không, nếu không sẽ tiến hóa theo rule hiện tại. Đá chọn hệ bán giá cao, hoặc phải nạp tiền"; GDD G89, G90, ảnh `Docs/art/49_da_chon_he.jpg`)
+  - Chạm bé Teen đủ lớn: để bé tự chọn (luật cũ) hoặc dùng đá. Đá 1.200 Coin, hoặc bằng tiền (gợi ý 49.000 ₫). Đóng thẻ thì bé chờ ở Teen.
+  - Gói mới: `com.unity.purchasing` 5.6.2 (Unity In-App Purchasing). Chỉ `Store/UnityStore.cs` dùng, có `PAWAI_IAP` nên gỡ gói vẫn biên dịch.
+  - Máy chủ: `POST/GET /v1/purchases`, bảng `purchases`, kiểm với Google Play Developer API và chữ ký của Apple. **Cần deploy lại** và cài khóa (`Server/README.md` mục 6).
+  - Công cụ: `Tools/Icons/render_stone.py`, `Tools/UiPreview` cảnh `vuon_da_*`, `Tools/UnityCompileCheck/IapStubs.cs`; DEV ▸ Lớn ▸ "Tới lúc chọn hệ", cửa hàng giả ở bảng DEV.
+  - Test: `StoneTests` (23), `PurchaseTests` máy chủ (6), `UiTapTests` thẻ đá ở 3 cỡ màn. Tổng 1833 logic + 16 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android + iOS) 0 lỗi.
+  - **Chưa chạy:** Unity thật, Google Play thật, App Store thật. Gói In-App Purchasing không tải được ở máy test nên phần nối cửa hàng mới biên dịch với API chép từ tài liệu Unity, chưa biên dịch với gói thật.
+  - Việc Dat phải tự làm + phần pháp lý: `Docs/BUILD.md` mục 24.
 - **26/12/2026 — Chọn 1 trong 4 mẫu mèo lúc đầu game** (Dat; GDD G88, ảnh `Docs/art/48_chon_meo.jpg`)
   - Người mới chọn mèo trước, rồi trứng của đúng bé đó nở. Bé mất thì trứng mới cũng cho chọn, 4 bé cùng giữ 1 nét của bé cũ. Đổi 4 bé khác miễn phí 3 lần.
   - Màn chọn quay bé thật bằng `CatPickBooth` (1 máy to + 4 ô, mỗi khung hình chỉ vẽ 2 máy). `SpeciesAvatar.ViewFrom` để lớp lông tính theo máy của sân khấu này.

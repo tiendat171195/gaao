@@ -100,6 +100,15 @@ namespace PawAI.Core
         /// </summary>
         public static bool FlowerArch;
 
+        /// <summary>
+        /// Đá chọn hệ (GDD G89, Dat 26/12: "hỏi họ có muốn mua đá để tiến hóa theo hệ mong muốn không, nếu không sẽ tiến hóa theo rule hiện tại").
+        /// Tắt thì chạm bé là lớn luôn theo luật cũ, quầy không bán đá.
+        /// </summary>
+        public static bool ElementStone;
+
+        /// <summary>Mua bằng tiền thật (GDD G90). Tắt thì đá chỉ bán bằng Coin; giao dịch đã trả tiền từ trước vẫn được giao đủ.</summary>
+        public static bool RealMoney;
+
         static Features() => Reset();
 
         /// <summary>Về đúng bản Phase 1: mọi tính năng gác lại đều tắt (đi dạo, PvP 1vs1, Leo tháp bật).</summary>
@@ -120,6 +129,8 @@ namespace PawAI.Core
             TrainingGround = true;   // Dat 16/12: sân tập + đấu trường gộp ở sân sau
             AllSpecies = false;
             FlowerArch = true;   // Dat 23/12: bật lại vòm hồng, dời ra lối dạo ven hồ
+            ElementStone = true;   // Dat 26/12
+            RealMoney = true;      // Dat 26/12
         }
 
         /// <summary>Bật hết (bảng DEV / test của các tính năng đã gác).</summary>
@@ -138,6 +149,8 @@ namespace PawAI.Core
             Quests = true;
             Memorial = true;
             TrainingGround = true;
+            ElementStone = true;
+            RealMoney = true;
         }
 
         /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1). Đi dạo, PvP, Leo tháp, sân tập, quầy hàng không còn là gác lại.</summary>

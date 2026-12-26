@@ -62,6 +62,8 @@ crashlytics-build.properties
 /Server/*/TestResults/
 /Server/PawAI.Server/data/
 /Server/.env
+# khóa kiểm biên lai nạp tiền: KHÔNG BAO GIỜ đưa lên git
+/Server/secrets/
 
 # ---- Python / Blender ----
 __pycache__/

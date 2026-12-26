@@ -150,15 +150,40 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 | `PUT /v1/me/name` | Đổi biệt danh. |
 | `GET /v1/save` · `PUT /v1/save` | Tải về / tải lên file game. 409 = máy chủ có bản mới hơn. |
 | `POST /v1/transfer-code` | Xin mã chuyển máy. |
+| `POST /v1/purchases` | Kiểm 1 biên lai nạp tiền: `valid`, `invalid` hoặc `unknown` (hỏi lại sau). |
+| `GET /v1/purchases` | Đơn đã trả tiền của tài khoản + cửa hàng máy chủ kiểm được. |
 | `GET /v1/pvp` | WebSocket tìm trận + PvP. |
 
 Đường dẫn nào cần đăng nhập thì gửi header `Authorization: Bearer <mã đăng nhập>`. Tin nhắn có dạng như trong `Assets/PawAI/Scripts/Online/Protocol.cs`. Khi đổi luật trận hoặc tin nhắn thì tăng `NetProto.Version`: bản game cũ sẽ được báo "hãy cập nhật".
 
-## 6. Giới hạn của giai đoạn thử nghiệm
+## 6. Nạp tiền (GDD G90)
+
+Máy chủ kiểm mọi biên lai trước khi game giao hàng. Chưa cài gì ở mục này thì phần còn lại của máy chủ vẫn chạy, chỉ là nút trả tiền trong game bị khóa.
+
+| Tên | Mặc định | Ý nghĩa |
+|---|---|---|
+| `GoogleKeyFile` | trống | File khóa JSON của tài khoản dịch vụ Google, có quyền xem đơn hàng trong Play Console. |
+| `GooglePackage` | `com.tiedee.pawai` | Tên gói Android. |
+| `AppleRootCert` | trống | File `AppleRootCA-G3.cer`, tải ở trang chứng thư của Apple. Đây là chứng thư công khai, không phải khóa. |
+| `AppleBundle` | `com.tiedee.pawai` | Bundle ID iOS. |
+| `AllowSandbox` | `false` | `true` = nhận cả đơn thử (người thử trên Play, Sandbox, TestFlight). |
+
+**Cài trên VPS:** chép 2 file vào `Server/secrets/` (thư mục này không lên git), mở dòng tương ứng trong `.env`, rồi `docker compose up -d --build`. Nhật ký lúc mở phải có dòng `Nạp tiền: Google Play bật, App Store bật`.
+
+**Lúc Apple duyệt app:** người duyệt mua bằng tài khoản Sandbox, nên phải để `PAWAI_ALLOW_SANDBOX=true` trong thời gian đó. Bán thật rồi thì đổi về `false`.
+
+**Khóa lộ thì sao:** vào Google Cloud xóa khóa cũ, tạo khóa mới, chép đè. Đừng gửi file khóa qua chat hay đưa lên git.
+
+- Google: hỏi `purchases.productsv2` của Play Developer API. Đơn chờ duyệt, Google lỗi hay thiếu quyền trả `unknown`: game giữ đơn và hỏi lại.
+- Apple: tự kiểm chữ ký JWS và chuỗi chứng thư tới đúng chứng thư gốc trên, không gọi ra ngoài.
+- Bảng `purchases` nhớ băm của mã giao dịch và tài khoản đã nhận. Biên lai đã dùng ở tài khoản khác thì từ chối.
+
+## 7. Giới hạn của giai đoạn thử nghiệm
 
 - **Coin, đồ, thú vẫn do điện thoại tự tính.** Máy chủ chỉ sao lưu. Máy chủ quyết định Elo, kết quả PvP và Coin thưởng PvP. Muốn chống gian lận Coin / thú thì phải chuyển cả kinh tế lên máy chủ (việc lớn, làm khi cần).
 - **Chỉ số thú lúc tìm trận do máy gửi lên.** Máy chủ chặn số vượt trần của giai đoạn đó, và tự tính lực chiến từ chỉ số.
 - **Tài khoản khách mất nếu xóa app mà chưa lấy mã chuyển máy.** Đăng nhập Google / Apple làm sau. Trên iOS, có đăng nhập Google thì bắt buộc có thêm "Sign in with Apple".
+- **Hoàn tiền sau khi đã giao đá thì chưa tự thu lại.** Xem danh sách hoàn tiền trong Play Console / App Store Connect.
 - **1 máy chủ, 1 file SQLite.** Đủ cho vài nghìn người. Khi đông hơn:
   - chuyển sang PostgreSQL;
   - tách phần PvP ra nhiều máy hoặc sang Photon. Giao diện `INetworkManager` giữ nguyên, nên không phải sửa màn tìm trận / màn đấu.

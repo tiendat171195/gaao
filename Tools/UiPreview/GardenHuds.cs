@@ -67,7 +67,7 @@ namespace UiPreview
             GardenUi.GridTile T(string name, string sub, UiIcon icon, string price = null, string locked = null, string pic = null) => new GardenUi.GridTile { Name = name, Sub = sub, Icon = icon, Price = price, Locked = locked, Picture = pic };
             Garden("vuon_ra", h => GardenUi.ShowGrid("Ra ngoài chơi", null, new[] { T("Đi dạo", "Thong thả cùng bé", UiIcon.Outing, pic: "walk"), T("Săn quái", "★ 12/54", UiIcon.Sword, pic: "hunt") }, GardenUi.GridKind.Picture, i => { }, UiIcon.Outing));
             Garden("vuon_quay", h => GardenUi.ShowGrid("Quầy hàng", "Bạn có 1250 Coin\nĐồ ăn trong túi: 4 bát hạt, 2 chén sữa", new[] { T("Thức ăn", "Hạt, cá, táo, sữa, pate, cháo", UiIcon.Kibble), T("Pháo hoa, đèn trời", "Đốt 1 lần cho bé xem", UiIcon.Lantern),
-                T("Thuốc, vitamin", "Chữa bệnh, thêm sức", UiIcon.Medicine), T("Túi đồ", "Đang có 3 loại món", UiIcon.Bag) }, GardenUi.GridKind.Icon, i => { }));
+                T("Thuốc, vitamin", "Chữa bệnh, thêm sức", UiIcon.Medicine), T("Túi đồ", "Đang có 3 loại món", UiIcon.Bag), T("Đá chọn hệ", "Tự chọn hệ khi bé lên Adult", UiIcon.Stone) }, GardenUi.GridKind.Icon, i => { }));
             Garden("vuon_ke", h => GardenUi.ShowGrid("Thức ăn", "Bạn có 35 Coin · mua về cất trong túi, cho ăn ở khay chòi ăn", new[] { T("Hạt", "5 bát · có 4\nBữa chính rẻ, no lâu, ăn xong hay khát", UiIcon.Kibble, "40", "40 Coin · thiếu 5"), T("Táo", "4 quả · có 1\nNhẹ bụng, thêm sức, đỡ khát", UiIcon.Apple, "24"),
                 T("Sữa", "4 chén · có 2\nHết khát, vui, lưng lửng bụng", UiIcon.Milk, "28"), T("Cá", "3 con\nBé mê, vui nhiều, hơi khát", UiIcon.Fish, "33"), T("Pate", "3 hộp\nBữa sang: no nhất, vui nhất", UiIcon.Pate, "42", "42 Coin · thiếu 7"),
                 T("Cháo", "3 bát\nBé ốm chỉ ăn được cháo (1 việc chăm kỹ)", UiIcon.Porridge, "27") }, GardenUi.GridKind.Goods, i => { }, UiIcon.Kibble));
@@ -96,6 +96,15 @@ namespace UiPreview
                     f.text = "Mong bé Mochi luôn khỏe mạnh và cả nhà bình an";
                 }
             });
+            // đá chọn hệ (26/12): hỏi lúc sắp lên Adult → chọn hệ → xác nhận, và 2 cách mua
+            Func<AdultForm, string> form = f => SpeciesForms.DisplayName(null, EvolutionStage.Adult, f);
+            Action<GardenHud> ready = h => { h.SetPet("Mochi", "Teen · chạm bé để lớn!"); h.SetGrowth(1f); };
+            Garden("vuon_da_hoi", h => { ready(h); StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), 0, "1.200 Coin", "49.000 ₫", i => { }); });
+            Garden("vuon_da_cosan", h => { ready(h); StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), 1, "1.200 Coin", "49.000 ₫", i => { }); });
+            Garden("vuon_da_mua", h => { ready(h); StoneCards.Buy(1250, 0, 1200, null, "49.000 ₫", null, false, false, i => { }); });
+            Garden("vuon_da_muaxong", h => StoneCards.Buy(2650, 1, 1200, null, "49.000 ₫", "Bé đã có hệ", true, false, i => { }));
+            Garden("vuon_da_chon", h => { ready(h); StoneCards.Pick("Mochi", 1, form, f => { }); });
+            Garden("vuon_da_xacnhan", h => { ready(h); StoneCards.Confirm("Mochi", AdultForm.Fire, form(AdultForm.Fire), ok => { }); });
             Garden("vuon_uoctrong", h => GardenUi.AskWish(t => { }));
             Garden("vuon_bao", h =>
             {
