@@ -119,6 +119,9 @@ namespace PawAI.App
             Services.Register(ads);
             Services.Register(economy);
             Services.Register<ICoinWallet>(economy);   // màn đấu cộng Coin khi thắng Bot qua interface này
+            var gems = new GemWallet(_pets, bus, log);   // tiền tệ mua bằng tiền thật (GDD G90): đá chọn hệ, thẻ VIP
+            Services.Register(gems);
+            Services.Register<IGemWallet>(gems);
             var shop = new ShopService(_pets, health, economy, time, bus, cfg, log);   // quầy hàng làm lại 18/12: mua vào túi đồ
             Services.Register(shop);
             var cosmetics = new CosmeticsService(_pets, economy, bus, cfg, log);   // phụ kiện + trang trí (Phase 5.2)
