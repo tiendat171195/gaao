@@ -147,7 +147,10 @@ namespace PawAI.Garden
         /// <summary>Sổ đi dạo của bé (null khi chưa nạp file).</summary>
         public WalkData Data => _pets.Walk;
 
-        private string Today => _toLocal(_time.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        /// <summary>Ngày game cho giới hạn thưởng mỗi ngày (GameCalendar.Clock, đổi lúc 6 giờ sáng GMT+7). null = theo toLocal.</summary>
+        public Func<DateTime, DateTime> DayClock { get; set; }
+
+        private string Today => (DayClock ?? _toLocal)(_time.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         /// <summary>Hôm nay bé đã có chuyến tính phần thưởng lớn chưa.</summary>
         public bool RewardedToday => Data != null && Data.RewardDay == Today;
@@ -269,7 +272,7 @@ namespace PawAI.Garden
 
             DateTime now = _time.UtcNow;
             DateTime local = _toLocal(now);
-            string today = local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            string today = Today;
             float minutes = Math.Max(0f, Math.Min(trip.Minutes, _cfg.MaxMinutes));
 
             // đếm chuyến

@@ -1323,7 +1323,7 @@ namespace PawAI.Garden.View
                     {
                         HoldLotus(true, false);
                         _lotusTilt = 0f;
-                        if (_farmSvc.Water(_plot) == FarmResult.Ok) _bus?.Publish(new PetDeed(DeedKind.WaterCrops));
+                        if (_farmSvc.Water(_plot, byPet: true) == FarmResult.Ok) _bus?.Publish(new PetDeed(DeedKind.WaterCrops));
                         fv.RefreshNow();
                         int next = _farmSvc.DryPlot((_plot + 1) % Mathf.Max(1, _farmSvc.PlotCount));
                         if (next >= 0 && _t < _plan.Seconds - 14f)

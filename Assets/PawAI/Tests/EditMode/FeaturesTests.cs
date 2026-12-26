@@ -24,7 +24,7 @@ namespace PawAI.Tests
             Assert.IsFalse(Features.ShopAds, "nút xem quảng cáo ở quầy");
             Assert.IsFalse(Features.SeedShop, "mua hạt ở vườn rau (Dat 11/12: ẩn luôn)");
             Assert.IsFalse(Features.Book, "sổ tay đầy đủ (giữ Tình thân + Nhật ký)");
-            Assert.IsFalse(Features.Quests, "nhiệm vụ ngày (Dat 12/12: tạm ẩn)");
+            Assert.IsTrue(Features.BattlePass, "battle pass (Dat 26/12)");
             Assert.IsFalse(Features.Memorial, "khu tưởng niệm / bia mộ (Dat 13/12: tạm ẩn)");
             Assert.IsTrue(Features.TrainingGround, "sân tập + đấu trường (Dat 16/12: bật lại, gộp ở sân sau)");
             Assert.IsTrue(Features.FlowerArch, "vòm hồng (Dat 23/12: bật lại, dời ra lối dạo ven hồ)");
@@ -49,10 +49,10 @@ namespace PawAI.Tests
         {
             Features.EnableAll();
             Assert.IsFalse(Features.IsPhase1);
-            Assert.AreEqual(8, Features.DeferredOn, "đi dạo, PvP, leo tháp, sân tập, quầy hàng không còn tính là gác lại");
+            Assert.AreEqual(7, Features.DeferredOn, "đi dạo, PvP, leo tháp, sân tập, quầy hàng, battle pass không còn tính là gác lại");
             Features.Kitchen = false;
-            Assert.AreEqual(7, Features.DeferredOn);
-            Assert.IsFalse(Features.IsPhase1, "còn 7 tính năng bật");
+            Assert.AreEqual(6, Features.DeferredOn);
+            Assert.IsFalse(Features.IsPhase1, "còn 6 tính năng bật");
         }
     }
 }

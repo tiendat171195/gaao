@@ -17,7 +17,7 @@ namespace UiPreview
     {
         private const string GardenBack = "3d/vuon.png";
 
-        /// <summary>Menu 8 mục như SceneFlowHud.</summary>
+        /// <summary>Menu 9 mục như SceneFlowHud.</summary>
         private static void OpenMenu(RectTransform button)
         {
             foreach (Text t in UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None))   // gợi ý mấy lần đầu tắt khi menu mở (SceneFlow lo)
@@ -26,7 +26,7 @@ namespace UiPreview
             {
                 new ActionMenu.Item("Cho ăn", UiIcon.Feed, null, "Đang đói"), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, null),
                 new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Đấu trường", UiIcon.Sword, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null), new ActionMenu.Item("Album", UiIcon.Camera, null),
-                new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, null, true), new ActionMenu.Item("Cài đặt", UiIcon.Gear, null),
+                new ActionMenu.Item("Battle pass", UiIcon.Pass, null, null, true), new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, null, true), new ActionMenu.Item("Cài đặt", UiIcon.Gear, null),
             });
         }
 
@@ -63,7 +63,6 @@ namespace UiPreview
                     new GardenUi.Setting { Label = "Mã DNA của Mochi", Icon = UiIcon.Heart, Sub = () => "PF-7K2M9Q, chạm để copy" },
                 }, "Tài khoản: Minh Khang · đã nối máy chủ\nPawAI 0.9.0");
             });
-            Garden("vuon_thu", h => GardenUi.ShowChoice("Hòm thư", "Có quà ngày 3/7 cho bạn!\nBạn đã mở game 3 ngày liên tiếp, ngày 7 quà to nhất.", new[] { "Nhận +20 Coin", "Để sau" }, i => { }, null, new[] { UiIcon.Gift, UiIcon.Close }));
             GardenUi.GridTile T(string name, string sub, UiIcon icon, string price = null, string locked = null, string pic = null) => new GardenUi.GridTile { Name = name, Sub = sub, Icon = icon, Price = price, Locked = locked, Picture = pic };
             Garden("vuon_ra", h => GardenUi.ShowGrid("Ra ngoài chơi", null, new[] { T("Đi dạo", "Thong thả cùng bé", UiIcon.Outing, pic: "walk"), T("Săn quái", "★ 12/54", UiIcon.Sword, pic: "hunt") }, GardenUi.GridKind.Picture, i => { }, UiIcon.Outing));
             Garden("vuon_quay", h => GardenUi.ShowGrid("Quầy hàng", "Bạn có 1250 Coin\nĐồ ăn trong túi: 4 bát hạt, 2 chén sữa", new[] { T("Thức ăn", "Hạt, cá, táo, sữa, pate, cháo", UiIcon.Kibble), T("Pháo hoa, đèn trời", "Đốt 1 lần cho bé xem", UiIcon.Lantern),

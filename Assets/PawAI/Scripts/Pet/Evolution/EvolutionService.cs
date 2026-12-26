@@ -107,6 +107,9 @@ namespace PawAI.Pet
             _pets.AddStepper(this);
         }
 
+        /// <summary>Ngày game cho giới hạn thưởng mỗi ngày (GameCalendar.Clock, đổi lúc 6 giờ sáng GMT+7). null = theo toLocal.</summary>
+        public Func<DateTime, DateTime> DayClock { get; set; }
+
         private PetGrowth Growth => _pets.HasPet ? _pets.Current.Growth : null;
 
         public EvolutionStage Stage => Growth?.Stage ?? EvolutionStage.Baby;
@@ -302,7 +305,7 @@ namespace PawAI.Pet
 
         private void RollBonusDay(PetGrowth g)
         {
-            string today = _toLocal(_time.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            string today = (DayClock ?? _toLocal)(_time.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (g.BonusDay == today) return;
             g.BonusDay = today;
             g.BonusHoursToday = 0.0;

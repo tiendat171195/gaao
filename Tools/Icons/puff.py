@@ -17,7 +17,7 @@ COLORS = {
     "Lock": "#C4A27C", "Check": "#7FB645", "Leaf": "#7DB648", "Drop": "#63B7DF", "Moon": "#F0CF7A", "Sun": "#F8B73E", "Play": "#7FB645",
     "Pause": "#E9A15A", "Sparkle": "#F7BC45", "Trophy": "#F0B23B", "Sword": "#9DB4C4", "Shield": "#6FAFD0", "Flame": "#F0803C",
     "Plus": "#7FB645", "Info": "#6FB9D6", "Map": "#D9B27A", "Up": "#7FB645", "Down": "#6FB9D6", "Camera": "#8A6A52", "Skull": "#E4D6BE",
-    "Crown": "#F4B63C", "Tower": "#B4A491",
+    "Crown": "#F4B63C", "Tower": "#B4A491", "Pass": "#EE8A5C", "Calendar": "#6FB9D6",
 }
 
 

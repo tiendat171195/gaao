@@ -318,8 +318,9 @@ namespace PawAI.Garden
                     return Try(step, "Quầy hàng", "Chạm vào quầy hàng để xem: đồ ăn cho bé, thuốc, vitamin, nước tăng lực, pháo hoa và đèn trời.",
                                TutorialTarget.Shop, TutorialGesture.Tap, TutorialSignal.ShopOpened);
                 case TutorialStep.Mail:
-                    return Try(step, "Hòm thư", (Features.Quests ? "Nút chân mèo góc dưới ▸ Hòm thư: quà mỗi ngày và 3 nhiệm vụ." : "Nút chân mèo góc dưới ▸ Hòm thư: quà mỗi ngày.") +
-                               " Chấm đỏ là có quà chờ bạn.",
+                    return Try(step, Features.BattlePass ? "Battle pass" : "Hòm thư",
+                               (Features.BattlePass ? "Nút chân mèo góc dưới ▸ Battle pass: làm nhiệm vụ kiếm điểm, lên mốc là có quà." : "Nút chân mèo góc dưới ▸ Hòm thư: tin của game.") +
+                               " Chấm đỏ là có thứ chờ bạn.",
                                TutorialTarget.HudMail, TutorialGesture.Tap, TutorialSignal.MailOpened);
                 case TutorialStep.Book:
                     return Try(step, "Sổ tay của " + pet, "Chạm tên bé để mở sổ tay: tình thân, món khoái, dạy bé làm trò, nhật ký và kỷ niệm.",

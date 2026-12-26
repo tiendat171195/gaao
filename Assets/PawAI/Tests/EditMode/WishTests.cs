@@ -371,18 +371,5 @@ namespace PawAI.Tests
             Assert.AreEqual(w.Kind, again.Pets.Bond.Wish.Kind);
             Assert.AreEqual(w.ExpireUtc, again.Pets.Bond.Wish.ExpireUtc);
         }
-
-        [Test]
-        public void DailyQuest_UnderstandPet()
-        {
-            var daily = new DailyService(_f.Pets, _f.Time, _f.Bus, _wallet, _f.Layout, toLocal: utc => utc, hasWishes: () => true);
-            Assert.IsNotNull(daily.Quests);
-            _f.Pets.Daily.Quests.Clear();
-            _f.Pets.Daily.Quests.Add(new QuestState { Kind = QuestKind.Wish, Target = 2, Coins = 20 });
-            _f.Bus.Publish(new WishFulfilled(WishKind.Cuddle, -1, 5, 1));
-            _f.Bus.Publish(new WishFulfilled(WishKind.Bath, -1, 5, 2));
-            Assert.IsTrue(daily.Quests[0].Done);
-            StringAssert.Contains("Hiểu ý bé", DailyService.QuestText(daily.Quests[0]));
-        }
     }
 }
