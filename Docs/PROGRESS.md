@@ -1349,7 +1349,7 @@
   - Tiền thật chỉ mua Ngọc (50 / 110 / 240). Đá 50 Ngọc hoặc 1.500 Coin. Mã sản phẩm đá cũ bỏ hẳn, chưa từng tạo ở cửa hàng.
   - Ví dùng chung `IGemWallet` (battle pass dùng cho thẻ VIP), `SceneFlow.OpenGems`. Hoàn tiền: máy chủ `RefundWatcher` + `/v1/apple/notifications`, máy thu lại phần chưa tiêu.
   - Hạt rơi: từ 2,6 xuống khoảng 0,15 hạt mỗi lần săn. Mô phỏng kinh tế nay tính hạt rơi thật và sức chứa của luống.
-  - Test: `GemTests` (3), `StoneTests` (26), `PurchaseTests` máy chủ (8), `UiTapTests` thẻ Ngọc ở 3 cỡ màn. Tổng 1840 logic + 18 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Android + iOS) 0 lỗi. Chưa chạy trong Unity thật và cửa hàng thật.
+  - Test: `GemTests` (3), `StoneTests` (26), `PurchaseTests` máy chủ (8), `UiTapTests` thẻ Ngọc ở 3 cỡ màn. Tổng 1853 logic + 18 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Android + iOS) 0 lỗi. Chưa chạy trong Unity thật và cửa hàng thật.
 - **26/12/2026 — Đá chọn hệ + nạp tiền** (Dat: "Đến lúc thú trưởng thành chọn hệ thì sẽ hỏi họ có muốn mua đá để tiến hóa theo hệ mong muốn không, nếu không sẽ tiến hóa theo rule hiện tại. Đá chọn hệ bán giá cao, hoặc phải nạp tiền"; GDD G89, G90, ảnh `Docs/art/49_da_chon_he.jpg`)
   - Chạm bé Teen đủ lớn: để bé tự chọn (luật cũ) hoặc dùng đá. Đá 1.200 Coin, hoặc bằng tiền (gợi ý 49.000 ₫). Đóng thẻ thì bé chờ ở Teen.
   - Gói mới: `com.unity.purchasing` 5.6.2 (Unity In-App Purchasing). Chỉ `Store/UnityStore.cs` dùng, có `PAWAI_IAP` nên gỡ gói vẫn biên dịch.
