@@ -1,4 +1,4 @@
-# PawAI — Cân bằng Coin: kiếm & tiêu (làm lại 18/12/2026, tính lại 22/12/2026)
+# PawAI — Cân bằng Coin: kiếm & tiêu (làm lại 18/12/2026, tính lại 22/12 và 26/12/2026)
 
 Dat 18/12: "kiểm tra và làm lại về tỉ lệ kiếm được tiền để biết điều chỉnh lại tỉ lệ kiếm tiền và tiêu tiền. Tránh tình trạng
 thiếu tiền trầm trọng, hoặc dư tiền quá nhiều." Đi cùng việc làm lại quầy hàng (GDD G62): **thức ăn phải mua**, thuốc / vitamin,
@@ -63,33 +63,80 @@ chơi vườn thì được tặng sẵn quả bóng.
 - Lần ốm đầu tiên: thuốc chữa được bệnh lúc đó là quà (0 Coin).
 - Thú mất: túi đồ, Coin vẫn còn (của người chơi).
 
-## 3. Mô phỏng 30 ngày (`Economy/EconomyForecast.cs`)
+## 3. Tính lại 26/12 (số đang chạy; các bảng ở mục 2 là lịch sử)
 
-Chạy lại: `dotnet run --project Tools/EconomyBalance -c Release` (in bảng từng ngày). Test `ShopTests.Forecast_EarnAndSpend_StayInBand`
-giữ các số trong khoảng an toàn. Mô phỏng đọc `Features`: bật lại đồ lâu dài / hạt giống / quảng cáo / nhiệm vụ thì tự tính thêm.
+Dat: "Giảm tỉ lệ rớt hạt giống đi. Cân bằng lại tiền coin rớt và giá vật phẩm trong cửa hàng".
 
-Mô hình: tiền ăn tính theo đúng tốc độ hao no (kể cả lúc vắng), người chơi chọn món theo hồ sơ, quả vườn bù 1 phần; thuốc theo tần
-suất ốm; ví càng dày thì mua thêm pháo hoa / đèn trời (mỗi ngày 10% phần ví trên 500 Coin).
+**Đo trước khi sửa.** Mô phỏng cũ chỉ đoán số hạt gieo, không tính hạt rơi thật. Đo trên 12 màn săn thật: mỗi lần săn hạ trung bình 9,5 quái thường và ra
+2,6 hạt, trong khi 3 luống chỉ gieo hết khoảng 0,75 hạt mỗi ngày. Hạt dư gấp hơn 10 lần nên vườn nuôi bé miễn phí, đồ ăn ở quầy gần như không ai cần mua.
 
-| Hồ sơ | Thu đều / ngày | Thưởng 1 lần / ngày | Chi cần thiết / ngày (ăn · thuốc+vitamin · pháo) | Chi kể cả mua thêm | Ví thấp nhất | Ví ngày 30 | Ví ngày 30 nếu không mua thêm |
-|---|---|---|---|---|---|---|---|
-| Chơi ít (1 lần / ngày) | 38 | 38 | 15 (15 · 0 · 0) | 57 | 286 | 897 | 2.031 |
-| Người chơi thường (3 lần / ngày) | 76 | 69 | 47 (9 · 14 · 24) | 115 | 271 | 1.266 | 3.131 |
-| Cày (6 lần / ngày) | 135 | 118 | 117 (27 · 37 · 53) | 214 | 284 | 1.530 | 4.155 |
+| Người chơi thường (3 lần / ngày) | Trước | Nay |
+|---|---|---|
+| Hạt giống nhặt mỗi ngày | 11,6 | 0,7 |
+| Phần no do quả vườn lo | 100% | 68% |
+| Coin kiếm đều mỗi ngày | 76 | 55 |
+| Tiền ăn mỗi ngày | 9 | 20 |
+| Tiền ăn + thuốc bổ mỗi ngày | 22 | 35 |
+| Ví ngày 30, chơi và mua sắm bình thường | 1.307 | 874 |
+| Ví ngày 90, chơi và mua sắm bình thường | 1.034 | 609 |
+| Ví ngày 90, chỉ mua đồ ăn + thuốc bổ | 9.516 | 5.303 |
+| Để dành thì đủ 1 viên đá chọn hệ | ngày 8 | ngày 13 |
 
-Bảng tính lại 25/12: bỏ mode hình nộm nên thu đều giảm, cây 1 / 3 / 5 / 7 ngày nên 3 luống chỉ gieo hết ~0,27 gói hạt mỗi ngày
-(`EconomyForecast.PacksTheBedsTake`). Số quả mỗi vụ tăng theo để tiền ăn không đội lên.
+| Hồ sơ (số nay) | Thu đều / ngày | Ăn + thuốc bổ / ngày | Ví thấp nhất | Ví ngày 30 | Đủ mua đá |
+|---|---|---|---|---|---|
+| Chơi ít (1 lần / ngày) | 28 | 10 | 282 | 790 | ngày 26 |
+| Người chơi thường (3 lần / ngày) | 55 | 35 | 246 | 874 | ngày 13 |
+| Cày (6 lần / ngày) | 98 | 91 | 220 | 622 | ngày 11 |
 
-"Thu đều" = quà ngày, kho báu, tình thân, điều ước, trận thắng lặp lại. "Thưởng 1 lần" = chỉ nhận 1 lần rồi hết. Tổng 30 ngày
-(chơi ít / thường / cày): tháp 83 / 436 / 1.786, màn thám hiểm mới 138 / 540 / 540, sổ quái 164 / 384 / 504, lớn lên + tình thân + sinh
-nhật 770 mỗi hồ sơ.
+**Hạt giống**
 
-Đọc bảng:
+| Nguồn | Trước | Nay |
+|---|---|---|
+| Quái thường | 30% mỗi con, tối đa 4 hạt / lần săn | 1,2% mỗi con, tối đa 1 hạt / lần săn (khoảng 11% mỗi lần săn) |
+| Trùm | lần nào cũng 2 hạt | 25%, 1 hạt |
+| Quà của bé (tình thân) | 35% mỗi ngày | 15% mỗi ngày (Tri kỷ vẫn luôn kèm 2 hạt) |
+| Lên Teen | 3 hạt việt quất | 2 hạt |
+| Mở vườn lần đầu | 3 dâu tây, 2 cà rốt, 1 việt quất, 1 bí ngô | giữ nguyên |
 
-- **Không thiếu tiền**: chơi ít vẫn thu gấp đôi tiền ăn; ví thấp nhất luôn > 270 Coin.
-- **Hơi dư, và sẽ dư dần**: chỗ tiêu còn lại toàn là đồ dùng 1 lần. Người chơi thường không thích pháo hoa thì ngày 30 có ~3.100 Coin
-  mà không có gì để mua. Cắt thưởng thêm nữa thì thắng trận gần như không có quà, nên dừng ở mức này.
-- **Chỗ tiêu lớn (26/12)**: đá chọn hệ, 1.200 Coin (mục 5). Mỗi bé cần tối đa 1 viên nên đây là chỗ tiêu theo từng đời bé, chưa phải chỗ tiêu hằng ngày.
+**Quả vườn** (số quả mỗi hạt · no mỗi quả): dâu tây 4 · 15 → 4 · 10; cà rốt 8 · 25 → 6 · 15; việt quất 10 · 12 → 8 · 8; bí ngô 3 · 40 → 3 · 30. Vui, sức, điểm tập
+và phần tăng 1% Máu, Công của bí ngô giữ nguyên.
+
+**Coin kiếm được**
+
+| Nguồn | Trước | Nay |
+|---|---|---|
+| Quà mở game ngày 1–7 | 10 / 15 / 15 / 20 / 20 / 25 / 60 | 8 / 10 / 12 / 14 / 16 / 20 / 40 |
+| Kho báu (mỗi ụ) | 5–10 (kèm quà 3) | 4–7 (kèm quà 2) |
+| Quà tình thân mỗi ngày · lên cấp | 4–8 · 20 / 30 / 40 / 60 / 100 | 3–6 · 10 / 20 / 30 / 40 / 60 |
+| Điều ước | 4 | 3 |
+| Thắng 1vs1 | 20 | 14 |
+| Thám hiểm lần đầu · đánh lại | 4 + 1 × màn · 15% | 3 + 1 × màn · 12% |
+| Leo tháp, tầng thường | 3 + 0,2 × tầng | 2,5 + 0,12 × tầng |
+| Rương trùm · rương sao tháp thứ b | 15 + 5b · 10 + 5b | 10 + 4b · 8 + 3b |
+| Sổ quái thường · trùm | 3 / 8 / 15 / 40 · 8 / 12 / 20 / 40 | 2 / 6 / 12 / 30 · 6 / 10 / 15 / 30 |
+| Lên Child / Teen / Adult / Ultimate | 30 / 60 / 100 / 200 + 120 | 20 / 40 / 70 / 150 + 80 |
+| Vốn khởi đầu, quà xong hướng dẫn | 200, 60 | giữ nguyên |
+
+**Giá ở quầy**
+
+| Món | Trước | Nay |
+|---|---|---|
+| Hạt 5 bát · Táo 4 quả · Sữa 4 chén | 40 · 24 · 28 | 50 · 32 · 34 |
+| Cá 3 con · Pate 3 hộp | 33 · 42 | 40 · 45 |
+| Cháo 3 bát, thuốc cảm, thuốc đặc trị | 27, 50, 120 | giữ nguyên: không phạt lúc bé ốm |
+| Vitamin 3 viên · Nước tăng lực | 36 · 25 | 42 · 28 |
+| Pháo hoa nhỏ · lớn · Đèn trời | 40 · 90 · 30 | 45 · 100 · 35 |
+| Đá chọn hệ | 1.200 | 1.500 (hoặc 50 Ngọc) |
+
+**Vì sao dừng ở đây**
+
+- **Bé luôn đủ ăn mà không cần nạp tiền.** Chơi ít vẫn thu gần gấp 3 tiền ăn, ví thấp nhất luôn trên 200 Coin, và bát cứu đói 2 bát / ngày vẫn còn.
+- **Coin không phình sau 1 tháng.** Người chơi bình thường giữ ví quanh 600–900 Coin suốt 90 ngày. Ai không mua gì ngoài đồ ăn thì vẫn dư, mỗi tháng chừng 1 viên đá.
+- **Còn chỗ cho battle pass.** Người chơi thường còn dư khoảng 20 Coin mỗi ngày. Thưởng nhiệm vụ và đường miễn phí thêm quanh 15 Coin mỗi ngày thì vẫn trong khung.
+
+Chạy lại: `dotnet run --project Tools/EconomyBalance -c Release -- 30` (số cuối = số ngày). Test `ShopTests.Forecast_EarnAndSpend_StayInBand` giữ các số trên trong khoảng an toàn.
+Cách tính: tiền ăn theo đúng tốc độ hao no, hạt theo tỉ lệ rơi thật, luống theo số ngày lớn (vào game 1 lần / ngày thì đất chỉ ẩm nửa ngày); ví trên 500 Coin thì mỗi
+ngày 10% phần dư đi vào pháo hoa, đèn trời.
 
 ## 4. Chỉnh số ở đâu
 
@@ -101,18 +148,16 @@ nhật 770 mỗi hồ sơ.
 | Thưởng trận | `EconomyConfig.BotWinCoins / PvpWinCoins`, `AdventureConfig.CoinsBase / CoinsPerStage` |
 | Thưởng Leo tháp | `TowerConfig.CoinsBase / CoinsPerFloor / BossCoins`, rương ở `TowerConfig.BossChest / StarChest` |
 | Thưởng sổ quái | `AdventureConfig.BookCoins / BossBookCoins` |
+| Hạt giống rơi | `HuntLootConfig` (`Battle/HuntLoot.cs`), `BondConfig.GiftSeedChance`, `EconomyConfig.TeenBlueberrySeeds` |
+| Số quả, độ no của quả | `FarmConfig.Crops` |
 | Món nào hiện trong quầy | `Economy/ShopMenu.cs` + `Features.DurableGoods / SeedShop / ShopAds` |
 | Giá đồ lâu dài (đang ẩn) | `EconomyConfig.AccessoryPrices / DecorPrices / ToyPrices`, `FarmService` (gói hạt) |
 
 Sửa xong chạy `Tools/EconomyBalance` + `dotnet test Tools/LogicTests` (test dự báo báo ngay nếu lệch khỏi khoảng an toàn).
 
-## 5. Đá chọn hệ (26/12, GDD G89)
+## 5. Đá chọn hệ và Ngọc Mắt Mèo (26/12, GDD G89, G90)
 
-Giá 1.200 Coin, tính từ bảng mô phỏng ở mục 3 với người chơi dành dụm (không mua thêm pháo hoa):
-
-- Lúc bé đầu tiên lên Adult (ngày 5–7) ví khoảng 780 Coin: **chưa đủ**, đúng ý "bán giá cao". Muốn ngay thì mua bằng tiền, hoặc đóng thẻ cho bé chờ.
-- Để dành thì mua được trong khoảng 3 tuần. Người mua sắm bình thường có khoảng 1.266 Coin ở ngày 30, vừa đủ 1 viên.
-- Test `StoneTests` giữ 2 mốc này: đổi giá món khác hay cắt thưởng làm lệch thì test báo.
-- Mô phỏng 30 ngày ở mục 3 chưa trừ tiền mua đá.
-
-Bằng tiền thật: 49.000 ₫ gợi ý, bán thẳng viên đá, không bán gói Coin (GDD G90). Giá thật sửa ở Play Console / App Store Connect, không sửa trong code.
+- **Đá 1.500 Coin hoặc 50 Ngọc.** Lúc bé đầu tiên lên Adult (ngày 5–7) ví khoảng 680 Coin: chưa đủ, đúng ý "bán giá cao". Để dành thì có sau khoảng 2 tuần. Test `StoneTests` giữ 2 mốc này.
+- **Ngọc chỉ mua bằng tiền thật**, giá gợi ý 50 Ngọc 49.000 ₫ · 110 Ngọc 99.000 ₫ · 240 Ngọc 199.000 ₫. Gói lẻ vừa đúng 1 viên đá nên không ai bị thừa Ngọc.
+- **Không đổi Ngọc ra Coin.** Coin mua được thức ăn, thuốc nên bán Coin là phá cân bằng ở mục 3.
+- Giá tiền thật sửa ở Play Console / App Store Connect. Số Ngọc mỗi gói ở `StoreProducts`, giá Ngọc của món ở `ShopCatalog` (`GemPrice`).

@@ -374,8 +374,8 @@ namespace PawAI.App
             FarmService farm = _services.TryGet(out FarmService f) ? f : null;
             if (farm != null)
                 foreach (CropKind k in HuntLoot.SeedsOf(s.Region)) seeds.Add(farm.Def(k).Name);
-            string drops = farm == null ? "" : "\nQuái hay rơi hạt " + string.Join(", ", seeds) +
-                           (s.Boss ? " · trùm rơi " + adv.Loot.BossSeeds + " hạt " + farm.Def(HuntLoot.BossSeed(s.Region)).Name : "");
+            string drops = farm == null ? "" : "\nQuái thỉnh thoảng rơi hạt " + string.Join(", ", seeds) +
+                           (s.Boss ? " · trùm dễ rơi hạt " + farm.Def(HuntLoot.BossSeed(s.Region)).Name : "");
             string body = "Mục tiêu: " + plan.GoalText + "\n" + (s.Boss ? "TRÙM vùng · " : "") + "Độ khó với bé: " + DifficultyNames[(int)adv.DifficultyOf(stage)] +
                           " · " + StarText(stars) + "\n" + reward + "\nGặp: " + string.Join(", ", names) + " · " + plan.Waves.Count + " đợt" +
                           (plan.Goal == HuntGoal.Collect ? " (quái ra liên tục)" : ", " + plan.TotalMonsters + " con") + drops +

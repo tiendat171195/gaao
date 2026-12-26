@@ -208,7 +208,7 @@ namespace PawAI.Battle
         public float TrialKeepHp = 0.6f;
 
         /// <summary>Coin thắng lần đầu = CoinsBase + CoinsPerFloor × tầng; tinh anh / boss × hệ số.</summary>
-        public float CoinsBase = 3f, CoinsPerFloor = 0.2f, EliteCoins = 1.5f, BossCoins = 2.5f;   // 22/12 giảm: tháp là nguồn Coin lớn nhất (Docs/ECONOMY.md)
+        public float CoinsBase = 2.5f, CoinsPerFloor = 0.12f, EliteCoins = 1.5f, BossCoins = 2.5f;   // 22/12 giảm: tháp là nguồn Coin lớn nhất (Docs/ECONOMY.md)
 
         /// <summary>Mỗi sao mới sau sao đầu thêm bấy nhiêu phần Coin lần đầu; đạt thử thách lần đầu thêm bấy nhiêu phần.</summary>
         public float NewStarCoins = 0.3f, TrialCoins = 0.5f;
@@ -217,7 +217,7 @@ namespace PawAI.Battle
         public int RepeatPer = 12, RepeatPerDay = 15;
 
         /// <summary>Rương boss (lần đầu hạ boss khối b): BossChest + BossChestPerBlock × b. Rương sao (đủ StarChestNeed sao trong khối): tương tự.</summary>
-        public int BossChest = 15, BossChestPerBlock = 5, StarChest = 10, StarChestPerBlock = 5, StarChestNeed = 24;
+        public int BossChest = 10, BossChestPerBlock = 4, StarChest = 8, StarChestPerBlock = 3, StarChestNeed = 24;
 
         public EvolutionStage StageOf(int floor)
         {

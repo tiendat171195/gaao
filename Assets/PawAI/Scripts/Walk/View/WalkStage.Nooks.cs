@@ -46,7 +46,7 @@ namespace PawAI.Walk.View
             _nooks = WalkNookView.Create(new NookHost
             {
                 Stage = transform, Map = scene.Map, Cam = _cam, Fx = _glow, Leaves = _leaves, Name = _petName,
-                PetFeet = () => _pet.Feet, Night = () => _sky.Night, Rain = () => _sky.Rain,
+                PetFeet = () => _pet.Feet, PetSit = () => _pet.SitSize, Night = () => _sky.Night, Rain = () => _sky.Rain,
                 Emote = e => _pet.Avatar.PlayEmote(e),
                 Soothe = k => _soothe = k,
                 Hint = (text, seconds) => _hud.Hint(text, seconds),
@@ -178,7 +178,8 @@ namespace PawAI.Walk.View
             if (play == null) return;
             _runner.NookBusy = !play.Settled;
             bool ride = play.Seat(out Vector3 at, out Quaternion facing);
-            _pet.Ride(ride ? at : (Vector3?)null, facing);
+            NVec2 g = play.Nook.At;
+            _pet.Ride(ride ? at : (Vector3?)null, facing, new Vector3(g.X, _runner.Map.FootY(g.X, g.Y), g.Y), play.Plank);
             _pet.LookOverride = play.Gaze;
             if (_invited || _nookT < play.InviteAfter) return;
             _invited = true;

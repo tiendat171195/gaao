@@ -18,7 +18,8 @@ namespace PawAI.Pet
         private readonly int _tip;         // điểm chóp đuôi (con của đốt cuối), −1 = tự kéo dài
         private readonly Vector3[] _x, _v, _goal, _was, _slow, _lay;
         private readonly float[] _len;
-        private bool _ready;
+        private bool _ready, _leant;
+        private float _loosed = 1f;   // vừa rời món đang tựa (nhảy khỏi ghế) được bấy nhiêu giây
 
         public TailChain(CreatureRig rig, int[] bones, int tip)
         {
@@ -46,6 +47,20 @@ namespace PawAI.Pet
         /// <summary>Khối thân để đuôi khỏi xuyên qua: 2 đầu + bán kính (thế giới); bán kính 0 = không dùng.</summary>
         public Vector3 BodyA, BodyB;
         public float BodyRadius;
+
+        /// <summary>Đang ngồi trên ván treo: tâm ván + hướng ngang + nửa bề ngang, nửa chiều sâu (thế giới). Ngoài ván thì không có mặt đất, đuôi buông xuống.</summary>
+        public bool OnPlank;
+        public Vector3 PlankAt, PlankRight;
+        public float PlankHalf, PlankDeep;
+
+        /// <summary>Mặt đỡ đuôi ngay dưới điểm `p`.</summary>
+        private float Floor(Vector3 p, float ground)
+        {
+            if (!OnPlank) return ground;
+            Vector3 d = p - PlankAt;
+            float x = Math.Abs(Vector3.Dot(d, PlankRight)), z = Math.Abs(Vector3.Dot(d, new Vector3(-PlankRight.Z, 0f, PlankRight.X)));
+            return ground - 0.6f * Math.Max(Smooth(0f, 0.12f, x - PlankHalf), Smooth(0f, 0.12f, z - PlankDeep));   // mép ván bo tròn: đuôi vắt qua êm
+        }
 
         public void Reset() => _ready = false;
 
@@ -81,12 +96,17 @@ namespace PawAI.Pet
                     _v[i] = Vector3.Zero;
                 }
             }
+            bool leant = solids != null && solids.Count > 0;
+            _loosed = _leant && !leant ? 0f : _loosed + dt;
+            _leant = leant;
             int steps = Math.Max(1, (int)MathF.Ceiling(dt * 100f));
             float h = dt / steps;
             for (int s = 1; s <= steps; s++)
             {
                 float t = s / (float)steps;
+                Vector3 root = _x[0];
                 _x[0] = Vector3.Lerp(_was[0], _goal[0], t);
+                root = _x[0] - root;
                 for (int i = 1; i <= n; i++)
                 {
                     float k = i / (float)n;
@@ -101,6 +121,12 @@ namespace PawAI.Pet
                     Vector3 want = g - Vector3.Lerp(_was[i - 1], _goal[i - 1], t);
                     want = want.LengthSquared() > 1e-10f ? Vector3.Normalize(want) : -Vector3.UnitZ;
                     p = _x[i - 1] + Limit(Direction(p - _x[i - 1], want), want, i == 1 ? 14f : 34f + 16f * k) * _len[i - 1];
+                    if (_loosed < 0.35f)   // món đỡ vừa mất: đuôi thả xuống dần, không bật về dáng gốc trong 1 khung hình
+                    {
+                        Vector3 d = p - _x[i] - root;
+                        float l = d.Length(), most = Lerp(1.2f, 7f, _loosed / 0.35f) * h;
+                        if (l > most) p = _x[i - 1] + Direction(_x[i] + root + d * (most / l) - _x[i - 1], want) * _len[i - 1];
+                    }
                     p = Collide(_x[i - 1], p, _len[i - 1], i, Thick(i) * scale, ground, solids);
                     _v[i] = Vector3.Lerp(_v[i], (p - _x[i]) / h, 0.5f);
                     _x[i] = p;
@@ -137,7 +163,7 @@ namespace PawAI.Pet
             {
                 Vector3 g = _goal[i], d = g - old, p = from + d;
                 old = g;
-                float len = _len[i - 1], lay = ground + Thick(i) * scale * 0.8f;
+                float len = _len[i - 1], lay = Floor(g, ground) + Thick(i) * scale * 0.8f;
                 deep = Math.Max(deep, lay - g.Y);
                 float on = Smooth(0f, 0.3f * len, deep);   // 0 = chưa đốt nào chạm đất: giữ nguyên dáng gốc
                 if (on > 0f)   // từ đốt chạm đất trở đi: độ cao theo dáng gốc (hoặc vừa nằm trên đất), phần còn lại của chiều dài trải ngang
@@ -191,7 +217,7 @@ namespace PawAI.Pet
                             hit = true;
                         }
                     }
-                float lay = ground + r * 0.8f;   // nằm trên đất: lông xẹp 1 chút
+                float lay = Floor(p, ground) + r * 0.8f;   // nằm trên đất: lông xẹp 1 chút
                 if (p.Y < lay - 1e-4f)
                 {
                     p = Slide(from, p, len, new Vector3(0f, lay - p.Y, 0f));

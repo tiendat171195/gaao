@@ -34,13 +34,13 @@ namespace PawAI.Economy
         /// <summary>Đã trả tiền, đang hỏi máy chủ.</summary>
         Checking = 1,
 
-        /// <summary>Đã trả tiền nhưng chưa hỏi được máy chủ: tự hỏi lại, món sẽ tới sau.</summary>
+        /// <summary>Đã trả tiền nhưng chưa hỏi được máy chủ: tự hỏi lại, Ngọc sẽ tới sau.</summary>
         Waiting = 2,
 
         /// <summary>Đơn đang chờ duyệt, chưa trừ tiền.</summary>
         Deferred = 3,
 
-        /// <summary>Món đã vào túi và đã lưu.</summary>
+        /// <summary>Ngọc đã vào ví và đã lưu.</summary>
         Delivered = 4,
 
         /// <summary>Người chơi tự đóng bảng thanh toán, chưa trừ tiền.</summary>
@@ -63,12 +63,13 @@ namespace PawAI.Economy
 
     /// <summary>
     /// Mua bằng tiền thật (GDD G90, C# thuần). Thứ tự cố định:
-    /// cửa hàng thu tiền → máy chủ hỏi lại cửa hàng → món + khóa giao dịch vào CÙNG 1 lần lưu → mới báo cửa hàng "đã giao".
+    /// cửa hàng thu tiền → máy chủ hỏi lại cửa hàng → Ngọc + khóa giao dịch vào CÙNG 1 lần lưu → mới báo cửa hàng "đã giao".
     /// <list type="bullet">
     /// <item>Tắt app / mất mạng ở bất kỳ bước nào: cửa hàng còn giữ đơn nên lần mở sau báo lại, làm tiếp từ đó.</item>
     /// <item>Đã giao mà chưa kịp báo: khóa giao dịch có trong sổ nên không giao lần 2, chỉ báo lại.</item>
     /// <item>Máy chủ giữ danh sách đã trả tiền: file lưu trên máy cũ hơn (chuyển máy) thì nhận bù ở <see cref="Reconcile"/>.</item>
     /// <item>Biên lai không hợp lệ: không giao, không khép đơn (Google tự hoàn tiền đơn không được nhận sau 3 ngày).</item>
+    /// <item>Đơn đã giao rồi mới hoàn tiền: thu lại phần Ngọc chưa tiêu. Không để ví âm, không đụng món đã đổi hay bé đã tiến hóa.</item>
     /// </list>
     /// </summary>
     public sealed class PaymentService
@@ -86,19 +87,19 @@ namespace PawAI.Economy
         private readonly IStorePlatform _store;
         private readonly IReceiptChecker _checker;
         private readonly PetService _pets;
-        private readonly ShopService _shop;
+        private readonly GemWallet _gems;
         private readonly EventBus _bus;
         private readonly ILog _log;
         private readonly List<Open> _open = new List<Open>();
         private string _paying;
         private float _payingLeft;
 
-        public PaymentService(IStorePlatform store, IReceiptChecker checker, PetService pets, ShopService shop, EventBus bus, ILog log = null)
+        public PaymentService(IStorePlatform store, IReceiptChecker checker, PetService pets, GemWallet gems, EventBus bus, ILog log = null)
         {
             _store = store;
             _checker = checker;
             _pets = pets ?? throw new ArgumentNullException(nameof(pets));
-            _shop = shop ?? throw new ArgumentNullException(nameof(shop));
+            _gems = gems ?? throw new ArgumentNullException(nameof(gems));
             _bus = bus ?? throw new ArgumentNullException(nameof(bus));
             _log = log ?? NullLog.Instance;
             if (_store == null || _checker == null) return;
@@ -231,45 +232,70 @@ namespace PawAI.Economy
 
         private PurchaseLedger Ledger => _pets.Purchases;
 
-        /// <summary>Bỏ món vào túi + ghi khóa vào sổ trong cùng 1 lần lưu. Đã có trong sổ thì thôi. false = chưa lưu được.</summary>
+        /// <summary>Cộng Ngọc + ghi khóa vào sổ trong cùng 1 lần lưu. Đã có trong sổ thì thôi. false = chưa lưu được.</summary>
         private bool Deliver(string key, string localKey, StoreProduct product)
         {
             PurchaseLedger l = Ledger;
             if (l == null || product == null) return false;
             if (l.Has(key) || l.Has(localKey)) return true;
-            l.Add(key);
-            l.Add(localKey);
             try
             {
-                _shop.Deliver(product.Good, product.Count);   // có lưu bên trong: sổ + túi vào cùng 1 file
+                _gems.AddPaid(product.Gems, () => { l.Add(key); l.Add(localKey); });
             }
-            catch (Exception e)   // máy đầy bộ nhớ... : trả lại như cũ, đừng báo cửa hàng là đã giao
+            catch (Exception e)   // máy đầy bộ nhớ...: ví đã trả về như cũ, đừng báo cửa hàng là đã giao
             {
                 l.Keys.Remove(key);
                 l.Keys.Remove(localKey);
-                BagData bag = _pets.Bag;
-                bag.Counts[(int)product.Good] = Math.Max(0, bag.Counts[(int)product.Good] - product.Count);
-                _log.Error("[PawAI] Chưa lưu được món vừa mua: " + e.Message);
+                _log.Error("[PawAI] Chưa lưu được Ngọc vừa mua: " + e.Message);
                 return false;
             }
-            _log.Info("[PawAI] Đã giao " + product.Count + " " + ShopCatalog.Of(product.Good).Name + " (" + key + ")");
+            _log.Info("[PawAI] Đã giao " + product.Gems + " Ngọc (" + key + ")");
             Step(PayStep.Delivered, product);
             Backup?.Invoke();
             return true;
         }
 
         /// <summary>
-        /// Máy chủ gửi mọi giao dịch hợp lệ của tài khoản: giao bù những đơn sổ trên máy chưa có (file lưu cũ hơn lúc mua, vd vừa chuyển máy).
+        /// Máy chủ gửi mọi giao dịch của tài khoản: giao bù những đơn sổ trên máy chưa có (file lưu cũ hơn lúc mua, vd vừa chuyển máy), thu lại Ngọc của đơn
+        /// đã hoàn tiền, trả lại nếu việc hoàn tiền bị hủy.
         /// </summary>
-        public void Reconcile(IEnumerable<KeyValuePair<string, string>> paid)
+        public void Reconcile(IEnumerable<PaidOrder> orders)
         {
-            if (paid == null) return;
-            foreach (KeyValuePair<string, string> e in paid)
+            if (orders == null) return;
+            foreach (PaidOrder e in orders)
             {
-                StoreProduct product = StoreProducts.Of(e.Value);
-                if (product == null || string.IsNullOrEmpty(e.Key) || Ledger == null || Ledger.Has(e.Key)) continue;
-                if (_open.Exists(o => o.Purchase.Key == e.Key)) continue;   // đang giao theo đường thường
+                StoreProduct product = StoreProducts.Of(e.ProductId);
+                PurchaseLedger l = Ledger;
+                if (product == null || string.IsNullOrEmpty(e.Key) || l == null) continue;
+                if (e.Refunded || l.Refunded.Exists(x => x.Key == e.Key))
+                {
+                    if (l.Has(e.Key)) SettleRefund(l, e.Key, product, e.Refunded);
+                    continue;   // hoàn tiền trước khi giao: khỏi giao
+                }
+                if (l.Has(e.Key) || _open.Exists(o => o.Purchase.Key == e.Key)) continue;   // đã giao, hoặc đang giao theo đường thường
                 Deliver(e.Key, e.Key, product);
+            }
+        }
+
+        private void SettleRefund(PurchaseLedger l, string key, StoreProduct product, bool refunded)
+        {
+            RefundedOrder was = l.Refunded.Find(x => x.Key == key);
+            if (refunded == (was != null)) return;
+            try
+            {
+                if (refunded)
+                {
+                    was = new RefundedOrder { Key = key, Taken = Math.Min(_gems.Gems, product.Gems) };
+                    _gems.TakeRefunded(was.Taken, () => l.Refunded.Add(was));
+                    _log.Info("[PawAI] Đơn " + key + " đã hoàn tiền: thu lại " + was.Taken + " Ngọc");
+                }
+                else _gems.Refund(was.Taken, "cửa hàng hủy việc hoàn tiền", () => l.Refunded.Remove(was));
+            }
+            catch (Exception e)   // chưa lưu được: lần nối máy chủ sau làm lại
+            {
+                if (refunded) l.Refunded.Remove(was);
+                else l.Refunded.Add(was);
+                _log.Error("[PawAI] Chưa lưu được việc hoàn tiền: " + e.Message);
             }
         }
 

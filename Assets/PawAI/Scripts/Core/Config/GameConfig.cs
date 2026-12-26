@@ -31,7 +31,7 @@ namespace PawAI.Core
         public float[] LevelAt = { 0f, 30f, 90f, 180f, 320f, 500f };
 
         /// <summary>Lên cấp được bấy nhiêu Coin (mỗi cấp 1 lần).</summary>
-        public int[] LevelCoins = { 0, 20, 30, 40, 60, 100 };
+        public int[] LevelCoins = { 0, 10, 20, 30, 40, 60 };
 
         /// <summary>Mỗi ngày nhận tối đa bấy nhiêu điểm: chăm đều mỗi ngày quý hơn cày 1 ngày.</summary>
         public float DailyCap = 45f;
@@ -60,9 +60,9 @@ namespace PawAI.Core
 
         /// <summary>Từ cấp này, mỗi ngày bé mang 1 món quà nhỏ tặng bạn: ít Coin, đôi khi kèm hạt giống. Tri kỷ: quà gấp đôi.</summary>
         public int GiftLevel = 2;
-        public int GiftCoinsMin = 4;
-        public int GiftCoinsMax = 8;
-        public float GiftSeedChance = 0.35f;
+        public int GiftCoinsMin = 3;
+        public int GiftCoinsMax = 6;
+        public float GiftSeedChance = 0.15f;
         public int DoubleGiftLevel = 5;
 
         /// <summary>Từ cấp này bé an tâm: cả 4 nhu cầu hao chậm hơn PerkCut. Tri kỷ (SoulLevel): chậm hơn SoulCut.</summary>
@@ -373,13 +373,13 @@ namespace PawAI.Core
         public int StartCoins = 200;
 
         /// <summary>Thưởng mỗi lần lớn (Phase 23): Coin khi lên Child / Teen / Adult / Ultimate (quà kèm: xem GrowthService).</summary>
-        public int[] EvolveCoins = { 30, 60, 100, 200 };
+        public int[] EvolveCoins = { 20, 40, 70, 150 };
 
         /// <summary>Lên Teen được bấy nhiêu hạt việt quất.</summary>
-        public int TeenBlueberrySeeds = 3;
+        public int TeenBlueberrySeeds = 2;
 
         /// <summary>Lên Ultimate lúc phụ kiện đang gác (Features.DurableGoods tắt): tặng bấy nhiêu Coin thay cho vương miện.</summary>
-        public int UltimateGiftCoins = 120;
+        public int UltimateGiftCoins = 80;
 
         /// <summary>Mỗi sao Ultimate mới được bấy nhiêu Coin.</summary>
         public int UltimateStarCoins = 50;
@@ -432,7 +432,7 @@ namespace PawAI.Core
         public int[] BotWinCoins = { 2, 4, 6 };
 
         /// <summary>Thắng PvP (Phase 4.2).</summary>
-        public int PvpWinCoins = 20;
+        public int PvpWinCoins = 14;
 
         // ---- đồ trang trí / phụ kiện (Phase 5.2), chỉ để đẹp ----
         /// <summary>Giá phụ kiện theo thứ tự AccessoryKind: Nơ, Mũ len, Khăn quàng, Vương miện.</summary>

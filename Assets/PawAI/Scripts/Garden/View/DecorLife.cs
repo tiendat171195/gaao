@@ -43,6 +43,7 @@ namespace PawAI.Garden.View
         // ghế gỗ
         private bool _hasBench;
         private Vector3 _seat, _benchFront;
+        private float _seatBack, _seatFront;   // mặt trước lưng ghế / mép trước mặt ghế, tính từ tâm ghế ra trước (m)
         private PetController _benchPet;
 
         // dây đèn lồng
@@ -101,11 +102,14 @@ namespace PawAI.Garden.View
             {
                 case DecorKind.Bench:
                     AddTouch(kind, root, new Vector3(0f, 0.5f, 0f), new Vector3(1.8f, 1.0f, 0.8f));
-                    _seat = At(root, new Vector3(0f, 0.47f, 0.02f));
+                    bool model = PropModels.Has("Decor_Bench");   // cùng model với ghế gỗ ven đường đi dạo
+                    _seat = At(root, new Vector3(0f, model ? WalkBench.SeatY : 0.49f, 0f));
+                    _seatBack = model ? WalkBench.SeatBack : -0.18f;
+                    _seatFront = model ? WalkBench.SeatFront : 0.22f;
                     _benchFront = root.rotation * Vector3.back;   // mặt trước ghế nhìn ra (về phía camera)
                     if (_brain != null)
                     {
-                        _brain.BenchStand = At(root, new Vector3(0f, 0f, -0.68f)).ToGround();
+                        _brain.BenchStand = At(root, new Vector3(0f, 0f, -GardenSpots.BenchStep)).ToGround();
                         _brain.BenchCenter = root.position.ToGround();
                     }
                     _hasBench = true;
@@ -214,7 +218,7 @@ namespace PawAI.Garden.View
             if (!_hasBench) return;
             if (pet != null && pet != _benchPet)   // bé mới nở: cho biết chỗ ghế
             {
-                pet.SetBench(_seat, _benchFront);
+                pet.SetBench(_seat, _benchFront, _seatBack, _seatFront);
                 _benchPet = pet;
             }
             // bé đang ngồi / ngủ trên ghế: tắt vùng chạm ghế để chạm trúng bé (vuốt ve bé trên ghế)

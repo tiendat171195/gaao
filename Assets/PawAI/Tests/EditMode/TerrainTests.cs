@@ -222,6 +222,7 @@ namespace PawAI.Tests
                 spots.Add(new KeyValuePair<string, Vector2>("Decor_" + k, GardenSpots.Decor(k)));
             foreach (ToyKind k in new[] { ToyKind.Ball, ToyKind.Feather, ToyKind.Bubbles })
                 spots.Add(new KeyValuePair<string, Vector2>("Toy_" + k, GardenSpots.Toy(k)));
+            spots.Add(new KeyValuePair<string, Vector2>("BenchStand", GardenSpots.BenchStand));
             spots.Add(new KeyValuePair<string, Vector2>("Book", GardenSpots.BookStand));
             spots.Add(new KeyValuePair<string, Vector2>("Gift", GardenSpots.GiftBox));
             spots.Add(new KeyValuePair<string, Vector2>("Spawn", l.PetSpawn));

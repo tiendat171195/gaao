@@ -31,6 +31,59 @@ namespace PawAI.Server
         public static ReceiptVerdict Invalid(string why) => new ReceiptVerdict { State = PurchaseStates.Invalid, Reason = why };
     }
 
+    /// <summary>1 thông báo của App Store đã kiểm chữ ký. Refund: true = vừa hoàn tiền, false = hủy việc hoàn tiền, null = chuyện khác.</summary>
+    public sealed class AppleNotice
+    {
+        public string Type, Key;
+        public bool? Refund;
+    }
+
+    /// <summary>
+    /// Hỏi Google Play mỗi giờ xem đơn nào vừa bị hoàn tiền (Voided Purchases API, 30 ngày gần nhất). App Store thì tự gọi vào /v1/apple/notifications.
+    /// Máy người chơi biết ở lần nối máy chủ kế tiếp và thu lại phần Ngọc chưa tiêu.
+    /// </summary>
+    public sealed class RefundWatcher : Microsoft.Extensions.Hosting.BackgroundService
+    {
+        private readonly ReceiptVerifier _verifier;
+        private readonly GameStore _store;
+        private readonly ITimeProvider _time;
+        private readonly ILogger _log;
+
+        public RefundWatcher(ReceiptVerifier verifier, GameStore store, ITimeProvider time, ILoggerFactory logs)
+        {
+            _verifier = verifier;
+            _store = store;
+            _time = time;
+            _log = logs.CreateLogger("PawAI.Refunds");
+        }
+
+        /// <summary>Hỏi 1 lần. Trả số đơn mới bị hoàn tiền.</summary>
+        public async Task<int> CheckAsync()
+        {
+            int n = 0;
+            foreach (string token in await _verifier.VoidedGoogleAsync())
+                if (_store.SetRefunded(PurchaseKeys.Of(PurchaseKeys.Google, token), true, _time.UtcNow)) n++;
+            if (n > 0) _log.LogInformation("Google Play: {N} đơn mới bị hoàn tiền", n);
+            return n;
+        }
+
+        protected override async Task ExecuteAsync(CancellationToken stop)
+        {
+            if (!_verifier.Google) return;
+            using (var timer = new PeriodicTimer(TimeSpan.FromHours(1)))
+                do
+                    try
+                    {
+                        await CheckAsync();
+                    }
+                    catch (Exception e)
+                    {
+                        _log.LogWarning("Chưa hỏi được danh sách hoàn tiền: {Error}", e.Message);   // giờ sau hỏi lại, Google giữ 30 ngày
+                    }
+                while (await timer.WaitForNextTickAsync(stop));
+        }
+    }
+
     /// <summary>
     /// Kiểm biên lai mua bằng tiền thật (GDD G90). Máy chủ không bao giờ tin lời máy người chơi:
     /// <list type="bullet">
@@ -165,6 +218,32 @@ namespace PawAI.Server
             };
         }
 
+        /// <summary>Purchase token của mọi đơn mua 1 lần bị hủy / hoàn tiền trong 30 ngày qua. Ném lỗi nếu Google không trả lời được.</summary>
+        public async Task<List<string>> VoidedGoogleAsync()
+        {
+            var list = new List<string>();
+            if (!Google) return list;
+            string page = null;
+            do
+            {
+                string url = PublisherApi + Uri.EscapeDataString(_opt.GooglePackage) + "/purchases/voidedpurchases" + (page == null ? "" : "?token=" + Uri.EscapeDataString(page));
+                using (var req = new HttpRequestMessage(HttpMethod.Get, url))
+                {
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await GoogleTokenAsync());
+                    using (HttpResponseMessage res = await _http.SendAsync(req))
+                    {
+                        if (!res.IsSuccessStatusCode) throw new InvalidOperationException("Google Play trả " + (int)res.StatusCode);
+                        JObject o = JObject.Parse(await res.Content.ReadAsStringAsync());
+                        if (o["voidedPurchases"] is JArray items)
+                            foreach (JToken t in items)
+                                if (!string.IsNullOrEmpty((string)t["purchaseToken"])) list.Add((string)t["purchaseToken"]);
+                        page = (string)o.SelectToken("tokenPagination.nextPageToken");
+                    }
+                }
+            } while (!string.IsNullOrEmpty(page));
+            return list;
+        }
+
         /// <summary>Vé vào Google (sống ~1 giờ, giữ lại dùng chung): ký 1 JWT bằng khóa của tài khoản dịch vụ rồi đổi lấy vé.</summary>
         private async Task<string> GoogleTokenAsync()
         {
@@ -224,6 +303,30 @@ namespace PawAI.Server
             string id = (string)p["transactionId"], env = (string)p["environment"];
             if (string.IsNullOrEmpty(id)) return ReceiptVerdict.Invalid("transaction");
             return new ReceiptVerdict { State = PurchaseStates.Valid, TransactionId = id, Sandbox = env != "Production", AccountTag = (string)p["appAccountToken"] };
+        }
+
+        /// <summary>Đọc thông báo App Store Server Notifications V2: cả lớp ngoài lẫn giao dịch bên trong đều phải có chữ ký của Apple. null = không hợp lệ.</summary>
+        public AppleNotice ReadAppleNotice(string signedPayload)
+        {
+            if (!Apple || string.IsNullOrEmpty(signedPayload)) return null;
+            try
+            {
+                JObject o = ReadApple(signedPayload);
+                var n = new AppleNotice { Type = (string)o["notificationType"] };
+                bool? refund = n.Type == "REFUND" || n.Type == "REVOKE" ? true : n.Type == "REFUND_REVERSED" ? false : (bool?)null;
+                string inner = (string)o.SelectToken("data.signedTransactionInfo");
+                if (refund == null || inner == null) return n;   // TEST và các loại khác: nhận rồi bỏ qua
+                JObject t = ReadApple(inner);
+                if ((string)t["bundleId"] != _opt.AppleBundle || string.IsNullOrEmpty((string)t["transactionId"])) return null;
+                n.Key = PurchaseKeys.Of(PurchaseKeys.Apple, (string)t["transactionId"]);
+                n.Refund = refund;
+                return n;
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Thông báo App Store không đạt: {Error}", e.Message);
+                return null;
+            }
         }
 
         /// <summary>Kiểm JWS của Apple rồi đọc nội dung. Sai bất cứ chỗ nào thì ném lỗi.</summary>

@@ -25,9 +25,9 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Mode Huấn luyện có bóng mờ gesture, slow-mo, cho vuốt lại, vuốt đúng 10 lần thì thuộc chiêu.
   - PvP 90 giây, màn hình chỉ có 2 thú + vạch HP mờ.
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
-- **Kinh tế:** Coin; không bán gói Coin (từ 26/12 bán đá chọn hệ bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
+- **Kinh tế:** Coin; không bán gói Coin (từ 26/12 có Ngọc Mắt Mèo mua bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G90)
+## 2. Số liệu & giả định (G1–G91)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -534,7 +534,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Mẹo giới thiệu vườn rau sau 125 giây chơi (sau mẹo kho báu).
   - Lưu trong file game (phiên bản 8). File cũ: có vườn rau mới + gói hạt tặng.
 - **G25 · Săn quái rơi hạt + sổ tay quái rừng + nhiệm vụ mới (Phase 10.3, `HuntLoot`, `AdventureService`):**
-  - Mỗi quái thường bị hạ có 30% rơi 1 hạt (mỗi lần săn tối đa 4 hạt từ quái thường). Trùm luôn rơi 2 hạt quý. Thua / bỏ cuộc vẫn giữ hạt đã nhặt. Quay số riêng, không làm đổi diễn biến trận.
+  - Mỗi quái thường bị hạ có 1,2% rơi 1 hạt, mỗi lần săn tối đa 1 hạt; trùm 25% rơi 1 hạt quý (26/12 giảm, trước là 30%, tối đa 4, trùm luôn 2 hạt; `Docs/ECONOMY.md` mục 3). Thua / bỏ cuộc vẫn giữ hạt đã nhặt. Quay số riêng, không làm đổi diễn biến trận.
 
     | Vùng | Quái thường rơi | Trùm rơi |
     |---|---|---|
@@ -546,7 +546,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 
   - **Sổ tay quái rừng** (bản đồ Thám hiểm ▸ Sổ tay): đếm số con đã hạ từng loài. Mỗi mốc thưởng 1 lần:
     - quái thường: 1 / 10 / 30 / 100 con = +3 / +8 / +15 / +40 Coin;
-    - trùm: 1 / 3 / 10 / 25 con = +8 / +12 / +20 / +40 Coin (22/12 giảm, trước là 5–100 và 15–120).
+    - trùm: 1 / 3 / 10 / 25 con = +6 / +10 / +15 / +30 Coin (22/12, 26/12 giảm, trước là 5–100 và 15–120).
     - Loài chưa gặp hiện "???" + vùng có nó.
   - Nhiệm vụ ngày mới: "Hạ 8 quái rừng khi đi Thám hiểm" (nhóm đấu, 20 Coin; thua vẫn tính số con đã hạ), "Thu hoạch 1 luống ở vườn rau" (nhóm chăm, 15 Coin).
   - Thẻ màn ghi quái hay rơi hạt gì. Thẻ kết quả ghi hạt đã nhặt + thưởng sổ tay. Lúc quái ngã, túi hạt bật lên rồi bay vào bé.
@@ -869,7 +869,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Giờ lớn:** mỗi giờ thật cộng giờ lớn theo sức khỏe (khỏe ×1, mệt ×0,5, ốm / nguy kịch ×0). Ngưỡng: Child 24 · Teen 72 · Adult 168 · Ultimate 360 giờ lớn (D1 / D3 / D7 / D15 nếu bé khỏe).
   - **Tăng tốc:** cho ăn, trái cây, món nấu, tắm, ngủ ổ, vuốt ve (cách nhau), đồ chơi, điều ước, đi dạo, thắng săn quái (lần đầu thêm), tập, học chiêu, nhiệm vụ ngày, xong hướng dẫn: mỗi việc cộng vài phút. Tối đa **8 giờ lớn thưởng / ngày** (= nhanh nhất 1/3): Child sớm nhất ~18 giờ, Teen ~2,3 ngày, Adult ~5,3 ngày, Ultimate ~11,3 ngày. Ốm không được thưởng. PvP không cộng.
   - **Lễ tiến hóa:** đủ giờ lớn thì vòng phép sáng nhẹ hiện dưới chân bé (từ 26/12 không còn kén / quả cầu, xem G86), báo "Kem đủ lớn rồi! Chạm vào bé…"; chạm bé mới lớn (`EvolveOnTap`). Ultimate: 1 sao mỗi 96 giờ lớn, tối đa 5 (chỉ là hình).
-  - **Quà mỗi giai đoạn:** Child 30 Coin · Teen 60 Coin + 3 hạt việt quất · Adult 100 Coin + 1 đồ trang trí theo hệ (Nước, Thép cối xay gió, còn lại dây đèn lồng; ghế gỗ và vòm hồng vườn nào cũng có sẵn nên không tặng) · Ultimate 200 Coin + vương miện (đã có thì đổi ra Coin; 22/12 phụ kiện đang ẩn: +120 Coin thay vương miện). Thẻ mừng báo giai đoạn sau còn bao lâu.
+  - **Quà mỗi giai đoạn** (Coin tính lại 26/12)**:** Child 20 Coin · Teen 40 Coin + 2 hạt việt quất · Adult 70 Coin + 1 đồ trang trí theo hệ (Nước, Thép cối xay gió, còn lại dây đèn lồng; ghế gỗ và vòm hồng vườn nào cũng có sẵn nên không tặng) · Ultimate 200 Coin + vương miện (đã có thì đổi ra Coin; 22/12 phụ kiện đang ẩn: +120 Coin thay vương miện). Thẻ mừng báo giai đoạn sau còn bao lâu.
   - **Lưới an toàn người mới:** 72 giờ đầu nhu cầu hao ×0,75; thuốc đầu tiên miễn phí; bé mất khi vắng nhà thì trứng nở ngay khi quay lại; chuỗi điểm danh lỡ ngày chỉ lùi 1 bậc mỗi ngày (không về 0); ngày 7 chuỗi = 150 Coin.
   - **Mở đầu bằng trứng nở:** người chơi mới chọn 1 trong 4 mẫu mèo (từ 26/12, G88) rồi thấy quả trứng trên ổ, chạm 3 lần cho trứng nở (ô model `Prop_Egg`, chưa có thì trứng dựng bằng code). Hướng dẫn còn 8 bước: Nở trứng → Chào → Đặt tên → Đi lại → Vuốt ve → Cho ăn → Tắm → Trồng cây → Xong (+Coin và 1 giờ lớn).
   - **HUD:** chip tên bé ghi "Teen · lớn sau ~2 ngày" (hoặc "chạm bé để lớn!") và thanh vòng lớn mảnh; chữ "+5 phút lớn" bay lên trên đầu bé; chạm trần thưởng thì báo 1 lần / ngày.
@@ -1357,17 +1357,28 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chưa quyết:** thẻ là bong bóng đóng được. Đóng, tắt app hay để đó thì bé cứ chờ ở Teen, vẫn chơi và vẫn tích giờ lớn. Không tự tiến hóa thay người chơi, không trừ gì.
   - **Dùng đá:** 1 loại đá dùng cho cả 5 hệ. Chọn 1 trong 5 ô cùng màu, xác nhận 1 lần, rồi vào lễ tiến hóa như thường. Đá chỉ bị trừ ở giây bé đổi hình, cùng 1 lần lưu: thoát giữa lễ thì đá còn nguyên.
   - **Đá chỉ đổi hệ.** Điểm tập, chỉ số, thói quen, chiêu đã học giữ nguyên. Lên Ultimate theo hệ đang có như cũ.
-  - **Giá:** 1.200 Coin / viên, giữ tối đa 3 viên trong túi. Bé đầu tiên lên Adult (ngày 5–7) thì ví thường ở khoảng 780 Coin nên chưa đủ; dành dụm không mua pháo hoa thì có ở tuần thứ 2–3 (`Docs/ECONOMY.md`).
+  - **Giá:** 1.500 Coin hoặc 50 Ngọc (G90) / viên, giữ tối đa 3 viên trong túi. Bé đầu tiên lên Adult (ngày 5–7) thì ví khoảng 680 Coin nên chưa đủ; để dành thì có sau khoảng 2 tuần (`Docs/ECONOMY.md` mục 5).
   - **Bé mất:** đá nằm trong túi của người chơi nên vẫn còn, dùng cho bé sau.
   - Tắt cả tính năng: `Features.ElementStone = false`, game về đúng luật cũ, không hỏi.
-- **G90 — Nạp tiền** (26/12/2026, `Economy/PaymentService.cs`, `Store/UnityStore.cs`, `Server/PawAI.Server/Purchases.cs`; Dat: "Làm thêm tính năng nạp tiền được không").
-  - **Bán gì:** bán thẳng 1 viên đá chọn hệ (`com.tiedee.pawai.elementstone`, loại dùng 1 lần), giá gợi ý 49.000 ₫. Game luôn hiện giá do cửa hàng trả về. **Không bán gói Coin**: Coin mua được mọi thứ trong quầy, bán Coin là phá cân bằng và thành trả tiền để mạnh.
-  - **Đường đi:** Google Play Billing / App Store qua gói chính thức Unity In-App Purchasing. Trả tiền → máy chủ kiểm biên lai với cửa hàng → đá vào túi và ghi mã giao dịch trong cùng 1 lần lưu → mới báo cửa hàng là đã giao.
-  - **Mất mạng, văng app:** cửa hàng giữ đơn chưa giao và báo lại ở lần mở sau, game hỏi lại máy chủ (3 giây, gấp đôi dần tới 5 phút). Mã giao dịch đã có trong sổ thì không giao lần 2. Máy chủ nhớ 1 biên lai chỉ thuộc 1 tài khoản.
-  - **Khi nào có nút:** có mạng, cửa hàng sẵn sàng và máy chủ kiểm được cửa hàng đó. Thiếu 1 trong 3 thì ô tiền xám kèm lý do. Không bao giờ nhận tiền khi biết là chưa giao được hàng. Bé đã có hệ thì ô tiền cũng khóa, để không ai trả tiền cho món chưa dùng tới.
-  - **Bản thử:** cửa hàng giả chỉ được biên dịch trong Editor và bản Development (`#if`), ghi rõ "BẢN THỬ". Máy chủ từ chối đơn của cửa hàng giả, và từ chối đơn Sandbox trừ khi bật `AllowSandbox`.
-  - **Chưa làm:** tự thu lại đá khi khách được hoàn tiền sau khi đã dùng; đăng nhập tài khoản (xóa app mà chưa lấy mã chuyển máy thì mất đá trong túi, giống mọi món khác).
-  - Tắt riêng phần tiền, giữ phần Coin: `Features.RealMoney = false`.
+- **G90 — Ngọc Mắt Mèo, tiền tệ mua bằng tiền thật** (26/12/2026, `Core/Economy/{Gems,Purchases}.cs`, `Economy/{GemWallet,PaymentService}.cs`, `Store/UnityStore.cs`, `Server/PawAI.Server/Purchases.cs`; Dat: "Làm thêm tính năng nạp tiền được không", rồi "Nạp tiền cho nạp thành dạng tiền tệ khác rồi dùng đó, đừng cho thẳng vnđ").
+  - **Tiền thật chỉ hiện ở 1 chỗ:** thẻ mua Ngọc. Món trong game có giá bằng Ngọc. Ngọc không kiếm được khi chơi, không đổi ra Coin, không chuyển cho người khác.
+  - **3 gói** (loại dùng 1 lần): `com.tiedee.pawai.gems50` 50 Ngọc 49.000 ₫ · `gems110` 110 Ngọc 99.000 ₫ · `gems240` 240 Ngọc 199.000 ₫. Đây là giá gợi ý, game luôn hiện giá do cửa hàng trả về.
+  - **Dùng vào đâu:** đá chọn hệ 50 Ngọc. Tính năng khác (thẻ VIP) dùng chung ví qua `IGemWallet`: trừ Ngọc và giao hàng trong cùng 1 lần lưu, có hàm trả lại. Thiếu Ngọc thì mở `SceneFlow.OpenGems`, mua xong quay lại đúng thẻ vừa rồi.
+  - **Đường đi:** Google Play Billing / App Store qua gói chính thức Unity In-App Purchasing. Trả tiền → máy chủ kiểm biên lai → Ngọc vào ví và ghi mã giao dịch cùng 1 lần lưu → mới báo cửa hàng là đã giao.
+  - **Mất mạng, văng app:** cửa hàng giữ đơn chưa giao và báo lại ở lần mở sau, game hỏi lại máy chủ (3 giây, gấp đôi dần tới 5 phút). Mã giao dịch đã có trong sổ thì không giao lần 2. 1 biên lai chỉ thuộc 1 tài khoản.
+  - **Hoàn tiền:** máy chủ hỏi Google mỗi giờ và nghe Apple báo. Lần nối máy chủ sau, game thu lại phần Ngọc **chưa tiêu** của đơn đó. Ví không âm, món đã đổi và bé đã tiến hóa giữ nguyên. Cửa hàng hủy việc hoàn tiền thì trả lại đúng phần đã thu.
+  - **Bé mất:** Ngọc của người chơi nên còn nguyên. **Xóa app:** Ngọc nằm trong file lưu và bản sao trên máy chủ, lấy lại bằng mã chuyển máy; thẻ mua Ngọc nhắc việc này. Chưa lấy mã mà xóa app thì mất, giống mọi món khác, cho tới khi có đăng nhập.
+  - **Khi nào mua được:** có mạng, cửa hàng sẵn sàng và máy chủ kiểm được cửa hàng đó. Thiếu 1 trong 3 thì các gói xám kèm lý do. Không nhận tiền khi biết là chưa giao được hàng.
+  - **Bản thử:** cửa hàng giả chỉ được biên dịch trong Editor và bản Development, ghi rõ "BẢN THỬ". Máy chủ từ chối đơn của cửa hàng giả, và từ chối đơn Sandbox trừ khi bật `AllowSandbox`.
+  - Tắt bán Ngọc: `Features.RealMoney = false`, Ngọc đã có vẫn tiêu được.
+- **G91 — Xích đu, ghế gỗ vừa khổ người bé; mũi, vương miện đúng chỗ; dáng ngủ hết vặn** (26/12/2026, `Pet/Motion/{SeatFit,HeadWear}.cs`, `Garden/Walk/WalkBench.cs`, `Garden/Scenery/KeepsakeGen.cs`, ảnh `Docs/art/50_xich_du_ghe_go.jpg`; Dat: "Bé ngồi xích đu ko vừa, đi xuyên qua ghế và ngồi xuyên qua ghế, mũi bé lỗi khi đi dạo, hình dạng biến đổi khi ngủ. Sửa lại hết").
+  - **Đo khổ người:** mỗi bé (12 model × DNA × mập ốm) được dựng ngồi 1 lần rồi đo da thật (`SitBox`): vai, hông, chiều dài, đuôi. Mọi chỗ ngồi xếp theo số đo này, không theo số chung.
+  - **Ghế gỗ** (đi dạo và trong vườn): mặt ghế sâu 48 cm, bé nào cũng dài hơn nên ngồi dọc theo ghế, mặt ngoái ra cảnh. Ngủ trên ghế thì cuộn mặt ra trước, không úp vào lưng tựa. Ghế là vật cứng: bé đi vòng qua, dừng trước ghế 1,25 m (vườn: 1,1 m), quay lại rồi nhảy lên; xong thì đứng dậy mới nhảy xuống. Đo 12 model từ lúc nhảy lên tới lúc xuống: chỗ lấn sâu nhất vào ghế đi dạo là 12 mm (ghế vườn 12 mm, riêng bờm `Cat_Ultimate_Water` 28 mm thoáng qua lúc đáp).
+  - **Xích đu:** ván và khoảng cách dây nới theo khổ người, 4 chân đặt trọn trên ván, đuôi vắt qua mép ván. Bé ngồi yên 1,7 giây rồi mới bắt đầu đu.
+  - **Cục nâu ở mũi** là quả thông bé nhặt được, bị gắn xuyên vào mõm. 12 kỷ vật được vẽ lại, bé ngậm ngang miệng, luôn thấp hơn chóp mũi.
+  - **Vương miện, nơ, mũ len, khăn:** đặt theo da đầu đo được và theo hướng mặt thật, không lún; có sừng thì vòng qua gốc sừng.
+  - **Dáng ngủ:** đầu, cổ, sống lưng chia nhau góc gập (trước đây dồn hết vào cổ nên cổ bị xoắn, thân bị bóp). Gáy mèo lông tối hết mảng xám lúc cúi đầu (`FaceView` trong `PawAIModelCoat.hlsl`).
+  - Bé rủ vào góc chơi chờ 8 giây (trước 9) để cả vòng đi dạo vẫn trong 8 phút.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

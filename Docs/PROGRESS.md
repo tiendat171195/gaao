@@ -1330,6 +1330,12 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **26/12/2026 — Xích đu + ghế gỗ vừa khổ người bé, mũi + vương miện đúng chỗ, dáng ngủ hết vặn** (Dat, 6 ảnh chụp máy; GDD G91, ảnh `Docs/art/50_xich_du_ghe_go.jpg`)
+  - Mới: `SeatFit` (SitBox, Bench, Swing, Lying, Hop, Swivel), `HeadWear` (đo da đầu: vương miện, nơ, mũi, miệng), `WalkBench` (ghế là vật cứng + chỗ đứng + đường vòng), `KeepsakeGen` (12 kỷ vật ngậm ở miệng), `CreatureMotion.{MeasureSit, Plank, Lean}`.
+  - Sửa: `QuadMotion` (RestHead / BendNeck / SolveHead chia góc gập; xoay người trên không lúc nhảy), `TailChain` (đuôi trên ván, rời món đỡ thì thả êm), `DecorBuilder` (hộp va chạm của ghế phủ cả mặt ghế + lưng tựa), `PetController.UpdatePerch`, `WalkPetView.Mount`, `FaceView` trong shader da + lông.
+  - Công cụ: `Tools/GardenShot -walk n0|b0|b1` (bé ngồi xích đu / ghế, `-orbit -oup -odist -wear -keep -face -lie`), `Tools/PetPreview` thêm `warp`, `size`, `head`, `mount`, `seat`.
+  - Test: `SeatTests` (11), thêm 2 bài ở `BodyMotionTests`.
+  - Chưa làm: chưa chạy trong Unity thật, chưa đo fps.
 - **26/12/2026 — Bé nằm trọn trên nệm chòi**: nệm kê theo đáy trũng làm thân lún 13–18 cm, nay kê ngang vành nệm và nằm chếch với camera (GDD G85). Test `HutNest_HoldsTheBodyOnTopOfThePillow` (lưới nệm thật), `SleepHut_PetLiesHeadToDoor_AndSlantedToCamera`. Chưa chạy trong Unity thật.
 - **26/12/2026 — Màn chọn mèo gọn lại: 4 DNA ngẫu nhiên, chỉ lúc vừa nở** (Dat: "Random 4 dna thôi là được, cho coi lúc baby vừa nở thôi. Ko cần cho xem lúc lớn"; GDD G88)
   - Bỏ nút Lúc nhỏ / Lúc lớn, nút "Xem 4 bé khác", `RerollLitter`, `LitterData.Rerolls`. Thay cách chọn bé khác nhất trong 16 lần bốc bằng bốc ngẫu nhiên, chỉ bốc lại khi na ná bé khác. Trứng của bé mới dùng chung màn và luật này.
@@ -1339,6 +1345,11 @@
   - **Sửa:** `ModelMorph.Fold` uốn quanh ống tròn, `MorphAnchors.FindEars` đo hướng lòng tai, `SmoothFold` vuốt lưới và tính lại pháp tuyến. Còn 0-1 mặt lộn trên Baby, Teen, Adult Light, Adult Shadow.
   - **Sửa kèm:** mèo Lửa trưởng thành tai cụp bị gập luôn 2 sừng, giờ giữ tai đứng như Nước và Thép.
   - Test: `Morph_FoldedEar_IsSmooth`, `Morph_HornedForms_KeepEarsUp`, `CatLitterTests` thêm 4 dáng tai. Tổng sau khi gộp với đá chọn hệ: 1834 logic + 16 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi. Chưa chạy trong Unity thật.
+- **26/12/2026 — Ngọc Mắt Mèo, giảm hạt giống, cân bằng lại Coin** (Dat: "Nạp tiền cho nạp thành dạng tiền tệ khác rồi dùng đó, đừng cho thẳng vnđ. Giảm tỉ lệ rớt hạt giống đi. Cân bằng lại tiền coin rớt và giá vật phẩm trong cửa hàng"; GDD G90, `Docs/ECONOMY.md` mục 3 và 5, ảnh `Docs/art/49_da_chon_he.jpg`)
+  - Tiền thật chỉ mua Ngọc (50 / 110 / 240). Đá 50 Ngọc hoặc 1.500 Coin. Mã sản phẩm đá cũ bỏ hẳn, chưa từng tạo ở cửa hàng.
+  - Ví dùng chung `IGemWallet` (battle pass dùng cho thẻ VIP), `SceneFlow.OpenGems`. Hoàn tiền: máy chủ `RefundWatcher` + `/v1/apple/notifications`, máy thu lại phần chưa tiêu.
+  - Hạt rơi: từ 2,6 xuống khoảng 0,15 hạt mỗi lần săn. Mô phỏng kinh tế nay tính hạt rơi thật và sức chứa của luống.
+  - Test: `GemTests` (3), `StoneTests` (26), `PurchaseTests` máy chủ (8), `UiTapTests` thẻ Ngọc ở 3 cỡ màn. Tổng 1853 logic + 18 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Android + iOS) 0 lỗi. Chưa chạy trong Unity thật và cửa hàng thật.
 - **26/12/2026 — Đá chọn hệ + nạp tiền** (Dat: "Đến lúc thú trưởng thành chọn hệ thì sẽ hỏi họ có muốn mua đá để tiến hóa theo hệ mong muốn không, nếu không sẽ tiến hóa theo rule hiện tại. Đá chọn hệ bán giá cao, hoặc phải nạp tiền"; GDD G89, G90, ảnh `Docs/art/49_da_chon_he.jpg`)
   - Chạm bé Teen đủ lớn: để bé tự chọn (luật cũ) hoặc dùng đá. Đá 1.200 Coin, hoặc bằng tiền (gợi ý 49.000 ₫). Đóng thẻ thì bé chờ ở Teen.
   - Gói mới: `com.unity.purchasing` 5.6.2 (Unity In-App Purchasing). Chỉ `Store/UnityStore.cs` dùng, có `PAWAI_IAP` nên gỡ gói vẫn biên dịch.

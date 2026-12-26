@@ -75,22 +75,22 @@ namespace PawAI.Garden
             new CropDef
             {
                 Kind = CropKind.Strawberry, Name = CropNames.Of(CropKind.Strawberry), GrowHours = 24f, Pests = 1, Yield = 4, PackPrice = 30, PackSeeds = 3,
-                Satiety = 15f, Mood = 12f, Effect = "ngọt lịm: bé vui hẳn",
+                Satiety = 10f, Mood = 12f, Effect = "ngọt lịm: bé vui hẳn",
             },
             new CropDef
             {
-                Kind = CropKind.Carrot, Name = CropNames.Of(CropKind.Carrot), GrowHours = 72f, Pests = 3, Yield = 8, PackPrice = 60, PackSeeds = 3,
-                Satiety = 25f, Energy = 12f, Mood = 3f, Effect = "giòn rụm: bé khỏe khoắn (+năng lượng)",
+                Kind = CropKind.Carrot, Name = CropNames.Of(CropKind.Carrot), GrowHours = 72f, Pests = 3, Yield = 6, PackPrice = 60, PackSeeds = 3,
+                Satiety = 15f, Energy = 12f, Mood = 3f, Effect = "giòn rụm: bé khỏe khoắn (+năng lượng)",
             },
             new CropDef
             {
-                Kind = CropKind.Blueberry, Name = CropNames.Of(CropKind.Blueberry), GrowHours = 120f, Pests = 5, Yield = 10, PackPrice = 75, PackSeeds = 3,
-                Satiety = 12f, Mood = 6f, Train = TrainingAxis.Speed, TrainPoints = 2f, Effect = "bé nhanh nhẹn (tập Tốc độ)",
+                Kind = CropKind.Blueberry, Name = CropNames.Of(CropKind.Blueberry), GrowHours = 120f, Pests = 5, Yield = 8, PackPrice = 75, PackSeeds = 3,
+                Satiety = 8f, Mood = 6f, Train = TrainingAxis.Speed, TrainPoints = 2f, Effect = "bé nhanh nhẹn (tập Tốc độ)",
             },
             new CropDef
             {
                 Kind = CropKind.Pumpkin, Name = CropNames.Of(CropKind.Pumpkin), GrowHours = 168f, Pests = 7, Yield = 3, PackPrice = 85, PackSeeds = 2,
-                Satiety = 40f, Mood = 5f, Train = TrainingAxis.Strength, TrainPoints = 3f, Tonic = true, Effect = "no lâu, tăng hẳn 1% Máu và Công",
+                Satiety = 30f, Mood = 5f, Train = TrainingAxis.Strength, TrainPoints = 3f, Tonic = true, Effect = "no lâu, tăng hẳn 1% Máu và Công",
             },
         };
     }

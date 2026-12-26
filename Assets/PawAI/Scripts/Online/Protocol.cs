@@ -228,6 +228,9 @@ namespace PawAI.Online
     {
         public string Key;
         public string ProductId;
+
+        /// <summary>Cửa hàng đã hoàn tiền: máy thu lại phần Ngọc chưa tiêu.</summary>
+        public bool Refunded;
     }
 
     /// <summary>Mọi đơn đã trả tiền của tài khoản + các cửa hàng mà máy chủ này kiểm được biên lai.</summary>

@@ -305,6 +305,38 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void Lean_ChoosesTheSideTheFaceTurnsTo_WhenCurledUp()
+        {
+            foreach (float side in new[] { 1f, -1f })
+                for (int seed = 1; seed < 6; seed++)
+                {
+                    FelineMotion cm = Cat(seed);
+                    cm.RestWish = (int)FelineMotion.RestStyle.Curl;
+                    cm.Lean = side;
+                    cm.Sleep = true;
+                    Run(cm, 4f);
+                    int head = cm.Rig[SpeciesBones.Head];
+                    Vector3 face = MotionMath.Rotate(cm.RootRot * cm.Rig.WorldRot[head], Vector3.UnitZ);
+                    Assert.Greater(face.X * side, 0.3f, $"seed {seed}: nằm ghế thì mặt quay ra trước, không úp vào lưng tựa");
+                }
+        }
+
+        [Test]
+        public void TurningInTheAir_IsDoneByTheTimeTheFeetLand()
+        {
+            FelineMotion cm = Cat();
+            cm.Place(Vector3.Zero, 0f);
+            Run(cm, 0.5f);
+            cm.PlayLeap(0.6f);
+            for (float t = 0f; t < 0.6f; t += 1f / 60f)
+            {
+                cm.Place(Vector3.Zero, 90f * SeatFit.Swivel(t / 0.6f));
+                cm.Update(1f / 60f);
+            }
+            Assert.Less(Math.Abs(cm.Track.Lag), 12f, "nhảy lên ghế: đáp xuống là thân đã nằm dọc ghế, mông không quét qua lưng tựa");
+        }
+
+        [Test]
         public void HardBack_NeverPicksBellyUp_ByItself()
         {
             for (int seed = 0; seed < 25; seed++)

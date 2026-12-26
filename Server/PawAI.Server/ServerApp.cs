@@ -100,6 +100,9 @@ namespace PawAI.Server
             // cổng mặc định 5080 (mọi địa chỉ mạng); đổi bằng --urls hoặc biến ASPNETCORE_URLS
             if (string.IsNullOrWhiteSpace(builder.Configuration["urls"])) builder.WebHost.UseUrls("http://0.0.0.0:" + DefaultPort);
 
+            builder.Services.AddSingleton<RefundWatcher>();
+            builder.Services.AddHostedService(s => s.GetRequiredService<RefundWatcher>());
+
             WebApplication app = builder.Build();
             if (opt.BehindProxy)
             {

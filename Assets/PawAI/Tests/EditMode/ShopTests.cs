@@ -380,10 +380,10 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Menu_OnlyFoodFireworksMedicineBagStone_OldShopHidden()
+        public void Menu_OnlyFoodFireworksMedicineBagStoneGems_OldShopHidden()
         {
             Features.Reset();
-            CollectionAssert.AreEqual(new[] { ShopEntry.Food, ShopEntry.OneTimeToys, ShopEntry.Care, ShopEntry.Bag, ShopEntry.Stone }, ShopMenu.Entries(),
+            CollectionAssert.AreEqual(new[] { ShopEntry.Food, ShopEntry.OneTimeToys, ShopEntry.Care, ShopEntry.Bag, ShopEntry.Stone, ShopEntry.Gems }, ShopMenu.Entries(),
                                       "Dat 18/12: làm lại quầy, không giữ các phần trước đó (phụ kiện, trang trí, đồ chơi vườn, hạt giống, quảng cáo)");
             // 3 kệ chỉ có thức ăn / pháo hoa + đèn trời / thuốc + vitamin + nước tăng lực
             foreach (ShopGoodDef d in ShopCatalog.OnShelf(ShopShelf.Toy))
@@ -399,7 +399,7 @@ namespace PawAI.Tests
             try
             {
                 Features.EnableAll();
-                Assert.AreEqual(11, ShopMenu.Entries().Count);
+                Assert.AreEqual(12, ShopMenu.Entries().Count);
                 CollectionAssert.DoesNotContain(ShopMenu.Entries(false), ShopEntry.Seeds, "chưa có vườn rau thì không bán hạt");
                 Features.Reset();
                 Features.DurableGoods = true;
@@ -418,18 +418,18 @@ namespace PawAI.Tests
             foreach (PlayerProfile p in PlayerProfile.All)
             {
                 ForecastResult r = EconomyForecast.Run(p), hoard = EconomyForecast.Run(p, splurge: false);
-                Assert.Greater(r.MinBalance, 100f, p.Name + ": không bao giờ cạn ví vì tiền ăn");
+                Assert.Greater(r.MinBalance, 80f, p.Name + ": không bao giờ cạn ví vì tiền ăn");
                 float net = hoard.AvgDailyIncome(3, 29) - hoard.AvgSpendNoCosmetics(3, 29);
-                Assert.That(net, Is.InRange(15f, 60f), p.Name + ": dư mỗi ngày (thu đều − chi thường)");
-                Assert.Less(r.Days[29].Balance, 2000f, p.Name + ": không dư tiền quá nhiều sau 30 ngày");
-                Assert.Less(hoard.Days[29].Balance, 5000f, p.Name + ": kể cả khi không mua thêm gì");
+                Assert.That(net, Is.InRange(3f, 45f), p.Name + ": dư mỗi ngày (thu đều − ăn, thuốc bổ), còn chỗ cho thưởng nhiệm vụ / battle pass");
+                Assert.Less(r.Days[29].Balance, 1500f, p.Name + ": không dư tiền quá nhiều sau 30 ngày");
+                Assert.Less(hoard.Days[29].Balance, 3500f, p.Name + ": kể cả khi không mua thêm gì");
                 Assert.AreEqual(0, r.CosmeticsTotal, "đồ lâu dài đang gác: không tính là chỗ tiêu");
                 Assert.AreEqual(0f, r.Days[10].Seeds, "hạt giống không bán: nhặt khi săn");
             }
             ForecastResult casual = EconomyForecast.Run(PlayerProfile.Casual), normal = EconomyForecast.Run(PlayerProfile.Normal);
             ForecastResult hard = EconomyForecast.Run(PlayerProfile.Hardcore);
-            Assert.That(casual.AvgFood(3, 29), Is.InRange(8f, 30f), "chơi ít vẫn mua đủ ăn");
-            Assert.That(normal.AvgDailyIncome(3, 29), Is.InRange(60f, 120f));
+            Assert.That(casual.AvgFood(3, 29), Is.InRange(5f, 20f), "chơi ít vẫn mua đủ ăn");
+            Assert.That(normal.AvgDailyIncome(3, 29), Is.InRange(45f, 90f));
             Assert.Greater(hard.AvgSpendNoCosmetics(3, 29), normal.AvgSpendNoCosmetics(3, 29), "chơi nhiều thì tiêu nhiều");
             // tháp là nguồn Coin 1 lần lớn nhất của người cày: không được vượt hẳn thu đều (bản 18/12 bỏ sót nguồn này)
             Assert.Less(hard.AvgTower(3, 29), hard.AvgDailyIncome(3, 29) * 0.6f);
@@ -437,6 +437,13 @@ namespace PawAI.Tests
             // quả vườn không rẻ hơn hẳn đồ ăn mua (trồng rau không thay hẳn quầy)
             float kibble = FoodBook.Of(FoodKind.Kibble).Satiety / ShopCatalog.Of(ShopGood.Kibble).UnitPrice;
             Assert.Less(EconomyForecast.FruitSatietyPerCoin(new FarmConfig()), kibble * 1.3f);
+            // 26/12 (Dat: "Giảm tỉ lệ rớt hạt giống đi"): hạt vừa sức 3 luống, vườn đỡ tiền ăn chứ không nuôi bé thay quầy
+            Assert.That(normal.AvgSeedsFound(3, 29), Is.InRange(0.4f, 1f), "người chơi thường nhặt chừng 1 hạt mỗi 1 đến 2 ngày");
+            Assert.That(normal.AvgFruitShare(3, 29), Is.InRange(0.3f, 0.75f));
+            Assert.Greater(normal.AvgFood(3, 29), normal.AvgDailyIncome(3, 29) * 0.25f, "đồ ăn là khoản chi thật");
+            // sau 3 tháng ví người chơi bình thường không phình
+            foreach (PlayerProfile p in PlayerProfile.All)
+                Assert.Less(EconomyForecast.Run(p, 90).Days[89].Balance, 1500f, p.Name + ": 90 ngày");
             Assert.That(EconomyForecast.PacksTheBedsTake(new FarmConfig()), Is.InRange(0.2f, 0.4f), "3 luống, cây 1 đến 7 ngày: chừng 3 đến 4 ngày hết 1 gói hạt");
         }
 

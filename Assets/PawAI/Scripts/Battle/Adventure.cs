@@ -70,13 +70,13 @@ namespace PawAI.Battle
         public float ThreeStarHp = 0.7f;
 
         /// <summary>Coin thắng lần đầu = CoinsBase + CoinsPerStage × số thứ tự màn; trùm ×BossCoinFactor.</summary>
-        public int CoinsBase = 4;
+        public int CoinsBase = 3;
         public int CoinsPerStage = 1;
         public float BossCoinFactor = 2f;
 
         /// <summary>Mỗi sao mới sau sao đầu được thêm bấy nhiêu phần Coin lần đầu; thắng lại (không thêm sao) được bấy nhiêu phần.</summary>
         public float NewStarCoinFactor = 0.5f;
-        public float RepeatCoinFactor = 0.15f;
+        public float RepeatCoinFactor = 0.12f;
 
         /// <summary>Năng lượng của bé dưới mức này thì không đi thám hiểm được (mỗi trận tốn năng lượng như đấu Bot).</summary>
         public float MinEnergy = 15f;
@@ -89,9 +89,9 @@ namespace PawAI.Battle
         /// Trùm ít gặp nên mốc thấp hơn.
         /// </summary>
         public int[] BookMilestones = { 1, 10, 30, 100 };
-        public int[] BookCoins = { 3, 8, 15, 40 };   // 22/12 giảm (Docs/ECONOMY.md)
+        public int[] BookCoins = { 2, 6, 12, 30 };   // 22/12, 26/12 giảm (Docs/ECONOMY.md)
         public int[] BossBookMilestones = { 1, 3, 10, 25 };
-        public int[] BossBookCoins = { 8, 12, 20, 40 };
+        public int[] BossBookCoins = { 6, 10, 15, 30 };
     }
 
     /// <summary>1 phần thưởng sổ tay quái rừng: hạ đủ `Milestone` con loài `Kind` → +`Coins`.</summary>

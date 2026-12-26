@@ -111,17 +111,18 @@ namespace PawAI.Tests
             _bus.Subscribe<GrowthRewarded>(rewards.Add);
             using (new GrowthService(_evo, _bus, _cfg, wallet, seeds, cos))
             {
+                int[] c = _cfg.Economy.EvolveCoins;
                 PetData pet = _pets.Current;
                 _bus.Publish(new PetEvolved(pet, EvolutionStage.Baby, EvolutionStage.Child, AdultForm.None));
-                Assert.AreEqual(30, wallet.Coins);
+                Assert.AreEqual(c[0], wallet.Coins);
                 _bus.Publish(new PetEvolved(pet, EvolutionStage.Child, EvolutionStage.Teen, AdultForm.None));
-                Assert.AreEqual(90, wallet.Coins);
-                Assert.AreEqual(3, seeds.Bag[CropKind.Blueberry]);
+                Assert.AreEqual(c[0] + c[1], wallet.Coins);
+                Assert.AreEqual(_cfg.Economy.TeenBlueberrySeeds, seeds.Bag[CropKind.Blueberry]);
                 _bus.Publish(new PetEvolved(pet, EvolutionStage.Teen, EvolutionStage.Adult, AdultForm.Water));
-                Assert.AreEqual(190, wallet.Coins);
+                Assert.AreEqual(c[0] + c[1] + c[2], wallet.Coins);
                 Assert.IsTrue(cos.Decor.Contains(DecorKind.Windmill));
                 _bus.Publish(new PetEvolved(pet, EvolutionStage.Adult, EvolutionStage.Ultimate, AdultForm.Water));
-                Assert.AreEqual(390, wallet.Coins);
+                Assert.AreEqual(c[0] + c[1] + c[2] + c[3], wallet.Coins);
                 Assert.AreEqual(1, cos.Acc.Count, "Vương miện");
                 Assert.AreEqual(4, rewards.Count);
                 StringAssert.Contains("Coin", rewards[0].Text);
@@ -163,7 +164,7 @@ namespace PawAI.Tests
             using (new GrowthService(_evo, _bus, _cfg, wallet, null, cos))
             {
                 _bus.Publish(new PetEvolved(_pets.Current, EvolutionStage.Teen, EvolutionStage.Adult, AdultForm.Fire));
-                Assert.AreEqual(100 + 80, wallet.Coins);
+                Assert.AreEqual(_cfg.Economy.EvolveCoins[2] + 80, wallet.Coins);
             }
         }
 

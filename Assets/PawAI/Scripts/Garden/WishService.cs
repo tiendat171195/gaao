@@ -20,7 +20,7 @@ namespace PawAI.Garden
 
         /// <summary>Hiểu ý bé: vui thêm + Coin. Quá hạn mà chưa làm: bé buồn xíu (−ExpireMood vui).</summary>
         public float Mood = 10f;
-        public int Coins = 4;
+        public int Coins = 3;
         public float ExpireMood = 3f;
 
         /// <summary>Muốn được vuốt ve: xoa đủ bấy nhiêu lượt (mỗi lượt được cộng vui là 1).</summary>

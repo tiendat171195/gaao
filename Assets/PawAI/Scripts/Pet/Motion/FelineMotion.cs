@@ -344,7 +344,7 @@ namespace PawAI.Pet
             if (Rest < 0)   // vừa nằm xuống: chọn kiểu
             {
                 Rest = PickRest(-1);
-                _restSide = Rnd.Next(2) == 0 ? -1f : 1f;
+                _restSide = Lean != 0f ? MathF.Sign(Lean) : Rnd.Next(2) == 0 ? -1f : 1f;
                 _restLeft = Rand(24f, 45f);
                 for (int i = 0; i < _rest.Length; i++) _rest[i] = i == Rest ? 1f : 0f;
             }
