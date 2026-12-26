@@ -280,7 +280,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
   | Thức ăn | Hạt 5 bát · 50 · Táo 4 quả · 32 · Sữa 4 chén · 34 · Cá 3 con · 40 · Pate 3 hộp · 45 · Cháo 3 bát · 27 | **Mọi món ở khay chòi ăn đều lấy từ túi**: thẻ chọn món ghi "còn 3" / "hết", hết thì nút "Ra quầy mua". Túi hết + không đủ tiền + bé đói: khay vẫn cho 1 **bát cứu đói** (2 bát / ngày). Bắt đầu chơi có sẵn 6 bát hạt, 2 chén sữa, 2 quả táo, 1 viên vitamin |
   | Đồ chơi 1 lần | Pháo hoa nhỏ (3 quả) · 45 · Pháo hoa lớn (8 quả) · 100 · Đèn trời · 35 | Máy quay ngước lên trời, mỗi quả một kiểu nổ, quả cuối là dấu chân mèo; đèn trời ghi được điều ước (tối đa 50 chữ) hiện trên mặt đèn. Kéo màn hình là về góc cũ. Bé gan thì ngồi ngắm reo (+vui); bé nhát thì núp sau gốc cây, chui bụi hoặc trốn vào góc (xem nhiều lần quen dần) |
   | Thuốc & vitamin | Thuốc cảm · 50 · Thuốc đặc trị · 120 · Vitamin 3 viên · 42 · Nước tăng lực · 28 | Thuốc cảm chữa Ốm, thuốc đặc trị chữa cả Nguy kịch (lần ốm đầu được tặng 1 lọ). Vitamin +15 sức +10 vui (1 viên / ngày). Nước +35 sức |
-  | Đá chọn hệ | 1 viên · 1.500 Coin, hoặc 50 Ngọc | Lúc bé Teen sắp lên Adult, tự chọn 1 trong 5 hệ thay vì để bé tự chọn. Giữ tối đa 3 viên, bé mất vẫn còn (GDD G89). |
+  | Đá Lửa, Nước, Ánh sáng, Thép, Bóng tối | 1 viên · 1.500 Coin, hoặc 50 Ngọc | Dùng 1 lần lúc bé Teen sắp lên Adult: bé thành đúng hệ của viên đá. Giữ tối đa 3 viên mỗi hệ, bé mất vẫn còn (GDD G89). |
   | Ngọc Mắt Mèo | 50 · 110 · 240 Ngọc, giá do Google Play / App Store hiện | Tiền tệ mua bằng tiền thật, để đổi đá chọn hệ. Không kiếm được khi chơi, không đổi ra Coin, bé mất vẫn còn (GDD G90, cài đặt ở `Docs/BUILD.md` mục 24) |
 
   Mua thuốc / pháo xong hỏi "Dùng ngay?" hoặc cất vào túi. Quầy ▸ **Túi đồ**: chạm món để dùng. 

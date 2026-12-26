@@ -1349,6 +1349,11 @@
   - **Sửa:** `ModelMorph.Fold` uốn quanh ống tròn, `MorphAnchors.FindEars` đo hướng lòng tai, `SmoothFold` vuốt lưới và tính lại pháp tuyến. Còn 0-1 mặt lộn trên Baby, Teen, Adult Light, Adult Shadow.
   - **Sửa kèm:** mèo Lửa trưởng thành tai cụp bị gập luôn 2 sừng, giờ giữ tai đứng như Nước và Thép.
   - Test: `Morph_FoldedEar_IsSmooth`, `Morph_HornedForms_KeepEarsUp`, `CatLitterTests` thêm 4 dáng tai. Tổng sau khi gộp với đá chọn hệ: 1834 logic + 16 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi. Chưa chạy trong Unity thật.
+- **26/12/2026 — 5 viên đá theo hệ, hình Ngọc mới** (Dat: "Giữ giá. Làm lại hình ngọc. Đá chọn hệ phải chia ra theo hệ, dùng được 1 lần thôi"; GDD G89, G90, ảnh `Docs/art/49_da_chon_he.jpg`)
+  - Đá Lửa, Nước, Ánh sáng, Thép, Bóng tối: cùng giá 1.500 Coin hoặc 50 Ngọc, viên nào chỉ cho hệ đó, dùng 1 lần. Chưa có viên cần dùng thì mua ngay trong lúc chọn.
+  - File cũ còn đá chung: đổi ra 1.500 Coin / viên lúc mở game.
+  - Ngọc Mắt Mèo: viên ngọc xanh mài mặt hình đầu mèo có con ngươi. 6 hình vẽ bằng `Tools/Icons/paint_gems.py` (bỏ `render_gem.py`, `render_stone.py`).
+  - Test: 1859 logic (`StoneTests` thêm 2) + 18 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Android + iOS) 0 lỗi. Chưa chạy trong Unity thật.
 - **26/12/2026 — Ngọc Mắt Mèo, giảm hạt giống, cân bằng lại Coin** (Dat: "Nạp tiền cho nạp thành dạng tiền tệ khác rồi dùng đó, đừng cho thẳng vnđ. Giảm tỉ lệ rớt hạt giống đi. Cân bằng lại tiền coin rớt và giá vật phẩm trong cửa hàng"; GDD G90, `Docs/ECONOMY.md` mục 3 và 5, ảnh `Docs/art/49_da_chon_he.jpg`)
   - Tiền thật chỉ mua Ngọc (50 / 110 / 240). Đá 50 Ngọc hoặc 1.500 Coin. Mã sản phẩm đá cũ bỏ hẳn, chưa từng tạo ở cửa hàng.
   - Ví dùng chung `IGemWallet` (battle pass dùng cho thẻ VIP), `SceneFlow.OpenGems`. Hoàn tiền: máy chủ `RefundWatcher` + `/v1/apple/notifications`, máy thu lại phần chưa tiêu.
@@ -1358,7 +1363,7 @@
   - Chạm bé Teen đủ lớn: để bé tự chọn (luật cũ) hoặc dùng đá. Đá 1.200 Coin, hoặc bằng tiền (gợi ý 49.000 ₫). Đóng thẻ thì bé chờ ở Teen.
   - Gói mới: `com.unity.purchasing` 5.6.2 (Unity In-App Purchasing). Chỉ `Store/UnityStore.cs` dùng, có `PAWAI_IAP` nên gỡ gói vẫn biên dịch.
   - Máy chủ: `POST/GET /v1/purchases`, bảng `purchases`, kiểm với Google Play Developer API và chữ ký của Apple. **Cần deploy lại** và cài khóa (`Server/README.md` mục 6).
-  - Công cụ: `Tools/Icons/render_stone.py`, `Tools/UiPreview` cảnh `vuon_da_*`, `Tools/UnityCompileCheck/IapStubs.cs`; DEV ▸ Lớn ▸ "Tới lúc chọn hệ", cửa hàng giả ở bảng DEV.
+  - Công cụ: `Tools/Icons/paint_gems.py`, `Tools/UiPreview` cảnh `vuon_da_*`, `Tools/UnityCompileCheck/IapStubs.cs`; DEV ▸ Lớn ▸ "Tới lúc chọn hệ", cửa hàng giả ở bảng DEV.
   - Test: `StoneTests` (23), `PurchaseTests` máy chủ (6), `UiTapTests` thẻ đá ở 3 cỡ màn. Tổng 1833 logic + 16 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android + iOS) 0 lỗi.
   - **Chưa chạy:** Unity thật, Google Play thật, App Store thật. Gói In-App Purchasing không tải được ở máy test nên phần nối cửa hàng mới biên dịch với API chép từ tài liệu Unity, chưa biên dịch với gói thật.
   - Việc Dat phải tự làm + phần pháp lý: `Docs/BUILD.md` mục 24.

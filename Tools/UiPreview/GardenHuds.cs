@@ -67,13 +67,13 @@ namespace UiPreview
             GardenUi.GridTile T(string name, string sub, UiIcon icon, string price = null, string locked = null, string pic = null) => new GardenUi.GridTile { Name = name, Sub = sub, Icon = icon, Price = price, Locked = locked, Picture = pic };
             Garden("vuon_ra", h => GardenUi.ShowGrid("Ra ngoài chơi", null, new[] { T("Đi dạo", "Thong thả cùng bé", UiIcon.Outing, pic: "walk"), T("Săn quái", "★ 12/54", UiIcon.Sword, pic: "hunt") }, GardenUi.GridKind.Picture, i => { }, UiIcon.Outing));
             Garden("vuon_quay", h => GardenUi.ShowGrid("Quầy hàng", "Bạn có 1250 Coin\nĐồ ăn trong túi: 4 bát hạt, 2 chén sữa", new[] { T("Thức ăn", "Hạt, cá, táo, sữa, pate, cháo", UiIcon.Kibble), T("Pháo hoa, đèn trời", "Đốt 1 lần cho bé xem", UiIcon.Lantern),
-                T("Thuốc, vitamin", "Chữa bệnh, thêm sức", UiIcon.Medicine), T("Túi đồ", "Đang có 3 loại món", UiIcon.Bag), T("Đá chọn hệ", "Tự chọn hệ khi bé lên Adult", UiIcon.Stone), T("Ngọc Mắt Mèo", "Đang có 0", UiIcon.Gem) }, GardenUi.GridKind.Icon, i => { }));
+                T("Thuốc, vitamin", "Chữa bệnh, thêm sức", UiIcon.Medicine), T("Túi đồ", "Đang có 3 loại món", UiIcon.Bag), T("Đá chọn hệ", "5 viên cho 5 hệ, dùng 1 lần", UiIcon.Stone), T("Ngọc Mắt Mèo", "Đang có 0", UiIcon.Gem) }, GardenUi.GridKind.Icon, i => { }));
             Garden("vuon_ke", h => GardenUi.ShowGrid("Thức ăn", "Bạn có 35 Coin · mua về cất trong túi, cho ăn ở khay chòi ăn", new[] { T("Hạt", "5 bát · có 4\nBữa chính rẻ, no lâu, ăn xong hay khát", UiIcon.Kibble, "50", "50 Coin · thiếu 15"), T("Táo", "4 quả · có 1\nNhẹ bụng, thêm sức, đỡ khát", UiIcon.Apple, "32"),
                 T("Sữa", "4 chén · có 2\nHết khát, vui, lưng lửng bụng", UiIcon.Milk, "34"), T("Cá", "3 con\nBé mê, vui nhiều, hơi khát", UiIcon.Fish, "40", "40 Coin · thiếu 5"), T("Pate", "3 hộp\nBữa sang: no nhất, vui nhất", UiIcon.Pate, "45", "45 Coin · thiếu 10"),
                 T("Cháo", "3 bát\nBé ốm chỉ ăn được cháo (1 việc chăm kỹ)", UiIcon.Porridge, "27") }, GardenUi.GridKind.Goods, i => { }, UiIcon.Kibble));
             Garden("vuon_phao", h => GardenUi.ShowGrid("Đồ chơi 1 lần", "Bạn có 1250 Coin · đốt 1 lần là hết\nBé gan thì ngồi ngắm, bé nhát có khi núp sau cây, chui bụi hay trốn vào góc. Xem nhiều lần bé quen dần", new[] { T("Pháo hoa nhỏ", "1 hộp\n3 quả pháo hoa. Bé ngắm say mê, hoặc sợ núp đi", UiIcon.Firework, "45"),
                 T("Pháo hoa lớn", "1 hộp · có 1\n8 quả nổ to rực trời. Bé nhát dễ sợ trốn hơn", UiIcon.Firework, "100"), T("Đèn trời", "1 chiếc\nGhi điều ước rồi thả bay lên trời (vui)", UiIcon.Lantern, "35") }, GardenUi.GridKind.Goods, i => { }, UiIcon.Lantern));
-            Garden("vuon_tui", h => GardenUi.ShowGrid("Túi đồ", "Đồ ăn: 4 bát hạt, 2 chén sữa (cho ăn ở khay chòi ăn)", new[] { T("Pháo hoa lớn", "Còn 1 hộp\nChạm để đốt", UiIcon.Firework), T("Vitamin", "", UiIcon.Vitamin, null, "Còn 2 viên · hôm nay uống rồi"), T("Mua thêm", "Ra quầy hàng", UiIcon.Coin) }, GardenUi.GridKind.Icon, i => { }, UiIcon.Bag));
+            Garden("vuon_tui", h => GardenUi.ShowGrid("Túi đồ", "Đồ ăn: 4 bát hạt, 2 chén sữa (cho ăn ở khay chòi ăn)", new[] { T("Pháo hoa lớn", "Còn 1 hộp\nChạm để đốt", UiIcon.Firework), T("Vitamin", "", UiIcon.Vitamin, null, "Còn 2 viên · hôm nay uống rồi"), T("Đá Lửa", "Còn 1 viên · dùng 1 lần\nDùng lúc bé lên Adult", UiIcon.StoneFire), T("Mua thêm", "Ra quầy hàng", UiIcon.Coin) }, GardenUi.GridKind.Icon, i => { }, UiIcon.Bag));
             Garden("vuon_hoi", h => GardenUi.ShowChoice("Đèn trời", "Ghi điều ước rồi thả đèn ngay bây giờ?", new[] { "Ghi điều ước", "Cất vào túi" }, i => { }, null, new[] { UiIcon.Flame, UiIcon.Bag }));
             Garden("vuon_san", h => GardenUi.ShowChoice("Thám hiểm", "Săn quái rừng theo từng đợt · tổng ★ 12/54 · năng lượng bé 80/100 (mỗi lần săn tốn 10)\nThắng = 1 sao · còn ≥ 40% máu = 2 sao · ≥ 70% = 3 sao. Hạ trùm để mở chương sau.",
                 new[] { "Đánh tiếp: 1-3 Nấm Con · vừa sức", "1. Rừng Nấm · ★ 12/18", "2. Hồ Sương · ★ 0/18 (khóa)", "3. Đồi Đá Cổ · ★ 0/18 (khóa)", "Sổ tay quái rừng · đã gặp 4 loài", "Thôi" }, i => { }, new[] { true, true, false, false, true, true }, new[] { UiIcon.Sword, UiIcon.Pin, UiIcon.Pin, UiIcon.Pin, UiIcon.Book, UiIcon.Close }));
@@ -98,15 +98,18 @@ namespace UiPreview
             });
             // đá chọn hệ (26/12): hỏi lúc sắp lên Adult → chọn hệ → xác nhận, và 2 cách mua
             Func<AdultForm, string> form = f => SpeciesForms.DisplayName(null, EvolutionStage.Adult, f);
+            const string stonePrice = "1.500 Coin hoặc 50 Ngọc";
+            Func<AdultForm, int> two = f => f == AdultForm.Fire || f == AdultForm.Shadow ? 1 : 0;
             Action<GardenHud> ready = h => { h.SetPet("Mochi", "Teen · chạm bé để lớn!"); h.SetGrowth(1f); };
-            Garden("vuon_da_hoi", h => { ready(h); StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), 0, "1.500 Coin", "50 Ngọc", i => { }); });
-            Garden("vuon_da_cosan", h => { ready(h); StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), 1, "1.500 Coin", "50 Ngọc", i => { }); });
-            Garden("vuon_da_mua", h => { ready(h); StoneCards.Buy(1250, 0, 0, 1500, 50, "Thiếu 250 Coin", null, false, i => { }); });
-            Garden("vuon_da_muaxong", h => StoneCards.Buy(2650, 60, 1, 1500, 50, null, null, true, i => { }));
+            Garden("vuon_da_hoi", h => { ready(h); StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), f => 0, stonePrice, i => { }); });
+            Garden("vuon_da_cosan", h => { ready(h); StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), two, stonePrice, i => { }); });
+            Garden("vuon_da_mua", h => { ready(h); StoneCards.Buy(AdultForm.Fire, form(AdultForm.Fire), 1250, 0, 0, 1500, 50, "Thiếu 250 Coin", null, false, i => { }); });
+            Garden("vuon_da_muaxong", h => StoneCards.Buy(AdultForm.Light, form(AdultForm.Light), 2650, 60, 1, 1500, 50, null, null, true, i => { }));
             var packs = new[] { new GemPack { Gems = 50, Price = "49.000 ₫" }, new GemPack { Gems = 110, Price = "99.000 ₫" }, new GemPack { Gems = 240, Price = "199.000 ₫" } };
             Garden("vuon_ngoc", h => { ready(h); GemCards.Packs(0, packs, null, false, i => { }); });
             Garden("vuon_ngoc_khoa", h => GemCards.Packs(60, packs, "Cần nối máy chủ", true, i => { }));
-            Garden("vuon_da_chon", h => { ready(h); StoneCards.Pick("Mochi", 1, form, f => { }); });
+            Garden("vuon_da_chon", h => { ready(h); StoneCards.Pick("Mochi", two, form, stonePrice, f => { }); });
+            Garden("vuon_da_ke", h => StoneCards.Shelf(1250, 60, two, stonePrice, false, f => { }));
             Garden("vuon_da_xacnhan", h => { ready(h); StoneCards.Confirm("Mochi", AdultForm.Fire, form(AdultForm.Fire), ok => { }); });
             Garden("vuon_uoctrong", h => GardenUi.AskWish(t => { }));
             Garden("vuon_bao", h =>

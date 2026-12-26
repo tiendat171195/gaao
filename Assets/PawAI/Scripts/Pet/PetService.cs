@@ -925,6 +925,8 @@ namespace PawAI.Pet
                 if (m != null && m.Memories == null) m.Memories = new List<MemoryEntry>();
             if (g.Version < 12) g.FreeMedicineGiven = true;   // thuốc tặng lần ốm đầu chỉ dành cho người chơi mới
             if (g.Version < 14) g.Walk = null;   // sổ đi dạo cũ (hoa, sương mù, điểm mốc) không dùng nữa: bắt đầu sổ mới
+            int coins = ElementStones.RefundOldStones(g.Bag);
+            if (coins > 0) (g.Wallet ?? (g.Wallet = new WalletData { Coins = cfg.Economy.StartCoins })).Coins += coins;
             g.Version = GameSave.CurrentVersion;
         }
 

@@ -51,8 +51,7 @@ namespace PawAI.App
                 case ShopGood.StrongMedicine: return UiIcon.Medicine;
                 case ShopGood.Vitamin: return UiIcon.Vitamin;
                 case ShopGood.EnergyDrink: return UiIcon.Energy;
-                case ShopGood.ElementStone: return UiIcon.Stone;
-                default: return UiIcon.Bag;
+                default: return ElementStones.FormOf(g) != AdultForm.None ? StoneCards.StoneIcon(ElementStones.FormOf(g)) : UiIcon.Bag;
             }
         }
 
@@ -82,7 +81,7 @@ namespace PawAI.App
                     case ShopEntry.OneTimeToys: Add("Pháo hoa, đèn trời · Đốt 1 lần cho bé xem", UiIcon.Lantern, () => OpenShelf(ShopShelf.Toy)); break;
                     case ShopEntry.Care: Add("Thuốc, vitamin · Chữa bệnh, thêm sức", UiIcon.Medicine, () => OpenShelf(ShopShelf.Care)); break;
                     case ShopEntry.Bag: Add("Túi đồ" + (kinds > 0 ? " · Đang có " + kinds + " loại món" : " · Đang trống"), UiIcon.Bag, OpenBag); break;
-                    case ShopEntry.Stone: Add("Đá chọn hệ · Tự chọn hệ khi bé lên Adult", UiIcon.Stone, () => OpenStone()); break;
+                    case ShopEntry.Stone: Add("Đá chọn hệ · 5 viên cho 5 hệ, dùng 1 lần", UiIcon.Stone, OpenStones); break;
                     case ShopEntry.Gems:
                         if (GemsShown) Add(GemWallet.Name + " · Đang có " + _services.Get<IGemWallet>().Gems, UiIcon.Gem, () => OpenGems());
                         break;
@@ -214,13 +213,14 @@ namespace PawAI.App
                 ShopGood g = d.Good;
                 UseRefusal r = shop.CheckUse(g);
                 string left = "Còn " + shop.Count(g) + " " + d.Unit;
-                if (g == ShopGood.ElementStone)
+                AdultForm stone = ElementStones.FormOf(g);
+                if (stone != AdultForm.None)
                 {
                     bool now = _services.Get<EvolutionService>().AsksElement;
-                    tiles.Add(new GardenUi.GridTile { Name = d.Name, Icon = IconOf(g), Sub = left + "\n" + (now ? "Chạm để chọn hệ cho bé" : "Dùng lúc bé lên Adult") });
+                    tiles.Add(new GardenUi.GridTile { Name = d.Name, Icon = IconOf(g), Sub = left + " · dùng 1 lần\n" + (now ? "Chạm để dùng cho bé" : "Dùng lúc bé lên Adult") });
                     actions.Add(() =>
                     {
-                        if (AskElement()) return;
+                        if (_services.Get<EvolutionService>().AsksElement) { UseStone(stone, OpenBag); return; }
                         GardenUi.Toast("Lúc bé đủ lớn để lên Adult, chạm vào bé là dùng được đá", 3.5f);
                         OpenBag();
                     });

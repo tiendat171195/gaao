@@ -127,7 +127,7 @@ namespace UiPreview.Tests
             foreach ((string text, int want) in new[] { ("Để bé tự chọn", 0), ("Dùng đá chọn hệ", 1) })
             {
                 int got = -9;
-                StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), 0, "1.500 Coin", "50 Ngọc", i => got = i);
+                StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), f => 0, "1.500 Coin hoặc 50 Ngọc", i => got = i);
                 UiDump.Run(0.6f);
                 Assert.That(Faces().Count, Is.EqualTo(2));
                 Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "2 lựa chọn ngang hàng cùng màu");
@@ -138,7 +138,7 @@ namespace UiPreview.Tests
             foreach ((string text, int want) in new[] { ("Bằng Coin", 0), ("Bằng Ngọc", 1) })
             {
                 int got = -9;
-                StoneCards.Buy(780, 10, 0, 1500, 50, "Thiếu 720 Coin", null, false, i => got = i);
+                StoneCards.Buy(AdultForm.Water, form(AdultForm.Water), 780, 10, 0, 1500, 50, "Thiếu 720 Coin", null, false, i => got = i);
                 UiDump.Run(0.6f);
                 Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "Coin và Ngọc ngang hàng, không mời bên nào hơn");
                 Assert.That(UiTap.Sees("₫"), Is.False, "món trong game không có giá tiền thật (Dat 26/12)");
@@ -159,7 +159,7 @@ namespace UiPreview.Tests
                 Assert.That(got, Is.EqualTo(i));
                 UiDump.Run(0.3f);
             }
-            StoneCards.Buy(780, -1, 0, 1500, 50, null, null, false, i => { });
+            StoneCards.Buy(AdultForm.Water, form(AdultForm.Water), 780, -1, 0, 1500, 50, null, null, false, i => { });
             UiDump.Run(0.6f);
             Assert.That(Faces().Count, Is.EqualTo(1), "bản không có Ngọc thì không có ô Ngọc");
             GardenUi.Close();
@@ -168,13 +168,18 @@ namespace UiPreview.Tests
             {
                 AdultForm got = AdultForm.None;
                 bool? yes = null;
-                StoneCards.Pick("Mochi", 1, form, x => got = x);
-                UiDump.Run(0.6f);
-                Assert.That(Faces().Count, Is.EqualTo(5));
-                Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "5 hệ cùng màu");
-                Assert.That(UiTap.TapText(StoneCards.ElementName(f)), f.ToString());
-                Assert.That(got, Is.EqualTo(f));
-                UiDump.Run(0.3f);
+                for (int shop = 0; shop < 2; shop++)   // cùng 5 viên: lúc bé chờ lớn và ở kệ quầy hàng
+                {
+                    got = AdultForm.None;
+                    if (shop == 0) StoneCards.Pick("Mochi", x => x == AdultForm.Fire ? 1 : 0, form, "1.500 Coin hoặc 50 Ngọc", x => got = x);
+                    else StoneCards.Shelf(780, 10, x => x == AdultForm.Fire ? 1 : 0, "1.500 Coin hoặc 50 Ngọc", false, x => got = x);
+                    UiDump.Run(0.6f);
+                    Assert.That(Faces().Count, Is.EqualTo(5));
+                    Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "5 viên cùng màu ô");
+                    Assert.That(UiTap.TapText(StoneCards.StoneName(f)), f.ToString());
+                    Assert.That(got, Is.EqualTo(f));
+                    UiDump.Run(0.3f);
+                }
                 StoneCards.Confirm("Mochi", f, form(f), x => yes = x);
                 UiDump.Run(0.6f);
                 Assert.That(UiTap.TapText(f == AdultForm.Fire ? "Chọn lại" : "Dùng đá"));

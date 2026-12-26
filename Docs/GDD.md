@@ -1355,10 +1355,12 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **G89 — Đá chọn hệ** (26/12/2026, `Core/Economy/ShopGoods.cs`, `EvolutionService.ChooseElement`, `StoneCards.cs`, `SceneFlowStone.cs`; Dat: "Đến lúc thú trưởng thành chọn hệ thì sẽ hỏi họ có muốn mua đá để tiến hóa theo hệ mong muốn không, nếu không sẽ tiến hóa theo rule hiện tại. Đá chọn hệ bán giá cao, hoặc phải nạp tiền").
   - **Lúc hỏi:** bé Teen đủ giờ lớn, vòng phép hiện dưới chân, người chơi chạm bé. Thẻ hiện 2 ô ngang hàng: **Để bé tự chọn** (ghi rõ đang nghiêng về hệ nào, theo đúng luật cũ: 50% tập, 25% thói quen, 25% bé muốn) và **Dùng đá chọn hệ**.
   - **Chưa quyết:** thẻ là bong bóng đóng được. Đóng, tắt app hay để đó thì bé cứ chờ ở Teen, vẫn chơi và vẫn tích giờ lớn. Không tự tiến hóa thay người chơi, không trừ gì.
-  - **Dùng đá:** 1 loại đá dùng cho cả 5 hệ. Chọn 1 trong 5 ô cùng màu, xác nhận 1 lần, rồi vào lễ tiến hóa như thường. Đá chỉ bị trừ ở giây bé đổi hình, cùng 1 lần lưu: thoát giữa lễ thì đá còn nguyên.
+  - **5 viên đá, mỗi viên 1 hệ, dùng 1 lần** (Dat 26/12: "Đá chọn hệ phải chia ra theo hệ, dùng được 1 lần thôi"): Đá Lửa, Đá Nước, Đá Ánh sáng, Đá Thép, Đá Bóng tối. Viên hệ này không dùng thay hệ khác. Mỗi viên 1 hình và 1 màu riêng (`Tools/Icons/paint_gems.py`). Chỉ dùng lúc Teen lên Adult: đó là lúc duy nhất bé nhận hệ, lên Ultimate giữ hệ cũ.
+  - **Dùng đá:** chọn 1 trong 5 ô cùng màu (ghi rõ đang có mấy viên, chưa có thì mua đúng viên đó), xác nhận 1 lần, rồi vào lễ tiến hóa như thường. Đá chỉ bị trừ ở giây bé đổi hình, cùng 1 lần lưu: thoát giữa lễ thì đá còn nguyên.
   - **Đá chỉ đổi hệ.** Điểm tập, chỉ số, thói quen, chiêu đã học giữ nguyên. Lên Ultimate theo hệ đang có như cũ.
-  - **Giá:** 1.500 Coin hoặc 50 Ngọc (G90) / viên, giữ tối đa 3 viên trong túi. Bé đầu tiên lên Adult (ngày 5–7) thì ví khoảng 680 Coin nên chưa đủ; để dành thì có sau khoảng 2 tuần (`Docs/ECONOMY.md` mục 5).
+  - **Giá:** 1.500 Coin hoặc 50 Ngọc (G90) / viên, 5 hệ cùng giá, giữ tối đa 3 viên mỗi hệ. Bé đầu tiên lên Adult (ngày 5–7) thì ví khoảng 680 Coin nên chưa đủ; để dành thì có sau khoảng 2 tuần (`Docs/ECONOMY.md` mục 5).
   - **Bé mất:** đá nằm trong túi của người chơi nên vẫn còn, dùng cho bé sau.
+  - **File cũ:** bản sáng 26/12 có 1 loại đá chung. Còn trong túi thì lúc mở game đổi ra 1.500 Coin / viên, đúng giá mua lại 1 viên theo hệ.
   - Tắt cả tính năng: `Features.ElementStone = false`, game về đúng luật cũ, không hỏi.
 - **G90 — Ngọc Mắt Mèo, tiền tệ mua bằng tiền thật** (26/12/2026, `Core/Economy/{Gems,Purchases}.cs`, `Economy/{GemWallet,PaymentService}.cs`, `Store/UnityStore.cs`, `Server/PawAI.Server/Purchases.cs`; Dat: "Làm thêm tính năng nạp tiền được không", rồi "Nạp tiền cho nạp thành dạng tiền tệ khác rồi dùng đó, đừng cho thẳng vnđ").
   - **Tiền thật chỉ hiện ở 1 chỗ:** thẻ mua Ngọc. Món trong game có giá bằng Ngọc. Ngọc không kiếm được khi chơi, không đổi ra Coin, không chuyển cho người khác.

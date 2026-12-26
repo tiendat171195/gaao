@@ -89,7 +89,7 @@ namespace PawAI.Tests
             for (float t = 0f; t < seconds; t += 0.25f) _pay.Update(0.25f);
         }
 
-        private int Stones => _shop.Count(ShopGood.ElementStone);
+        private int Stones => _shop.Count(ShopGood.StoneFire);
 
         // ------------------------------------------------------------------ đá
 
@@ -114,7 +114,7 @@ namespace PawAI.Tests
         {
             ToElementTime();
             AdultForm lean = _evo.LeaningForm;
-            _shop.DebugGive(ShopGood.ElementStone, 1);
+            _shop.DebugGive(ShopGood.StoneFire, 1);
             Assert.IsTrue(_evo.Evolve());
             Assert.AreEqual(lean, _evo.Form, "không chọn: theo thang đo như trước");
             Assert.IsFalse(_pets.Current.Growth.FormByStone);
@@ -129,18 +129,22 @@ namespace PawAI.Tests
         public void Stone_GivesExactlyTheChosenElement(AdultForm want)
         {
             ToElementTime();
-            Assert.IsFalse(_evo.ChooseElement(want), "chưa có đá");
-            _shop.DebugGive(ShopGood.ElementStone, 2);
+            ShopGood mine = ElementStones.Of(want);
+            Assert.AreEqual(want, ElementStones.FormOf(mine));
+            foreach (AdultForm f in EvolutionRules.Forms)
+                if (f != want) _shop.DebugGive(ElementStones.Of(f), 1);
+            Assert.IsFalse(_evo.ChooseElement(want), "có đá hệ khác cũng không dùng thay được");
+            _shop.DebugGive(mine, 2);
             Assert.IsFalse(_evo.ChooseElement(AdultForm.None));
             Assert.IsTrue(_evo.ChooseElement(want));
             Assert.AreEqual(want, _evo.NextElement, "lễ tiến hóa mang màu hệ đã chọn");
-            Assert.AreEqual(2, Stones, "chưa lớn thì chưa trừ đá");
+            Assert.AreEqual(2, _shop.Count(mine), "chưa lớn thì chưa trừ đá");
             Assert.IsTrue(_evo.Evolve());
             Assert.AreEqual(want, _evo.Form);
-            Assert.AreEqual(1, Stones);
+            Assert.AreEqual(1, _shop.Count(mine), "dùng 1 lần là hết viên đó");
             Boot();
             Assert.AreEqual(want, _evo.Form, "mở lại app vẫn đúng hệ");
-            Assert.AreEqual(1, Stones);
+            foreach (AdultForm f in EvolutionRules.Forms) Assert.AreEqual(1, _evo.StonesOf(f), f + ": đá hệ khác không bị đụng tới");
             _evo.AddGrowthHoursForDebug(24 * 30);
             Assert.AreEqual(want, _evo.LeaningForm, "lớn tiếp vẫn giữ hệ");
         }
@@ -149,8 +153,8 @@ namespace PawAI.Tests
         public void Stone_AppKilledDuringTheCeremony_KeepsStoneAndAsksAgain()
         {
             ToElementTime();
-            _shop.DebugGive(ShopGood.ElementStone, 1);
-            Assert.IsTrue(_evo.ChooseElement(AdultForm.Shadow));
+            _shop.DebugGive(ShopGood.StoneFire, 1);
+            Assert.IsTrue(_evo.ChooseElement(AdultForm.Fire));
             _pets.Save();
             Boot();   // tắt app ở giây 5 của lễ
             Assert.AreEqual(1, Stones);
@@ -162,12 +166,12 @@ namespace PawAI.Tests
         public void Stone_IsSpentInTheSameSaveAsTheEvolution()
         {
             ToElementTime();
-            _shop.DebugGive(ShopGood.ElementStone, 1);
+            _shop.DebugGive(ShopGood.StoneFire, 1);
             _evo.ChooseElement(AdultForm.Fire);
             int before = _save.Writes;
             int writesAtBag = -1;
             _bus.Subscribe<BagChanged>(e => writesAtBag = _save.Writes);
-            _bus.Subscribe<PetEvolved>(e => Assert.IsTrue(_save.TryLoad(PetService.SaveKey, out GameSave g) && g.Pet.Growth.Form == AdultForm.Fire && g.Bag.Counts[30] == 0));
+            _bus.Subscribe<PetEvolved>(e => Assert.IsTrue(_save.TryLoad(PetService.SaveKey, out GameSave g) && g.Pet.Growth.Form == AdultForm.Fire && g.Bag.Counts[(int)ShopGood.StoneFire] == 0));
             _evo.Evolve();
             Assert.AreEqual(before + 1, writesAtBag, "1 lần lưu duy nhất chứa cả hệ mới lẫn đá đã trừ");
         }
@@ -190,7 +194,7 @@ namespace PawAI.Tests
         [Test]
         public void Stone_And_Ledger_SurviveDeath()
         {
-            _shop.DebugGive(ShopGood.ElementStone, 1);
+            _shop.DebugGive(ShopGood.StoneFire, 1);
             _pets.Purchases.Add("test:abc");
             _pets.SetNeglectForDebug(_cfg.Health.DeathAfterHours + 1);
             Assert.IsFalse(_pets.HasPet);
@@ -202,17 +206,46 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void FiveStones_SamePrice_OnePictureEach_NoneOutsideTheFive()
+        {
+            var forms = new List<AdultForm>();
+            foreach (ShopGoodDef d in ShopCatalog.OnShelf(ShopShelf.Stone))
+            {
+                Assert.AreEqual(ShopCatalog.StonePrice, d.Price, d.Name);
+                Assert.AreEqual(ShopCatalog.StoneGems, d.GemPrice, d.Name);
+                Assert.AreEqual(1, d.Pack);
+                forms.Add(ElementStones.FormOf(d.Good));
+            }
+            CollectionAssert.AreEqual(EvolutionRules.Forms, forms);
+            Assert.AreEqual(AdultForm.None, ElementStones.FormOf(ShopGood.Kibble));
+            Assert.IsFalse(ShopCatalog.Sells(ShopGood.OldStone));
+        }
+
+        [Test]
+        public void OldStone_InTheSave_BecomesCoinsOnce()
+        {
+            _shop.DebugGive(ShopGood.OldStone, 2);
+            int coins = _eco.Coins;
+            Boot();
+            Assert.AreEqual(coins + 2 * ShopCatalog.StonePrice, _eco.Coins, "mỗi viên đá chung đổi đúng giá mua lại 1 viên theo hệ");
+            Assert.AreEqual(0, _shop.Count(ShopGood.OldStone));
+            _pets.Save();
+            Boot();
+            Assert.AreEqual(coins + 2 * ShopCatalog.StonePrice, _eco.Coins, "chỉ đổi 1 lần");
+        }
+
+        [Test]
         public void Shop_SellsStoneForCoins_NotUsableFromBag()
         {
-            int price = ShopCatalog.Of(ShopGood.ElementStone).Price;
+            int price = ShopCatalog.Of(ShopGood.StoneFire).Price;
             _eco.TrySpend(_eco.Coins, "test");
             _eco.Add(price - 1, "test");
-            Assert.AreEqual(ShopRefusal.NotEnoughCoins, _shop.Buy(ShopGood.ElementStone));
+            Assert.AreEqual(ShopRefusal.NotEnoughCoins, _shop.Buy(ShopGood.StoneFire));
             _eco.Add(1, "test");
-            Assert.AreEqual(ShopRefusal.None, _shop.Buy(ShopGood.ElementStone));
+            Assert.AreEqual(ShopRefusal.None, _shop.Buy(ShopGood.StoneFire));
             Assert.AreEqual(0, _eco.Coins);
             Assert.AreEqual(1, Stones);
-            Assert.AreEqual(UseRefusal.AtEvolution, _shop.Use(ShopGood.ElementStone));
+            Assert.AreEqual(UseRefusal.AtEvolution, _shop.Use(ShopGood.StoneFire));
             Assert.AreEqual(1, Stones);
             CollectionAssert.Contains(ShopMenu.Entries(), ShopEntry.Stone);
             Features.ElementStone = false;
@@ -224,7 +257,7 @@ namespace PawAI.Tests
         [Test]
         public void Price_IsDear_ButReachableWithCoinsOnly()
         {
-            int price = ShopCatalog.Of(ShopGood.ElementStone).Price;
+            int price = ShopCatalog.Of(ShopGood.StoneFire).Price;
             foreach (PlayerProfile p in PlayerProfile.All)
             {
                 ForecastResult hoard = EconomyForecast.Run(p, splurge: false);
@@ -369,30 +402,30 @@ namespace PawAI.Tests
                 Assert.Less((float)p.SuggestedVnd / p.Gems, per, p.Id);
                 per = (float)p.SuggestedVnd / p.Gems;
             }
-            Assert.AreEqual(ShopCatalog.Of(ShopGood.ElementStone).GemPrice, StoreProducts.All[0].Gems, "gói lẻ vừa đúng 1 viên đá, không bắt mua thừa");
+            Assert.AreEqual(ShopCatalog.Of(ShopGood.StoneFire).GemPrice, StoreProducts.All[0].Gems, "gói lẻ vừa đúng 1 viên đá, không bắt mua thừa");
         }
 
         [Test]
         public void Gems_BuyTheStone_InOneSave()
         {
-            Assert.AreEqual(ShopRefusal.NotEnoughCoins, _shop.BuyWithGems(ShopGood.ElementStone, _gems));
+            Assert.AreEqual(ShopRefusal.NotEnoughCoins, _shop.BuyWithGems(ShopGood.StoneFire, _gems));
             Assert.AreEqual(ShopRefusal.NotSold, _shop.BuyWithGems(ShopGood.Kibble, _gems), "đồ ăn không bán bằng Ngọc");
             _gems.Refund(60, "test");
             int coins = _eco.Coins, writes = _save.Writes;
-            Assert.AreEqual(ShopRefusal.None, _shop.BuyWithGems(ShopGood.ElementStone, _gems));
+            Assert.AreEqual(ShopRefusal.None, _shop.BuyWithGems(ShopGood.StoneFire, _gems));
             Assert.AreEqual(writes + 1, _save.Writes);
             Assert.AreEqual(10, _gems.Gems);
             Assert.AreEqual(1, Stones);
             Assert.AreEqual(coins, _eco.Coins);
             _gems.Refund(500, "test");
             _save.Full = true;
-            Assert.AreNotEqual(ShopRefusal.None, _shop.BuyWithGems(ShopGood.ElementStone, _gems));
+            Assert.AreNotEqual(ShopRefusal.None, _shop.BuyWithGems(ShopGood.StoneFire, _gems));
             _save.Full = false;
             Assert.AreEqual(510, _gems.Gems, "chưa lưu được: Ngọc còn nguyên");
             Assert.AreEqual(1, Stones);
-            _shop.BuyWithGems(ShopGood.ElementStone, _gems);
-            _shop.BuyWithGems(ShopGood.ElementStone, _gems);
-            Assert.AreEqual(ShopRefusal.BagFull, _shop.BuyWithGems(ShopGood.ElementStone, _gems));
+            _shop.BuyWithGems(ShopGood.StoneFire, _gems);
+            _shop.BuyWithGems(ShopGood.StoneFire, _gems);
+            Assert.AreEqual(ShopRefusal.BagFull, _shop.BuyWithGems(ShopGood.StoneFire, _gems));
         }
 
         private static PaidOrder Paid(string key, bool refunded = false) => new PaidOrder { Key = key, ProductId = StoreProducts.Gems50, Refunded = refunded };

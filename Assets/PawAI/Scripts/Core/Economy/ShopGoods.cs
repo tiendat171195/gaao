@@ -31,8 +31,14 @@ namespace PawAI.Core
         Vitamin = 22,
         EnergyDrink = 23,
 
-        // ---- 26/12: đá chọn hệ (dùng lúc bé lên Adult, GDD G89)
-        ElementStone = 30,
+        // ---- 26/12: 5 viên đá chọn hệ, mỗi viên 1 hệ, dùng 1 lần lúc bé lên Adult (GDD G89)
+        /// <summary>Loại đá chung bán sáng 26/12, không bán nữa: nạp file thì đổi ra Coin (ElementStones.RefundOldStones).</summary>
+        OldStone = 30,
+        StoneFire = 31,
+        StoneWater = 32,
+        StoneLight = 33,
+        StoneSteel = 34,
+        StoneShadow = 35,
     }
 
     /// <summary>1 món trên quầy: kệ nào, tên, ghi chú tác dụng, 1 lần mua được mấy phần, giá 1 lần mua, file model của món.</summary>
@@ -107,9 +113,21 @@ namespace PawAI.Core
             new ShopGoodDef { Good = ShopGood.EnergyDrink, Shelf = ShopShelf.Care, Name = "Nước tăng lực", Unit = "chai", Pack = 1, Price = 28, MaxStock = 10,
                               Note = "+năng lượng nhiều, đi săn tiếp được ngay", Slot = "Shop_EnergyDrink" },
 
-            // ---- đá chọn hệ: đắt có chủ ý, người chơi thường để dành khoảng 2 tuần (Docs/ECONOMY.md mục 5)
-            new ShopGoodDef { Good = ShopGood.ElementStone, Shelf = ShopShelf.Stone, Name = "Đá chọn hệ", Unit = "viên", Pack = 1, Price = 1500, GemPrice = 50, MaxStock = 3,
-                              Note = "Tự chọn hệ cho bé lúc bé lên Adult", Slot = "Shop_ElementStone" },
+            // ---- đá chọn hệ: đắt có chủ ý, người chơi thường để dành khoảng 2 tuần (Docs/ECONOMY.md mục 5). 5 viên cùng giá, không hệ nào "xịn" hơn
+            Stone(ShopGood.StoneFire, "Đá Lửa", "Shop_StoneFire"),
+            Stone(ShopGood.StoneWater, "Đá Nước", "Shop_StoneWater"),
+            Stone(ShopGood.StoneLight, "Đá Ánh sáng", "Shop_StoneLight"),
+            Stone(ShopGood.StoneSteel, "Đá Thép", "Shop_StoneSteel"),
+            Stone(ShopGood.StoneShadow, "Đá Bóng tối", "Shop_StoneShadow"),
+        };
+
+        /// <summary>Giá 1 viên đá chọn hệ, hệ nào cũng vậy (Dat 26/12: "Giữ giá").</summary>
+        public const int StonePrice = 1500, StoneGems = 50;
+
+        private static ShopGoodDef Stone(ShopGood g, string name, string slot) => new ShopGoodDef
+        {
+            Good = g, Shelf = ShopShelf.Stone, Name = name, Unit = "viên", Pack = 1, Price = StonePrice, GemPrice = StoneGems, MaxStock = 3,
+            Note = "Dùng 1 lần, lúc bé lên Adult", Slot = slot,
         };
 
         public static IReadOnlyList<ShopGoodDef> All => Defs;
