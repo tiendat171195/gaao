@@ -51,6 +51,7 @@ namespace PawAI.App
             Screen.sleepTimeout = SleepTimeout.NeverSleep;   // Dat 13/12: đang chơi thì màn hình không tự tắt (ẩn app thì trả lại máy)
             var log = new UnityLog();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+            DevReset.RunIfAsked();   // vừa bấm "Xóa hết" ở bảng DEV: dọn sạch TRƯỚC khi có service nào đọc file
             // công tắc vườn 3D + "tính năng gác lại" đã đổi trong bảng DEV ở lần chơi trước (Phase 21.6). Đọc TRƯỚC khi tạo
             // service: quà bóng, nhiệm vụ ngày, hướng dẫn... quyết định theo Features lúc tạo.
             GardenDevPrefs.Load();

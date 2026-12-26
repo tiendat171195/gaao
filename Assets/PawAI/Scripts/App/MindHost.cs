@@ -244,7 +244,7 @@ namespace PawAI.App
         /// <summary>Model game tự chọn theo RAM máy (người chơi không đổi được): đủ RAM thì Qwen 3.5, máy 3 đến 3,5 GB thì Qwen 2.5 nhẹ hơn.</summary>
         public LocalModelInfo Model => LocalModels.ForRam(RamMb);
 
-        public static string ModelDir => Path.Combine(Application.persistentDataPath, "models");
+        public static string ModelDir => Path.Combine(Application.persistentDataPath, SaveLayout.Models);
 
         public string ModelPath => Path.Combine(ModelDir, Model.File);
 
