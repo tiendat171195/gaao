@@ -10,17 +10,17 @@ using PawAI.Pet;
 namespace PawAI.App
 {
     /// <summary>
-    /// Đá chọn hệ (GDD G89) + mua bằng tiền thật (G90), phần giao diện. Dat 26/12: "Đến lúc thú trưởng thành chọn hệ thì sẽ hỏi họ có muốn mua đá để tiến
+    /// Đá chọn hệ (GDD G89) + mua Ngọc Mắt Mèo bằng tiền thật (G90), phần giao diện. Dat 26/12: "Đến lúc thú trưởng thành chọn hệ thì sẽ hỏi họ có muốn mua đá để tiến
     /// hóa theo hệ mong muốn không, nếu không sẽ tiến hóa theo rule hiện tại."
-    /// Chạm bé Teen đang chờ lớn → 2 ô ngang hàng: để bé tự chọn / dùng đá → (chưa có đá: mua) → 5 hệ → xác nhận → lễ tiến hóa.
+    /// Chạm bé Teen đang chờ lớn → 2 ô ngang hàng: để bé tự chọn / dùng đá → (chưa có đá: mua bằng Coin hoặc Ngọc, thiếu Ngọc thì mua Ngọc) → 5 hệ → xác nhận → lễ tiến hóa.
     /// Mọi thẻ là bong bóng đóng được: đóng là chưa quyết, bé cứ chờ ở Teen, vẫn chơi bình thường.
     /// </summary>
     public static partial class SceneFlow
     {
         private static bool _stoneHooked, _moneyAsked;
 
-        /// <summary>Việc làm tiếp khi đá mua bằng tiền vừa tới túi (chỉ khi người chơi còn đang chờ ở bước đó).</summary>
-        private static Action _afterStone;
+        /// <summary>Việc làm tiếp khi Ngọc vừa mua tới ví (chỉ khi người chơi còn đang chờ ở bước đó).</summary>
+        private static Action _afterGems;
 
         private static void HookStone()
         {
@@ -45,9 +45,8 @@ namespace PawAI.App
             var evo = _services.Get<EvolutionService>();
             if (!evo.AsksElement) return false;
             evo.ClearChoice();
-            var pay = _services.Get<PaymentService>();
-            string money = pay.CheckBuy(StoreProducts.Stone) == PayBlock.NotOffered ? null : pay.PriceOf(StoreProducts.Stone);
-            StoneCards.Ask(PetName, evo.LeaningForm, FormName(evo.LeaningForm), evo.Stones, CoinText(ShopCatalog.Of(ShopGood.ElementStone).Price), money, i =>
+            ShopGoodDef stone = ShopCatalog.Of(ShopGood.ElementStone);
+            StoneCards.Ask(PetName, evo.LeaningForm, FormName(evo.LeaningForm), evo.Stones, CoinText(stone.Price), GemsShown ? stone.GemPrice + " " + GemWallet.Short : null, i =>
             {
                 if (i == 0) Grow();
                 else if (i == 1 && _services.Get<EvolutionService>().Stones > 0) PickElement();
@@ -84,24 +83,26 @@ namespace PawAI.App
 
         // ------------------------------------------------------------------ mua đá
 
-        /// <summary>Thẻ mua đá: bằng Coin hoặc bằng tiền. `after` = làm tiếp khi có đá (null = mua để dành ở quầy).</summary>
+        /// <summary>Bản này có Ngọc không: bán được, hoặc người chơi còn Ngọc từ trước.</summary>
+        private static bool GemsShown =>
+            _services.Get<IGemWallet>().Gems > 0 || _services.Get<PaymentService>().CheckBuy(StoreProducts.Gems50) != PayBlock.NotOffered;
+
+        /// <summary>Thẻ mua đá: bằng Coin hoặc bằng Ngọc. `after` = làm tiếp khi có đá (null = mua để dành ở quầy).</summary>
         public static void OpenStone(Action after = null)
         {
             if (Garden == null || InFight) return;
             HookShop();
             var shop = _services.Get<ShopService>();
             var eco = _services.Get<EconomyService>();
-            var pay = _services.Get<PaymentService>();
+            var gems = _services.Get<IGemWallet>();
             var evo = _services.Get<EvolutionService>();
-            var pets = _services.Get<PetService>();
-            ShopRefusal r = shop.CheckBuy(ShopGood.ElementStone);
-            int price = shop.PriceOf(ShopGood.ElementStone);
-            PayBlock b = pay.CheckBuy(StoreProducts.Stone);
-            bool settled = pets.HasPet && evo.Stage >= EvolutionStage.Adult;   // bé đã có hệ: đừng mời trả tiền thật cho món chưa dùng được
-            string noMoney = b == PayBlock.None ? settled ? "Bé đã có hệ" : null : WhyNotPay(b);
-            StoneCards.Buy(eco.Coins, shop.Count(ShopGood.ElementStone), price,
+            ShopGoodDef d = ShopCatalog.Of(ShopGood.ElementStone);
+            ShopRefusal r = shop.CheckBuy(d.Good);
+            int price = shop.PriceOf(d.Good);
+            bool settled = _services.Get<PetService>().HasPet && evo.Stage >= EvolutionStage.Adult;   // bé đã có hệ: nói trước là đá để dành cho bé sau
+            StoneCards.Buy(eco.Coins, GemsShown ? gems.Gems : -1, shop.Count(d.Good), price, d.GemPrice,
                            r == ShopRefusal.None ? null : r == ShopRefusal.BagFull ? "Túi đầy" : "Thiếu " + CoinText(price - eco.Coins),
-                           b == PayBlock.NotOffered ? null : pay.PriceOf(StoreProducts.Stone) ?? "", noMoney, settled, pay.IsTest, i =>
+                           r == ShopRefusal.BagFull ? "Túi đầy" : null, settled, i =>
             {
                 if (i < 0)
                 {
@@ -109,30 +110,63 @@ namespace PawAI.App
                     else AskElement();
                     return;
                 }
-                if (i == 0)
+                if (i == 1 && shop.CheckBuyWithGems(d.Good, gems) == ShopRefusal.NotEnoughCoins)   // thiếu Ngọc: sang thẻ mua Ngọc, mua xong quay lại đây
                 {
-                    ShopRefusal no = shop.Buy(ShopGood.ElementStone);
-                    if (no != ShopRefusal.None)
-                    {
-                        GardenUi.Toast("Chưa mua được: " + WhyNotBuy(no));
-                        OpenStone(after);
-                        return;
-                    }
-                    GardenUi.Toast("+1 đá chọn hệ vào túi · -" + CoinText(price), 2.6f);
-                    if (after != null) after();
-                    else OpenStone();
+                    OpenGems(() => OpenStone(after));
                     return;
                 }
-                if (noMoney != null)
+                ShopRefusal no = i == 0 ? shop.Buy(d.Good) : shop.BuyWithGems(d.Good, gems);
+                if (no != ShopRefusal.None)
                 {
-                    GardenUi.Toast(settled ? "Bé đã có hệ rồi, đá chỉ dùng được cho bé sau" : noMoney + ", bạn thử lại sau nhé");
+                    GardenUi.Toast("Chưa mua được: " + WhyNotBuy(no));
                     OpenStone(after);
                     return;
                 }
-                _afterStone = after ?? (() => OpenStone());
+                GardenUi.Toast("+1 đá chọn hệ vào túi · -" + (i == 0 ? CoinText(price) : d.GemPrice + " " + GemWallet.Short), 2.6f);
+                if (after != null) after();
+                else OpenStone();
+            });
+        }
+
+        // ------------------------------------------------------------------ mua Ngọc bằng tiền thật
+
+        /// <summary>
+        /// Thẻ mua Ngọc Mắt Mèo, chỗ duy nhất hiện tiền thật. Tính năng khác thiếu Ngọc thì gọi hàm này. `after` = làm tiếp khi Ngọc tới ví hoặc khi đóng thẻ
+        /// (thường là mở lại thẻ vừa rồi); null = về quầy hàng.
+        /// </summary>
+        public static void OpenGems(Action after = null)
+        {
+            if (Garden == null || InFight) return;
+            var pay = _services.Get<PaymentService>();
+            Action back = after ?? OpenShop;
+            PayBlock b = pay.CheckBuy(StoreProducts.Gems50);
+            if (b == PayBlock.NotOffered)
+            {
+                GardenUi.Toast("Bản này chưa bán Ngọc", 3f);
+                back();
+                return;
+            }
+            var packs = new List<GemPack>();
+            foreach (StoreProduct p in StoreProducts.All) packs.Add(new GemPack { Gems = p.Gems, Price = pay.PriceOf(p.Id) });
+            string blocked = b == PayBlock.None ? null : WhyNotPay(b);
+            GemCards.Packs(_services.Get<IGemWallet>().Gems, packs, blocked, pay.IsTest, i =>
+            {
+                if (i < 0)
+                {
+                    back();
+                    return;
+                }
+                if (blocked != null)
+                {
+                    GardenUi.Toast(blocked + ", bạn thử lại sau nhé");
+                    OpenGems(after);
+                    return;
+                }
+                _afterGems = back;
                 _moneyAsked = true;
-                if (pay.Buy(StoreProducts.Stone) == PayBlock.None) return;
-                _afterStone = null;
+                if (pay.Buy(StoreProducts.All[i].Id) == PayBlock.None) return;
+                _afterGems = null;
+                _moneyAsked = false;
                 GardenUi.Toast("Chưa mở được bảng thanh toán, bạn thử lại sau nhé");
             });
         }
@@ -151,39 +185,39 @@ namespace PawAI.App
         private static void OnPayment(PaymentStepped e)
         {
             if (e.Product == null) return;
-            string item = ShopCatalog.Of(e.Product.Good).Name.ToLowerInvariant();
+            string item = e.Product.Gems + " " + GemWallet.Short;
             switch (e.Step)
             {
                 case PayStep.Delivered:
                     Sfx.Play(SoundId.Treasure, 0.5f);
-                    Action next = _afterStone;
-                    _afterStone = null;
+                    Action next = _afterGems;
+                    _afterGems = null;
                     _moneyAsked = false;
-                    _careToasts.Insert(0, "+" + e.Product.Count + " " + item + " vào túi. Cảm ơn bạn!");
+                    _careToasts.Insert(0, "+" + item + " vào ví. Cảm ơn bạn!");
                     _careToastFree = 0f;
                     FlushCareNews();   // đang đánh / đi dạo thì báo khi về vườn
                     if (next != null && Garden != null && !InFight && !_inCeremony && !GardenUi.IsOpen) next();
                     break;
                 case PayStep.Waiting:
-                    if (_moneyAsked) GardenUi.Toast("Đã nhận thanh toán. Chưa nối được máy chủ nên " + item + " sẽ tự vào túi khi có mạng", 5f);
+                    if (_moneyAsked) GardenUi.Toast("Đã nhận thanh toán. Chưa nối được máy chủ nên " + item + " sẽ tự vào ví khi có mạng", 5f);
                     _moneyAsked = false;   // báo 1 lần, các lần hỏi lại sau thì im
-                    _afterStone = null;
+                    _afterGems = null;
                     break;
                 case PayStep.Deferred:
-                    GardenUi.Toast("Đơn đang chờ duyệt. Duyệt xong " + item + " sẽ tự vào túi", 5f);
-                    _afterStone = null;
+                    GardenUi.Toast("Đơn đang chờ duyệt. Duyệt xong " + item + " sẽ tự vào ví", 5f);
+                    _afterGems = null;
                     _moneyAsked = false;
                     break;
                 case PayStep.Cancelled:
                 case PayStep.Failed:
                     GardenUi.Toast(e.Step == PayStep.Cancelled ? "Đã thôi mua, bạn chưa bị trừ tiền" : "Chưa mua được, bạn chưa bị trừ tiền", 3.5f);
                     _moneyAsked = false;
-                    _afterStone = null;
+                    _afterGems = null;
                     break;
                 case PayStep.Rejected:
-                    if (_moneyAsked) GardenUi.Toast("Cửa hàng chưa xác nhận đơn này nên " + item + " chưa vào túi. Nếu tiền đã bị trừ, bạn yêu cầu hoàn tiền ở cửa hàng nhé", 7f);
+                    if (_moneyAsked) GardenUi.Toast("Cửa hàng chưa xác nhận đơn này nên " + item + " chưa vào ví. Nếu tiền đã bị trừ, bạn yêu cầu hoàn tiền ở cửa hàng nhé", 7f);
                     _moneyAsked = false;
-                    _afterStone = null;
+                    _afterGems = null;
                     break;
             }
         }

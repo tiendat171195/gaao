@@ -92,8 +92,8 @@ namespace PawAI.Tests
             Assert.AreEqual(16, r.Delta);
             Assert.IsTrue(r.Promoted, "1090 -> 1106: lên Silver");
             Assert.AreEqual(RankTier.Silver, r.TierAfter);
-            Assert.AreEqual(20, r.CoinsWon);
-            Assert.AreEqual(220, _eco.Coins, "thắng PvP +20 Coin");
+            Assert.AreEqual(_cfg.Economy.PvpWinCoins, r.CoinsWon);
+            Assert.AreEqual(_cfg.Economy.StartCoins + _cfg.Economy.PvpWinCoins, _eco.Coins, "thắng PvP được Coin");
             Assert.AreEqual(RankTier.Silver, _pets.Current.BestTier);
             Assert.AreEqual(1, _pets.Rank.Wins);
 
@@ -418,7 +418,7 @@ namespace PawAI.Tests
             RankResult r = _rank.ApplyMatch(match.Opponent.Elo, session.MyOutcome);
             net.LeaveMatch();
             Assert.AreNotEqual(elo, _rank.Elo, "thắng hay thua đều đổi Elo (đối thủ gần Elo mình)");
-            Assert.AreEqual(session.Won ? coins + 20 : coins, _eco.Coins);
+            Assert.AreEqual(session.Won ? coins + _cfg.Economy.PvpWinCoins : coins, _eco.Coins);
             Assert.AreEqual(r.EloAfter, _rank.Elo);
             Assert.AreEqual(NetworkState.Online, net.State, "đấu xong tìm trận tiếp được");
         }

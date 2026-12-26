@@ -151,14 +151,15 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 | `GET /v1/save` · `PUT /v1/save` | Tải về / tải lên file game. 409 = máy chủ có bản mới hơn. |
 | `POST /v1/transfer-code` | Xin mã chuyển máy. |
 | `POST /v1/purchases` | Kiểm 1 biên lai nạp tiền: `valid`, `invalid` hoặc `unknown` (hỏi lại sau). |
-| `GET /v1/purchases` | Đơn đã trả tiền của tài khoản + cửa hàng máy chủ kiểm được. |
+| `GET /v1/purchases` | Đơn đã trả tiền của tài khoản (đơn nào đã hoàn tiền) + cửa hàng máy chủ kiểm được. |
+| `POST /v1/apple/notifications` | Apple báo hoàn tiền (App Store Server Notifications V2, chỉ tin khi có chữ ký của Apple). |
 | `GET /v1/pvp` | WebSocket tìm trận + PvP. |
 
 Đường dẫn nào cần đăng nhập thì gửi header `Authorization: Bearer <mã đăng nhập>`. Tin nhắn có dạng như trong `Assets/PawAI/Scripts/Online/Protocol.cs`. Khi đổi luật trận hoặc tin nhắn thì tăng `NetProto.Version`: bản game cũ sẽ được báo "hãy cập nhật".
 
 ## 6. Nạp tiền (GDD G90)
 
-Máy chủ kiểm mọi biên lai trước khi game giao hàng. Chưa cài gì ở mục này thì phần còn lại của máy chủ vẫn chạy, chỉ là nút trả tiền trong game bị khóa.
+Máy chủ kiểm mọi biên lai trước khi game cộng Ngọc. Chưa cài gì ở mục này thì phần còn lại của máy chủ vẫn chạy, chỉ là nút trả tiền trong game bị khóa.
 
 | Tên | Mặc định | Ý nghĩa |
 |---|---|---|
@@ -176,6 +177,7 @@ Máy chủ kiểm mọi biên lai trước khi game giao hàng. Chưa cài gì �
 
 - Google: hỏi `purchases.productsv2` của Play Developer API. Đơn chờ duyệt, Google lỗi hay thiếu quyền trả `unknown`: game giữ đơn và hỏi lại.
 - Apple: tự kiểm chữ ký JWS và chuỗi chứng thư tới đúng chứng thư gốc trên, không gọi ra ngoài.
+- Hoàn tiền: mỗi giờ hỏi Google danh sách đơn bị hoàn (`purchases.voidedpurchases`, tài khoản dịch vụ cần quyền xem dữ liệu tài chính); Apple tự gọi vào `/v1/apple/notifications`. Bảng `refunds` nhớ các đơn này, máy người chơi thu lại phần Ngọc chưa tiêu ở lần nối sau.
 - Bảng `purchases` nhớ băm của mã giao dịch và tài khoản đã nhận. Biên lai đã dùng ở tài khoản khác thì từ chối.
 
 ## 7. Giới hạn của giai đoạn thử nghiệm
@@ -183,7 +185,7 @@ Máy chủ kiểm mọi biên lai trước khi game giao hàng. Chưa cài gì �
 - **Coin, đồ, thú vẫn do điện thoại tự tính.** Máy chủ chỉ sao lưu. Máy chủ quyết định Elo, kết quả PvP và Coin thưởng PvP. Muốn chống gian lận Coin / thú thì phải chuyển cả kinh tế lên máy chủ (việc lớn, làm khi cần).
 - **Chỉ số thú lúc tìm trận do máy gửi lên.** Máy chủ chặn số vượt trần của giai đoạn đó, và tự tính lực chiến từ chỉ số.
 - **Tài khoản khách mất nếu xóa app mà chưa lấy mã chuyển máy.** Đăng nhập Google / Apple làm sau. Trên iOS, có đăng nhập Google thì bắt buộc có thêm "Sign in with Apple".
-- **Hoàn tiền sau khi đã giao đá thì chưa tự thu lại.** Xem danh sách hoàn tiền trong Play Console / App Store Connect.
+- **Ví Ngọc do điện thoại giữ.** Máy chủ biết đã bán bao nhiêu Ngọc nhưng không biết đã tiêu bao nhiêu. Muốn chống sửa file lưu thì phải chuyển ví lên máy chủ.
 - **1 máy chủ, 1 file SQLite.** Đủ cho vài nghìn người. Khi đông hơn:
   - chuyển sang PostgreSQL;
   - tách phần PvP ra nhiều máy hoặc sang Photon. Giao diện `INetworkManager` giữ nguyên, nên không phải sửa màn tìm trận / màn đấu.

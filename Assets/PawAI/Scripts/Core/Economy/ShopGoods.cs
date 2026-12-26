@@ -54,6 +54,9 @@ namespace PawAI.Core
         /// <summary>Giá 1 lần mua (cả gói), Coin.</summary>
         public int Price;
 
+        /// <summary>Giá 1 lần mua bằng Ngọc Mắt Mèo (GDD G90); 0 = không bán bằng Ngọc.</summary>
+        public int GemPrice;
+
         /// <summary>Túi đồ giữ tối đa bấy nhiêu phần món này (chặn mua dồn quá nhiều).</summary>
         public int MaxStock = 30;
 
@@ -65,34 +68,33 @@ namespace PawAI.Core
     }
 
     /// <summary>
-    /// Danh mục quầy hàng (C# thuần, số liệu chỉnh ở đây). Giá chỉnh theo Docs/ECONOMY.md (EconomyForecast mô phỏng 30 ngày,
-    /// Tools/EconomyBalance in bảng): 1 bữa 6–14 Coin; người chơi thường thu ~120 Coin / ngày, tiêu ~65 (ăn, thuốc bổ, pháo hoa,
-    /// hạt giống), phần dư sắm đủ đồ lâu dài (phụ kiện, trang trí, đồ chơi vườn) trong ~3 tuần.
+    /// Danh mục quầy hàng (C# thuần, số liệu chỉnh ở đây). Giá chỉnh theo Docs/ECONOMY.md (EconomyForecast mô phỏng, Tools/EconomyBalance in bảng):
+    /// 1 bữa 8–15 Coin; người chơi thường thu đều ~55 Coin / ngày, tiền ăn + thuốc bổ ~35, phần dư cho pháo hoa hoặc để dành mua đá.
     /// </summary>
     public static class ShopCatalog
     {
         private static readonly ShopGoodDef[] Defs =
         {
             // ---- thức ăn: 1 phần = 1 bữa ở khay chòi ăn
-            new ShopGoodDef { Good = ShopGood.Kibble, Shelf = ShopShelf.Food, Name = "Hạt", Unit = "bát", Pack = 5, Price = 40,
+            new ShopGoodDef { Good = ShopGood.Kibble, Shelf = ShopShelf.Food, Name = "Hạt", Unit = "bát", Pack = 5, Price = 50,
                               Note = "Bữa chính rẻ, no lâu, ăn xong hay khát", Slot = "Shop_Kibble" },
-            new ShopGoodDef { Good = ShopGood.Apple, Shelf = ShopShelf.Food, Name = "Táo", Unit = "quả", Pack = 4, Price = 24,
+            new ShopGoodDef { Good = ShopGood.Apple, Shelf = ShopShelf.Food, Name = "Táo", Unit = "quả", Pack = 4, Price = 32,
                               Note = "Nhẹ bụng, thêm sức, đỡ khát", Slot = "Shop_Apple" },
-            new ShopGoodDef { Good = ShopGood.Milk, Shelf = ShopShelf.Food, Name = "Sữa", Unit = "chén", Pack = 4, Price = 28,
+            new ShopGoodDef { Good = ShopGood.Milk, Shelf = ShopShelf.Food, Name = "Sữa", Unit = "chén", Pack = 4, Price = 34,
                               Note = "Hết khát, vui, lưng lửng bụng", Slot = "Shop_Milk" },
-            new ShopGoodDef { Good = ShopGood.Fish, Shelf = ShopShelf.Food, Name = "Cá", Unit = "con", Pack = 3, Price = 33,
+            new ShopGoodDef { Good = ShopGood.Fish, Shelf = ShopShelf.Food, Name = "Cá", Unit = "con", Pack = 3, Price = 40,
                               Note = "Bé mê, vui nhiều, hơi khát", Slot = "Shop_Fish" },
-            new ShopGoodDef { Good = ShopGood.Pate, Shelf = ShopShelf.Food, Name = "Pate", Unit = "hộp", Pack = 3, Price = 42,
+            new ShopGoodDef { Good = ShopGood.Pate, Shelf = ShopShelf.Food, Name = "Pate", Unit = "hộp", Pack = 3, Price = 45,
                               Note = "Bữa sang: no nhất, vui nhất", Slot = "Shop_Pate" },
             new ShopGoodDef { Good = ShopGood.Porridge, Shelf = ShopShelf.Food, Name = "Cháo", Unit = "bát", Pack = 3, Price = 27, MaxStock = 12,
                               Note = "Bé ốm chỉ ăn được cháo (1 việc chăm kỹ)", Slot = "Shop_Porridge" },
 
             // ---- đồ chơi 1 lần: dùng xong là hết
-            new ShopGoodDef { Good = ShopGood.FireworksSmall, Shelf = ShopShelf.Toy, Name = "Pháo hoa nhỏ", Unit = "hộp", Pack = 1, Price = 40, MaxStock = 5,
+            new ShopGoodDef { Good = ShopGood.FireworksSmall, Shelf = ShopShelf.Toy, Name = "Pháo hoa nhỏ", Unit = "hộp", Pack = 1, Price = 45, MaxStock = 5,
                               Note = "3 quả pháo hoa. Bé ngắm say mê, hoặc sợ núp đi", Slot = "Shop_FireworksSmall" },
-            new ShopGoodDef { Good = ShopGood.FireworksBig, Shelf = ShopShelf.Toy, Name = "Pháo hoa lớn", Unit = "hộp", Pack = 1, Price = 90, MaxStock = 5,
+            new ShopGoodDef { Good = ShopGood.FireworksBig, Shelf = ShopShelf.Toy, Name = "Pháo hoa lớn", Unit = "hộp", Pack = 1, Price = 100, MaxStock = 5,
                               Note = "8 quả nổ to rực trời. Bé nhát dễ sợ trốn hơn", Slot = "Shop_FireworksBig" },
-            new ShopGoodDef { Good = ShopGood.SkyLantern, Shelf = ShopShelf.Toy, Name = "Đèn trời", Unit = "chiếc", Pack = 1, Price = 30, MaxStock = 5,
+            new ShopGoodDef { Good = ShopGood.SkyLantern, Shelf = ShopShelf.Toy, Name = "Đèn trời", Unit = "chiếc", Pack = 1, Price = 35, MaxStock = 5,
                               Note = "Ghi điều ước rồi thả bay lên trời (vui)", Slot = "Shop_SkyLantern" },
 
             // ---- thuốc, vitamin
@@ -100,13 +102,13 @@ namespace PawAI.Core
                               Note = "Chữa Ốm (bệnh nặng cần thuốc đặc trị)", Slot = "Shop_Medicine" },
             new ShopGoodDef { Good = ShopGood.StrongMedicine, Shelf = ShopShelf.Care, Name = "Thuốc đặc trị", Unit = "lọ", Pack = 1, Price = 120, MaxStock = 3,
                               Note = "Chữa cả Ốm lẫn Nguy kịch", Slot = "Shop_StrongMedicine" },
-            new ShopGoodDef { Good = ShopGood.Vitamin, Shelf = ShopShelf.Care, Name = "Vitamin", Unit = "viên", Pack = 3, Price = 36, MaxStock = 12,
+            new ShopGoodDef { Good = ShopGood.Vitamin, Shelf = ShopShelf.Care, Name = "Vitamin", Unit = "viên", Pack = 3, Price = 42, MaxStock = 12,
                               Note = "+năng lượng, +vui (mỗi ngày 1 viên có tác dụng)", Slot = "Shop_Vitamin" },
-            new ShopGoodDef { Good = ShopGood.EnergyDrink, Shelf = ShopShelf.Care, Name = "Nước tăng lực", Unit = "chai", Pack = 1, Price = 25, MaxStock = 10,
+            new ShopGoodDef { Good = ShopGood.EnergyDrink, Shelf = ShopShelf.Care, Name = "Nước tăng lực", Unit = "chai", Pack = 1, Price = 28, MaxStock = 10,
                               Note = "+năng lượng nhiều, đi săn tiếp được ngay", Slot = "Shop_EnergyDrink" },
 
-            // ---- đá chọn hệ: đắt có chủ ý, chừng 2 tuần tiền dư của người chơi thường (Docs/ECONOMY.md mục 5)
-            new ShopGoodDef { Good = ShopGood.ElementStone, Shelf = ShopShelf.Stone, Name = "Đá chọn hệ", Unit = "viên", Pack = 1, Price = 1200, MaxStock = 3,
+            // ---- đá chọn hệ: đắt có chủ ý, người chơi thường để dành khoảng 2 tuần (Docs/ECONOMY.md mục 5)
+            new ShopGoodDef { Good = ShopGood.ElementStone, Shelf = ShopShelf.Stone, Name = "Đá chọn hệ", Unit = "viên", Pack = 1, Price = 1500, GemPrice = 50, MaxStock = 3,
                               Note = "Tự chọn hệ cho bé lúc bé lên Adult", Slot = "Shop_ElementStone" },
         };
 

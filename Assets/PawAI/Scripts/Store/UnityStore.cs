@@ -13,7 +13,7 @@ namespace PawAI.Store
 #if PAWAI_IAP
     /// <summary>
     /// Google Play / App Store thật qua gói chính thức Unity In-App Purchasing v5 (StoreController). Chỉ chuyển lời, không có luật: luật ở
-    /// <see cref="PaymentService"/>. Tự đăng ký lúc mở game; gỡ gói khỏi Packages/manifest.json thì file này tự tắt (PAWAI_IAP) và đá chỉ bán bằng Coin.
+    /// <see cref="PaymentService"/>. Tự đăng ký lúc mở game; gỡ gói khỏi Packages/manifest.json thì file này tự tắt (PAWAI_IAP) và game không bán Ngọc.
     /// </summary>
     public sealed class UnityStore : IStorePlatform
     {

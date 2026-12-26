@@ -833,11 +833,13 @@ namespace PawAI.App
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (!S.TryGet(out PaymentService pay)) return;
             S.TryGet(out ShopService shop);
-            GUILayout.Label("Nạp tiền: " + (pay.Store == null ? "không có cửa hàng" : pay.Store.Name + " · " + pay.Store.State) + " · mua đá: " + pay.CheckBuy(StoreProducts.Stone) +
+            GUILayout.Label("Nạp tiền: " + (pay.Store == null ? "không có cửa hàng" : pay.Store.Name + " · " + pay.Store.State) + " · mua Ngọc: " + pay.CheckBuy(StoreProducts.Gems50) +
                             $" · đơn chờ {pay.Waiting} · đã giao {S.Get<PetService>().Purchases?.Keys.Count ?? 0}", _small);
             GUILayout.BeginHorizontal();
             if (shop != null && GUILayout.Button("+1 đá", _button)) shop.DebugGive(ShopGood.ElementStone, 1);
+            if (GUILayout.Button("+50 Ngọc", _button)) S.Get<IGemWallet>().Refund(50, "DEV");
             if (GUILayout.Button("Thẻ mua đá", _button)) SceneFlow.OpenStone();
+            if (GUILayout.Button("Thẻ mua Ngọc", _button)) SceneFlow.OpenGems();
             if (S.TryGet(out TestStore test))
             {
                 if (GUILayout.Button("Kết quả: " + test.Outcome, _button)) test.Outcome = (TestOutcome)(((int)test.Outcome + 1) % 4);

@@ -25,6 +25,15 @@ namespace PawAI.Economy
         public string Key => PurchaseKeys.Of(Store, TransactionId);
     }
 
+    /// <summary>1 đơn máy chủ đang nhớ của tài khoản này.</summary>
+    public struct PaidOrder
+    {
+        public string Key, ProductId;
+
+        /// <summary>Cửa hàng đã hoàn tiền đơn này.</summary>
+        public bool Refunded;
+    }
+
     /// <summary>
     /// Cửa hàng tiền thật, tách khỏi luật để test được. Bản thật: PawAI.Store.UnityStore (gói Unity In-App Purchasing). Bản thử: <c>TestStore</c>.
     /// Mọi sự kiện chạy trên luồng chính. <see cref="Paid"/> có thể báo lại giao dịch cũ: người nghe phải tự chống giao 2 lần.

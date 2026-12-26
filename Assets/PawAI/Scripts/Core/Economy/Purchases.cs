@@ -5,30 +5,33 @@ using System.Text;
 
 namespace PawAI.Core
 {
-    /// <summary>1 món bán bằng tiền thật ở Google Play / App Store. Giá thật do cửa hàng quyết định, game chỉ hiện lại.</summary>
+    /// <summary>1 gói Ngọc bán bằng tiền thật ở Google Play / App Store. Giá thật do cửa hàng quyết định, game chỉ hiện lại.</summary>
     public sealed class StoreProduct
     {
         /// <summary>Mã sản phẩm, phải trùng từng chữ với mã tạo ở Play Console và App Store Connect.</summary>
         public string Id;
 
-        public ShopGood Good;
-        public int Count = 1;
+        /// <summary>Số Ngọc Mắt Mèo trong gói.</summary>
+        public int Gems;
 
         /// <summary>Giá gợi ý lúc tạo sản phẩm (đồng). Bản thử hiện giá này.</summary>
         public int SuggestedVnd;
     }
 
     /// <summary>
-    /// Danh mục món bán bằng tiền thật (26/12, GDD G90). Máy chủ dùng chung danh mục này: mã lạ là từ chối.
-    /// Bán thẳng món, không bán gói Coin: Coin mua được mọi thứ trong quầy nên bán Coin là đổi hết cân bằng của game.
+    /// Danh mục bán bằng tiền thật (GDD G90). Máy chủ dùng chung danh mục này: mã lạ là từ chối. Dat 26/12: "Nạp tiền cho nạp thành dạng tiền tệ khác rồi
+    /// dùng đó, đừng cho thẳng vnđ": tiền thật chỉ mua Ngọc, món trong game có giá bằng Ngọc. Không bán Coin và không đổi Ngọc ra Coin: Coin mua được
+    /// thức ăn, thuốc nên bán Coin là phá cân bằng.
     /// </summary>
     public static class StoreProducts
     {
-        public const string Stone = "com.tiedee.pawai.elementstone";
+        public const string Gems50 = "com.tiedee.pawai.gems50", Gems110 = "com.tiedee.pawai.gems110", Gems240 = "com.tiedee.pawai.gems240";
 
         public static readonly IReadOnlyList<StoreProduct> All = new[]
         {
-            new StoreProduct { Id = Stone, Good = ShopGood.ElementStone, Count = 1, SuggestedVnd = 49000 },
+            new StoreProduct { Id = Gems50, Gems = 50, SuggestedVnd = 49000 },     // vừa đúng 1 viên đá: mua lẻ không bị thừa Ngọc
+            new StoreProduct { Id = Gems110, Gems = 110, SuggestedVnd = 99000 },
+            new StoreProduct { Id = Gems240, Gems = 240, SuggestedVnd = 199000 },
         };
 
         public static StoreProduct Of(string id)
@@ -57,6 +60,12 @@ namespace PawAI.Core
         }
     }
 
+    public sealed class RefundedOrder
+    {
+        public string Key;
+        public int Taken;
+    }
+
     /// <summary>
     /// Sổ giao dịch đã giao hàng (GameSave.Purchases, của người chơi nên bé mất vẫn còn). Ghi cùng 1 lần lưu với món vừa giao:
     /// cửa hàng báo lại giao dịch cũ (app bị tắt giữa chừng) thì không giao lần 2.
@@ -64,6 +73,9 @@ namespace PawAI.Core
     public sealed class PurchaseLedger
     {
         public List<string> Keys = new List<string>();
+
+        /// <summary>Đơn đã giao rồi được cửa hàng hoàn tiền, kèm số Ngọc đã thu lại (0 = tiêu hết rồi, không thu). Mỗi đơn chỉ thu 1 lần.</summary>
+        public List<RefundedOrder> Refunded = new List<RefundedOrder>();
 
         public bool Has(string key) => key != null && Keys.Contains(key);
 

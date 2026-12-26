@@ -454,42 +454,44 @@ Xem nhanh: bảng DEV ▸ **Màn chọn 4 mèo (thay bé này)**. Bé đang nuô
 - [ ] Buổi tối vào màn chọn: bé vẫn sáng rõ như ban ngày.
 - [ ] Bảng DEV cho bé mất ▸ Trứng nở được ngay ▸ chạm trứng: màn chọn hiện, chọn xong trứng đổi màu đốm, nở, hỏi tên.
 
-## 24. Đá chọn hệ và nạp tiền (GDD G89, G90)
+## 24. Đá chọn hệ, Ngọc Mắt Mèo và nạp tiền (GDD G89, G90)
 
 ### Thử ngay, không cần tài khoản cửa hàng
 
 1. Kéo code về, mở Unity. Package Manager tự tải **In-App Purchasing 5.6.2**. Nếu báo không tìm thấy bản này: chọn bản Unity gợi ý (từ 5.0 trở lên đều dùng được).
 2. Chạy trong Editor hoặc bản có tick **Development Build**. Mở **DEV ▸ Lớn ▸ Tới lúc chọn hệ (Teen chờ chạm)**.
-3. Chạm bé: thẻ hỏi hiện lên. Thử cả 3 đường: để bé tự chọn, mua đá bằng Coin, mua bằng tiền.
-4. Mua bằng tiền ở bản này dùng **cửa hàng giả**, không trừ tiền. Bảng DEV chọn được kết quả: thành công, hủy, bị từ chối, chờ duyệt.
+3. Chạm bé: thẻ hỏi hiện lên. Thử cả 3 đường: để bé tự chọn, mua đá bằng Coin, mua đá bằng Ngọc (thiếu Ngọc thì sang thẻ mua Ngọc).
+4. Mua Ngọc ở bản này dùng **cửa hàng giả**, không trừ tiền. Bảng DEV chọn được kết quả: thành công, hủy, bị từ chối, chờ duyệt.
 
 - [ ] Đóng thẻ hỏi: bé vẫn là Teen, vòng phép còn, chạm lại hỏi lại.
 - [ ] Chọn hệ rồi tắt app ngay đầu lễ: mở lại đá vẫn còn trong túi.
-- [ ] Trả tiền (giả) xong tắt app ngay: mở lại đá tự vào túi, đúng 1 viên.
-- [ ] Bản **không** tick Development: không có cửa hàng giả, chưa có máy chủ thì ô tiền ẩn hoặc xám.
+- [ ] Trả tiền (giả) xong tắt app ngay: mở lại Ngọc tự vào ví, đúng số của gói, không nhân đôi.
+- [ ] Bản **không** tick Development: không có cửa hàng giả, chưa có máy chủ thì không bán Ngọc hoặc các gói xám.
 
 ### Thử với cửa hàng thật
 
 Làm xong mục "Việc phải tự làm" bên dưới, đặt `PAWAI_ALLOW_SANDBOX=true` ở máy chủ, đổi bảng DEV sang **Dùng cửa hàng thật, đơn thử** (chỉ bản Development mới cần), rồi cài bản tải từ **thử nghiệm nội bộ** (Android) hoặc **TestFlight** (iOS). Cài thẳng APK thì Google có thể không trả giá.
 
-- [ ] Ô tiền hiện giá do cửa hàng trả về.
-- [ ] Mua xong đá vào túi. Mua lại lần nữa được (đá là món dùng nhiều lần mua).
-- [ ] Bật chế độ máy bay ngay sau khi trả tiền: game báo đã nhận thanh toán, có mạng lại thì đá tự vào.
+- [ ] 3 gói Ngọc hiện giá do cửa hàng trả về.
+- [ ] Mua xong Ngọc vào ví. Mua lại cùng gói lần nữa được.
+- [ ] Hoàn tiền 1 đơn thử trong Play Console: trong vòng 1 giờ, mở lại game thì phần Ngọc chưa tiêu bị thu.
+- [ ] Bật chế độ máy bay ngay sau khi trả tiền: game báo đã nhận thanh toán, có mạng lại thì Ngọc tự vào.
 
 ### Việc phải tự làm (tài khoản của bạn, không ai làm thay được)
 
 **Google Play**
 1. Play Console ▸ Cài đặt ▸ Hồ sơ thanh toán: mở tài khoản người bán.
 2. Đưa 1 bản build có tính năng này lên thử nghiệm nội bộ.
-3. Kiếm tiền ▸ Sản phẩm ▸ Sản phẩm mua 1 lần: tạo mã `com.tiedee.pawai.elementstone`, giá 49.000 ₫, bật hoạt động.
+3. Kiếm tiền ▸ Sản phẩm ▸ Sản phẩm mua 1 lần: tạo 3 mã, bật hoạt động: `com.tiedee.pawai.gems50` 49.000 ₫ · `com.tiedee.pawai.gems110` 99.000 ₫ · `com.tiedee.pawai.gems240` 199.000 ₫.
 4. Google Cloud: bật Google Play Android Developer API, tạo tài khoản dịch vụ, tải khóa JSON. Mời email của tài khoản đó vào Play Console với quyền xem đơn hàng và dữ liệu tài chính.
 5. Cài đặt ▸ Kiểm tra giấy phép: thêm Gmail của người thử, họ mua mà không bị trừ tiền.
 
 **App Store**
 1. App Store Connect ▸ Business: ký Paid Apps Agreement, điền thuế và ngân hàng.
-2. App ▸ In-App Purchases: tạo loại **Consumable**, mã `com.tiedee.pawai.elementstone`, giá gần 49.000 ₫ nhất, kèm ảnh chụp thẻ mua đá để duyệt.
+2. App ▸ In-App Purchases: tạo 3 sản phẩm loại **Consumable**, cùng 3 mã trên, giá gần nhất, kèm ảnh chụp thẻ mua Ngọc để duyệt.
 3. Users and Access ▸ Sandbox: tạo tài khoản thử.
 4. Xcode: thêm capability **In-App Purchase**.
+5. App ▸ App Information ▸ App Store Server Notifications: điền `https://<tên miền máy chủ>/v1/apple/notifications` cho cả Production và Sandbox, chọn Version 2. Apple dùng địa chỉ này để báo hoàn tiền.
 
 **Máy chủ**
 1. Chép khóa Google và chứng thư gốc của Apple vào `Server/secrets/`, sửa `.env`, build lại (Server/README.md mục 6).

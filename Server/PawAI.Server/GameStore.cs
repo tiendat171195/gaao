@@ -86,7 +86,11 @@ CREATE TABLE IF NOT EXISTS purchases (
   sandbox INTEGER NOT NULL DEFAULT 0,
   created_ms INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS purchases_player ON purchases(player_id);";
+CREATE INDEX IF NOT EXISTS purchases_player ON purchases(player_id);
+CREATE TABLE IF NOT EXISTS refunds (
+  key TEXT PRIMARY KEY,
+  created_ms INTEGER NOT NULL
+);";
 
         private readonly string _cs;
         private readonly RankConfig _rank;
@@ -277,15 +281,34 @@ CREATE INDEX IF NOT EXISTS purchases_player ON purchases(player_id);";
             }
         }
 
+        /// <summary>Cửa hàng báo 1 đơn đã hoàn tiền (hoặc hủy việc hoàn tiền). Nhớ cả đơn chưa ai nhận: sau này gửi biên lai cũ lên cũng không được giao.</summary>
+        public bool SetRefunded(string key, bool refunded, DateTime now)
+        {
+            lock (_gate)
+            {
+                using (SqliteConnection db = Open())
+                    return (refunded ? Exec(db, null, "INSERT OR IGNORE INTO refunds (key, created_ms) VALUES ($k, $ms)", ("$k", key), ("$ms", NetProto.ToMs(now)))
+                                     : Exec(db, null, "DELETE FROM refunds WHERE key = $k", ("$k", key))) > 0;
+            }
+        }
+
+        public bool IsRefunded(string key)
+        {
+            lock (_gate)
+            {
+                using (SqliteConnection db = Open()) return Scalar(db, null, "SELECT COUNT(*) FROM refunds WHERE key = $k", ("$k", key)) > 0;
+            }
+        }
+
         public System.Collections.Generic.List<PurchaseItem> PurchasesOf(string playerId)
         {
             var list = new System.Collections.Generic.List<PurchaseItem>();
             lock (_gate)
             {
                 using (SqliteConnection db = Open())
-                using (SqliteCommand cmd = Cmd(db, null, "SELECT key, product FROM purchases WHERE player_id = $id ORDER BY created_ms", ("$id", playerId)))
+                using (SqliteCommand cmd = Cmd(db, null, "SELECT p.key, p.product, r.key IS NOT NULL FROM purchases p LEFT JOIN refunds r ON r.key = p.key WHERE p.player_id = $id ORDER BY p.created_ms", ("$id", playerId)))
                 using (SqliteDataReader r = cmd.ExecuteReader())
-                    while (r.Read()) list.Add(new PurchaseItem { Key = r.GetString(0), ProductId = r.GetString(1) });
+                    while (r.Read()) list.Add(new PurchaseItem { Key = r.GetString(0), ProductId = r.GetString(1), Refunded = r.GetInt64(2) != 0 });
             }
             return list;
         }

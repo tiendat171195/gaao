@@ -259,7 +259,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 - **Sao:** thắng = ★, còn ≥ 40% máu = ★★, còn ≥ 70% máu = ★★★. Coin khi thắng lần đầu + mỗi sao mới, thắng lại được ít hơn. Hạ quái = điểm Sức mạnh, né sát vùng đỏ = điểm Tốc độ.
 - Mỗi lần săn tốn năng lượng như đấu Bot. Bé mệt (năng lượng < 15), ốm hoặc đang ngủ thì không đi được.
 - Hết trận: **Đánh tiếp** (màn sau), **Đánh lại**, **Về vườn**. Số liệu: GDD G21b.
-- **Rơi hạt giống (Phase 10.3):** quái bị hạ đôi khi rơi hạt cho vườn rau (vùng xa hạt quý hơn), trùm luôn rơi 2 hạt quý. Thua vẫn giữ hạt đã nhặt.
+- **Rơi hạt giống (Phase 10.3):** quái bị hạ đôi khi rơi hạt cho vườn rau (vùng xa hạt quý hơn), trùm dễ rơi hạt quý hơn. Thua vẫn giữ hạt đã nhặt.
 - **Sổ tay quái rừng:** bản đồ Thám hiểm ▸ Sổ tay. Đếm số con đã hạ từng loài; đủ mốc (1 / 10 / 30 / 100 con, trùm 1 / 3 / 10 / 25) thì được Coin. Loài chưa gặp hiện "???". Số liệu: GDD G25.
 
 ## Việc mỗi ngày (Phase 7.3)
@@ -272,15 +272,16 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 ## Coin, quầy hàng (làm lại 18/12, gọn lại 22/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
 
 - **Ví Coin:** khởi đầu 200 Coin. Ví là của người chơi nên thú mất vẫn còn. Không bán gói Coin.
-- **Kiếm Coin:** quà mở game theo chuỗi ngày (10–60), kho báu (5–10), quà tình thân (4–8), điều ước (4), Thám hiểm (4 + số màn, lần đầu), Leo tháp (3 + 0,2 × tầng, boss ×2,5, có rương), sổ tay quái, thắng 1vs1 (+20). Người chơi thường ≈ 85 Coin / ngày, thêm ≈ 70 / ngày thưởng 1 lần trong tháng đầu.
+- **Kiếm Coin:** quà mở game theo chuỗi ngày (8–40), kho báu (4–7), quà tình thân (3–6), điều ước (3), Thám hiểm (3 + số màn, lần đầu), Leo tháp (2,5 + 0,12 × tầng, boss ×2,5, có rương), sổ tay quái, thắng 1vs1 (+20). Người chơi thường ≈ 85 Coin / ngày, thêm ≈ 70 / ngày thưởng 1 lần trong tháng đầu.
 - **Quầy hàng** (chạm quầy ở góc trái phía trước vườn, hoặc chạm Coin trên HUD): mua theo gói, cất vào **túi đồ**. Món chưa mua được thì xám, lý do ghi trong ngoặc.
 
   | Kệ | Món (gói · giá) | Dùng |
   |---|---|---|
-  | Thức ăn | Hạt 5 bát · 40 · Táo 4 quả · 24 · Sữa 4 chén · 28 · Cá 3 con · 33 · Pate 3 hộp · 42 · Cháo 3 bát · 27 | **Mọi món ở khay chòi ăn đều lấy từ túi**: thẻ chọn món ghi "còn 3" / "hết", hết thì nút "Ra quầy mua". Túi hết + không đủ tiền + bé đói: khay vẫn cho 1 **bát cứu đói** (2 bát / ngày). Bắt đầu chơi có sẵn 6 bát hạt, 2 chén sữa, 2 quả táo, 1 viên vitamin |
-  | Đồ chơi 1 lần | Pháo hoa nhỏ (3 quả) · 40 · Pháo hoa lớn (8 quả) · 90 · Đèn trời · 30 | Máy quay ngước lên trời, mỗi quả một kiểu nổ, quả cuối là dấu chân mèo; đèn trời ghi được điều ước (tối đa 50 chữ) hiện trên mặt đèn. Kéo màn hình là về góc cũ. Bé gan thì ngồi ngắm reo (+vui); bé nhát thì núp sau gốc cây, chui bụi hoặc trốn vào góc (xem nhiều lần quen dần) |
-  | Thuốc & vitamin | Thuốc cảm · 50 · Thuốc đặc trị · 120 · Vitamin 3 viên · 36 · Nước tăng lực · 25 | Thuốc cảm chữa Ốm, thuốc đặc trị chữa cả Nguy kịch (lần ốm đầu được tặng 1 lọ). Vitamin +15 sức +10 vui (1 viên / ngày). Nước +35 sức |
-  | Đá chọn hệ | 1 viên · 1.200 Coin, hoặc mua bằng tiền | Lúc bé Teen sắp lên Adult, tự chọn 1 trong 5 hệ thay vì để bé tự chọn. Giữ tối đa 3 viên, bé mất vẫn còn (GDD G89). Nạp tiền: GDD G90, cài đặt ở `Docs/BUILD.md` mục 24 |
+  | Thức ăn | Hạt 5 bát · 50 · Táo 4 quả · 32 · Sữa 4 chén · 34 · Cá 3 con · 40 · Pate 3 hộp · 45 · Cháo 3 bát · 27 | **Mọi món ở khay chòi ăn đều lấy từ túi**: thẻ chọn món ghi "còn 3" / "hết", hết thì nút "Ra quầy mua". Túi hết + không đủ tiền + bé đói: khay vẫn cho 1 **bát cứu đói** (2 bát / ngày). Bắt đầu chơi có sẵn 6 bát hạt, 2 chén sữa, 2 quả táo, 1 viên vitamin |
+  | Đồ chơi 1 lần | Pháo hoa nhỏ (3 quả) · 45 · Pháo hoa lớn (8 quả) · 100 · Đèn trời · 35 | Máy quay ngước lên trời, mỗi quả một kiểu nổ, quả cuối là dấu chân mèo; đèn trời ghi được điều ước (tối đa 50 chữ) hiện trên mặt đèn. Kéo màn hình là về góc cũ. Bé gan thì ngồi ngắm reo (+vui); bé nhát thì núp sau gốc cây, chui bụi hoặc trốn vào góc (xem nhiều lần quen dần) |
+  | Thuốc & vitamin | Thuốc cảm · 50 · Thuốc đặc trị · 120 · Vitamin 3 viên · 42 · Nước tăng lực · 28 | Thuốc cảm chữa Ốm, thuốc đặc trị chữa cả Nguy kịch (lần ốm đầu được tặng 1 lọ). Vitamin +15 sức +10 vui (1 viên / ngày). Nước +35 sức |
+  | Đá chọn hệ | 1 viên · 1.500 Coin, hoặc 50 Ngọc | Lúc bé Teen sắp lên Adult, tự chọn 1 trong 5 hệ thay vì để bé tự chọn. Giữ tối đa 3 viên, bé mất vẫn còn (GDD G89). |
+  | Ngọc Mắt Mèo | 50 · 110 · 240 Ngọc, giá do Google Play / App Store hiện | Tiền tệ mua bằng tiền thật, để đổi đá chọn hệ. Không kiếm được khi chơi, không đổi ra Coin, bé mất vẫn còn (GDD G90, cài đặt ở `Docs/BUILD.md` mục 24) |
 
   Mua thuốc / pháo xong hỏi "Dùng ngay?" hoặc cất vào túi. Quầy ▸ **Túi đồ**: chạm món để dùng. 
 - **Không còn trong quầy (22/12):** hạt giống, đồ chơi vườn, phụ kiện, trang trí, quảng cáo. Món đã mua từ trước vẫn còn trong vườn / trên người bé. Bật lại: `Features.SeedShop`, `Features.DurableGoods`, `Features.ShopAds`.
@@ -324,7 +325,7 @@ Có 2 chế độ, tự chọn theo file `Assets/PawAI/Resources/PawAIServer.txt
     - Khựng hình một nhịp khi trúng đòn.
     - Rung camera khi chí mạng / phản đòn / Ultimate.
     - Hạ gục thì chậm lại 1 giây.
-  - Thẻ kết quả hiện Elo trước → sau, lên / xuống bậc, thắng +20 Coin. **Bỏ cuộc** tính là thua.
+  - Thẻ kết quả hiện Elo trước → sau, lên / xuống bậc, thắng +14 Coin. **Bỏ cuộc** tính là thua.
 - Thú ốm / đang ngủ không đấu được. Bậc cao nhất của thú được ghi lên bia mộ khi thú mất.
 
 ## Đồ chơi (Phase 8.3)
@@ -342,7 +343,7 @@ Có 2 chế độ, tự chọn theo file `Assets/PawAI/Resources/PawAIServer.txt
 
 ## Phụ kiện + trang trí vườn (Phase 5.2, có tác dụng từ Phase 8.4)
 
-*Đang ẩn khỏi quầy (22/12, `Features.DurableGoods`): món đã mua vẫn dùng được; lên Adult vẫn được tặng 1 món trang trí theo hệ, lên Ultimate tặng 120 Coin thay vương miện.* Mua 1 lần là có mãi. Đồ là của người chơi nên thú mất vẫn còn, thú mới nở vẫn đeo được. Không đổi chỉ số trận (đấu công bằng), nhưng mỗi món giúp chăm thú và thú dùng được (bảng dưới, chi tiết GDD G20):
+*Đang ẩn khỏi quầy (22/12, `Features.DurableGoods`): món đã mua vẫn dùng được; lên Adult vẫn được tặng 1 món trang trí theo hệ, lên Ultimate tặng 80 Coin thay vương miện.* Mua 1 lần là có mãi. Đồ là của người chơi nên thú mất vẫn còn, thú mới nở vẫn đeo được. Không đổi chỉ số trận (đấu công bằng), nhưng mỗi món giúp chăm thú và thú dùng được (bảng dưới, chi tiết GDD G20):
 
 | Món | Tác dụng | Thú dùng thế nào |
 |---|---|---|
