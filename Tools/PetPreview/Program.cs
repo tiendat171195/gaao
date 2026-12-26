@@ -103,6 +103,7 @@ namespace PetPreview
                 Tail = Enumerable.Range(0, 6).Select(i => B("tail_" + i)).Append(B("socket_tail_tip")).ToArray(),
             };
             m.Anchors.FindNose(m.Pos);
+            m.Anchors.FindEars(m.Pos, m.Zones);
             m.FaceRest = HeadAim.FaceRest(d);
             m.Order = o["order"].ToObject<string[]>();
             m.Parents = o["parents"].ToObject<Dictionary<string, string>>();
@@ -172,7 +173,11 @@ namespace PetPreview
             CoatLook look = CoatLook.For(dna, stage, form, style);
             MorphLook morph = MorphLook.For(dna, stage, form, style);
             var z = new Dressed { Pos = (Vector3[])m.Pos.Clone(), Nrm = (Vector3[])m.Nrm.Clone(), Rest = CoatProps.RestFrame.Measure(m.Pos) };
-            if (!old) ModelMorph.Apply(z.Pos, z.Nrm, m.Zones, m.Anchors, morph);
+            if (!old)
+            {
+                ModelMorph.Apply(z.Pos, z.Nrm, m.Zones, m.Anchors, morph);
+                ModelMorph.SmoothFold(m.Pos, z.Pos, z.Nrm, m.Tris, m.Zones, m.Anchors, morph);
+            }
             z.Shells = old ? 0 : (int?)p["fur"] ?? 8;
             if (z.Shells > 0)
                 z.Fur = FurCoat.Grow(z.Pos, z.Nrm, m.Uv, m.Tris, m.Bone, m.Weight, m.Order, m.Anchors, morph, (float?)p["fluff"] ?? FurCoat.FluffOf(dna, stage, style));

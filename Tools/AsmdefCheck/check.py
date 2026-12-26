@@ -29,6 +29,7 @@ NEED_REF = [
     (r"\bUnityEngine\.Rendering\.Universal\b", {"Unity.RenderPipelines.Universal.Runtime"}),
     (r"\bUnity\.Notifications\b", {"Unity.Notifications", "Unity.Notifications.Unified", "Unity.Notifications.Android", "Unity.Notifications.iOS"}),
     (r"\bLLMUnity\b", {"undream.llmunity.Runtime"}),
+    (r"\bUnityEngine\.Purchasing\b", {"Unity.Purchasing"}),
 ]
 
 
@@ -124,7 +125,7 @@ def main():
     out = os.path.join(HERE, "obj", "gen" + ("" if packages else "-nopkg") + ("-player" if player else ""))
     stubs = os.path.join(ROOT, "Tools", "UnityCompileCheck")
     write(out, "UnityStubs", ["UNITY_EDITOR", "PAWAI_NOTIFICATIONS", "PAWAI_LLM"],
-          ['    <Compile Include="%s" />' % os.path.relpath(os.path.join(stubs, f), os.path.join(out, "UnityStubs")) for f in ("UnityStubs.cs", "LlmUnityStubs.cs")])
+          ['    <Compile Include="%s" />' % os.path.relpath(os.path.join(stubs, f), os.path.join(out, "UnityStubs")) for f in ("UnityStubs.cs", "LlmUnityStubs.cs", "IapStubs.cs")])
     for m in mods.values():
         project(m, mods, out, packages, player)
     write(out, "All", [], ['    <ProjectReference Include="../%s/%s.csproj" />' % (n, n) for n in sorted(mods)])

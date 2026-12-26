@@ -53,6 +53,9 @@ namespace PawAI.Economy
 
         /// <summary>Bé đang ốm: không xem pháo hoa được (để bé nghỉ).</summary>
         Ill = 10,
+
+        /// <summary>Đá chọn hệ: dùng ở thẻ hỏi lúc bé sắp lên Adult, không dùng ở túi đồ.</summary>
+        AtEvolution = 11,
     }
 
     /// <summary>Vừa mua 1 lần (View: tiếng xu, món bay vào túi).</summary>
@@ -206,6 +209,7 @@ namespace PawAI.Economy
             if (!ShopCatalog.Sells(g)) return UseRefusal.NoneLeft;
             ShopGoodDef d = ShopCatalog.Of(g);
             if (d.Shelf == ShopShelf.Food) return UseRefusal.AtTray;
+            if (d.Shelf == ShopShelf.Stone) return UseRefusal.AtEvolution;
             if (Count(g) <= 0) return UseRefusal.NoneLeft;
             if (!_pets.HasPet) return UseRefusal.NoPet;
             PetData pet = _pets.Current;
@@ -322,6 +326,14 @@ namespace PawAI.Economy
             _pets.Save();
             _log.Info("[PawAI] Khay chòi ăn: bát cứu đói (túi hết đồ ăn, ví " + _wallet.Coins + " Coin) · còn " + RationsLeftToday + " bát hôm nay");
             return true;
+        }
+
+        // ------------------------------------------------------------------ mua bằng tiền thật (PaymentService)
+
+        /// <summary>Giao món đã trả tiền thật vào túi (không trừ Coin, không chặn theo MaxStock: tiền đã trả thì phải giao đủ).</summary>
+        public void Deliver(ShopGood g, int n)
+        {
+            if (n > 0) Change(g, n);
         }
 
         // ------------------------------------------------------------------ DEV

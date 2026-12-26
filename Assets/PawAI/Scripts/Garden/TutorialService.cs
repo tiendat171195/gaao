@@ -283,7 +283,7 @@ namespace PawAI.Garden
                 case TutorialStep.Hatch:
                     return new TutorialCard
                     {
-                        Step = step, Title = "Chào mừng tới PawAI!", Body = "Có một quả trứng nhỏ đang chờ bạn trong ổ. Chạm vào trứng vài lần để giúp bé chui ra nhé!",
+                        Step = step, Title = "Chào mừng tới PawAI!", Body = "Bé mèo của bạn đang nằm trong quả trứng giữa ổ. Chạm vào trứng vài lần để giúp bé chui ra nhé!",
                         Target = TutorialTarget.Egg, Gesture = TutorialGesture.Tap, WaitFor = TutorialSignal.Hatched, Button = "Tiếp",
                     };
                 case TutorialStep.Welcome:

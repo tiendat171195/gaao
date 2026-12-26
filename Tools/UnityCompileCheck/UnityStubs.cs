@@ -61,9 +61,11 @@ namespace UnityEngine
         public void Apply(bool updateMipmaps, bool makeNoLongerReadable) { }
     }
 
+    public enum RenderTextureFormat { ARGB32 = 0, Default = 7, RGB111110Float = 22 }
     public class RenderTexture : Texture
     {
         public RenderTexture(int width, int height, int depth) { }
+        public RenderTexture(int width, int height, int depth, RenderTextureFormat format) { }
         public static RenderTexture active { get; set; }
         public void Release() { }
     }
@@ -91,6 +93,7 @@ namespace UnityEngine
     public class MonoBehaviour : Behaviour
     {
         public Coroutine StartCoroutine(System.Collections.IEnumerator routine) => null;
+        public void StopCoroutine(Coroutine routine) { }
     }
 
     public sealed class Coroutine { }
@@ -659,6 +662,7 @@ namespace UnityEngine
 
     public static class Time
     {
+        public static int frameCount => 0;
         public static float deltaTime => 0f;
         public static float unscaledDeltaTime => 0f;
         public static float time => 0f;
@@ -882,6 +886,7 @@ namespace UnityEngine
     public sealed class SystemInfo
     {
         public static int systemMemorySize => 4096;
+        public static bool SupportsRenderTextureFormat(RenderTextureFormat format) => true;
         public static string deviceModel => "";
         public static string operatingSystem => "";
     }

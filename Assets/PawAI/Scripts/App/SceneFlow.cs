@@ -96,12 +96,13 @@ namespace PawAI.App
                 };
             Garden.SeedShopTapped = OpenSeeds;   // vườn rau hết hạt / "Mua thêm hạt" (Phase 10.2)
             BuildHud();   // thanh nhỏ trên cùng: tên bé, Coin, hòm thư, tải AI (Phase 18)
-            StartTutorial();   // lần đầu chơi: hướng dẫn từng bước (Phase 18)
+            bool picking = PickStarter();   // người mới: chọn 1 trong 4 mẫu mèo trước, rồi mới tới trứng nở (26/12)
+            if (!picking) StartTutorial();   // lần đầu chơi: hướng dẫn từng bước (Phase 18)
             if (services.TryGet(out DailyService daily))   // việc mỗi ngày (Phase 7.3): báo xong nhiệm vụ / có quà
             {
                 SnapshotQuests(daily);
                 services.Get<EventBus>().Subscribe<DailyChanged>(_ => OnDailyChanged(daily));
-                if (daily.GiftReady) GardenUi.Toast("Hòm thư có quà ngày " + daily.GiftDay + "/7 cho bạn!", 3f);
+                if (daily.GiftReady && !picking) GardenUi.Toast("Hòm thư có quà ngày " + daily.GiftDay + "/7 cho bạn!", 3f);
             }
             services.Get<EventBus>().Subscribe<PetEvolved>(e => OnEvolved(services));   // lên giai đoạn: báo chiêu mới mở (Phase 11)
             _inCeremony = false;
@@ -112,6 +113,7 @@ namespace PawAI.App
                 FlushUnlockToast();
                 FlushCareNews();
             });
+            HookStone();   // đá chọn hệ + nạp tiền (GDD G89, G90)
             HookShop();   // quầy hàng 18/12: pháo hoa / đèn trời diễn trong vườn
             HookCare(services);   // tình thân, sổ tay, dạy trò, đi dạo (Phase 12)
             if (services.TryGet(out TipService tips))   // vào game sau 1 thời gian vắng: "trong lúc bạn vắng..."

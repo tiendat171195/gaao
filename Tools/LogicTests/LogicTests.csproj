@@ -13,6 +13,8 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>PawAI.Tests</RootNamespace>
+    <!-- PAWAI_TEST: có cửa hàng giả TestStore như trong Unity Editor -->
+    <DefineConstants>$(DefineConstants);PAWAI_TEST</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />

@@ -4,6 +4,8 @@
   <assembly fullname="PawAI.Pet" preserve="all"/>
   <assembly fullname="PawAI.Battle" preserve="all"/>
   <assembly fullname="PawAI.Online" preserve="all"/>
+  <!-- Cửa hàng tiền thật (GDD G90): không ai gọi trực tiếp, tự đăng ký lúc mở game nên giữ nguyên cả assembly -->
+  <assembly fullname="PawAI.Store" preserve="all"/>
   <!-- Bộ chạy LLM trên máy (Phase 14.3): không ai gọi trực tiếp, tự đăng ký lúc mở game nên giữ nguyên cả assembly -->
   <assembly fullname="PawAI.Mind.Llama" preserve="all"/>
 </linker>

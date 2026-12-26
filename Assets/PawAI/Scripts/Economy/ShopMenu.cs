@@ -18,6 +18,9 @@ namespace PawAI.Economy
         Decor = 7,
         AdCoins = 8,
         AdEnergy = 9,
+
+        /// <summary>26/12: đá chọn hệ (Features.ElementStone).</summary>
+        Stone = 10,
     }
 
     /// <summary>
@@ -29,6 +32,7 @@ namespace PawAI.Economy
         public static List<ShopEntry> Entries(bool hasFarm = true)
         {
             var list = new List<ShopEntry> { ShopEntry.Food, ShopEntry.OneTimeToys, ShopEntry.Care, ShopEntry.Bag };
+            if (Features.ElementStone) list.Add(ShopEntry.Stone);
             if (Features.SeedShop && hasFarm) list.Add(ShopEntry.Seeds);
             if (Features.DurableGoods)
             {

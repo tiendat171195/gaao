@@ -28,6 +28,9 @@ namespace PawAI.Pet
         public string ParentName;
         public DateTime LaidAtUtc;
         public DateTime ReadyAtUtc;
+
+        /// <summary>Người chơi đã chọn 1 trong 4 mẫu cho quả trứng này (26/12), <see cref="Dna"/> là mẫu đó. File cũ = false: tới lúc nở thì được chọn.</summary>
+        public bool Chosen;
     }
 
     /// <summary>1 bia mộ ở Khu tưởng niệm (GDD G5: tên, tuổi, rank cao nhất, mã DNA).</summary>

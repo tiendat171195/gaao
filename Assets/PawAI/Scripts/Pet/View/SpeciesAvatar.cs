@@ -1238,8 +1238,12 @@ namespace PawAI.Pet.View
         /// <summary>Lớp lông bay đang vẽ mấy lớp (bảng DEV); 0 = không có / đang tắt vì ở xa.</summary>
         public int FurLayers => _built?.Fur?.Shown ?? 0;
 
+        /// <summary>Bé đứng ở sân khấu riêng có máy quay riêng (màn chọn mèo): số lớp lông + ánh mắt tính theo máy này. null = máy chính.</summary>
+        public Camera ViewFrom { get; set; }
+
         private Camera MainCam()
         {
+            if (ViewFrom != null) return _ownerCam = ViewFrom;
             if (_ownerCam == null || !_ownerCam.enabled) _ownerCam = Camera.main;   // đổi cảnh (vườn / đi dạo) thì lấy camera mới
             return _ownerCam;
         }

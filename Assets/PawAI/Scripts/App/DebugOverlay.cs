@@ -351,6 +351,14 @@ namespace PawAI.App
                 evo.Evolve();
             }
             GUILayout.EndHorizontal();
+            if (evo.Stage < EvolutionStage.Adult && !evo.AsksElement && GUILayout.Button("Tới lúc chọn hệ (Teen chờ chạm)", _button))   // thử đá chọn hệ G89
+            {
+                for (int i = 0; i < 4 && !evo.AsksElement; i++)
+                {
+                    if (evo.IsEvolutionPending) evo.Evolve();
+                    else evo.AddGrowthHoursForDebug(evo.HoursToNext + 0.01);
+                }
+            }
 
             Section("Hệ · tập luyện");
             ElementBreakdown eb = evo.ElementBreakdown;   // Phase 26: thang đo hệ (Lửa / Nước / Sáng / Thép / Tối)
@@ -788,6 +796,7 @@ namespace PawAI.App
                     }
                     GUILayout.EndHorizontal();
                 }
+                DrawPayments();
                 if (S.TryGet(out CosmeticsService cos) && S.Get<PetService>().Cosmetics is CosmeticsData c)
                 {
                     GUILayout.Label($"Phụ kiện: đang đeo {cos.Equipped} · có {c.Accessories.Count}/{CosmeticsService.Accessories.Length} · " +
@@ -814,6 +823,33 @@ namespace PawAI.App
                     GUILayout.EndHorizontal();
                 }
             }
+        }
+
+        /// <summary>Thử nạp tiền (GDD G90): cửa hàng giả ra kết quả gì, giả mất mạng, đổi sang cửa hàng thật (sandbox).</summary>
+        private void DrawPayments()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (!S.TryGet(out PaymentService pay)) return;
+            S.TryGet(out ShopService shop);
+            GUILayout.Label("Nạp tiền: " + (pay.Store == null ? "không có cửa hàng" : pay.Store.Name + " · " + pay.Store.State) + " · mua đá: " + pay.CheckBuy(StoreProducts.Stone) +
+                            $" · đơn chờ {pay.Waiting} · đã giao {S.Get<PetService>().Purchases?.Keys.Count ?? 0}", _small);
+            GUILayout.BeginHorizontal();
+            if (shop != null && GUILayout.Button("+1 đá", _button)) shop.DebugGive(ShopGood.ElementStone, 1);
+            if (GUILayout.Button("Thẻ mua đá", _button)) SceneFlow.OpenStone();
+            if (S.TryGet(out TestStore test))
+            {
+                if (GUILayout.Button("Kết quả: " + test.Outcome, _button)) test.Outcome = (TestOutcome)(((int)test.Outcome + 1) % 4);
+                if (S.TryGet(out TestReceiptChecker fake) && GUILayout.Button(fake.Offline ? "Máy chủ: mất mạng" : "Máy chủ: có", _button)) fake.Offline = !fake.Offline;
+            }
+            GUILayout.EndHorizontal();
+            bool real = PlayerPrefs.GetInt(GameBootstrap.RealStoreKey, 0) == 1;
+            if (!Application.isEditor && GUILayout.Button(real ? "Về cửa hàng giả (mở lại app)" : "Dùng cửa hàng thật, đơn thử (mở lại app)", _button))
+            {
+                PlayerPrefs.SetInt(GameBootstrap.RealStoreKey, real ? 0 : 1);
+                PlayerPrefs.Save();
+                GardenUi.Toast("Tắt hẳn rồi mở lại app để đổi cửa hàng");
+            }
+#endif
         }
 
         // ------------------------------------------------------------------ tab Máy
@@ -897,6 +933,12 @@ namespace PawAI.App
                 if (GUILayout.Button("Vừa", _button)) guard.Force(1);
                 if (GUILayout.Button("Nhẹ", _button)) guard.Force(2);
                 GUILayout.EndHorizontal();
+            }
+            if (S.Get<PetService>().HasPet && SceneFlow.AtGarden && GUILayout.Button("Màn chọn 4 mèo (thay bé này)", _button))
+            {
+                GardenUi.Close();
+                S.Get<PetService>().OfferLitter();
+                SceneFlow.PickStarter();
             }
             if (GUILayout.Button("Thú mới (DNA ngẫu nhiên)", _button)) S.Get<PetService>().CreateNewPet("Bé " + UnityEngine.Random.Range(1, 99));
         }

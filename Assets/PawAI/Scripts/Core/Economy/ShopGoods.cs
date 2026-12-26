@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace PawAI.Core
 {
     /// <summary>Quầy hàng làm lại (18/12): 3 kệ — Thức ăn · Đồ chơi 1 lần · Thuốc &amp; vitamin.</summary>
-    public enum ShopShelf { Food = 0, Toy = 1, Care = 2 }
+    public enum ShopShelf { Food = 0, Toy = 1, Care = 2, Stone = 3 }
 
     /// <summary>
     /// Món bán ở quầy hàng (18/12, Dat: "làm lại phần cửa hàng, không giữ các phần trước đó"). Mua xong vào TÚI ĐỒ, dùng lúc cần:
@@ -30,6 +30,9 @@ namespace PawAI.Core
         StrongMedicine = 21,
         Vitamin = 22,
         EnergyDrink = 23,
+
+        // ---- 26/12: đá chọn hệ (dùng lúc bé lên Adult, GDD G89)
+        ElementStone = 30,
     }
 
     /// <summary>1 món trên quầy: kệ nào, tên, ghi chú tác dụng, 1 lần mua được mấy phần, giá 1 lần mua, file model của món.</summary>
@@ -101,6 +104,10 @@ namespace PawAI.Core
                               Note = "+năng lượng, +vui (mỗi ngày 1 viên có tác dụng)", Slot = "Shop_Vitamin" },
             new ShopGoodDef { Good = ShopGood.EnergyDrink, Shelf = ShopShelf.Care, Name = "Nước tăng lực", Unit = "chai", Pack = 1, Price = 25, MaxStock = 10,
                               Note = "+năng lượng nhiều, đi săn tiếp được ngay", Slot = "Shop_EnergyDrink" },
+
+            // ---- đá chọn hệ: đắt có chủ ý, chừng 2 tuần tiền dư của người chơi thường (Docs/ECONOMY.md mục 5)
+            new ShopGoodDef { Good = ShopGood.ElementStone, Shelf = ShopShelf.Stone, Name = "Đá chọn hệ", Unit = "viên", Pack = 1, Price = 1200, MaxStock = 3,
+                              Note = "Tự chọn hệ cho bé lúc bé lên Adult", Slot = "Shop_ElementStone" },
         };
 
         public static IReadOnlyList<ShopGoodDef> All => Defs;
@@ -128,7 +135,7 @@ namespace PawAI.Core
             return list;
         }
 
-        public static string ShelfName(ShopShelf s) => s == ShopShelf.Food ? "Thức ăn" : s == ShopShelf.Toy ? "Đồ chơi 1 lần" : "Thuốc & vitamin";
+        public static string ShelfName(ShopShelf s) => s == ShopShelf.Food ? "Thức ăn" : s == ShopShelf.Toy ? "Đồ chơi 1 lần" : s == ShopShelf.Stone ? "Đá chọn hệ" : "Thuốc & vitamin";
 
         /// <summary>Món ăn rẻ nhất (tính 1 lần mua): ví dưới mức này mà túi hết đồ ăn = "không có tiền mua ăn" (bát cứu đói).</summary>
         public static int CheapestFoodPrice

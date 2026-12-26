@@ -616,6 +616,11 @@ namespace PawAI.Garden.View
         public void Tap()
         {
             if (InCeremony) return;   // đang làm lễ tiến hóa: chạm không làm gì
+            if (AskedFirst())   // sắp có hệ: hỏi dùng đá chọn hệ hay để bé tự chọn
+            {
+                _tapGlow = 1f;
+                return;
+            }
             if (TryStartCeremony())   // lễ tiến hóa: chạm bé trong kén → hiệu ứng ~10 giây, bé lớn ở giây 8, xong mới hiện thẻ
             {
                 _tapGlow = 1f;

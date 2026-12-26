@@ -23,8 +23,27 @@ def step(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def noise3(p):
+    """PawNoise3 của shader (float32 như GPU): mảng tam thể đúng chỗ như trong game."""
+    def hash13(q):
+        q = np.mod(q.astype(np.float32) * np.float32(0.1031), 1)
+        q = q + (q * (q[..., [2, 1, 0]] + np.float32(31.32))).sum(-1, keepdims=True)
+        return np.mod((q[..., 0] + q[..., 1]) * q[..., 2], 1)
+    i = np.floor(p)
+    f = p - i
+    u = f * f * (3 - 2 * f)
+    at = lambda x, y, z: hash13(i + np.array([x, y, z], np.float32))
+    lx = lambda y, z: at(0, y, z) * (1 - u[..., 0]) + at(1, y, z) * u[..., 0]
+    ly = lambda z: lx(0, z) * (1 - u[..., 1]) + lx(1, z) * u[..., 1]
+    return ly(0) * (1 - u[..., 2]) + ly(1) * u[..., 2]
+
+
+def fbm(p):
+    return noise3(p) * 0.55 + noise3(p * 2.13 + 7.1) * 0.3 + noise3(p * 4.7 + 3.3) * 0.15
+
+
 def bake_coat(albedo, uv, rest, tri, pr, size=1024):
-    """Màu lông + mắt + mũi theo DNA, nướng ra ảnh: chép gọn PawAIModelCoat.hlsl (màu nền, bụng sáng, vằn, chóp chân / tai / đuôi) và mắt của ModelSkin.
+    """Màu lông + mắt + mũi theo DNA, nướng ra ảnh: chép gọn PawAIModelCoat.hlsl (màu nền, bụng sáng, vằn, mảng tam thể, mặt nạ, vệt trắng, chóp chân / tai / đuôi) và mắt của ModelSkin.
     Không có lớp lông bay, bóng giác mạc."""
     def load(path):
         im = bpy.data.images.load(os.path.abspath(path))
@@ -59,11 +78,18 @@ def bake_coat(albedo, uv, rest, tri, pr, size=1024):
     c = col("_FurColor") * (1 + (coat[..., 2:3] - 0.35) * 0.16)
     marks = np.maximum(cut(mark[..., 0], 0.62 - ca[1] * 0.2, 0.075) * min(1, ca[1] * 1.6), cut(mark[..., 1], 0.66 - ca[2] * 0.16, 0.06) * min(1, ca[2] * 1.6))
     c = mix(c, col("_MarkColor"), marks * (1 - 0.8 * light))
+    pt = pr.get("_PatchAmt", [0, 0, 0, 2])
+    if pt[0] + pt[1] > 0:   # tam thể
+        q = (R[..., :3] * pt[3] + np.array([pt[2], pt[2] * 1.7, pt[2] * 0.6], np.float32)).astype(np.float32)
+        c = mix(c, col("_PatchA"), cut(fbm(q), 0.72 - 0.34 * pt[0], 0.018))
+        c = mix(c, col("_PatchB"), cut(fbm(q[..., [2, 0, 1]] + np.float32(9.3)), 0.72 - 0.34 * pt[1], 0.018))
     c = mix(c, col("_LightColor"), light)
     paw = 1 - step(0.3, 0.42, h)
     rear = (1 - step(-0.32, -0.2, R[..., 2])) * (1 - paw)
     amt = paw * pa[0] + rear * pa[2] + np.clip(1 - paw - rear, 0, 1) * pa[1]
-    c = mix(c, col("_PointColor"), step(0, 0.45, coat[..., 3] - 1 + amt) * np.clip(amt * 4, 0, 1) * 0.94)
+    mask = step(1 - ca[3], 1.5 - ca[3], mark[..., 2]) * min(1, ca[3] * 4)   # mặt nạ
+    c = mix(c, col("_PointColor"), np.maximum(step(0, 0.45, coat[..., 3] - 1 + amt) * np.clip(amt * 4, 0, 1), mask) * 0.94)
+    c = mix(c, col("_LightColor"), cut(mark[..., 3], 0.62 - 0.2 * pa[3], 0.1) * min(1, pa[3] * 3))   # vệt trắng giữa mặt
     shade = np.maximum(1 + (coat[..., 1:2] * 2 - 1) * pr["_Depth"][0], 0.05)
     c = mix(tex, c * shade + np.clip(shade - 1, 0, 1) * 0.035, coat[..., 0])
     for e in "01":   # mắt: khe hạnh nhân, mống, con ngươi dọc, đốm sáng

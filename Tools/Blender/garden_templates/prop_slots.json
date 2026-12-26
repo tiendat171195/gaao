@@ -40,24 +40,24 @@
    "title": "Khay đồ ăn (rỗng, món chọn đặt vào lòng khay)",
    "kind": "Prop",
    "size": [
-    0.95,
-    0.15,
-    0.95
+    1.1,
+    0.17,
+    1.1
    ],
    "min": [
-    -0.475,
+    -0.55,
     0.0,
-    -0.475
+    -0.55
    ],
    "max": [
-    0.475,
-    0.15,
-    0.475
+    0.55,
+    0.17,
+    0.55
    ],
    "catalog": [
-    0.95,
-    0.15,
-    0.95
+    1.1,
+    0.17,
+    1.1
    ],
    "tris": 0,
    "budget": 1500,
@@ -352,27 +352,27 @@
   },
   {
    "name": "Garden_SandCorner",
-   "title": "Góc cát đi vệ sinh kiểu vườn cát cào (đá, cào tre; ụ cát bé vùi tách Lump0..Lump5)",
+   "title": "Đá + cào tre của góc cát đi vệ sinh (cào tách Rake; mặt cát do SandBed dựng trong game)",
    "kind": "Prop",
    "size": [
     2.3,
     0.39,
-    2.02
+    1.49
    ],
    "min": [
     -1.15,
     0.0,
-    -1.01
+    -0.745
    ],
    "max": [
     1.15,
     0.39,
-    1.01
+    0.745
    ],
    "catalog": [
     2.3,
     0.39,
-    2.02
+    1.49
    ],
    "tris": 0,
    "budget": 3600,
@@ -898,6 +898,76 @@
     0.75,
     0.42,
     0.75
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Pumpkin_Young",
+   "title": "Dây bí chưa có hoa",
+   "kind": "Prop",
+   "size": [
+    0.75,
+    0.42,
+    0.75
+   ],
+   "min": [
+    -0.375,
+    0.0,
+    -0.375
+   ],
+   "max": [
+    0.375,
+    0.42,
+    0.375
+   ],
+   "catalog": [
+    0.75,
+    0.42,
+    0.75
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Pumpkin_Fruit",
+   "title": "Dây bí có quả non còn xanh",
+   "kind": "Prop",
+   "size": [
+    0.8,
+    0.45,
+    0.8
+   ],
+   "min": [
+    -0.4,
+    0.0,
+    -0.4
+   ],
+   "max": [
+    0.4,
+    0.45,
+    0.4
+   ],
+   "catalog": [
+    0.8,
+    0.45,
+    0.8
    ],
    "tris": 0,
    "budget": 2000,
@@ -1961,6 +2031,41 @@
    "block": null
   },
   {
+   "name": "Shop_ElementStone",
+   "title": "Đá chọn hệ (đá mài 5 màu)",
+   "kind": "Prop",
+   "size": [
+    0.2,
+    0.22,
+    0.2
+   ],
+   "min": [
+    -0.1,
+    -0.11,
+    -0.1
+   ],
+   "max": [
+    0.1,
+    0.11,
+    0.1
+   ],
+   "catalog": [
+    0.2,
+    0.22,
+    0.2
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
    "name": "Toy_Ball",
    "title": "Bóng cao su",
    "kind": "Prop",
@@ -2032,30 +2137,30 @@
   },
   {
    "name": "Toy_BubbleMachine",
-   "title": "Máy thổi bong bóng",
+   "title": "Máy thổi bong bóng (thùng gỗ, loa kèn đồng; tay quay tách Crank)",
    "kind": "Prop",
    "size": [
-    0.6,
-    0.9,
-    0.5
+    0.56,
+    0.94,
+    0.48
    ],
    "min": [
-    -0.3,
+    -0.28,
     0.0,
-    -0.25
+    -0.24
    ],
    "max": [
-    0.3,
-    0.9,
-    0.25
+    0.28,
+    0.94,
+    0.24
    ],
    "catalog": [
-    0.6,
-    0.9,
-    0.5
+    0.56,
+    0.94,
+    0.48
    ],
    "tris": 0,
-   "budget": 1500,
+   "budget": 2600,
    "count": 1,
    "inside": 1,
    "scaleMin": 1,

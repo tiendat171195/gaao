@@ -51,6 +51,7 @@ namespace PawAI.App
                 case ShopGood.StrongMedicine: return UiIcon.Medicine;
                 case ShopGood.Vitamin: return UiIcon.Vitamin;
                 case ShopGood.EnergyDrink: return UiIcon.Energy;
+                case ShopGood.ElementStone: return UiIcon.Stone;
                 default: return UiIcon.Bag;
             }
         }
@@ -81,6 +82,7 @@ namespace PawAI.App
                     case ShopEntry.OneTimeToys: Add("Pháo hoa, đèn trời · Đốt 1 lần cho bé xem", UiIcon.Lantern, () => OpenShelf(ShopShelf.Toy)); break;
                     case ShopEntry.Care: Add("Thuốc, vitamin · Chữa bệnh, thêm sức", UiIcon.Medicine, () => OpenShelf(ShopShelf.Care)); break;
                     case ShopEntry.Bag: Add("Túi đồ" + (kinds > 0 ? " · Đang có " + kinds + " loại món" : " · Đang trống"), UiIcon.Bag, OpenBag); break;
+                    case ShopEntry.Stone: Add("Đá chọn hệ · Tự chọn hệ khi bé lên Adult", UiIcon.Stone, () => OpenStone()); break;
                     case ShopEntry.Seeds: Add("Hạt giống cho vườn rau...", UiIcon.Leaf, OpenSeeds); break;
                     case ShopEntry.GardenToys: Add("Đồ chơi trong vườn (mua 1 lần, có mãi)...", UiIcon.Ball, OpenToys); break;
                     case ShopEntry.Accessories: Add("Phụ kiện cho bé...", UiIcon.Gift, OpenAccessories); break;
@@ -209,6 +211,18 @@ namespace PawAI.App
                 ShopGood g = d.Good;
                 UseRefusal r = shop.CheckUse(g);
                 string left = "Còn " + shop.Count(g) + " " + d.Unit;
+                if (g == ShopGood.ElementStone)
+                {
+                    bool now = _services.Get<EvolutionService>().AsksElement;
+                    tiles.Add(new GardenUi.GridTile { Name = d.Name, Icon = IconOf(g), Sub = left + "\n" + (now ? "Chạm để chọn hệ cho bé" : "Dùng lúc bé lên Adult") });
+                    actions.Add(() =>
+                    {
+                        if (AskElement()) return;
+                        GardenUi.Toast("Lúc bé đủ lớn để lên Adult, chạm vào bé là dùng được đá", 3.5f);
+                        OpenBag();
+                    });
+                    continue;
+                }
                 tiles.Add(new GardenUi.GridTile
                 {
                     Name = d.Name, Icon = IconOf(g), Locked = r == UseRefusal.None ? null : left + " · " + WhyNotUse(r),
@@ -241,6 +255,7 @@ namespace PawAI.App
                 case UseRefusal.AlreadyToday: return "hôm nay uống rồi";
                 case UseRefusal.AtTray: return "cho ăn ở khay chòi ăn";
                 case UseRefusal.Ill: return "bé đang ốm, để bé nghỉ";
+                case UseRefusal.AtEvolution: return "dùng lúc bé lên Adult";
                 default: return r.ToString();
             }
         }

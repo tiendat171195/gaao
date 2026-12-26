@@ -395,7 +395,8 @@ namespace PawAI.Garden
 
         /// <summary>Lịch sẽ hẹn nếu ẩn app ngay bây giờ (bảng DEV xem trước).</summary>
         public List<PlannedNotification> Preview() =>
-            NotificationPlanner.Plan(_pets.Current, _pets.Egg, _time.UtcNow, _localOffset(), _cfg, _expr, _nc, _pets.Perks, CropRipeAt?.Invoke());
+            _pets.IsChoosing ? new List<PlannedNotification>()   // chưa chọn mẫu mèo: chưa có bé nào đói
+            : NotificationPlanner.Plan(_pets.Current, _pets.Egg, _time.UtcNow, _localOffset(), _cfg, _expr, _nc, _pets.Perks, CropRipeAt?.Invoke());
 
         /// <summary>Ẩn / tắt app: hẹn lịch mới (tắt thông báo thì thôi).</summary>
         public void OnBackground()
