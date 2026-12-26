@@ -798,7 +798,7 @@ namespace PawAI.App
 
         /// <summary>
         /// Vào 1 tầng tháp: dựng trận theo tầng (TowerService.BuildFight: bot theo tầng, khắc hệ, luật bãi, trùm), không tốn sức.
-        /// Hết trận: ghi sao / Coin / rương; thắng thì nút "Tầng tiếp", thua thì "Đánh lại" (miễn phí), nút kia về bản đồ tháp.
+        /// Hết trận: ghi sao / Coin / rương; thắng thì nút "Tầng tiếp", thua thì "Đánh lại" (miễn phí), 2 nút kia: về thẳng vườn / về bản đồ tháp.
         /// </summary>
         public static void EnterTowerFloor(int floor)
         {
@@ -868,7 +868,11 @@ namespace PawAI.App
             if (r.FirstClear) d.Notes.Add("Lần đầu qua " + f.Code + ": +" + r.FloorCoins + " Coin");
             else if (r.RepeatCapped) d.Notes.Add("Hôm nay hết lượt đánh lại có thưởng");
             if (r.TrialNew) d.Notes.Add("Đạt thử thách (" + TowerBook.TrialText(f.Trial) + "): +" + r.TrialCoins + " Coin");
-            if (r.BossChest > 0) d.Notes.Add("Rương trùm: +" + r.BossChest + " Coin · danh hiệu \"" + r.Title + "\"");
+            if (r.BossChest > 0)   // 2 dòng: 1 dòng dài quá thì chữ phải co nhỏ
+            {
+                d.Notes.Add("Rương trùm: +" + r.BossChest + " Coin");
+                d.Notes.Add("Danh hiệu \"" + r.Title + "\"");
+            }
             if (r.StarChest > 0) d.Notes.Add("Rương sao của " + f.Theme.Name + ": +" + r.StarChest + " Coin");
             if (r.UnlockedBlock >= 0 && r.UnlockedBlock < TowerBook.Themes.Count) d.Notes.Add("Mở chủ đề mới: " + TowerBook.Themes[r.UnlockedBlock].Name + "!");
             return d;

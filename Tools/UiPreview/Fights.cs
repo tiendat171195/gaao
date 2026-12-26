@@ -86,6 +86,58 @@ namespace UiPreview
         private static int FilmFrames => (int)Env("FILM_FRAMES", 40f);
         private static float FilmFps => Env("FILM_FPS", 20f);
 
+        /// <summary>Cỡ màn của cảnh đánh: UI_SIZE=1080x2340 (mặc định 1080 × 1920).</summary>
+        private static void FightScreen()
+        {
+            if (_tapping) return;
+            string[] s = (Environment.GetEnvironmentVariable("UI_SIZE") ?? "1080x1920").Split('x');
+            int w = int.Parse(s[0]), h = int.Parse(s[1]);
+            if (Screen.width != w || Screen.height != h) Screen.Set(w, h);
+        }
+
+        private static bool _tapping;
+
+        /// <summary>Đã rời trận đi đâu: "rời" (App mở lại vườn), "bản đồ", "tiếp".</summary>
+        private static readonly List<string> _went = new List<string>();
+
+        /// <summary>
+        /// Cho Tools/UiTapTests: đánh hết tầng `floor` (thua = bé đứng yên), chờ thẻ kết quả rồi chạm giữa nút `button`. Trả về lần lượt nơi đã tới, số sao của tầng đọc lại từ file lưu,
+        /// các nút trên thẻ không nhận chạm, và mép trên thẻ cách đáy màn bao nhiêu phần chiều cao.
+        /// </summary>
+        internal static (string[] Went, int SavedStars, string[] Faults, float Top) TapResult(int floor, bool lose, string button)
+        {
+            Resources.Loader = UiDump.LoadImage;
+            Stage();
+            _only = new string[0];
+            _tapping = true;
+            _went.Clear();
+            string[] faults = null;
+            float top = 0f;
+            try
+            {
+                Fight("cham", floor, BattleElement.Water, 6, 95f, lose, (scene, session) =>
+                {
+                    faults = UiTap.Faults().ToArray();
+                    RectTransform sheet = Field<RectTransform>(Field<DuelHud>(scene, "_hud"), "_sheet");
+                    top = (UiTap.Centre(sheet).y + sheet.rect.height * 0.5f * Screen.height / Screen.CanvasH) / Screen.height;
+                    if (session.Won == lose) throw new InvalidOperationException("Trận không ra kết quả cần thử");
+                    if (!UiTap.TapText(button)) return;
+                    Run(3f);
+                }, On("the", HuntEventKind.Won, 4.4f, null));
+            }
+            finally
+            {
+                _tapping = false;
+            }
+            var time = new ManualTimeProvider(new DateTime(2026, 12, 22, 9, 0, 0, DateTimeKind.Utc));
+            var bus = new EventBus();
+            GameConfig cfg = GameConfig.CreateDefault();
+            var again = new PetService(time, new SeededRandom(31), _save, bus, cfg);   // mở lại game
+            again.LoadOrCreate("Khác");
+            var health = new HealthService(again, time, cfg);
+            return (_went.ToArray(), new TowerService(again, new EvolutionService(again, health, time, bus, cfg), health, new Wallet(), time, bus, utc => utc).StarsOf(floor), faults, top);
+        }
+
         private static void Fights()
         {
             Fight("introA", 8, BattleElement.Fire, 3, 5f, At("a_dap", 0.3f), At("b_dap", 0.5f), At("c_khoi", 0.86f), At("d_hien", 1.06f), At("e_vs", 1.75f), At("f_dem3", 2.5f), At("g_dem1", 3.95f), At("h_danh", 4.62f));
@@ -114,13 +166,14 @@ namespace UiPreview
             Fight("thangA", 12, BattleElement.Light, 6, 60f, false, null, End(true));
             Fight("thangB", 33, BattleElement.Light, 6, 60f, false, null, End(true));
             Fight("thangC", 83, BattleElement.Water, 6, 60f, false, null, End(true));
+            Fight("thangD", 30, BattleElement.Water, 6, 90f, false, null, End(true));   // hạ trùm: nhiều dòng thưởng nhất
             Fight("thuaA", 66, BattleElement.Shadow, 8, 95f, true, null, End(false));
             Fight("thuaB", 40, BattleElement.Fire, 8, 95f, true, null, End(false));
             Fight("len", 8, BattleElement.Fire, 3, 60f, false, (scene, session) =>
             {
                 Run(0.6f);
                 foreach (Button b in UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
-                    if (b.gameObject.name == "Go1") b.onClick.Invoke();
+                    if (b.gameObject.name == "Go2") b.onClick.Invoke();
                 Run(0.3f);
                 Snap("len_a");
                 Run(0.2f);
@@ -182,7 +235,7 @@ namespace UiPreview
         {
             if (!Want(name)) return null;
             bool pin = name.StartsWith("vay"), hug = name.StartsWith("om"), kite = name.StartsWith("dieu"), slow = name.StartsWith("gio");   // `lose` lúc này = máu dày, đánh hoài không gục để đủ thì giờ chụp
-            if (Screen.width != 1080 || Screen.height != 1920) Screen.Set(1080, 1920);
+            FightScreen();
             foreach (GameObject g in GameObject.Roots.ToArray())
                 if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
             GameConfig cfg = GameConfig.CreateDefault();
@@ -206,13 +259,13 @@ namespace UiPreview
             var opt = new DuelOptions
             {
                 Session = session, Local = local, FoeName = TowerFights.FoeNameFor(f, false), FoePlayer = f.Code + " · " + f.Theme.Name, FoeTitle = f.Boss && !f.Monster ? f.FoeTitle : null,
-                FoeDna = FoeDna(f), FoeLook = Look(f.Stage, f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)fight.FoeElement : AdultForm.None), Tower = f, Free = true, BackLabel = "Bản đồ tháp", Back = () => { },
+                FoeDna = FoeDna(f), FoeLook = Look(f.Stage, f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)fight.FoeElement : AdultForm.None), Tower = f, Free = true, BackLabel = "Bản đồ tháp", Back = () => _went.Add("bản đồ"),
             };
             opt.Reward = x =>
             {
                 DuelFighter me = x.Sim.Fighters[x.MySide];
                 TowerResult r = tower.Complete(floor, x.Won, me.Hp01, x.Sim.Time, me.UsedGuard);
-                opt.Again = () => { };
+                opt.Again = () => _went.Add("tiếp");
                 opt.AgainLabel = x.Won ? "Tầng " + (floor + 1) + (floor < TowerBook.Floors.Count && TowerBook.Get(floor + 1).Boss ? " · TRÙM" : "") : "Đánh lại";
                 opt.AgainClimbs = x.Won;
                 var d = new DuelReward { Stars = r.Won ? r.Stars : 0, NewStars = r.NewStars, Coins = r.Coins };
@@ -224,7 +277,11 @@ namespace UiPreview
                 }
                 if (r.FirstClear) d.Notes.Add("Lần đầu qua " + f.Code + ": +" + r.FloorCoins + " Coin");
                 if (r.TrialNew) d.Notes.Add("Đạt thử thách (" + TowerBook.TrialText(f.Trial) + "): +" + r.TrialCoins + " Coin");
-                if (r.BossChest > 0) d.Notes.Add("Rương trùm: +" + r.BossChest + " Coin · danh hiệu \"" + r.Title + "\"");
+                if (r.BossChest > 0)   // 2 dòng: 1 dòng dài quá thì chữ phải co nhỏ
+                {
+                    d.Notes.Add("Rương trùm: +" + r.BossChest + " Coin");
+                    d.Notes.Add("Danh hiệu \"" + r.Title + "\"");
+                }
                 if (r.UnlockedBlock >= 0 && r.UnlockedBlock < TowerBook.Themes.Count) d.Notes.Add("Mở chủ đề mới: " + TowerBook.Themes[r.UnlockedBlock].Name + "!");
                 return d;
             };
@@ -233,7 +290,7 @@ namespace UiPreview
                 foreach (DuelFighter x in fight.Sim.Fighters) x.Body.Hp = x.Body.MaxHp *= slow ? 14f : pin ? 3f : 2f;
             bool pushed = !pin;
             TowerArena.Prepare(f, fight.Sim);
-            DuelScene scene = DuelScene.Enter(s, opt, () => { });
+            DuelScene scene = DuelScene.Enter(s, opt, () => _went.Add("rời"));
             var seen = new Dictionary<string, int>();
             float t = 0f;
             const float dt = 1f / 60f;
@@ -278,6 +335,7 @@ namespace UiPreview
 
         private static void Snap(string name)
         {
+            if (_tapping) return;
             SceneDump.Write(Path.Combine(_out, "3d"), name, new Vector3(300f, 0f, 0f), 17f);
             UiDump.Write(_out, name, "3d/" + name + "_main.png");
         }

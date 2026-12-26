@@ -34,6 +34,7 @@ namespace UiPreview
             Bout("dauthua0", CourtLight.Day, BattleElement.Shadow, BattleElement.Light, 8, 95f, 90f, true, false, End(false));
             Bout("dauthua2", CourtLight.Night, BattleElement.Fire, BattleElement.Water, 8, 95f, 90f, true, false, End(false));
             Bout("dauhoa", CourtLight.Day, BattleElement.Fire, BattleElement.Water, 8, 40f, 14f, true, false, Once("con10", 0.4f, x => x.TimeLeft <= 10f), Once("het", 1f, x => x.IsOver), Once("the", 3.4f, x => x.IsOver));
+            Bout("dauhoa1", CourtLight.Day, BattleElement.Fire, BattleElement.Water, 8, 20f, 0.1f, true, false, Once("the", 3.4f, x => x.IsOver));   // hết giờ khi chưa ai mất máu
             Bout("daugio", CourtLight.Day, BattleElement.Fire, BattleElement.Water, 12, 40f, 13f, false, false, Once("con10", 0.4f, x => x.TimeLeft <= 10f), On("het", HuntEventKind.Won, 1f, null), On("the", HuntEventKind.Won, 3.4f, null));
         }
 
@@ -41,7 +42,7 @@ namespace UiPreview
         private static void Bout(string name, CourtLight light, BattleElement mine, BattleElement his, ulong seed, float limit, float seconds, bool idle, bool practice, params Shot[] shots)
         {
             if (!Want(name)) return;
-            if (Screen.width != 1080 || Screen.height != 1920) Screen.Set(1080, 1920);
+            FightScreen();
             foreach (GameObject g in GameObject.Roots.ToArray())
                 if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
             GameConfig cfg = GameConfig.CreateDefault();
@@ -86,7 +87,7 @@ namespace UiPreview
                         if (!x.Done && x.Due < 0f && x.On == e.Kind && (x.Mine == null || x.Mine == (e.Side == 0)) && (x.If == null || x.If(e))) x.Due = t + x.After;
                 }
                 foreach (Shot x in shots)
-                    if (!x.Done && x.Due < 0f && x.State != null && sim.Time > 0.2f && x.State(sim)) x.Due = t + x.After;
+                    if (!x.Done && x.Due < 0f && x.State != null && (sim.Time > 0.2f || sim.IsOver) && x.State(sim)) x.Due = t + x.After;
                 foreach (Shot x in shots)
                 {
                     if (x.Done || !(x.At >= 0f && t >= x.At || x.Due >= 0f && t >= x.Due)) continue;
@@ -105,7 +106,7 @@ namespace UiPreview
             {
                 string name = "soi" + (int)light + "_" + view;
                 if (!Want(name)) continue;
-                if (Screen.width != 1080 || Screen.height != 1920) Screen.Set(1080, 1920);
+                FightScreen();
                 foreach (GameObject g in GameObject.Roots.ToArray())
                     if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
                 HunterStats stats = HunterStats.From(PawAI.Pet.StatsRules.Compute(PawAI.Pet.EvolutionStage.Adult, PawAI.Pet.AdultForm.Fire, 1f, PawAI.Core.GameConfig.CreateDefault().Stats));

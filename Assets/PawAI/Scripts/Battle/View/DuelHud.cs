@@ -324,8 +324,9 @@ namespace PawAI.Battle.View
             int notes = reward?.Notes != null ? reward.Notes.Count : 0;
             int nStats = stats != null ? stats.Count : 0;
             bool stars = reward != null && reward.Stars >= 0;
+            int nb = Mathf.Clamp(buttons != null ? buttons.Count : 0, 0, 3);
             float h = 200f + 64f + (stars ? 120f : 0f) + (ranked ? 190f : 0f) + (reward != null && reward.Coins > 0 ? 76f : 0f) + (nStats > 0 ? 64f + nStats * 62f : 0f)
-                    + notes * 46f + 40f + 160f;
+                    + notes * 46f + 40f + (nb == 3 ? 290f : 160f);
             RectTransform layer = Ui.Node(_canvas.transform, "Result");
             Ui.Stretch(layer);
             Ui.Dim(layer, new Color(0.105f, 0.061f, 0.035f, 0.62f));
@@ -425,15 +426,13 @@ namespace PawAI.Battle.View
                 Ui.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, y - 30f), new Vector2(w - 80f, 44f));
                 y -= 46f;
             }
-            int nb = Mathf.Clamp(buttons != null ? buttons.Count : 0, 0, 2);
-            float by = -h * 0.5f + 92f;
-            for (int i = 0; i < nb; i++)
+            for (int i = 0; i < nb; i++)   // nút cuối là nút chính; 3 nút: nút chính 1 hàng, 2 nút kia hàng dưới (như ShowSheet)
             {
-                bool main = i == nb - 1 && nb == 2;
-                Vector2 size = nb == 1 ? new Vector2(520f, 118f) : new Vector2(414f, 118f);
-                Vector2 pos = nb == 1 ? new Vector2(0f, by) : new Vector2(i == 0 ? -222f : 222f, by);
-                Button btn = Ui.Button(card, buttons[i].Key, main || nb == 1 ? UiStyle.Coral : UiStyle.Light, size,
-                                       i == 0 ? UiIcon.Home : UiIcon.Sword, 38);
+                bool main = i == nb - 1;
+                float by = -h * 0.5f + 92f + (nb == 3 && main ? 130f : 0f);
+                Vector2 size = nb == 1 ? new Vector2(520f, 118f) : nb == 3 && main ? new Vector2(858f, 118f) : new Vector2(414f, 118f);
+                Vector2 pos = nb == 1 || nb == 3 && main ? new Vector2(0f, by) : new Vector2(i == 0 ? -222f : 222f, by);
+                Button btn = Ui.Button(card, buttons[i].Key, main ? UiStyle.Coral : UiStyle.Light, size, GoIcon(buttons[i].Key, false), 38);
                 Ui.Place((RectTransform)btn.transform, new Vector2(0.5f, 0.5f), pos, size);
                 Action act = buttons[i].Value;
                 btn.onClick.AddListener(() => act?.Invoke());

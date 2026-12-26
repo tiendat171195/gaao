@@ -38,7 +38,9 @@ namespace PawAI.Battle.View
         /// <summary>Nút "Đấu trận nữa" trên thẻ kết quả (null = không có). Gọi sau khi đã rời màn trận.</summary>
         public Action Again;
 
-        /// <summary>Chữ trên 2 nút thẻ kết quả (null = "Về vườn" / "Đấu trận nữa"); Back gọi sau khi rời màn trận (vd mở lại bản đồ tháp).</summary>
+        /// <summary>
+        /// Nút thêm cạnh "Về vườn" trên thẻ kết quả: Back gọi sau khi rời màn trận (vd mở lại bản đồ tháp), chữ là BackLabel; null = không có. AgainLabel = chữ trên nút của Again (null = "Đấu trận nữa").
+        /// </summary>
         public string BackLabel, AgainLabel;
         public Action Back;
 
@@ -972,11 +974,12 @@ namespace PawAI.Battle.View
                 new DuelHud.Stat(UiIcon.Bolt, "Né", me.Dodges.ToString(), foe.Dodges.ToString()),
                 new DuelHud.Stat(UiIcon.Heart, "Máu còn", DuelHud.Percent(me.Hp01) + "%", DuelHud.Percent(foe.Hp01) + "%"),
             };
-            Action back = _opt.Back;
-            var buttons = new List<KeyValuePair<string, Action>>
+            var buttons = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Về vườn", () => Leave(false, null)) };   // rời màn trận là vườn mở lại
+            if (_opt.Back != null)
             {
-                new KeyValuePair<string, Action>(_opt.BackLabel ?? "Về vườn", () => Leave(false, back)),
-            };
+                Action back = _opt.Back;
+                buttons.Add(new KeyValuePair<string, Action>(_opt.BackLabel, () => Leave(false, back)));
+            }
             if (_opt.Again != null)
             {
                 Action again = _opt.Again;

@@ -88,13 +88,14 @@ namespace UiPreview
 
         /// <summary>Tháp đã qua `floors` tầng (sao xen kẽ 3 / 2 / 3 / 1), chọn sẵn tầng `focus` (0 = tầng kế).</summary>
         private static PetService _pets;
+        private static InMemorySaveService _save;
 
         private static TowerService Tower(int floors, out EvolutionService evo)
         {
             var time = new ManualTimeProvider(new DateTime(2026, 12, 22, 8, 0, 0, DateTimeKind.Utc));
             var bus = new EventBus();
             GameConfig cfg = GameConfig.CreateDefault();
-            var pets = new PetService(time, new SeededRandom(31), new InMemorySaveService(new NewtonsoftSerializer()), bus, cfg);
+            var pets = new PetService(time, new SeededRandom(31), _save = new InMemorySaveService(new NewtonsoftSerializer()), bus, cfg);
             pets.LoadOrCreate("Kem");
             _pets = pets;
             var health = new HealthService(pets, time, cfg);

@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không bán gói Coin (từ 26/12 có Ngọc Mắt Mèo mua bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G91)
+## 2. Số liệu & giả định (G1–G94)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -961,7 +961,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - Luật giữ khi chỉnh số: đầu giai đoạn 80–90%, cuối khó dần, tầng khắc hệ / tinh anh / trùm là bậc nhảy, không tầng nào thành bức tường (test `NoFloorIsAWall_ForTheReferencePet`).
     - **Nhãn trên thẻ tầng (`TowerOdds`)** theo cửa thắng đo được, không chỉ so lực chiến: từ 80% *Dễ*, từ 60% *Vừa sức*, từ 40% *Khó*, dưới nữa *Rất khó*. **Lực chiến đề nghị** = mức vừa đủ để tầng thành "Vừa sức", nên 2 thanh "Bé / Đề nghị" và nhãn luôn nói cùng 1 ý. Bé hơn 1 giai đoạn thì mọi tầng đều Dễ, kém 1 giai đoạn hoặc đang ốm thì Rất khó. Đổi số của tháp / luật trận thì chạy `Tools/TowerBalance rates` rồi dán bảng mới (test `TowerOddsTests` báo khi lệch).
   - **Thưởng:** thua không mất gì, đánh lại miễn phí, **không tốn năng lượng**. 1–3 sao: thắng / còn ≥ 50% máu / thắng trong thời gian của tầng. Coin chủ yếu ở lần đầu qua tầng + sao mới + thử thách; hạ trùm lần đầu = rương trùm + danh hiệu "Kẻ chinh phục …" + mở chủ đề kế; đủ 24 sao trong khối = rương sao. Đánh lại tầng đủ sao: ít Coin, tối đa 15 lần / ngày. 22/12 giảm Coin tháp: tầng 3 + 0,2 × tầng (boss ×2,5), rương boss 15 + 5 × khối, rương sao 10 + 5 × khối.
-  - **Màn:** *(22/12/2026 làm lại toàn bộ hình: tháp 3D, sân đấu theo nhóm tầng, cảnh ra trận / thắng / lên tầng, xem **G63**.)* Trong trận: nhãn "TẦNG 10 · TRÙM", mẹo luật bãi lần đầu, chữ GIAI ĐOẠN 2 / NỔI GIẬN / ĐỔI HỆ / PHÁ THẾ. Thẻ kết quả: 3 sao (sao mới nảy lên), Coin, từng khoản; nút "Bản đồ tháp" + "Tầng N" (thắng) / "Đánh lại" (thua).
+  - **Màn:** *(22/12/2026 làm lại toàn bộ hình: tháp 3D, sân đấu theo nhóm tầng, cảnh ra trận / thắng / lên tầng, xem **G63**.)* Trong trận: nhãn "TẦNG 10 · TRÙM", mẹo luật bãi lần đầu, chữ GIAI ĐOẠN 2 / NỔI GIẬN / ĐỔI HỆ / PHÁ THẾ. Thẻ kết quả: 3 sao (sao mới nảy lên), Coin, từng khoản; nút "Tầng N" (thắng) / "Đánh lại" (thua), "Về vườn", "Bản đồ tháp" (bố cục mới: **G94**).
   - **Bật / tắt:** `Features.Tower` (Dat 16/12: mặc định **bật** cùng đấu trường). Bật PvP thì sảnh đấu trường có nút "Leo tháp"; chỉ bật tháp thì cổng đấu trường mở thẳng bản đồ tháp. Bảng DEV ▸ Săn ▸ Leo tháp mở được cả khi cờ tắt (để test). Vườn chỉ đổi đúng điều kiện dựng cổng (`Pvp || Tower`), không đụng cảnh / tập tính / hồ sen / ổ ngủ.
 
 - **G54 · Vườn làm lại: bố trí, gió, bụi cỏ, luống rau, bé đi vệ sinh (16/12/2026, `Garden/GardenSpots.cs`, `Garden/View/GardenBushes.cs`, `Garden/GardenChores.cs`, `Garden/View/FarmView.cs`, `Garden/ToiletService.cs`, `Garden/View/GardenToilet.cs`).** Dat chốt sơ đồ: nhà ăn + chòi ngủ ghép bên trái, ao sen giữa bên phải với ghế quay ra ao, cổng Đi dạo / Săn quái góc phải dưới, sân tập + đấu trường gộp phía trên (sảnh Tập luyện, 1vs1, Leo tháp; `Features.TrainingGround` bật), vườn rau phía trước bên trái, góc cát góc trái phía sau. "Tưới nước bằng lá sen", đi vệ sinh theo đề xuất.
@@ -1400,6 +1400,12 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Game tải thư lúc nối được máy chủ, lúc quay lại app và mỗi 10 phút. Không có máy chủ thì chỉ có thư của game. Gỡ thư trên máy chủ thì máy người chơi gỡ theo.
   - Chưa đọc: chấm đỏ ở menu, cờ hòm thư ngoài vườn dựng lên. Đọc, xóa từng thư, xóa hết thư đã đọc. Giữ 50 thư, 60 ngày. Chữ thuần, không link, không định dạng.
   - Thư chỉ để đọc, chưa gửi kèm quà.
+- **G94 — Bảng kết quả sau trận to, dễ đọc; tháp có nút Về vườn** (26/12/2026, `Battle/View/DuelHudTower.cs` `ShowSheet`, `DuelScene.ShowResult`, ảnh `Docs/art/52_ket_qua_tran.jpg`; Dat: "Làm bảng thông tin sau trận đấu to hơn, dễ nhìn hơn. Leo tháp cũng có nút về vườn").
+  - Một bảng chung cho 1vs1 và Leo tháp, thắng / thua / hòa. Chữ thường cỡ 36, số 48 (trước 23–28), chữ nâu đậm thay nâu nhạt.
+  - **Số liệu thành bảng 2 cột:** Bé bên trái, Đối thủ bên phải, tên mục ở giữa. Mục tiêu sao mỗi mục 1 hàng. Phần thưởng mỗi khoản 1 dòng (rương trùm và danh hiệu tách 2 dòng).
+  - **Cỡ bảng** tự co giãn 0,78–1,15 lần theo chỗ trống ở nửa dưới màn, để không che bé.
+  - **Nút:** nút vàng là đi tiếp. Tháp có 3 nút: "Tầng N" / "Đánh lại" cả hàng trên, "Về vườn" và "Bản đồ tháp" cùng màu chia đôi hàng dưới. "Về vườn" đi thẳng về vườn; sao và Coin đã ghi vào file lưu từ lúc bảng hiện ra.
+  - Săn quái dùng thẻ riêng (`BattleUi.ResultCard`), không đổi.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

@@ -1330,6 +1330,11 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **26/12/2026 — Bảng kết quả sau trận to, dễ đọc; tháp có nút Về vườn** (Dat: "Làm bảng thông tin sau trận đấu to hơn, dễ nhìn hơn. Leo tháp cũng có nút về vườn"; GDD G94, ảnh `Docs/art/52_ket_qua_tran.jpg`):
+  - `DuelHud.ShowSheet` (1vs1 + tháp): chữ 36–48, bảng Bé | Đối thủ, mục tiêu sao mỗi hàng 1 mục, tự co giãn theo màn. Thẻ dự phòng `ShowDuelResult` cũng nhận 3 nút.
+  - `DuelScene.ShowResult`: "Về vườn" luôn có; `DuelOptions.Back` là nút thêm (tháp: "Bản đồ tháp").
+  - Công cụ: `UI_SIZE=1080x2340` đổi cỡ màn cho cảnh đánh của `Tools/UiPreview`; `UiTapTests` đánh hết trận tháp rồi chạm từng nút trên bảng (thắng, thua, 3 cỡ màn), đọc lại file lưu.
+  - Test: 1875 logic + 59 chạm thử (8 test mới) qua; UnityCompileCheck, NetStandardCheck, AsmdefCheck 0 lỗi. Chưa chạy trong Unity thật.
 - **26/12/2026 — Thẻ chọn hệ gọn lại** (Dat: "Chọn hệ không cần chú thích hệ theo cách nuôi là gì. Giấu đi..."; GDD G89)
   - Ô "Để bé tự chọn" không nói bé nghiêng về hệ nào. Ô đá kể 5 hệ. Giá chỉ hiện ở thẻ mua từng viên. Vòng sáng chờ của bé Teen trước đây mang màu hệ sắp thành nên cũng lộ, nay để màu trung tính.
   - Test: 1876 logic + 51 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, UnityCompileCheck (Android + iOS) 0 lỗi. Chưa chạy trong Unity thật.

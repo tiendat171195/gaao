@@ -200,6 +200,28 @@ namespace UiPreview.Tests
             Assert.That(entered, Is.EqualTo(13));
         }
 
+        /// <summary>
+        /// Thẻ kết quả Leo tháp: đánh hết trận rồi chạm từng nút. "Về vườn" chỉ rời trận (App mở lại vườn), không mở bản đồ hay trận sau; sao đã nằm trong file lưu.
+        /// Thẻ nằm trọn trong màn và không cao quá 60% màn (bé đứng nửa trên).
+        /// </summary>
+        [TestCase(1080, 2340, 90, 40, false, "Về vườn", "rời")]
+        [TestCase(1080, 2340, 90, 40, true, "Về vườn", "rời")]
+        [TestCase(1080, 1920, 0, 0, false, "Về vườn", "rời")]
+        [TestCase(1536, 2048, 0, 0, true, "Về vườn", "rời")]
+        [TestCase(1080, 2340, 90, 40, false, "Bản đồ tháp", "rời,bản đồ")]
+        [TestCase(1080, 2340, 90, 40, true, "Bản đồ tháp", "rời,bản đồ")]
+        [TestCase(1080, 2340, 90, 40, false, "Tầng 13", "rời,tiếp")]
+        [TestCase(1080, 1920, 0, 0, true, "Đánh lại", "rời,tiếp")]
+        public void Tower_result_buttons_go_where_they_say(int w, int h, int top, int bottom, bool lose, string button, string went)
+        {
+            Screen.Set(w, h, top, bottom);
+            (string[] to, int stars, string[] faults, float edge) = Program.TapResult(12, lose, button);
+            Assert.That(faults, Is.Empty);
+            Assert.That(string.Join(",", to), Is.EqualTo(went));
+            Assert.That(stars, lose ? Is.Zero : Is.GreaterThan(0));
+            Assert.That(edge, Is.InRange(0.3f, 0.6f));
+        }
+
         /// <summary>Thẻ ghi điều ước (đèn trời): gõ rồi chạm Thả đèn thì nhận đúng chữ; để trống vẫn thả; nút X thì không thả. Cả thẻ nằm trên bàn phím.</summary>
         [TestCase(1080, 1920, 0, 0)]
         [TestCase(1080, 2400, 90, 40)]
