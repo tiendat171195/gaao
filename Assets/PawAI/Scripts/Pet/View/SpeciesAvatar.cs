@@ -151,6 +151,11 @@ namespace PawAI.Pet.View
         {
             get
             {
+                if (_wear != null && _headAnchor != null)   // miệng thật ngay dưới mũi: điểm socket của model nằm đúng chóp mũi, đồ ngậm che mất mũi
+                {
+                    System.Numerics.Vector3 w = _wear.Mouth * HeadRadius;
+                    return _headAnchor.TransformPoint(new Vector3(w.X, w.Y, w.Z));
+                }
                 Transform m = Bone(SpeciesBones.SocketMouth);
                 if (m != null) return m.position;
                 Transform h = Bone(SpeciesBones.Head);
@@ -169,6 +174,28 @@ namespace PawAI.Pet.View
 
         public Transform HeadAnchor => _headAnchor;
         public float HeadRadius { get; private set; } = 0.2f;
+        public HeadWear Wear => _wear;
+
+        private HeadWear _wear;
+
+        /// <summary>Quay HeadAnchor cho +Z trùng hướng mặt thật rồi đo chỗ đội mũ / ngậm đồ trên da đầu (gọi lúc bé còn ở dáng nghỉ).</summary>
+        private void MeasureHead()
+        {
+            _wear = null;
+            List<System.Numerics.Vector3> skin = _cm?.Fit?.HeadSkin;
+            if (_headAnchor == null || skin == null || HeadRadius <= 1e-4f) return;
+            System.Numerics.Quaternion f = _cm.FaceRest;
+            _headAnchor.rotation = _visual.rotation * new Quaternion(f.X, f.Y, f.Z, f.W);
+            float k = 1f / HeadRadius;
+            for (int i = 0; i < skin.Count; i++)
+            {
+                Vector3 p = _headAnchor.InverseTransformPoint(_visual.TransformPoint(new Vector3(skin[i].X, skin[i].Y, skin[i].Z))) * k;
+                skin[i] = new System.Numerics.Vector3(p.x, p.y, p.z);
+            }
+            _wear = HeadWear.Measure(skin);
+            skin.Clear();   // dùng xong: trả bộ nhớ
+            skin.TrimExcess();
+        }
 
         // ------------------------------------------------------------------ dựng
 
@@ -193,6 +220,7 @@ namespace PawAI.Pet.View
             _neckI = _headI = _jawI = -1;
             _lidShown = -1f;
             _pupilShown = 1f;
+            _sitSize = null;
             _built = UseStageModels ? ModelDress.Load(_dna, _bp, stage, form, _bodyLook, _visual, _style) : null;   // Phase 22: model 3D theo tiến hóa
             if (_built != null)
             {
@@ -253,6 +281,7 @@ namespace PawAI.Pet.View
             }
             if (_built == null) _built = SpeciesModel.Build(_bp, _visual);
             CacheJoints();
+            MeasureHead();
             if (_scaleShown < 0f) _scaleShown = _bp.Scale;
             _visual.localScale = Vector3.one * _scaleShown;
             _appliedDirt = _appliedPale = -1f;
@@ -506,6 +535,38 @@ namespace PawAI.Pet.View
             _cm.BendGoal = Mathf.Clamp(bend, -80f, 80f);
             _cm.BellyGoal = Mathf.Clamp01(belly);
             _cm.KneadGoal = Mathf.Clamp01(knead);
+        }
+
+        /// <summary>Nằm cuộn quay mặt về bên nào của bé (+1 phải, −1 trái, 0 = tự chọn).</summary>
+        public float Lean
+        {
+            set
+            {
+                if (_cm != null) _cm.Lean = value;
+            }
+        }
+
+        private SitBox? _sitSize;
+
+        /// <summary>Khổ người bé lúc ngồi (m thế giới): ghế, xích đu xếp chỗ theo số này. Đo 1 lần cho mỗi dáng rồi giữ.</summary>
+        public SitBox SitSize
+        {
+            get
+            {
+                if (_cm == null) return SitBox.Default;
+                if (!_sitSize.HasValue) _sitSize = _cm.MeasureSit();
+                return _sitSize.Value.Scaled(Mathf.Max(0.2f, _cm.Scale));
+            }
+        }
+
+        /// <summary>Đang ngồi trên ván treo (xích đu): X = nửa bề ngang ván, Y = nửa chiều sâu, Z = tâm ván ở trước gốc avatar bao xa. null = không.
+        /// Đuôi nằm trên ván rồi buông xuống ở mép sau, không trải phẳng giữa không trung.</summary>
+        public Vector3? Plank
+        {
+            set
+            {
+                if (_cm != null) _cm.Plank = value.HasValue ? Num(value.Value) : (System.Numerics.Vector3?)null;
+            }
         }
 
         /// <summary>Đang bay (0..1) — vườn đợi bé cất cánh / đáp xuống.</summary>

@@ -22,7 +22,7 @@ namespace GardenTapTests
     /// </summary>
     public partial class SleepTapTests
     {
-        private static readonly NVec2 BenchStand = new NVec2(4.6f, 3.45f);
+        private static readonly NVec2 BenchStand = GardenSpots.BenchStand;
         private static readonly Dictionary<string, List<Vector3>> Points = new Dictionary<string, List<Vector3>>();
         private static GameObject _garden;
         private static List<Vector3> _hut;

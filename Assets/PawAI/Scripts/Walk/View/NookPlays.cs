@@ -21,33 +21,38 @@ namespace PawAI.Walk.View
         private Transform _pivot;
         private Quaternion _face;
         private Vector3 _out;
-        private float _rope, _was;
-        private bool _joy;
+        private float _rope, _was, _ahead, _half, _deep;
+        private bool _joy, _off;
 
         public override string Invite => "Chạm để đẩy xích đu cho " + H.Name;
         public override bool Settled => Touched && Since > 16f;
 
         protected override void Build()
         {
-            Vector3 at = V(WalkNookProps.SwingPivot(H.Map, out NVec2 along, out _rope));
+            SeatFit.Swing(H.PetSit(), out _deep, out _half, out _ahead);   // ván, dây đo theo khổ người của đúng bé này
+            Vector3 at = V(WalkNookProps.SwingPivot(H.Map, out NVec2 along, out _rope, _half));
             _out = new Vector3(-along.Y, 0f, along.X);
             if (Vector3.Dot(_out, Fwd) < 0f) _out = -_out;
             _face = Quaternion.LookRotation(_out);
-            _pivot = Piece(WalkNookProps.Swing(_rope), Root, at);
+            _pivot = Piece(WalkNookProps.Swing(_rope, _half, _deep), Root, at);
             _pivot.localRotation = _face;
             _m = new SwingMotion(_rope);
         }
 
         protected override void Enter()
         {
-            _joy = false;
-            _m.Push();
+            _joy = _off = false;
         }
 
         protected override void Step(float dt, float distance)
         {
+            if (Here && !_off && Since > 1.7f)   // bé ngồi yên trên ván rồi xích đu mới bắt đầu đưa
+            {
+                _off = true;
+                _m.Push();
+            }
             _was = _m.Velocity;
-            _m.Step(dt, 0.6f);
+            _m.Step(dt, Here ? 0.6f : 3f);   // bé vừa nhảy xuống: ván dừng nhanh, không quật vào bé
             _pivot.localRotation = _face * Quaternion.Euler(-_m.Angle * Mathf.Rad2Deg, 0f, 0f);
             if (!Here) return;
             float amp = _m.Amplitude;
@@ -76,11 +81,13 @@ namespace PawAI.Walk.View
             return true;
         }
 
+        public override Vector3? Plank => new Vector3(_half + 0.09f, 0.5f * _deep, -_ahead);
+
         public override bool Seat(out Vector3 at, out Quaternion facing)
         {
             Quaternion q = _pivot.localRotation;
-            at = _pivot.localPosition + q * new Vector3(0f, -_rope, 0f);
-            facing = _face * Quaternion.Euler(-_m.Angle * Mathf.Rad2Deg * 0.8f, 0f, 0f);
+            at = _pivot.localPosition + q * new Vector3(0f, -_rope, _ahead);
+            facing = q;   // nghiêng đúng theo ván: chân không lún, không hở
             return Here && Since > 0.2f;
         }
     }

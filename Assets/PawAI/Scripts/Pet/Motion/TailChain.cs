@@ -47,6 +47,20 @@ namespace PawAI.Pet
         public Vector3 BodyA, BodyB;
         public float BodyRadius;
 
+        /// <summary>Đang ngồi trên ván treo: tâm ván + hướng ngang + nửa bề ngang, nửa chiều sâu (thế giới). Ngoài ván thì không có mặt đất, đuôi buông xuống.</summary>
+        public bool OnPlank;
+        public Vector3 PlankAt, PlankRight;
+        public float PlankHalf, PlankDeep;
+
+        /// <summary>Mặt đỡ đuôi ngay dưới điểm `p`.</summary>
+        private float Floor(Vector3 p, float ground)
+        {
+            if (!OnPlank) return ground;
+            Vector3 d = p - PlankAt;
+            float x = Math.Abs(Vector3.Dot(d, PlankRight)), z = Math.Abs(Vector3.Dot(d, new Vector3(-PlankRight.Z, 0f, PlankRight.X)));
+            return ground - 0.6f * Math.Max(Smooth(0f, 0.12f, x - PlankHalf), Smooth(0f, 0.12f, z - PlankDeep));   // mép ván bo tròn: đuôi vắt qua êm
+        }
+
         public void Reset() => _ready = false;
 
         private Vector3 RestTip(int i)
@@ -137,7 +151,7 @@ namespace PawAI.Pet
             {
                 Vector3 g = _goal[i], d = g - old, p = from + d;
                 old = g;
-                float len = _len[i - 1], lay = ground + Thick(i) * scale * 0.8f;
+                float len = _len[i - 1], lay = Floor(g, ground) + Thick(i) * scale * 0.8f;
                 deep = Math.Max(deep, lay - g.Y);
                 float on = Smooth(0f, 0.3f * len, deep);   // 0 = chưa đốt nào chạm đất: giữ nguyên dáng gốc
                 if (on > 0f)   // từ đốt chạm đất trở đi: độ cao theo dáng gốc (hoặc vừa nằm trên đất), phần còn lại của chiều dài trải ngang
@@ -191,7 +205,7 @@ namespace PawAI.Pet
                             hit = true;
                         }
                     }
-                float lay = ground + r * 0.8f;   // nằm trên đất: lông xẹp 1 chút
+                float lay = Floor(p, ground) + r * 0.8f;   // nằm trên đất: lông xẹp 1 chút
                 if (p.Y < lay - 1e-4f)
                 {
                     p = Slide(from, p, len, new Vector3(0f, lay - p.Y, 0f));

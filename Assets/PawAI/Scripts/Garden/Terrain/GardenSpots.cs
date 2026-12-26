@@ -79,6 +79,12 @@ namespace PawAI.Garden
             }
         }
 
+        /// <summary>Bé đứng trước ghế chừng này (m, tính từ tâm ghế) rồi mới nhảy lên: ghế sâu 0,78 m, đứng gần hơn thì đầu và ngực đã lấn vào mặt ghế.</summary>
+        public const float BenchStep = 1.1f;
+
+        /// <summary>Chỗ bé đứng trước ghế gỗ trong vườn.</summary>
+        public static Vector2 BenchStand => Decor(DecorKind.Bench) + Vector2.Normalize(PondCenter - Decor(DecorKind.Bench)) * BenchStep;
+
         /// <summary>Tâm ao sen (trùng tâm khu Pond trong GardenLayout).</summary>
         public static readonly Vector2 PondCenter = new Vector2(6.55f, 0.6f);
 

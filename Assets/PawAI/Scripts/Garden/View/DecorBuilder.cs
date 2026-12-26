@@ -68,7 +68,9 @@ namespace PawAI.Garden.View
                         Box(t, new Vector3(x, c.y, c.z), new Vector3(0.25f, m.Height, 0.25f));
                     break;
                 case DecorKind.Bench:
-                    Box(t, new Vector3(c.x, 0.45f, c.z), new Vector3(m.Size.x, 0.08f, Mathf.Min(0.45f, m.Size.z)));
+                    // cả mặt ghế, chân và lưng tựa: bé đi vòng quanh, không lách qua mép ghế (trước chỉ chặn 0,45 m giữa mặt ghế)
+                    Box(t, new Vector3(c.x, 0.24f, c.z), new Vector3(m.Size.x, 0.48f, m.Size.z));
+                    Box(t, new Vector3(c.x, 0.5f * m.Height + 0.24f, c.z + 0.31f * m.Size.z), new Vector3(m.Size.x, m.Height - 0.48f, 0.38f * m.Size.z));
                     break;
                 case DecorKind.Windmill:
                     Box(t, new Vector3(c.x, 0.9f, c.z), new Vector3(Mathf.Min(1.1f, m.Size.x), 1.8f, Mathf.Min(1.1f, m.Size.z)));

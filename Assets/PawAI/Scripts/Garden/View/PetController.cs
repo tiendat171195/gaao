@@ -53,6 +53,7 @@ namespace PawAI.Garden.View
         private object _playOwner;
         private Vector3? _benchSeat;
         private Vector3 _benchFront = Vector3.back, _admirePoint;
+        private float _benchBack = -0.09f, _benchEdge = 0.39f;   // mặt trước lưng ghế / mép trước mặt ghế tính từ tâm ghế (m)
         private float _admireT;
         private bool _perched;
         private float _benchSide = 1f;   // ngồi ghế: quay dọc theo ghế về bên trái (+1) / phải (-1), chọn ngẫu nhiên mỗi lần lên ghế
@@ -402,12 +403,16 @@ namespace PawAI.Garden.View
             }
             else if (_perched && _benchSeat.HasValue)
             {
-                // 13/12: ngồi dọc theo chiều dài ghế (mặt ghế chỉ sâu ~0,45 m, ngồi quay ra trước thì thân thò ra ngoài),
-                // mặt ngoái nhìn ra trước / camera
-                if (onBench) FaceTowards(transform.position + Vector3.Cross(Vector3.up, _benchFront) * _benchSide);
-                local = transform.InverseTransformPoint(_benchSeat.Value);
-                if (local.magnitude > 1.5f) local = local.normalized * 1.5f;   // an toàn: bé bị đẩy xa ghế thì không bay theo
-                else _perchWorld = _benchSeat.Value - transform.position;
+                // 26/12 (Dat: "ngồi xuyên qua ghế"): chỗ ngồi tính theo khổ người thật của bé — dài hơn mặt ghế thì ngồi dọc theo ghế, lưng và hông
+                // không chạm lưng tựa, bàn chân nằm trọn trên mặt ghế; mặt ngoái nhìn ra trước / camera
+                SitBox box = _avatar is SpeciesAvatar sized ? sized.SitSize : SitBox.Default;
+                if (a == PetActivity.Sleeping) box = SeatFit.Lying(box);
+                SeatPose seat = SeatFit.Bench(box, _benchBack, _benchEdge, WalkBench.Half, _benchSide);
+                Vector3 on = _benchSeat.Value + Vector3.Cross(Vector3.up, _benchFront) * seat.Side + _benchFront * seat.Ahead;
+                if (onBench) FaceTowards(transform.position + Quaternion.Euler(0f, seat.Turn, 0f) * _benchFront);
+                local = transform.InverseTransformPoint(on);
+                if (local.magnitude > 1.8f) local = local.normalized * 1.8f;   // an toàn: bé bị đẩy xa ghế thì không bay theo
+                else _perchWorld = on - transform.position;
             }
             else if (!_dead && !_bathHeld && a == PetActivity.Sleeping && InHut && GardenBuilder.BedNest.HasValue && BedDistance < BedReach)
             {
@@ -423,6 +428,7 @@ namespace PawAI.Garden.View
                 local = transform.InverseTransformPoint(nest);
                 _perchWorld = nest - transform.position;
             }
+            if (_avatar is SpeciesAvatar lying) lying.Lean = _perched && _benchSeat.HasValue ? -_benchSide : 0f;   // ngủ ghế: mặt quay ra trước, không úp vào lưng tựa
             _avatar.SetPerch(local);
             if (_col != null) _col.center = ColCenter + local;
         }
@@ -861,9 +867,11 @@ namespace PawAI.Garden.View
         public bool IsGoingTo(Vector3 ground, float tolerance) =>
             _brain.IsMoving && NVec2.Distance(_brain.Target, ground.ToGround()) <= tolerance;
 
-        /// <summary>Chỗ ghế gỗ: tâm mặt ghế (thế giới) + hướng ghế nhìn ra. Bé ngồi ghế thì nhảy lên đây, quay mặt ra trước.</summary>
-        public void SetBench(Vector3 seat, Vector3 front)
+        /// <summary>Chỗ ghế gỗ: tâm mặt ghế (thế giới) + hướng ghế nhìn ra; `back` / `edge` = mặt trước lưng tựa / mép trước mặt ghế tính từ tâm (m).</summary>
+        public void SetBench(Vector3 seat, Vector3 front, float back, float edge)
         {
+            _benchBack = back;
+            _benchEdge = edge;
             _benchSeat = seat;
             _benchFront = front;
         }
