@@ -13,6 +13,10 @@ namespace PawAI.Garden.Scenery
         public readonly TowelCloth Cloth = new TowelCloth();
         public readonly TowelGen.Sheet Sheet = new TowelGen.Sheet();
 
+        public readonly TowelGen.Style Style;
+
+        public TowelMotion(TowelGen.Style style = null) => Style = style ?? TowelGen.Bath;
+
         private const float CarrySeconds = 0.5f, LeaveSeconds = 0.3f;
 
         private bool _wiping, _offered, _live, _flat;
@@ -24,14 +28,14 @@ namespace PawAI.Garden.Scenery
         /// <summary>Khăn gấp trên cỏ hiện bao nhiêu 0..1.</summary>
         public float FoldShown { get; private set; }
 
-        public bool Showing => _live || FoldShown > 0.01f || _wiping || _offered;
+        public bool Showing => _live || FoldShown > 0.01f || _wiping || _offered || AutoLeft > 0f;
 
         /// <summary>Khăn to gấp mấy lần khăn chuẩn: theo bề ngang thân bé, bé lưng ngắn đầu to thì nhỏ bớt cho vừa phần lưng trống.</summary>
         public float Scale
         {
             get
             {
-                float wide = Body.Half / TowelGen.BodyHalf, fit = Body.Back * 0.95f / TowelGen.Length;
+                float wide = Body.Half / TowelGen.BodyHalf, fit = Body.Back * 0.95f / Style.Length;
                 return Clamp(Math.Min(wide, Math.Max(fit, wide * 0.85f)), 0.3f, 3f);
             }
         }
@@ -40,7 +44,7 @@ namespace PawAI.Garden.Scenery
         public Vector3 Contact => Body.Point(Cloth.HandZ, Cloth.HandAngle, Cloth.Offset);
 
         /// <summary>Chỗ đặt khăn gấp: trên cỏ, bên phải bé, ngang chân trước, hơi xoay cho tự nhiên.</summary>
-        public Vector3 FoldAt => new Vector3(Body.Half + TowelGen.Length * 0.5f * Scale + 0.05f * Scale, 0f, Body.MinZ + (Body.MaxZ - Body.MinZ) * 0.6f);
+        public Vector3 FoldAt => new Vector3(Body.Half + Style.Length * 0.5f * Scale + 0.05f * Scale, 0f, Body.MinZ + (Body.MaxZ - Body.MinZ) * 0.6f);
 
         public const float FoldYaw = 14f;
 
@@ -57,7 +61,7 @@ namespace PawAI.Garden.Scenery
         public void Rub(Vector3 hand, float wet)
         {
             if (!Body.Ready) Body.Round(0.1f, 0.45f, -0.35f, 0.35f);
-            float back = Body.Back, reach = TowelGen.Length * Scale * 0.42f;
+            float back = Body.Back, reach = Style.Length * Scale * 0.42f;
             float lo = Body.MinZ + 0.24f * back, hi = Math.Max(lo + 0.12f * back, Body.MinZ + back - reach);
             _z = Clamp(hand.Z, lo, hi);   // giữa lưng: tránh đầu, đuôi
             _angle = Clamp(0.7f * (float)Math.Atan2(hand.X - Body.CenterX(_z), Math.Max(0.4f * Body.Half, hand.Y - Body.CenterY(_z))), -0.6f, 0.6f);
@@ -76,7 +80,7 @@ namespace PawAI.Garden.Scenery
             _lastZ = hand.Z;
             if (_live) return;   // đang cất dở mà xoa tiếp: hạ khăn xuống lại
             _size = Scale;
-            Cloth.Resize(TowelGen.Width * _size, TowelGen.Length * _size);
+            Cloth.Resize(Style.Width * _size, Style.Length * _size);
             Cloth.HandZ = _z;
             Cloth.HandAngle = _angle;
             Cloth.Twist = _spin = _spinVel = 0f;
@@ -107,9 +111,38 @@ namespace PawAI.Garden.Scenery
             return FoldAt + new Vector3(p.X * c + p.Z * s, p.Y, p.Z * c - p.X * s) * Scale;
         }
 
+        /// <summary>Tự lau 1 lượt (khăn ấm lúc bé ốm: bạn chỉ chạm 1 cái): hạ xuống lưng, chà qua lại vài nhát rồi cất. Gọi lại lúc đang lau thì lau tiếp thêm.</summary>
+        public const float AutoSeconds = 1.5f;
+
+        /// <summary>Đang tự lau (còn bao nhiêu giây).</summary>
+        public float AutoLeft { get; private set; }
+        private float _autoT;
+
+        public void WipeOnce()
+        {
+            if (AutoLeft <= 0f && !_live) _autoT = 0f;
+            AutoLeft = AutoSeconds;
+        }
+
+        private void Auto(float dt)
+        {
+            if (AutoLeft <= 0f) return;
+            AutoLeft -= dt;
+            _autoT += dt;
+            if (AutoLeft <= 0f)
+            {
+                Hide();
+                return;
+            }
+            float s = Math.Max(0f, _autoT - 0.25f), h = Body.Half, back = Body.Back;   // chờ khăn chạm lưng rồi mới chà
+            float z = Body.MinZ + back * (0.52f - 0.2f * (float)Math.Cos(s * 3.1f));
+            Rub(new Vector3(Body.CenterX(z) + h * 0.85f * (float)Math.Sin(s * 10f), Body.CenterY(z) + h, z), 0f);
+        }
+
         /// <summary>Cất khăn (cả khăn gấp).</summary>
         public void Hide()
         {
+            AutoLeft = 0f;
             _wiping = false;
             _offered = false;
         }
@@ -117,6 +150,7 @@ namespace PawAI.Garden.Scenery
         /// <summary>Mỗi khung hình. true = lưới <see cref="Sheet"/> vừa đổi.</summary>
         public bool Update(float dt)
         {
+            Auto(dt);
             FoldShown = Toward(FoldShown, _offered && !_live ? 1f : 0f, dt * 4f);
             if (!_live) return false;
             _show = Toward(_show, _wiping ? 1f : 0f, _wiping ? dt * 5f : dt / LeaveSeconds);
@@ -137,7 +171,7 @@ namespace PawAI.Garden.Scenery
             Cloth.Press = _wiping ? 1f : 0f;
             Cloth.Lift = _wiping ? 0f : 0.16f * _size * Ease(1f - _show);
             Cloth.Update(dt, Body);
-            Sheet.Fill(Cloth, TowelGen.Thick * _size, Contact + new Vector3(0f, Cloth.Lift, 0f), _wiping ? 0.6f + 0.4f * Ease(_show) : Ease(Math.Min(1f, _show * 1.4f)));
+            Sheet.Fill(Cloth, Style.Thick * _size, Contact + new Vector3(0f, Cloth.Lift, 0f), _wiping ? 0.6f + 0.4f * Ease(_show) : Ease(Math.Min(1f, _show * 1.4f)));
             return true;
         }
 

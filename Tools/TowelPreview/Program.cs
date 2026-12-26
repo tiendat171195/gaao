@@ -23,7 +23,7 @@ namespace PawAI.Tools.TowelPreview
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             string from = args[0], to = args[2];
             Directory.CreateDirectory(to);
-            foreach (TexData t in new[] { TowelGen.Design(), TowelGen.Terry() })
+            foreach (TexData t in new[] { TowelGen.Design(), TowelGen.Design(TowelGen.Warm), TowelGen.Terry() })
                 using (var w = new BinaryWriter(File.Create(Path.Combine(to, t.Name + ".bin"))))
                 {
                     w.Write(t.Width);
@@ -37,7 +37,10 @@ namespace PawAI.Tools.TowelPreview
 
         private static void Film(string from, string meshes, string to, string name)
         {
-            var m = new TowelMotion();
+            // tên cảnh có "om_" = khăn ấm lúc bé ốm (tự lau 1 lượt từ giây 0,2), "ngu_" = như vậy nhưng bé đang ngủ đắp chăn
+            bool asleep = name.StartsWith("ngu_"), warm = asleep || name.StartsWith("om_");
+            var m = new TowelMotion(warm ? TowelGen.Warm : TowelGen.Bath);
+            if (asleep) m.Body.Cover(new Vector3(0f, 0.36f, -0.05f), new Vector3(0.35f, 0.05f, 0.39f));   // PetMoodFx.MakeBlanket
             var pts = new List<Vector3>();
             var clock = new System.Diagnostics.Stopwatch();
             int poked = 0;
@@ -62,7 +65,11 @@ namespace PawAI.Tools.TowelPreview
                     m.Body.Measure(pts, 0.6f);
                     m.Body.MeasureHead(skin.Where((_, i) => skull[i]).ToList(), 0.6f);
                 }
-                if (t < Grab) m.Offer();
+                if (warm)
+                {
+                    if (f == 12) m.WipeOnce();
+                }
+                else if (t < Grab) m.Offer();
                 else if (t < Release)
                 {
                     // tay chà qua lại dọc lưng và sang 2 bên hông, như ngón tay xoa trên màn hình
@@ -76,7 +83,7 @@ namespace PawAI.Tools.TowelPreview
                 bool live = m.Update(1f / 60f);
                 clock.Stop();
                 if (live) ran++;
-                if (live && f % 6 == 0 && t > Grab + 0.6f && t < Release)
+                if (live && f % 6 == 0 && (warm ? t > 0.7f && m.AutoLeft > 0f : t > Grab + 0.6f && t < Release))
                 {
                     deep = MathF.Max(deep, Poke(m, skin, body, ref poked));
                     for (int i = 0; i + 1 < TowelCloth.Nu; i++)
@@ -95,7 +102,7 @@ namespace PawAI.Tools.TowelPreview
                 {
                     w.Write(m.FoldShown);
                     Vector3 at = m.FoldAt;
-                    foreach (float x in new[] { at.X, at.Y, at.Z, TowelMotion.FoldYaw, m.Scale, live ? 1f : 0f, wet }) w.Write(x);
+                    foreach (float x in new[] { at.X, at.Y, at.Z, TowelMotion.FoldYaw, m.Scale, live ? 1f : 0f, wet, m.Style.Width, m.Style.Length, m.Style.Pile, m.Style.Damp, asleep ? 1f : 0f, m.Contact.X, m.Contact.Y, m.Contact.Z }) w.Write(x);
                 }
                 if (live) Save(Path.Combine(to, name + "_" + (f / 4).ToString("0000") + ".towel"), m.Sheet.Mesh);
             }

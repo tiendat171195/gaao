@@ -398,6 +398,7 @@ Plugin để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện tho�
   2. Khăn ôm lưng, không có lông hay da đâm qua mặt khăn (thử cả Baby và Adult), khăn không lọt vào đầu.
   3. Mép khăn tơi bông mềm, không thấy từng lớp tách rời khi phóng gần.
   4. fps lúc đang xoa: vải chỉ tính lúc khăn đang hiện. Tụt rõ thì gửi tôi tên máy, tôi giảm số hạt vải.
+  5. Khăn ấm (27/12): cho bé ốm rồi chạm vào bé, cả lúc đứng lẫn lúc ngủ đắp chăn. Khăn cam đào ôm lưng (hoặc nằm trên mặt chăn), chà rồi tự cất, có hơi ấm mỏng, ban đêm hơi không sáng chói.
 
 ## 20. Album ảnh + quyền chụp / lưu ảnh (GDD G84)
 

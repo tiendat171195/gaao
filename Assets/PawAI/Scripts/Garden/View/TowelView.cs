@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PawAI.Core.Unity;
 using PawAI.Garden.Scenery;
 using PawAI.Pet.View;
 using UnityEngine;
@@ -11,29 +12,37 @@ namespace PawAI.Garden.View
     /// Chiếc khăn bông lau khô bé sau tắm (17/12; làm lại 26/12, Dat: "đang không thật"). Khăn làm gì do <see cref="TowelMotion"/> tính (vải thật: gấp tư trên cỏ →
     /// bung ra vắt qua lưng → chà theo tay, dồn nếp → nhấc lên biến đi); ở đây chỉ đưa lưới lên màn hình với shader PawAI/Towel (mặt vải + vài lớp vòng bông).
     /// Vải tính theo tọa độ của bé nên bé xoay người, nhún nhảy thì khăn đi theo.
+    /// 27/12 (Dat: "Đổi luôn khăn ấm"): khăn ấm lau người lúc bé ốm dùng chung, khác khăn (<see cref="TowelGen.Warm"/>), tự lau 1 lượt mỗi lần chạm, có hơi ấm bay lên.
     /// </summary>
     public sealed class TowelView : MonoBehaviour
     {
         /// <summary>Số lớp vòng bông (máy yếu ít hơn).</summary>
         private const int Shells = 5, ShellsLowEnd = 3;
 
-        private static readonly List<Vector3> Pos = new List<Vector3>(), Nrm = new List<Vector3>();
-        private static Texture2D _design, _terry;
+        /// <summary>Màu hơi ấm (GlowFx cộng màu này lên nền đã che bớt theo Opacity, nên màu ~ độ đục: sương trắng mỏng, không chói).</summary>
+        private static readonly Color Mist = new Color(0.23f, 0.225f, 0.22f);
 
-        public readonly TowelMotion Motion = new TowelMotion();
+        private static readonly List<Vector3> Pos = new List<Vector3>(), Nrm = new List<Vector3>();
+        private static readonly Dictionary<string, Texture2D> Designs = new Dictionary<string, Texture2D>();
+        private static Texture2D _terry;
+
+        public TowelMotion Motion { get; private set; }
 
         private Transform _pet, _fold;
         private Mesh _mesh;
         private MeshRenderer _cloth;
         private Material[] _mats;
         private bool _foldPlaced;
-        private float _tiled;
+        private float _tiled, _steamT;
+        private GlowFx _steam;
 
-        public static TowelView Create(Transform parent)
+        public static TowelView Create(Transform parent, TowelGen.Style style = null)
         {
-            var go = new GameObject("Towel");
+            style = style ?? TowelGen.Bath;
+            var go = new GameObject(style.Name);
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<TowelView>();
+            t.Motion = new TowelMotion(style);
             t.Build();
             return t;
         }
@@ -59,19 +68,31 @@ namespace PawAI.Garden.View
             Motion.Offer();
         }
 
+        /// <summary>Tự lau 1 lượt trên lưng bé rồi cất (khăn ấm lúc bé ốm).</summary>
+        public void WipeOnce(Transform pet)
+        {
+            _pet = pet;
+            Motion.WipeOnce();
+        }
+
         public void Hide() => Motion.Hide();
 
         private void Build()
         {
-            _mats = Materials();
+            _mats = Materials(Motion.Style);
             // vải đang rủ: tam giác + UV cố định, mỗi khung chỉ ghi vị trí + pháp tuyến
             _mesh = SceneryUnity.ToMesh(Motion.Sheet.Mesh, out Material[] plain);
             _mesh.MarkDynamic();
             _cloth = Layer("Cloth", _mesh, plain);
+            _cloth.enabled = false;
+            if (Motion.Style.Damp > 0f)   // khăn ấm: không có lúc nằm gấp trên cỏ, có hơi ấm
+            {
+                _steam = GlowFx.Create(transform.parent, 24);
+                return;
+            }
             Mesh folded = SceneryUnity.ToMesh(TowelGen.Folded(), out plain);
             folded.UploadMeshData(true);
             _fold = Layer("Folded", folded, plain).transform;
-            _cloth.enabled = false;
             _fold.gameObject.SetActive(false);
         }
 
@@ -87,7 +108,7 @@ namespace PawAI.Garden.View
             return r;
         }
 
-        private static Material[] Materials()
+        private static Material[] Materials(TowelGen.Style style)
         {
             Shader s = Shader.Find("PawAI/Towel");
             if (s == null || !s.isSupported)
@@ -95,16 +116,18 @@ namespace PawAI.Garden.View
                 Debug.LogWarning("[PawAI] Thiếu shader PawAI/Towel, khăn lau sẽ không có vòng bông. Gửi tôi dòng lỗi shader trong Console.");
                 return null;
             }
-            if (_design == null) _design = SceneryUnity.ToTexture(TowelGen.Design(), true, TextureWrapMode.Clamp);
+            if (!Designs.TryGetValue(style.Name, out Texture2D design) || design == null)
+                Designs[style.Name] = design = SceneryUnity.ToTexture(TowelGen.Design(style), true, TextureWrapMode.Clamp);
             if (_terry == null) _terry = SceneryUnity.ToTexture(TowelGen.Terry(), true, TextureWrapMode.Repeat, true);
             int n = FurShell.LowEnd ? ShellsLowEnd : Shells;
             var mats = new Material[n + 1];
             for (int i = 0; i <= n; i++)
             {
                 var m = new Material(s) { name = "Towel" + i };
-                m.SetTexture("_DesignTex", _design);
+                m.SetTexture("_DesignTex", design);
                 m.SetTexture("_TerryTex", _terry);
                 m.SetFloat("_Shell", i / (float)n);
+                m.SetFloat("_Damp", style.Damp);
                 if (i > 0)   // vỏ vòng bông: trong mờ, vẽ sau cảnh đặc, trước lớp lông của bé (2510+)
                 {
                     m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
@@ -122,7 +145,7 @@ namespace PawAI.Garden.View
             if (_pet == null)
             {
                 _cloth.enabled = false;
-                _fold.gameObject.SetActive(false);
+                if (_fold != null) _fold.gameObject.SetActive(false);
                 return;
             }
             bool moved = Motion.Update(Time.deltaTime);
@@ -134,7 +157,26 @@ namespace PawAI.Garden.View
                 transform.localScale = _pet.lossyScale;
                 Upload(Motion.Sheet.Mesh);
             }
-            PlaceFolded();
+            if (_fold != null) PlaceFolded();
+            if (_steam != null) Steam(Time.deltaTime);
+        }
+
+        /// <summary>Hơi ấm: vài cụm trắng mỏng bay lên từ chỗ khăn đang chà, phai trong 1 giây.</summary>
+        private void Steam(float dt)
+        {
+            if (!Motion.Draped || Motion.AutoLeft <= 0f) return;
+            _steamT -= dt;
+            if (_steamT > 0f) return;
+            _steamT = 0.11f;
+            float k = Motion.Scale * _pet.lossyScale.x;
+            _steam.Emit(new Glow
+            {
+                Pos = Contact + new Vector3(Random.Range(-0.08f, 0.08f), 0.02f, Random.Range(-0.08f, 0.08f)) * k,
+                Vel = new Vector3(Random.Range(-0.04f, 0.04f), 0.26f, Random.Range(-0.04f, 0.04f)),
+                Color = Mist, EndColor = Mist,
+                Size = 0.08f * k, EndSize = 0.2f * k, Life = 1.1f, FadeIn = 0.25f, Drag = 0.4f, Opacity = 0.2f,
+                Angle = Random.Range(0f, 360f), Spin = Random.Range(-25f, 25f), Shape = GlowShape.Smoke, Facing = GlowFacing.Camera,
+            });
         }
 
         private void Upload(MeshData d)
@@ -192,11 +234,11 @@ namespace PawAI.Garden.View
         {
             if (_mats == null || Mathf.Abs(scale - _tiled) < 0.02f) return;
             _tiled = scale;
-            var tile = new Vector4(TowelGen.Width * scale / TowelGen.TerryTile, TowelGen.Length * scale / TowelGen.TerryTile, 0f, 0f);
+            var tile = new Vector4(Motion.Style.Width * scale / TowelGen.TerryTile, Motion.Style.Length * scale / TowelGen.TerryTile, 0f, 0f);
             foreach (Material m in _mats)
             {
                 m.SetVector("_Tile", tile);
-                m.SetFloat("_Pile", TowelGen.Pile);
+                m.SetFloat("_Pile", Motion.Style.Pile);
             }
         }
 
@@ -205,6 +247,7 @@ namespace PawAI.Garden.View
         private void OnDestroy()
         {
             if (_mesh != null) Destroy(_mesh);
+            if (_steam != null) Destroy(_steam.gameObject);
             if (_fold != null) Destroy(_fold.GetComponent<MeshFilter>().sharedMesh);
             if (_mats == null) return;
             foreach (Material m in _mats) Destroy(m);

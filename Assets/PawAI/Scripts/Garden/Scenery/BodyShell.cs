@@ -197,6 +197,34 @@ namespace PawAI.Garden.Scenery
             }
         }
 
+        // ---- vật phủ trên lưng (chăn lúc bé ốm nằm ngủ) ----
+        private bool _covered;
+        private Vector3 _coverAt, _coverHalf;
+
+        /// <summary>Có chăn đắp trên lưng (khối `center`, nửa cạnh `half`, tọa độ của bé): khăn nằm trên mặt chăn, không chui vào chăn.</summary>
+        public void Cover(Vector3 center, Vector3 half) => (_covered, _coverAt, _coverHalf) = (true, center, half);
+
+        public void Uncover() => _covered = false;
+
+        /// <summary>Từ tâm lát đi theo góc `angle` thì ra khỏi chăn ở xa bao nhiêu (0 = không gặp chăn).</summary>
+        private float CoverRadius(float z, float angle)
+        {
+            if (!_covered || Math.Abs(z - _coverAt.Z) > _coverHalf.Z) return 0f;
+            float dx = (float)Math.Sin(angle), dy = (float)Math.Cos(angle), ox = CenterX(z) - _coverAt.X, oy = CenterY(z) - _coverAt.Y;
+            float near = 0f, far = float.MaxValue;
+            if (!Span(ox, dx, _coverHalf.X, ref near, ref far) || !Span(oy, dy, _coverHalf.Y, ref near, ref far)) return 0f;
+            return far;
+        }
+
+        private static bool Span(float o, float d, float half, ref float near, ref float far)
+        {
+            if (Math.Abs(d) < 1e-6f) return Math.Abs(o) <= half;
+            float a = (-half - o) / d, b = (half - o) / d;
+            near = Math.Max(near, Math.Min(a, b));
+            far = Math.Min(far, Math.Max(a, b));
+            return near <= far;
+        }
+
         private void Slice(float z, out int s, out float f)
         {
             float t = Math.Max(0f, Math.Min(Slices - 1.001f, (z - _z0) / _dz));
@@ -226,7 +254,8 @@ namespace PawAI.Garden.Scenery
             float g = a - (float)Math.Floor(a);
             float r0 = _r[s * Bins + b] + (_r[s * Bins + c] - _r[s * Bins + b]) * g;
             float r1 = _r[(s + 1) * Bins + b] + (_r[(s + 1) * Bins + c] - _r[(s + 1) * Bins + b]) * g;
-            return r0 + (r1 - r0) * f;
+            float skin = r0 + (r1 - r0) * f;
+            return _covered ? Math.Max(skin, CoverRadius(z, angle)) : skin;
         }
 
         /// <summary>Điểm cách mặt da `off` mét tại lát z, góc `angle`.</summary>
@@ -268,6 +297,7 @@ namespace PawAI.Garden.Scenery
             if (!Ready || p.Z < MinZ || p.Z > MaxZ) return head;
             float x = p.X - CenterX(p.Z), y = p.Y - CenterY(p.Z), d2 = x * x + y * y;
             float lim = Half * (Reach + 0.05f) + off;
+            if (_covered) lim = Math.Max(lim, _coverHalf.X + _coverHalf.Y + Math.Abs(CenterY(p.Z) - _coverAt.Y) + off);
             if (d2 > lim * lim) return head;
             float angle = (float)Math.Atan2(x, y), d = (float)Math.Sqrt(d2), r = Radius(p.Z, angle) + off;
             if (d >= r) return head;

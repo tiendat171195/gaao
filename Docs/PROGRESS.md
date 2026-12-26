@@ -1330,6 +1330,12 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **27/12/2026 — Khăn ấm lau người lúc bé ốm cũng thành vải thật** (Dat: "Đổi luôn khăn ấm"; GDD G61, ảnh `Docs/art/56_khan_am.jpg`):
+  - **Trước:** 2 khối hộp trắng xanh trượt 0,9 giây phía trên lưng, không chạm vào bé (`PetMoodFx.Wipe`, đã bỏ).
+  - **Giờ:** dùng lại vải của khăn tắm với khăn khác (`TowelGen.Warm`): khăn mặt nhỏ 38 × 25, cam đào, viền kem, 2 đầu thêu dấu chân mèo, bông xẹp và sẫm hơn vì nhúng nước ấm (`_Damp` trong `PawAI/Towel`), hơi ấm mỏng bay lên (`TowelView.Steam`).
+  - **Cách chơi giữ nguyên:** chạm bé ốm = lau người, tính lượt chăm ngay lúc chạm. Chỉ hình dài hơn (1,5 giây thay 0,9), chạm liên tục thì khăn lau tiếp, không nháy (`TowelMotion.WipeOnce`).
+  - Bé ốm đang ngủ đắp chăn: khăn nằm trên mặt chăn (`BodyShell.Cover`), không chui vào chăn.
+  - Test: 1901 logic + 59 `UiTapTests` + 19 `GardenTapTests` qua (4 test mới trong `TowelTests`); AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; shader biên dịch thử đạt; da thò qua khăn 0 mm trên Baby, Teen, Adult Nước. Chưa chạy trong Unity thật; hình là vẽ thử bằng Blender.
 - **26/12/2026 — Khăn lau sau tắm làm lại thành khăn bông thật** (Dat: "Làm lại model khăn lau sau khi tắm xong luôn nhé. Đang không thật"; GDD G61, ảnh `Docs/art/54_khan_lau.jpg`, phim `Docs/art/55_lau_khan.mp4`):
   - **Vì sao giả:** khăn cũ là 1 tấm cong cứng 18 × 9 ô, tô màu trơn, bay theo tay; khăn "gấp" chỉ là tấm đó bóp dẹt; đuôi vểnh hoặc đầu bị tính là lưng nên khăn lơ lửng trên lưng bé.
   - **Vải thật** (`TowelCloth`): 29 × 17 hạt, có trọng lượng, độ cứng khi gập, 2 lớp chồng nhau không xuyên qua nhau; phần dưới bàn tay ôm da và đi theo tay, phần còn lại bị kéo theo, dồn nếp, buông 2 bên hông.

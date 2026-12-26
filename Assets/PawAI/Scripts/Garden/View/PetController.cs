@@ -142,7 +142,7 @@ namespace PawAI.Garden.View
                 if (e.Result == CareResult.Refused) pc._avatar.PlayRefuse();
                 else if (e.Kind == CareKind.Wipe)
                 {
-                    pc._fx.Wipe();
+                    pc.WarmWipe();
                     pc._bath?.TowelDry();   // lau khăn: lông khô luôn
                 }
             });
@@ -219,6 +219,7 @@ namespace PawAI.Garden.View
         {
             CancelCeremony();   // rời vườn giữa lễ: không để thẻ chúc mừng bị giữ mãi
             if (_towel != null) Destroy(_towel.gameObject);
+            if (_warm != null) Destroy(_warm.gameObject);
             if (_bake != null) Destroy(_bake);
             _careSub?.Dispose();
             _createdSub?.Dispose();

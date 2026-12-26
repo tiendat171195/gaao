@@ -223,5 +223,103 @@ namespace PawAI.Tests
                 foreach (Vector3 p in m.Cloth.Pos) Assert.That(Vector3.Distance(p, m.Body.Head), Is.GreaterThan(m.Body.HeadRadius * 0.9f));
             });
         }
+
+        // ------------------------------------------------------------------ khăn ấm lúc bé ốm (27/12)
+
+        private static TowelMotion WarmMotion()
+        {
+            var m = new TowelMotion(TowelGen.Warm);
+            Assert.IsTrue(m.Body.Measure(Pet(0.14f, 0.5f)));
+            m.Body.MeasureHead(Head(new Vector3(0f, 0.78f, 0.33f), 0.17f));
+            return m;
+        }
+
+        [Test]
+        public void WarmTowel_LooksDifferentFromTheBathTowel()
+        {
+            TowelGen.Style w = TowelGen.Warm, b = TowelGen.Bath;
+            Assert.That(w.Width, Is.LessThan(b.Width * 0.9f), "khăn mặt nhỏ hơn khăn tắm");
+            Assert.That(w.Damp, Is.GreaterThan(0f));
+            Assert.AreEqual(0f, b.Damp);
+            Vector4 warm = w.Paint(0.5f, 0.5f), bath = b.Paint(0.5f, 0.5f);
+            Assert.That(warm.X - warm.Z, Is.GreaterThan(0.25f), "nền cam đào");
+            Assert.That(bath.X - bath.Z, Is.LessThan(0.15f), "khăn tắm nền kem");
+            Vector4 paw = w.Paint(0.17f, 0.5f), other = w.Paint(0.83f, 0.5f);
+            Assert.AreEqual(0f, paw.W, "dấu chân thêu phẳng");
+            Assert.AreEqual(0f, other.W, "2 đầu đều có dấu chân");
+            Assert.That(warm.Y - paw.Y, Is.GreaterThan(0.15f), "dấu chân đậm hơn nền");
+            TexData t = TowelGen.Design(w, 64, 32);
+            Assert.AreEqual("TowelWarm", t.Name);
+            Assert.AreEqual("TowelDesign", TowelGen.Design(null, 64, 32).Name);
+        }
+
+        [Test]
+        public void WarmTowel_OneTapWipesTheBackThenPutsItselfAway()
+        {
+            TowelMotion m = WarmMotion();
+            Assert.IsFalse(m.Update(Dt), "chưa chạm: không có khăn");
+            m.WipeOnce();
+            Assert.IsTrue(m.Showing);
+            float left = 1f, right = -1f, t = 0f;
+            bool lay = false;
+            for (; t < 4f && m.Showing; t += Dt)
+            {
+                m.Update(Dt);
+                if (t < 0.7f || m.AutoLeft <= 0f) continue;
+                left = Math.Min(left, m.Contact.X);
+                right = Math.Max(right, m.Contact.X);
+                int near = 0;
+                foreach (Vector3 p in m.Cloth.Pos)
+                {
+                    Vector3 q = p;
+                    if (m.Body.PushOut(ref q, 0f, out _)) Assert.That(Vector3.Distance(p, q), Is.LessThan(0.006f), "không lún vào thân");
+                    q = p;
+                    if (m.Body.PushOut(ref q, 0.03f, out _)) near++;
+                }
+                lay |= near > TowelCloth.Count / 2;
+            }
+            Assert.That(t, Is.InRange(TowelMotion.AutoSeconds, TowelMotion.AutoSeconds + 0.6f), "lau xong tự cất");
+            Assert.IsTrue(lay, "khăn áp vào lưng, không lơ lửng");
+            Assert.That(right - left, Is.GreaterThan(0.05f), "có chà qua lại");
+            m.WipeOnce();   // lần chạm sau lau lại được
+            for (int i = 0; i < 30; i++) m.Update(Dt);
+            Assert.IsTrue(m.Draped);
+        }
+
+        [Test]
+        public void WarmTowel_TappingAgainKeepsWiping()
+        {
+            TowelMotion m = WarmMotion();
+            for (float t = 0f; t < 3f; t += Dt)
+            {
+                if ((int)(t / Dt) % 40 == 0) m.WipeOnce();
+                m.Update(Dt);
+                if (t > 0.1f) Assert.IsTrue(m.Draped, "chạm liên tục: khăn không nháy tắt mở");
+            }
+        }
+
+        [Test]
+        public void WarmTowel_LiesOnTheBlanketNotInsideIt()
+        {
+            TowelMotion m = WarmMotion();
+            var at = new Vector3(0f, 0.42f, -0.05f);
+            var half = new Vector3(0.35f, 0.05f, 0.3f);
+            m.Body.Cover(at, half);
+            m.WipeOnce();
+            for (float t = 0f; t < 1.4f; t += Dt)
+            {
+                m.Update(Dt);
+                if (t < 0.7f) continue;
+                foreach (Vector3 p in m.Cloth.Pos)
+                {
+                    Vector3 d = Vector3.Abs(p - at);
+                    float sink = Math.Min(half.X - d.X, Math.Min(half.Y - d.Y, half.Z - d.Z));
+                    Assert.That(sink, Is.LessThan(0.012f), "vải không chui vào trong chăn");
+                }
+            }
+            m.Body.Uncover();
+            Vector3 beside = new Vector3(0.3f, 0.42f, -0.05f);
+            Assert.IsFalse(m.Body.PushOut(ref beside, 0.01f, out _), "hết chăn thì về lại hình bé");
+        }
     }
 }

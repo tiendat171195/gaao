@@ -13,6 +13,7 @@ Shader "PawAI/Towel"
         _Pile ("Pile height (m, object space)", Float) = 0.0042
         _Shell ("Shell 0..1", Range(0, 1)) = 0
         _Relief ("Relief height (m)", Range(0, 0.02)) = 0.0035
+        _Damp ("Damp 0..1 (warm wash cloth)", Range(0, 1)) = 0
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst", Float) = 0
     }
@@ -29,6 +30,7 @@ Shader "PawAI/Towel"
             float _Pile;
             half _Shell;
             half _Relief;
+            half _Damp;
             half _SrcBlend;
             half _DstBlend;
         CBUFFER_END
@@ -106,8 +108,9 @@ Shader "PawAI/Towel"
                 N = PawAIBump(N, i.positionWS, lerp(terry.a * 0.25h, terry.r, design.a), _Relief * (1.0h - 0.6h * graze));
                 half shade = 0.86h + 0.18h * _Shell + 0.34h * lay * design.a + 0.08h * _Shell * terry.g;
                 shade *= lerp(1.0h, 0.72h + 0.4h * terry.r, design.a * (1.0h - _Shell));   // chân vòng bông tối hơn ngọn
+                shade *= 1.0h - 0.16h * _Damp;   // khăn ấm nhúng nước vắt ráo: sẫm hơn chút, bóng rất nhẹ
                 half3 albedo = design.rgb * shade * (1.0h - 0.62h * i.sideFog.x);
-                half3 color = PawAILightWet(albedo, i.positionWS, N, flat3, i.positionCS, 0.45h, 0.0h);
+                half3 color = PawAILightWet(albedo, i.positionWS, N, flat3, i.positionCS, 0.45h, 0.14h * _Damp);
                 // tơ bông ở mép bắt nắng: viền khăn sáng mềm
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 half rim = graze * graze * graze * design.a * (1.0h - i.sideFog.x);

@@ -16,7 +16,10 @@ view = json.loads(view)
 spp = int(argv[argv.index("--spp") + 1]) if "--spp" in argv else 24
 os.makedirs(out, exist_ok=True)
 tex = os.path.join(here, "../../Assets/PawAI/Resources")
-SHELLS, PILE, TILE, W, L = 5, 0.0042, 0.05, 0.46, 0.29
+SHELLS, TILE = 5, 0.05
+first = np.fromfile(os.path.join(cloth_dir, name + "_0000.pose"), np.float32)
+SIZE = float(first[5])   # khăn to thì vòng bông vẫn cỡ thật
+W, L, PILE, DAMP = (float(x) for x in first[8:12]) if len(first) > 8 else (0.46, 0.29, 0.0042, 0.0)
 u2b = lambda p: np.stack([p[:, 0], p[:, 2], p[:, 1]], 1)   # Unity (tay trái) → Blender: đổi trục, đảo chiều mặt
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -24,7 +27,7 @@ scn = bpy.context.scene
 scn.render.engine = 'CYCLES'
 scn.cycles.samples = spp
 scn.cycles.max_bounces = 3
-scn.cycles.transparent_max_bounces = 16
+scn.cycles.transparent_max_bounces = 40
 scn.cycles.use_denoising = False
 scn.view_settings.view_transform = 'Standard'
 scn.render.resolution_x, scn.render.resolution_y = view["w"], view["h"]
@@ -50,7 +53,7 @@ def image(path, nm, color):
     return im
 
 
-design, terry = image(os.path.join(cloth_dir, "TowelDesign.bin"), "design", True), image(os.path.join(cloth_dir, "TowelTerry.bin"), "terry", False)
+design, terry = image(os.path.join(cloth_dir, "TowelWarm.bin" if DAMP > 0 else "TowelDesign.bin"), "design", True), image(os.path.join(cloth_dir, "TowelTerry.bin"), "terry", False)
 
 
 def towel_mat(h):
@@ -99,6 +102,9 @@ def towel_mat(h):
     lay = math_('ADD', math_('MULTIPLY', s.outputs[2], 0.5), math_('MULTIPLY', s2.outputs[2], 0.5))
     k = math_('ADD', 0.88 + 0.16 * h, math_('MULTIPLY', math_('SUBTRACT', lay, 0.5), 0.34))
     k = math_('ADD', k, math_('MULTIPLY', s.outputs[1], 0.08 * h))
+    k = math_('MULTIPLY', k, 1 - 0.16 * DAMP)
+    b.inputs["Roughness"].default_value = 1 - 0.35 * DAMP
+    b.inputs["Specular IOR Level"].default_value = 0.05 + 0.25 * DAMP
     k = math_('MULTIPLY', k, math_('SUBTRACT', 1, math_('MULTIPLY', aos.outputs[0], 0.62)))
     mix = node("ShaderNodeVectorMath", operation='SCALE')
     nt.links.new(d.outputs[0], mix.inputs[0])
@@ -110,7 +116,6 @@ def towel_mat(h):
     return m
 
 
-SIZE = float(np.fromfile(os.path.join(cloth_dir, name + "_0000.pose"), np.float32)[5])   # khăn to thì vòng bông vẫn cỡ thật
 mats = [towel_mat(i / SHELLS) for i in range(SHELLS + 1)]
 
 
@@ -208,6 +213,61 @@ cb.inputs["Roughness"].default_value = 0.75
 cb.inputs["Sheen Weight"].default_value = 0.2
 ti = cat.node_tree.nodes.new("ShaderNodeTexImage")
 cat.node_tree.links.new(ti.outputs[0], cb.inputs["Base Color"])
+
+
+def blanket():
+    """Chăn khối của PetMoodFx.MakeBlanket."""
+    obs = []
+    for i, (z, sy, sz, sx, c) in enumerate(((0, 0.1, 0.78, 0.7, (0.88, 0.38, 0.1, 1)), (0.25, 0.104, 0.12, 0.71, (1, 0.88, 0.67, 1)), (-0.15, 0.104, 0.06, 0.71, (0.75, 0.2, 0.04, 1)))):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, z - 0.05, 0.36))
+        ob = bpy.context.object
+        ob.scale = (sx, sz, sy)
+        ob.data.materials.append(simple("blanket%d" % i, c))
+        obs.append(ob)
+    return obs
+
+
+def steam(t):
+    """Hơi ấm như TowelView.Steam: cụm trắng mềm bay lên từ chỗ khăn, phai dần."""
+    obs = []
+    for i in range(int(t / 0.11) + 1):
+        born = i * 0.11
+        age = (t - born) / 1.1
+        part = os.path.join(cloth_dir, "%s_%04d.pose" % (name, int(born * 15)))
+        if not 0 < age < 1 or not os.path.exists(part):
+            continue
+        q = np.fromfile(part, np.float32)
+        if q[6] <= 0:
+            continue
+        r = np.random.default_rng(i)
+        p = q[13:16] + np.array([r.uniform(-0.11, 0.11), 0.03 + 0.26 * age * 1.1, r.uniform(-0.09, 0.09)])
+        bpy.ops.mesh.primitive_plane_add(size=0.12 + 0.2 * age, location=(p[0], p[2], p[1]))
+        ob = bpy.context.object
+        ob.rotation_euler = cam.rotation_euler
+        m = bpy.data.materials.new("steam")
+        m.use_nodes = True
+        nt = m.node_tree
+        tc, g, ramp = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeTexGradient"), nt.nodes.new("ShaderNodeMath")
+        mp = nt.nodes.new("ShaderNodeMapping")
+        g.gradient_type = 'QUADRATIC_SPHERE'
+        mp.inputs["Location"].default_value = (-1, -1, 0)
+        mp.inputs["Scale"].default_value = (2, 2, 0)
+        nt.links.new(tc.outputs["UV"], mp.inputs[0])
+        nt.links.new(mp.outputs[0], g.inputs[0])
+        ramp.operation = 'MULTIPLY'
+        ramp.inputs[1].default_value = 0.3 * min(1, age * 4) * (1 - age)
+        nt.links.new(g.outputs["Fac"], ramp.inputs[0])
+        tr, em, mx = nt.nodes.new("ShaderNodeBsdfTransparent"), nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(ramp.outputs[0], mx.inputs[0])
+        nt.links.new(tr.outputs[0], mx.inputs[1])
+        nt.links.new(em.outputs[0], mx.inputs[2])
+        nt.links.new(mx.outputs[0], nt.nodes["Material Output"].inputs[0])
+        ob.data.materials.append(m)
+        ob.visible_shadow = False
+        obs.append(ob)
+    return obs
+
+
 old = []
 for f in (int(x) for x in frames.split(",")):
     for ob in old:
@@ -225,6 +285,10 @@ for f in (int(x) for x in frames.split(",")):
     if pose[6] > 0:
         tv, tt = read_towel(os.path.join(cloth_dir, "%s_%04d.towel" % (name, f)))
         old += towel(tv, tt, pose[5])
+    if len(pose) > 12 and pose[12] > 0:
+        old += blanket()
+    if DAMP > 0 and pose[6] > 0:
+        old += steam(f / 15)
     scn.cycles.seed = f
     scn.render.filepath = os.path.join(out, "%s_%04d.png" % (name, f))
     bpy.ops.render.render(write_still=True)

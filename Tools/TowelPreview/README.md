@@ -18,3 +18,5 @@ blender -b --factory-startup -P Tools/Blender/towel_film.py -- $O/f $O/k $O/ra l
 ```
 
 Kịch bản tay (`Program.cs`): giây 0,8 nhấc khăn, chà qua lại, giây 4,6 thả.
+
+Tên cảnh bắt đầu bằng `om_` = khăn ấm lúc bé ốm (tự lau 1 lượt từ giây 0,2), `ngu_` = như vậy nhưng bé ngủ đắp chăn. Bé đứng: `"steps":[{"t":-1,"petted":0.3}]`, `"to":2.6`.

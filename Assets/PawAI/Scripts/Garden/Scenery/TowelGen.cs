@@ -33,18 +33,33 @@ namespace PawAI.Garden.Scenery
         /// <summary>Viền may quanh khăn (phần của bề dài / bề rộng).</summary>
         public const float HemU = 0.022f, HemV = 0.02f;
 
+        /// <summary>1 loại khăn: khổ, bề dày, vòng bông (m, bé có nửa bề ngang thân 0,1 m), độ ẩm 0..1 (sẫm + ánh nước nhẹ, nặng hơn).</summary>
+        public sealed class Style
+        {
+            public string Name;
+            public float Width, Length, Thick, Pile, Damp;
+            public Func<float, float, Vector4> Paint;
+        }
+
+        /// <summary>Khăn tắm lau khô: to, bông dày, kem + dải dệt xanh.</summary>
+        public static readonly Style Bath = new Style { Name = "TowelDesign", Width = Width, Length = Length, Thick = Thick, Pile = Pile, Paint = Paint };
+
+        /// <summary>Khăn ấm lau người lúc bé ốm (27/12, Dat: "Đổi luôn khăn ấm"): khăn mặt nhỏ hơn, màu cam đào, nhúng nước ấm vắt ráo nên bông xẹp, thêu dấu chân.</summary>
+        public static readonly Style Warm = new Style { Name = "TowelWarm", Width = 0.38f, Length = 0.25f, Thick = 0.0062f, Pile = 0.0028f, Damp = 1f, Paint = PaintWarm };
+
         private static readonly Vector3 Body = Srgb("#F6EFE3"), Hem = Srgb("#EADFCD"), Band = Srgb("#5F9CC9"), BandLight = Srgb("#F3EADB"), Line = Srgb("#8FBBDB");
 
         // ------------------------------------------------------------------ ảnh
 
         /// <summary>Màu khăn (sRGB) + alpha = độ cao vòng bông (0 = chỗ dệt phẳng: dải trang trí, viền may).</summary>
-        public static TexData Design(int w = 512, int h = 256)
+        public static TexData Design(Style style = null, int w = 512, int h = 256)
         {
-            var t = new TexData("TowelDesign", w, h);
+            style = style ?? Bath;
+            var t = new TexData(style.Name, w, h);
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
-                Vector4 c = Paint((x + 0.5f) / w, (y + 0.5f) / h);
+                Vector4 c = style.Paint((x + 0.5f) / w, (y + 0.5f) / h);
                 t.Set(x, y, c.X, c.Y, c.Z, c.W);
             }
             return t;
@@ -82,6 +97,42 @@ namespace PawAI.Garden.Scenery
             else pile *= Step(0f, 0.012f, Math.Min((e - HemU) * 1.6f, f - HemV));   // vòng bông thấp dần sát viền
             return new Vector4(c, pile);
         }
+
+        private static readonly Vector3 Peach = Srgb("#F6B48C"), PeachHem = Srgb("#FBE3CC"), Coral = Srgb("#DD6A4B"), Milk = Srgb("#FFF1E0");
+
+        /// <summary>Khăn ấm: cam đào, viền kem, 2 vạch kem mảnh và 1 dấu chân mèo thêu màu san hô gần mỗi đầu khăn (buông xuống hông là thấy).</summary>
+        public static Vector4 PaintWarm(float u, float v)
+        {
+            float e = Math.Min(u, 1f - u), f = Math.Min(v, 1f - v);
+            float blot = TextureGen.PNoise(u * 7f, v * 5f, 64, 31) * 0.6f + TextureGen.PNoise(u * 19f, v * 12f, 64, 32) * 0.4f;
+            Vector3 c = Peach * (0.95f + 0.08f * blot);
+            float pile = 1f;
+            if (e > 0.052f && e < 0.064f || e > 0.074f && e < 0.08f)
+            {
+                c = Milk;
+                pile = 0f;
+            }
+            // dấu chân: x = từ gan bàn chân ra ngón (ngón quay lên phía lưng), theo mét khăn
+            float x = (e - 0.17f) * Warm.Width, y = (v - 0.5f) * Warm.Length;
+            float paw = Blob(x + 0.006f, y, 0.0135f, 0.0175f);
+            for (int t = -1; t <= 1; t += 2)
+                paw = Math.Min(paw, Math.Min(Blob(x - 0.0165f, y - 0.0085f * t, 0.0085f, 0.0062f), Blob(x - 0.0065f, y - 0.0215f * t, 0.0078f, 0.0058f)));
+            if (paw < 1f)
+            {
+                c = Coral * (0.9f + 0.16f * Saw((x + y) * 420f));   // chỉ thêu xiên
+                pile = 0f;
+            }
+            if (e < 0.026f || f < 0.03f)
+            {
+                c = PeachHem * (0.96f + 0.05f * Saw(e < 0.026f ? v * 80f : u * 130f));
+                float k = Math.Min(e / 0.026f, f / 0.03f);
+                if (k > 0.6f && k < 0.82f && Saw(e < 0.026f ? v * 32f : u * 50f) > 0.3f) c = Coral;   // đường may chỉ san hô
+                pile = 0f;
+            }
+            return new Vector4(c, pile);
+        }
+
+        private static float Blob(float x, float y, float a, float b) => x * x / (a * a) + y * y / (b * b);
 
         private const int Loops = 22;
 

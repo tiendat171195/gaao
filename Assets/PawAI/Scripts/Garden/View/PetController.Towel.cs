@@ -15,13 +15,14 @@ namespace PawAI.Garden.View
     /// khăn bông vắt trên lưng chà theo tay (vải thật, 26/12: <see cref="TowelMotion"/>), nước vắt ra nhỏ giọt, lông khô dần; khô hẳn thì lông xù bông, bé sướng kêu, tim bay, được tính 1 lần
     /// chăm sóc (CareKind.Towel: vui + tình thân + bộ não nhớ "bạn lau khô cho mình"). Bộ não chọn ngồi chờ lau (BathDry.Towel): lắc mình xong
     /// bé ngồi trên bờ nhìn bạn, khăn gấp sẵn trên cỏ cạnh bé.
+    /// Bé ốm: chạm = lau người bằng khăn ấm (27/12, Dat: "Đổi luôn khăn ấm"), cũng vải thật, tự lau 1 lượt mỗi lần chạm (<see cref="WarmWipe"/>).
     /// </summary>
     public sealed partial class PetController
     {
         /// <summary>Mỗi lượt xoa lau bớt bấy nhiêu phần ướt (ướt sũng ~ 9–10 lượt là khô).</summary>
         private const float TowelPerPass = 0.11f;
 
-        private TowelView _towel;
+        private TowelView _towel, _warm;
         private bool _towelAwarded, _towelWaiting;
         private float _towelSizeT;
         private readonly List<NVec3> _bodyPts = new List<NVec3>(), _headPts = new List<NVec3>();
@@ -47,7 +48,7 @@ namespace PawAI.Garden.View
         private void OnTowelAsked()
         {
             _towelWaiting = true;
-            MeasureBody();
+            MeasureBody(Towel().Motion.Body);
             Towel().Offer(transform);
             GardenUi.Toast("Bé tắm xong ướt sũng, ngồi chờ bạn lau · xoa lên người bé để lau khô", 3f);
         }
@@ -61,6 +62,7 @@ namespace PawAI.Garden.View
         /// <summary>Mỗi frame: bé thôi chờ lau (bạn tới lau / hết giờ chờ) thì cất khăn gấp; ướt trở lại thì lần lau sau lại được tính.</summary>
         private void UpdateTowel()
         {
+            if (_warm != null && _warm.Motion.AutoLeft > 0f && Time.time >= _towelSizeT) MeasureWarm();
             if (_bath == null) return;
             float wet = _bath.WetAny;
             if (_towelAwarded && wet > 0.35f) _towelAwarded = false;
@@ -69,6 +71,28 @@ namespace PawAI.Garden.View
                 _towelWaiting = false;
                 if (!_stroking) _towel?.Hide();
             }
+        }
+
+        /// <summary>Lau người cho bé ốm: khăn ấm hạ xuống lưng, chà vài nhát rồi cất. Chạm tiếp lúc đang lau thì lau thêm.</summary>
+        private void WarmWipe()
+        {
+            if (_warm == null) _warm = TowelView.Create(transform.parent != null ? transform.parent : transform, TowelGen.Warm);
+            _towel?.Hide();
+            if (!_warm.Showing) MeasureWarm();
+            _warm.WipeOnce(transform);
+        }
+
+        /// <summary>Đo lưng bé cho khăn ấm; bé đang ngủ đắp chăn thì khăn nằm trên mặt chăn.</summary>
+        private void MeasureWarm()
+        {
+            BodyShell body = _warm.Motion.Body;
+            MeasureBody(body);
+            if (_fx.BlanketAt(out Vector3 at))
+            {
+                Vector3 c = transform.InverseTransformPoint(at), k = transform.lossyScale, half = PetMoodFx.BlanketSize * 0.5f;
+                body.Cover(new NVec3(c.x, c.y, c.z), new NVec3(half.x / k.x, half.y / k.y, half.z / k.z));
+            }
+            else body.Uncover();
         }
 
         /// <summary>Đang xoa lên người bé: bé còn ướt thì là lau khăn.</summary>
@@ -81,7 +105,7 @@ namespace PawAI.Garden.View
                 _towel?.Hide();
                 return;
             }
-            if (Time.time >= _towelSizeT) MeasureBody();
+            if (Time.time >= _towelSizeT) MeasureBody(Towel().Motion.Body);
             Towel().Rub(transform, hand, wet);
             if (passes <= 0) return;
             bool dried = _bath.TowelRub(TowelPerPass * passes, _towel.Contact);
@@ -110,7 +134,7 @@ namespace PawAI.Garden.View
         /// Đo hình bé (8 lần mỗi giây lúc đang lau): lấy lưới hình thật đang cử động (bake) theo tọa độ của bé, da thân và da đầu riêng, để vải khăn
         /// ôm đúng lưng, không chìm vào thân, không chui vào đầu (<see cref="BodyShell"/>).
         /// </summary>
-        private void MeasureBody()
+        private void MeasureBody(BodyShell body)
         {
             _towelSizeT = Time.time + 0.12f;
             _bodyPts.Clear();
@@ -148,7 +172,6 @@ namespace PawAI.Garden.View
                         _bodyPts.Add(new NVec3(p.x, p.y, p.z));
                     }
                 }
-            BodyShell body = Towel().Motion.Body;
             if (!body.Measure(_bodyPts, 0.6f))
             {
                 if (!body.Ready) body.Round(0.13f, 0.45f, -0.3f, 0.3f);   // không đọc được hình: thân tròn cỡ mèo
