@@ -144,6 +144,7 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 |---|---|
 | `GET /` | Kiểm tra máy chủ còn sống. |
 | `GET /v1/time` | Giờ máy chủ. |
+| `GET /v1/notices` | Thư gửi mọi người chơi (không cần đăng nhập). |
 | `POST /v1/auth/guest` | Tạo tài khoản khách. |
 | `POST /v1/auth/redeem` | Nhập mã chuyển máy. |
 | `GET /v1/me` | Hồ sơ + giờ + rank + bản lưu mới nhất. |
@@ -180,7 +181,28 @@ Máy chủ kiểm mọi biên lai trước khi game cộng Ngọc. Chưa cài g�
 - Hoàn tiền: mỗi giờ hỏi Google danh sách đơn bị hoàn (`purchases.voidedpurchases`, tài khoản dịch vụ cần quyền xem dữ liệu tài chính); Apple tự gọi vào `/v1/apple/notifications`. Bảng `refunds` nhớ các đơn này, máy người chơi thu lại phần Ngọc chưa tiêu ở lần nối sau.
 - Bảng `purchases` nhớ băm của mã giao dịch và tài khoản đã nhận. Biên lai đã dùng ở tài khoản khác thì từ chối.
 
-## 7. Giới hạn của giai đoạn thử nghiệm
+## 7. Gửi thư vào hòm thư của người chơi (GDD G93)
+
+Chạy trên VPS, trong thư mục `Server`. Mọi người chơi thấy thư ở lần mở app sau, hoặc trong 10 phút nếu đang chơi. Không phải khởi động lại máy chủ.
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll notice "Bảo trì tối nay" "Máy chủ nghỉ từ 23:00 tới 23:30.\nTiến độ của bạn không bị ảnh hưởng."
+```
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll notice list
+```
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll notice remove 12345
+```
+
+- Xuống dòng bằng `\n`. Tiêu đề tối đa 60 ký tự, nội dung 1.000 ký tự, chữ thuần (không link bấm được).
+- `remove` dùng mã in ra ở `list`. Máy người chơi gỡ thư đó ở lần nối sau.
+- Thư tự hết hạn sau 60 ngày. Thư nằm ở `/data/notices.json`, cùng volume với dữ liệu nên cập nhật máy chủ không mất.
+- Chạy thử trên Mac: `cd Server/PawAI.Server && dotnet run -- notice "Tiêu đề" "Nội dung"`.
+
+## 8. Giới hạn của giai đoạn thử nghiệm
 
 - **Coin, đồ, thú vẫn do điện thoại tự tính.** Máy chủ chỉ sao lưu. Máy chủ quyết định Elo, kết quả PvP và Coin thưởng PvP. Muốn chống gian lận Coin / thú thì phải chuyển cả kinh tế lên máy chủ (việc lớn, làm khi cần).
 - **Chỉ số thú lúc tìm trận do máy gửi lên.** Máy chủ chặn số vượt trần của giai đoạn đó, và tự tính lực chiến từ chỉ số.

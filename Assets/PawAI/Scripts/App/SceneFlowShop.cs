@@ -34,26 +34,7 @@ namespace PawAI.App
             _services.Get<EventBus>().Subscribe<ToyShowStarted>(OnToyShow);
         }
 
-        private static UiIcon IconOf(ShopGood g)
-        {
-            switch (g)
-            {
-                case ShopGood.Kibble: return UiIcon.Kibble;
-                case ShopGood.Fish: return UiIcon.Fish;
-                case ShopGood.Apple: return UiIcon.Apple;
-                case ShopGood.Milk: return UiIcon.Milk;
-                case ShopGood.Pate: return UiIcon.Pate;
-                case ShopGood.Porridge: return UiIcon.Porridge;
-                case ShopGood.FireworksSmall:
-                case ShopGood.FireworksBig: return UiIcon.Firework;
-                case ShopGood.SkyLantern: return UiIcon.Lantern;
-                case ShopGood.Medicine:
-                case ShopGood.StrongMedicine: return UiIcon.Medicine;
-                case ShopGood.Vitamin: return UiIcon.Vitamin;
-                case ShopGood.EnergyDrink: return UiIcon.Energy;
-                default: return ElementStones.FormOf(g) != AdultForm.None ? StoneCards.StoneIcon(ElementStones.FormOf(g)) : UiIcon.Bag;
-            }
-        }
+        private static UiIcon IconOf(ShopGood g) => GardenUi.GoodIcon(g);
 
         /// <summary>Chạm quầy hàng / Coin trên HUD: thẻ chính của quầy.</summary>
         public static void OpenShop()
@@ -213,6 +194,12 @@ namespace PawAI.App
                 ShopGood g = d.Good;
                 UseRefusal r = shop.CheckUse(g);
                 string left = "Còn " + shop.Count(g) + " " + d.Unit;
+                if (g == ShopGood.StoneAny)
+                {
+                    tiles.Add(new GardenUi.GridTile { Name = d.Name, Icon = IconOf(g), Sub = left + "\nChạm để chọn 1 trong 5 viên" });
+                    actions.Add(() => PickGiftStone(OpenBag));
+                    continue;
+                }
                 AdultForm stone = ElementStones.FormOf(g);
                 if (stone != AdultForm.None)
                 {

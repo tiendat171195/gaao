@@ -15,6 +15,7 @@ namespace PawAI.Core.Unity
         Strawberry, Carrot, Blueberry, Pumpkin,   // 25/12: quả vườn ở chỗ cho ăn + thẻ luống rau (chỉ có hình màu)
         Stone, Gem,   // 26/12: đá chọn hệ (cụm 5 viên), Ngọc Mắt Mèo (chỉ có hình màu)
         StoneFire, StoneWater, StoneLight, StoneSteel, StoneShadow,   // 26/12: từng viên đá theo hệ (chỉ có hình màu)
+        Pass, Calendar,   // 26/12: battle pass (vé có sao), điểm danh (tờ lịch)
     }
 
     /// <summary>
@@ -339,6 +340,21 @@ namespace PawAI.Core.Unity
                 {
                     float body = Min(Box(x, y, 0.16f, 0f, 0.68f, 0.46f, 0.1f), Tri(x, y, -0.9f, 0f, -0.46f, 0.44f, -0.46f, -0.44f));
                     return Max(Max(body, -Circle(x, y, -0.5f, 0f, 0.12f)), -Min(Seg(x, y, -0.1f, 0.14f, 0.58f, 0.14f, 0.05f), Seg(x, y, -0.1f, -0.14f, 0.36f, -0.14f, 0.05f)));
+                }
+                case UiIcon.Pass:   // vé nghiêng, 2 mép khoét tròn, ngôi sao khoét giữa + đường xé
+                {
+                    const float c = 0.966f, s = 0.259f;   // nghiêng 15 độ
+                    float u = x * c + y * s, v = -x * s + y * c;
+                    float body = Max(Box(u, v, 0f, 0f, 0.92f, 0.56f, 0.1f), -Min(Circle(u, v, -0.92f, 0f, 0.19f), Circle(u, v, 0.92f, 0f, 0.19f)));
+                    float tear = Min(Box(u, v, 0.5f, 0.36f, 0.035f, 0.09f, 0.03f), Min(Box(u, v, 0.5f, 0.02f, 0.035f, 0.09f, 0.03f), Box(u, v, 0.5f, -0.32f, 0.035f, 0.09f, 0.03f)));
+                    return Max(body, -Min(Star5(u + 0.18f, v + 0.02f, 0.37f, 0.46f), tear));
+                }
+                case UiIcon.Calendar:   // tờ lịch 2 khoen, dấu tích giữa trang
+                {
+                    float page = Max(Box(x, y, 0f, -0.08f, 0.76f, 0.74f, 0.14f), -Box(x, y, 0f, 0.32f, 0.8f, 0.045f, 0.01f));
+                    float rings = Min(Seg(x, y, -0.36f, 0.86f, -0.36f, 0.6f, 0.09f), Seg(x, y, 0.36f, 0.86f, 0.36f, 0.6f, 0.09f));
+                    float tick = Min(Seg(x, y, -0.32f, -0.26f, -0.08f, -0.5f, 0.085f), Seg(x, y, -0.08f, -0.5f, 0.36f, 0f, 0.085f));
+                    return Max(Min(page, rings), -tick);
                 }
                 default: return Circle(x, y, 0f, 0f, 0.8f);
             }

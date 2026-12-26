@@ -1330,6 +1330,12 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **26/12/2026 — Battle pass free + VIP, điểm danh tự mở, hòm thư chứa thông báo thật** (Dat: "Làm phần battle pass (có free và vip) thay cho hộp thư điểm danh, hộp thư giờ sẽ chứa thông báo thật. Battle pass có nhiệm vụ kiếm điểm. Phần điểm danh tự động hiện lúc vào game lần đầu tiên trong ngày. 1 ngày reset lúc 6h am gmt+7"; GDD G92, G93, ảnh `Docs/art/51_battle_pass.jpg`)
+  - **Battle pass:** mùa theo tháng, 30 mốc × 100 điểm, 3 nhiệm vụ ngày + 5 nhiệm vụ tuần, VIP 100 Ngọc / mùa. Thay hẳn 3 nhiệm vụ ngày trả Coin. Số liệu: `Docs/ECONOMY.md` mục Battle pass.
+  - **Ngày game** đổi lúc 6 giờ sáng GMT+7 cho mọi giới hạn thưởng mỗi ngày, có chốt chặn chỉnh giờ máy (`GameCalendar`).
+  - **Hòm thư:** thư từ máy chủ (`dotnet PawAI.Server.dll notice`, `GET /v1/notices`) và thư của game. Cần cập nhật máy chủ mới gửi được.
+  - Đụng file của phần Ngọc / đá chọn hệ: `ShopService.Deliver` (dùng lại để giao quà), `EconomyForecast` (thêm thu nhập từ pass), `ShopTests`.
+  - Test: 1870 logic + 47 chạm giao diện + 19 chạm vườn + 20 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android + iOS) 0 lỗi. Chưa chạy trong Unity thật, trên điện thoại, hay với máy chủ thật.
 - **26/12/2026 — Xích đu + ghế gỗ vừa khổ người bé, mũi + vương miện đúng chỗ, dáng ngủ hết vặn** (Dat, 6 ảnh chụp máy; GDD G91, ảnh `Docs/art/50_xich_du_ghe_go.jpg`)
   - Mới: `SeatFit` (SitBox, Bench, Swing, Lying, Hop, Swivel), `HeadWear` (đo da đầu: vương miện, nơ, mũi, miệng), `WalkBench` (ghế là vật cứng + chỗ đứng + đường vòng), `KeepsakeGen` (12 kỷ vật ngậm ở miệng), `CreatureMotion.{MeasureSit, Plank, Lean}`.
   - Sửa: `QuadMotion` (RestHead / BendNeck / SolveHead chia góc gập; xoay người trên không lúc nhảy), `TailChain` (đuôi trên ván, rời món đỡ thì thả êm), `DecorBuilder` (hộp va chạm của ghế phủ cả mặt ghế + lưng tựa), `PetController.UpdatePerch`, `WalkPetView.Mount`, `FaceView` trong shader da + lông.
@@ -1351,9 +1357,9 @@
   - Test: `Morph_FoldedEar_IsSmooth`, `Morph_HornedForms_KeepEarsUp`, `CatLitterTests` thêm 4 dáng tai. Tổng sau khi gộp với đá chọn hệ: 1834 logic + 16 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi. Chưa chạy trong Unity thật.
 - **26/12/2026 — 5 viên đá theo hệ, hình Ngọc mới** (Dat: "Giữ giá. Làm lại hình ngọc. Đá chọn hệ phải chia ra theo hệ, dùng được 1 lần thôi"; GDD G89, G90, ảnh `Docs/art/49_da_chon_he.jpg`)
   - Đá Lửa, Nước, Ánh sáng, Thép, Bóng tối: cùng giá 1.500 Coin hoặc 50 Ngọc, viên nào chỉ cho hệ đó, dùng 1 lần. Chưa có viên cần dùng thì mua ngay trong lúc chọn.
-  - File cũ còn đá chung: đổi ra 1.500 Coin / viên lúc mở game.
+  - Quà mốc 30 VIP battle pass thành "Đá tự chọn hệ": nhận xong chọn 1 trong 5 viên, chưa chọn thì nằm trong túi. Đá chung trong file cũ cũng vậy.
   - Ngọc Mắt Mèo: viên ngọc xanh mài mặt hình đầu mèo có con ngươi. 6 hình vẽ bằng `Tools/Icons/paint_gems.py` (bỏ `render_gem.py`, `render_stone.py`).
-  - Test: 1859 logic (`StoneTests` thêm 2) + 18 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Android + iOS) 0 lỗi. Chưa chạy trong Unity thật.
+  - Test: 1873 logic (`StoneTests` thêm 2) + 20 server + 47 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Android + iOS) 0 lỗi. Chưa chạy trong Unity thật.
 - **26/12/2026 — Ngọc Mắt Mèo, giảm hạt giống, cân bằng lại Coin** (Dat: "Nạp tiền cho nạp thành dạng tiền tệ khác rồi dùng đó, đừng cho thẳng vnđ. Giảm tỉ lệ rớt hạt giống đi. Cân bằng lại tiền coin rớt và giá vật phẩm trong cửa hàng"; GDD G90, `Docs/ECONOMY.md` mục 3 và 5, ảnh `Docs/art/49_da_chon_he.jpg`)
   - Tiền thật chỉ mua Ngọc (50 / 110 / 240). Đá 50 Ngọc hoặc 1.500 Coin. Mã sản phẩm đá cũ bỏ hẳn, chưa từng tạo ở cửa hàng.
   - Ví dùng chung `IGemWallet` (battle pass dùng cho thẻ VIP), `SceneFlow.OpenGems`. Hoàn tiền: máy chủ `RefundWatcher` + `/v1/apple/notifications`, máy thu lại phần chưa tiêu.

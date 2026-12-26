@@ -15,8 +15,14 @@ namespace PawAI.Economy
         /// <summary>Số giờ mở app mỗi ngày (bé hao nhu cầu đủ tốc độ lúc bạn ở đây, còn lại hao một nửa vì bé ngủ nhiều).</summary>
         public float PresentHours;
 
-        /// <summary>Phần nhiệm vụ ngày làm xong (0..1 của 3 việc) + xác suất xong cả 3 (thưởng thêm).</summary>
-        public float QuestRate, AllDoneRate;
+        /// <summary>Phần nhiệm vụ ngày battle pass làm xong (0..1 của 3 việc) + xác suất xong cả 3 (điểm thưởng thêm) + phần nhiệm vụ tuần làm xong.</summary>
+        public float QuestRate, AllDoneRate, WeeklyRate;
+
+        /// <summary>Có mua VIP battle pass không.</summary>
+        public bool Vip;
+
+        /// <summary>Điểm battle pass trung bình mỗi ngày.</summary>
+        public float PassPointsPerDay => PassConfig.DailyCount * PassConfig.DailyPoints * QuestRate + PassConfig.AllDonePoints * AllDoneRate + PassConfig.WeeklyCount * PassConfig.WeeklyPoints * WeeklyRate / 7f;
 
         public int DigSpots, Ads, HuntRepeats, Fights;
         public float Wishes;
@@ -50,14 +56,14 @@ namespace PawAI.Economy
 
         public static PlayerProfile Casual => new PlayerProfile
         {
-            Name = "Chơi ít (1 lần/ngày)", PresentHours = 0.15f, QuestRate = 0.5f, AllDoneRate = 0.1f, DigSpots = 1, Ads = 0,
+            Name = "Chơi ít (1 lần/ngày)", PresentHours = 0.15f, QuestRate = 0.5f, AllDoneRate = 0.1f, WeeklyRate = 0.4f, DigSpots = 1, Ads = 0,
             HuntRepeats = 1, Fights = 1, Wishes = 0.3f, NewStagesPerDay = 0.25f, FoodMix = new[] { 0.8f, 0f, 0.1f, 0.1f, 0f },
             SeedPacksPerDay = 0f, FarmCare = 0.5f, ExtraMeals = 0.2f, TowerFloorsPerDay = 0.4f, TowerStars = 1.7f, EvolveDays = new[] { 1, 3, 7, 15 },
         };
 
         public static PlayerProfile Normal => new PlayerProfile
         {
-            Name = "Người chơi thường (3 lần/ngày)", PresentHours = 0.4f, QuestRate = 0.9f, AllDoneRate = 0.7f, DigSpots = 2, Ads = 2,
+            Name = "Người chơi thường (3 lần/ngày)", PresentHours = 0.4f, QuestRate = 0.9f, AllDoneRate = 0.7f, WeeklyRate = 0.9f, DigSpots = 2, Ads = 2,
             HuntRepeats = 3, Fights = 5, Wishes = 2f, NewStagesPerDay = 0.6f, FoodMix = new[] { 0.5f, 0.15f, 0.1f, 0.15f, 0.1f },
             SeedPacksPerDay = 0.5f, ExtraMeals = 1f, TowerFloorsPerDay = 1.2f, PvpWins = 1f, VitaminsPerDay = 0.5f, DrinksPerDay = 0.3f, SmallFireworksPerDay = 0.3f, LanternsPerDay = 0.25f,
             BigFireworksPerDay = 0.05f, EvolveDays = new[] { 1, 2, 5, 12 },
@@ -65,7 +71,7 @@ namespace PawAI.Economy
 
         public static PlayerProfile Hardcore => new PlayerProfile
         {
-            Name = "Cày (6 lần/ngày)", PresentHours = 1.2f, QuestRate = 1f, AllDoneRate = 1f, DigSpots = 2, Ads = 5,
+            Name = "Cày (6 lần/ngày)", PresentHours = 1.2f, QuestRate = 1f, AllDoneRate = 1f, WeeklyRate = 1f, DigSpots = 2, Ads = 5,
             HuntRepeats = 8, Fights = 12, Wishes = 3f, NewStagesPerDay = 1.2f, FoodMix = new[] { 0.3f, 0.2f, 0.1f, 0.1f, 0.3f },
             SeedPacksPerDay = 1f, ExtraMeals = 2f, TowerFloorsPerDay = 2.5f, TowerStars = 2.5f, PvpWins = 3f, VitaminsPerDay = 1f, DrinksPerDay = 1f, SmallFireworksPerDay = 0.5f, LanternsPerDay = 0.5f,
             BigFireworksPerDay = 0.2f, EvolveDays = new[] { 1, 2, 5, 11 }, Reserve = 150,
@@ -85,6 +91,9 @@ namespace PawAI.Economy
 
         /// <summary>Thưởng 1 lần tách theo nguồn: leo tháp (tầng, sao, thử thách, rương), màn thám hiểm mới, sổ tay quái, lớn lên + tình thân + sinh nhật.</summary>
         public float Tower, NewStages, Book, Growth;
+
+        /// <summary>Quà battle pass trong ngày, quy ra Coin (đã nằm trong DailyIncome).</summary>
+        public float Pass;
 
         public float Food, Care, Toys, Seeds, Cosmetics;
 
@@ -141,7 +150,7 @@ namespace PawAI.Economy
     }
 
     /// <summary>
-    /// Mô phỏng kinh tế theo ngày (18/12, Docs/ECONOMY.md): thu (quà ngày, nhiệm vụ, đào kho báu, quà bé tặng, mong muốn, quảng cáo,
+    /// Mô phỏng kinh tế theo ngày (18/12, Docs/ECONOMY.md): thu (điểm danh, quà battle pass, đào kho báu, quà bé tặng, mong muốn, quảng cáo,
     /// đấu hình nộm, thắng 1vs1, săn lại màn cũ + thưởng 1 lần, leo tháp) và chi (tiền ăn theo lượng no bé hao thật, thuốc bổ, đồ chơi
     /// 1 lần, hạt giống, đồ lâu dài) của 1 kiểu người chơi, đọc thẳng số liệu config. Khoản của tính năng đang tắt trong
     /// <see cref="Features"/> thì không tính. Test giữ tỉ lệ thu / chi trong khung; Tools/EconomyBalance in bảng.
@@ -181,7 +190,6 @@ namespace PawAI.Economy
             float stageDone = 0f, floorDone = 0f, kills = 0f;
             int bondLevel = 0;
             int[] bondDays = { 0, 1, 3, 7, 11 };   // ngày lên từng cấp tình thân khi chăm đủ mỗi ngày (PACING_PROPOSAL)
-            float questDay = DailyService.ExpectedQuestCoins(true);
             float digSpot = DigCoins(daily);
             float giftDay = (cfg.Bond.GiftCoinsMin + cfg.Bond.GiftCoinsMax) * 0.5f;
             float seedStock = 0f;   // hạt trong túi: 7 hạt tặng lúc mở vườn, rồi nhặt dần
@@ -194,7 +202,16 @@ namespace PawAI.Economy
                 var d = new ForecastDay { Day = day };
                 // ---- thu đều đặn
                 float inc = daily.StreakCoins[day % daily.StreakCoins.Length];
-                if (Features.Quests) inc += questDay * p.QuestRate + daily.AllDoneBonusCoins * p.AllDoneRate;
+                if (Features.BattlePass)   // quà battle pass: Coin + đồ tính theo giá quầy (có đồ thì đỡ phải mua). Đá chọn hệ là món riêng, không tính
+                {
+                    int from = PassConfig.LevelOf((int)(p.PassPointsPerDay * (day % 30))), to = PassConfig.LevelOf((int)(p.PassPointsPerDay * (day % 30 + 1)));
+                    for (int lv = from + 1; lv <= to; lv++)
+                    {
+                        d.Pass += PassConfig.Reward(lv, false).Value;
+                        if (p.Vip && lv < PassConfig.Levels) d.Pass += PassConfig.Reward(lv, true).Value;
+                    }
+                    inc += d.Pass;
+                }
                 inc += Math.Min(p.DigSpots, daily.DigSpotsPerDay) * digSpot;
                 if (day >= 1) inc += giftDay;   // quà bé tặng từ cấp Thân thiết (~D1)
                 inc += p.Wishes * new WishConfig().Coins;

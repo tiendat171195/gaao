@@ -124,7 +124,6 @@ namespace PawAI.Tests
             Assert.IsTrue(daily.TakeWindmillTreat(out _));
             f.Time.Advance(TimeSpan.FromDays(1));
             Assert.IsTrue(daily.WindmillReady, "sang ngày mới có túi bánh mới");
-            daily.Dispose();
         }
 
         [Test]

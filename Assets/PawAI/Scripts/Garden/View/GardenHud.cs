@@ -8,7 +8,7 @@ namespace PawAI.Garden.View
     /// <summary>
     /// HUD vườn: màn gần như trống (Dat 16/12). 25/12: chip là tấm ván gỗ nhỏ như biển trong vườn, chữ kem, đĩa icon mật ong.
     /// Góc trên trái: chip tên bé + thanh lớn (chạm = sổ tay). Góc trên phải: chip Coin (chạm = quầy / hạt giống).
-    /// Góc dưới phải: nút chân mèo bung menu việc với bé + hòm thư (<see cref="ActionMenu"/>), chấm đỏ khi hòm thư có quà;
+    /// Góc dưới phải: nút chân mèo bung menu việc với bé + hòm thư (<see cref="ActionMenu"/>), chấm đỏ khi có quà battle pass / điểm danh hoặc thư chưa đọc;
     /// 3 lần đầu có gợi ý "Chạm để chọn việc" cạnh nút. Chạm bé vẫn là vuốt ve / chọc bé. Chip "Bộ não AI" khi đang tự tải model.
     /// Nằm dưới mọi thẻ (canvas thứ tự 45). Ẩn khi đang ở màn khác (đấu, săn quái, đi dạo).
     /// </summary>
@@ -69,7 +69,7 @@ namespace PawAI.Garden.View
             _count.Label = _coins;
             Press(CoinChip, () => CoinsPressed?.Invoke());
 
-            // nút chân mèo (dưới phải, màu nhấn): bung menu việc với bé + hòm thư; chấm đỏ khi hòm thư có quà
+            // nút chân mèo (dưới phải, màu nhấn): bung menu việc với bé + hòm thư; chấm đỏ khi có quà battle pass / điểm danh hoặc thư chưa đọc
             Button paw = Ui.IconButton(safe, UiIcon.Paw, UiStyle.Sun, 132f, "PawMenu");
             MailButton = (RectTransform)paw.transform;
             Ui.Place(MailButton, new Vector2(1f, 0f), new Vector2(-104f, 124f), new Vector2(132f, 138f));

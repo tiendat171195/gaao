@@ -32,8 +32,8 @@ namespace PawAI.Core
         EnergyDrink = 23,
 
         // ---- 26/12: 5 viên đá chọn hệ, mỗi viên 1 hệ, dùng 1 lần lúc bé lên Adult (GDD G89)
-        /// <summary>Loại đá chung bán sáng 26/12, không bán nữa: nạp file thì đổi ra Coin (ElementStones.RefundOldStones).</summary>
-        OldStone = 30,
+        /// <summary>Đá chưa chọn hệ: quà battle pass (và đá chung bán sáng 26/12 còn trong file cũ). Không bán; đổi miễn phí lấy 1 trong 5 viên (ShopService.PickStone).</summary>
+        StoneAny = 30,
         StoneFire = 31,
         StoneWater = 32,
         StoneLight = 33,
@@ -62,6 +62,9 @@ namespace PawAI.Core
 
         /// <summary>Giá 1 lần mua bằng Ngọc Mắt Mèo (GDD G90); 0 = không bán bằng Ngọc.</summary>
         public int GemPrice;
+
+        /// <summary>Chỉ được tặng, không bày bán.</summary>
+        public bool GiftOnly;
 
         /// <summary>Túi đồ giữ tối đa bấy nhiêu phần món này (chặn mua dồn quá nhiều).</summary>
         public int MaxStock = 30;
@@ -119,6 +122,8 @@ namespace PawAI.Core
             Stone(ShopGood.StoneLight, "Đá Ánh sáng", "Shop_StoneLight"),
             Stone(ShopGood.StoneSteel, "Đá Thép", "Shop_StoneSteel"),
             Stone(ShopGood.StoneShadow, "Đá Bóng tối", "Shop_StoneShadow"),
+            new ShopGoodDef { Good = ShopGood.StoneAny, Shelf = ShopShelf.Stone, Name = "Đá tự chọn hệ", Unit = "viên", Pack = 1, Price = StonePrice, GiftOnly = true,
+                              Note = "Đổi lấy 1 trong 5 viên đá theo hệ", Slot = "Shop_StoneAny" },
         };
 
         /// <summary>Giá 1 viên đá chọn hệ, hệ nào cũng vậy (Dat 26/12: "Giữ giá").</summary>
@@ -151,7 +156,7 @@ namespace PawAI.Core
         {
             var list = new List<ShopGoodDef>();
             foreach (ShopGoodDef d in Defs)
-                if (d.Shelf == shelf) list.Add(d);
+                if (d.Shelf == shelf && !d.GiftOnly) list.Add(d);
             return list;
         }
 

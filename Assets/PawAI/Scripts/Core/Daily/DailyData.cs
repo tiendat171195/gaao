@@ -2,47 +2,39 @@ using System.Collections.Generic;
 
 namespace PawAI.Core
 {
-    /// <summary>
-    /// Loại nhiệm vụ ngày (Phase 7.3). Chăm: Feed / Bathe / Cuddle / Workout / Play / Harvest (vườn rau, Phase 10.3) /
-    /// Trick (dạy / bảo bé làm trò) / Walk (dẫn bé đi dạo) (Phase 12) ·
-    /// Đấu: WinAdventure / AdventureStar / WinBattle / PlayPvp / Hunt (hạ N quái rừng, Phase 10.3) · Khám phá: Dig.
-    /// </summary>
+    /// <summary>Loại nhiệm vụ battle pass (GDD G92). Số cũ giữ nguyên để đọc được file lưu; thêm mới thì thêm số mới.</summary>
     public enum QuestKind
     {
         Feed = 0, Bathe = 1, Cuddle = 2, Workout = 3, WinAdventure = 4, AdventureStar = 5, WinBattle = 6, PlayPvp = 7, Dig = 8, Play = 9,
         Hunt = 10, Harvest = 11, Trick = 12, Walk = 13, Wish = 14,
+
+        // ---- battle pass 26/12
+        Water = 15, Photo = 16, Talk = 17, Fight = 18, Tower = 19, Plant = 20,
     }
 
-    /// <summary>1 nhiệm vụ của hôm nay: cần làm `Target` lần, đã làm `Progress` lần, thưởng `Coins` khi nhận ở hòm thư.</summary>
-    public sealed class QuestState
+    /// <summary>Vừa xong 1 nhiệm vụ ngày (Phase 23: +15 phút lớn).</summary>
+    public readonly struct QuestCompleted
     {
-        public QuestKind Kind;
-        public int Target;
-        public int Progress;
-        public int Coins;
-        public bool Claimed;
-
-        public bool Done => Progress >= Target;
+        public readonly QuestKind Kind;
+        public QuestCompleted(QuestKind kind) { Kind = kind; }
     }
 
     /// <summary>
-    /// Nhiệm vụ ngày + quà đăng nhập theo chuỗi ngày + điểm đào kho báu (Phase 7.3, trong file lưu game; bé mất thì chuỗi ngày bắt đầu lại).
-    /// "Ngày" tính theo giờ trên máy (yyyy-MM-dd), giống lượt quảng cáo.
+    /// Điểm danh theo chuỗi ngày + điểm đào kho báu (Phase 7.3, trong file lưu game; bé mất thì chuỗi ngày bắt đầu lại).
+    /// "Ngày" là ngày game (<see cref="GameDay"/>: đổi lúc 6 giờ sáng GMT+7), dạng yyyy-MM-dd.
     /// </summary>
     public sealed class DailyData
     {
-        /// <summary>Ngày của bộ nhiệm vụ + điểm đào hiện tại.</summary>
+        /// <summary>Ngày của bộ điểm đào hiện tại.</summary>
         public string Day;
-
-        public List<QuestState> Quests = new List<QuestState>();
-
-        /// <summary>Đã nhận thưởng thêm khi xong cả 3 nhiệm vụ hôm nay chưa.</summary>
-        public bool BonusClaimed;
 
         /// <summary>Ngày mở game gần nhất + chuỗi ngày mở game liên tiếp (1..) + quà hôm nay đã nhận chưa.</summary>
         public string LastLoginDay;
         public int Streak;
         public bool GiftClaimed;
+
+        /// <summary>Ngày mà bảng điểm danh đã tự mở (mỗi ngày tự mở 1 lần).</summary>
+        public string ShownDay;
 
         /// <summary>Điểm đào hôm nay đã đào (chỉ số trong danh sách điểm đào của hôm nay).</summary>
         public List<int> Dug = new List<int>();
@@ -52,12 +44,9 @@ namespace PawAI.Core
 
         /// <summary>Ngày bé đã ăn túi bánh của cối xay gió (Phase 8.4). Khác hôm nay = hôm nay cối xay gió còn bánh.</summary>
         public string WindmillDay;
-
-        /// <summary>Ngày đã dùng lượt đổi nhiệm vụ (Phase 12: mỗi ngày đổi được 1 nhiệm vụ sang 1 việc chăm bé).</summary>
-        public string SwapDay;
     }
 
-    /// <summary>Vừa hết 1 trận. Mode = số của BattleMode (0 Huấn luyện, 1 Đấu Bot, 2 PvP, 3 Thám hiểm). Nhiệm vụ ngày nghe sự kiện này.</summary>
+    /// <summary>Vừa hết 1 trận. Mode = số của BattleMode (0 Huấn luyện, 1 Đấu Bot / Leo tháp, 2 PvP, 3 Thám hiểm). Nhiệm vụ battle pass nghe sự kiện này.</summary>
     public readonly struct BattleEnded
     {
         public readonly int Mode;

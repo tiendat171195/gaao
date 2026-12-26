@@ -71,6 +71,7 @@ namespace UiPreview
             GardenHuds();
             Lobbies();
             CatPicks();
+            PassHuds();
             foreach (string f in UiDump.Faults) Console.WriteLine("NÚT KHÔNG ĂN: " + f);
             Console.WriteLine((UiDump.Faults.Count == 0 ? "UI_OK " : "UI_LỖI ") + _out);
             return UiDump.Faults.Count == 0 ? 0 : 1;

@@ -34,7 +34,7 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Nút tròn, vòng trong, vòng ngoài (đơn vị canvas).</summary>
-        private const float DiscSize = 124f, Near = 285f, Far = 545f;
+        private const float DiscSize = 124f, Near = 285f, Far = 545f, FarWide = 660f;
         private const int NearCount = 3;
 
         private static ActionMenu _instance;
@@ -100,7 +100,7 @@ namespace PawAI.Garden.View
             {
                 bool near = i < inner;
                 int n = near ? inner : outer, at = near ? (inner == 3 ? new[] { 1, 0, 2 }[i] : i) : i - inner;   // việc đầu danh sách ở giữa vòng trong, gần ngón cái
-                float a = Mathf.Lerp(174f, 94f, n > 1 ? at / (n - 1f) : 0.5f) * Mathf.Deg2Rad, r = near ? Near : Far;
+                float a = Mathf.Lerp(174f, 94f, n > 1 ? at / (n - 1f) : 0.5f) * Mathf.Deg2Rad, r = near ? Near : outer > 5 ? FarWide : Far;   // 6 việc trở lên: vòng ngoài rộng ra cho nhãn khỏi đè nhau
                 RectTransform cell = Ui.Node(_root, "Item" + i);
                 Ui.Place(cell, new Vector2(0.5f, 0.5f), new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r), new Vector2(180f, 178f));
                 Image rim = Ui.Img(cell, UiSprites.SoftGlow(), new Color(0.12f, 0.06f, 0.02f, 0.7f), "Shadow");

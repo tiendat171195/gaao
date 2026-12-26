@@ -1360,7 +1360,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Đá chỉ đổi hệ.** Điểm tập, chỉ số, thói quen, chiêu đã học giữ nguyên. Lên Ultimate theo hệ đang có như cũ.
   - **Giá:** 1.500 Coin hoặc 50 Ngọc (G90) / viên, 5 hệ cùng giá, giữ tối đa 3 viên mỗi hệ. Bé đầu tiên lên Adult (ngày 5–7) thì ví khoảng 680 Coin nên chưa đủ; để dành thì có sau khoảng 2 tuần (`Docs/ECONOMY.md` mục 5).
   - **Bé mất:** đá nằm trong túi của người chơi nên vẫn còn, dùng cho bé sau.
-  - **File cũ:** bản sáng 26/12 có 1 loại đá chung. Còn trong túi thì lúc mở game đổi ra 1.500 Coin / viên, đúng giá mua lại 1 viên theo hệ.
+  - **Đá tự chọn hệ** (`ShopGood.StoneAny`): quà mốc 30 VIP của battle pass (G92), không bán. Nhận xong hiện thẻ chọn 1 trong 5 viên; đóng thẻ hoặc hết mùa thì viên đá nằm trong túi, chạm để chọn sau. Đá chung của bản sáng 26/12 còn trong file cũ cũng thành loại này.
   - Tắt cả tính năng: `Features.ElementStone = false`, game về đúng luật cũ, không hỏi.
 - **G90 — Ngọc Mắt Mèo, tiền tệ mua bằng tiền thật** (26/12/2026, `Core/Economy/{Gems,Purchases}.cs`, `Economy/{GemWallet,PaymentService}.cs`, `Store/UnityStore.cs`, `Server/PawAI.Server/Purchases.cs`; Dat: "Làm thêm tính năng nạp tiền được không", rồi "Nạp tiền cho nạp thành dạng tiền tệ khác rồi dùng đó, đừng cho thẳng vnđ").
   - **Tiền thật chỉ hiện ở 1 chỗ:** thẻ mua Ngọc. Món trong game có giá bằng Ngọc. Ngọc không kiếm được khi chơi, không đổi ra Coin, không chuyển cho người khác.
@@ -1381,6 +1381,23 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Vương miện, nơ, mũ len, khăn:** đặt theo da đầu đo được và theo hướng mặt thật, không lún; có sừng thì vòng qua gốc sừng.
   - **Dáng ngủ:** đầu, cổ, sống lưng chia nhau góc gập (trước đây dồn hết vào cổ nên cổ bị xoắn, thân bị bóp). Gáy mèo lông tối hết mảng xám lúc cúi đầu (`FaceView` trong `PawAIModelCoat.hlsl`).
   - Bé rủ vào góc chơi chờ 8 giây (trước 9) để cả vòng đi dạo vẫn trong 8 phút.
+- **G92 — Battle pass free + VIP, điểm danh tự mở, ngày game 6 giờ sáng** (26/12/2026, `Core/Time/GameDay.cs`, `Pet/GameCalendar.cs`, `Economy/{PassConfig,PassService}.cs`, `Garden/View/GardenUiPass.cs`, `App/SceneFlowPass.cs`, ảnh `Docs/art/51_battle_pass.jpg`; Dat: "Làm phần battle pass (có free và vip) thay cho hộp thư điểm danh... Battle pass có nhiệm vụ kiếm điểm. Phần điểm danh tự động hiện lúc vào game lần đầu tiên trong ngày. 1 ngày reset lúc 6h am gmt+7").
+  - **Mùa** = tháng dương lịch, đổi lúc 6 giờ sáng ngày 1 (GMT+7). 30 mốc, mỗi mốc 100 điểm. Mở từ menu chân mèo ▸ Battle pass, chấm đỏ khi có quà chờ nhận.
+  - **Điểm chỉ từ nhiệm vụ, xong là tự cộng.** Mỗi ngày 3 nhiệm vụ (1 chăm bé, 1 vận động, 1 trong vườn hoặc ra ngoài) × 20 điểm, xong cả 3 thêm 10. Mỗi tuần 5 nhiệm vụ × 80 điểm, đổi 6 giờ sáng thứ Hai. Mỗi ngày đổi được 1 nhiệm vụ sang việc không phải đánh nhau. Nhiệm vụ tuần có nhiều nhất 1 việc đánh nhau.
+  - **Nhịp:** người chơi thường xong mốc 30 khoảng ngày 27, chơi ít tới khoảng mốc 16.
+  - **Hàng thường:** 16 phần quà (Coin, đồ ăn, vitamin, pháo hoa, đèn trời). **Hàng VIP:** 30 phần, mốc 30 là 1 đá tự chọn hệ (chọn 1 trong 5 viên lúc nhận, G89). Mọi quà biết trước, không bốc thăm, không tăng sức mạnh khi đấu, không có hạt giống.
+  - **VIP 100 Ngọc / mùa**, không tự gia hạn. Mua muộn vẫn nhận được quà VIP của các mốc đã qua. Thẻ mua ghi quà, ngày hết hạn, số ngày còn lại; còn 10 ngày trở xuống thì nhắc là mùa sắp hết. Thiếu Ngọc thì sang thẻ nạp rồi quay lại.
+  - **Hết mùa:** quà đã đạt mà chưa nhận tự vào túi, hòm thư có thư kể rõ. Điểm về 0.
+  - **Bé mất:** điểm, VIP, quà đã nhận còn nguyên (của người chơi).
+  - **Điểm danh:** giữ chuỗi 7 ngày cũ. Bảng tự mở 1 lần mỗi ngày game, lúc đang ở vườn và không vướng thẻ khác, hướng dẫn, chọn mèo, lễ tiến hóa. Đóng mà chưa nhận thì còn ở Battle pass ▸ Điểm danh. Đang chơi mà qua 6 giờ sáng cũng tự mở.
+  - **Ngày game** dùng chung cho mọi giới hạn thưởng mỗi ngày: điểm danh, nhiệm vụ, kho báu, vitamin, bát cứu đói, quà tình thân, điều ước, thưởng tháp, giờ lớn thưởng, chuyến dạo tính thưởng. Múi giờ của máy không ảnh hưởng. Nhật ký, trời sáng tối, thói quen của bé vẫn theo giờ máy.
+  - **Chỉnh giờ:** có mạng thì theo giờ máy chủ. Không mạng: chỉnh tới rồi chỉnh về thì ngày game đứng yên tới khi đồng hồ đuổi kịp, không nhận 2 lần. Máy từng sai từ 2 ngày trở lên thì lấy ngày đúng làm mốc lại (không mạng tối đa 3 lần), quà hôm đó tính là đã nhận; điểm và VIP của mùa đúng không mất.
+  - Tắt: `Features.BattlePass = false` (menu còn mục Điểm danh). Thay hẳn 3 nhiệm vụ ngày trả Coin của Phase 7.3.
+- **G93 — Hòm thư chứa thông báo thật** (26/12/2026, `Pet/NoticeService.cs`, `Garden/View/GardenUiMail.cs`, `Server/PawAI.Server/NoticeBoard.cs`; Dat: "hộp thư giờ sẽ chứa thông báo thật").
+  - **Nguồn thư:** thư Dat gửi mọi người chơi bằng 1 lệnh trên máy chủ (`Server/README.md` mục 7), và thư của game khi có việc thật: mùa battle pass khép / mở, đã mở VIP, mùa 1vs1 mới.
+  - Game tải thư lúc nối được máy chủ, lúc quay lại app và mỗi 10 phút. Không có máy chủ thì chỉ có thư của game. Gỡ thư trên máy chủ thì máy người chơi gỡ theo.
+  - Chưa đọc: chấm đỏ ở menu, cờ hòm thư ngoài vườn dựng lên. Đọc, xóa từng thư, xóa hết thư đã đọc. Giữ 50 thư, 60 ngày. Chữ thuần, không link, không định dạng.
+  - Thư chỉ để đọc, chưa gửi kèm quà.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

@@ -52,31 +52,33 @@ namespace PawAI.Garden.View
         }
 
         /// <param name="have">Đang có mấy viên đá của 1 hệ.</param>
+        /// <param name="gift">Số đá chưa chọn hệ (quà battle pass).</param>
         /// <param name="price">Giá 1 viên, vd "1.500 Coin hoặc 50 Ngọc".</param>
         /// <param name="chosen">0 = để bé tự chọn, 1 = dùng đá, -1 = đóng thẻ (chưa quyết).</param>
-        public static void Ask(string pet, AdultForm leaning, string leaningForm, Func<AdultForm, int> have, string price, Action<int> chosen)
+        public static void Ask(string pet, AdultForm leaning, string leaningForm, Func<AdultForm, int> have, int gift, string price, Action<int> chosen)
         {
             var own = new List<string>();
             foreach (AdultForm f in EvolutionRules.Forms)
                 if (have(f) > 0) own.Add(ElementName(f));
+            string mine = own.Count > 0 ? "Bạn đang có đá " + string.Join(", ", own) : gift > 0 ? "Bạn đang có viên tự chọn hệ" : price;
             GardenUi.ShowGrid(pet + " sắp có hệ", pet + " đủ lớn rồi! Hệ sẽ theo bé mãi, không đổi lại được. Chưa quyết thì đóng thẻ, bé vẫn chờ bạn.", new[]
             {
                 new GardenUi.GridTile { Name = "Để bé tự chọn", Sub = "Theo cách bạn nuôi: đang nghiêng về hệ " + ElementName(leaning) + " (" + leaningForm + ")", Icon = UiIcon.Heart },
                 new GardenUi.GridTile
                 {
                     Name = "Dùng đá chọn hệ", Icon = UiIcon.Stone,
-                    Sub = "Mỗi hệ 1 viên đá, dùng 1 lần\n" + (own.Count > 0 ? "Bạn đang có đá " + string.Join(", ", own) : price),
+                    Sub = "Mỗi hệ 1 viên đá, dùng 1 lần\n" + mine,
                 },
             }, GardenUi.GridKind.Icon, chosen, UiIcon.Sparkle);
         }
 
         /// <summary>Lúc bé chờ lớn: 5 viên đá, viên đang có và viên phải mua.</summary>
         /// <param name="chosen">None = quay lại.</param>
-        public static void Pick(string pet, Func<AdultForm, int> have, Func<AdultForm, string> formName, string price, Action<AdultForm> chosen)
+        public static void Pick(string pet, Func<AdultForm, int> have, int gift, Func<AdultForm, string> formName, string price, Action<AdultForm> chosen)
         {
             var tiles = new List<GardenUi.GridTile>();
             foreach (AdultForm f in EvolutionRules.Forms)
-                tiles.Add(new GardenUi.GridTile { Name = StoneName(f), Sub = "Thành " + formName(f) + "\n" + (have(f) > 0 ? "Đang có " + have(f) + " viên" : "Chưa có, chạm để mua"), Icon = StoneIcon(f) });
+                tiles.Add(new GardenUi.GridTile { Name = StoneName(f), Sub = "Thành " + formName(f) + "\n" + (have(f) > 0 ? "Đang có " + have(f) + " viên" : gift > 0 ? "Dùng viên tự chọn hệ" : "Chưa có, chạm để mua"), Icon = StoneIcon(f) });
             GardenUi.ShowGrid("Chọn đá cho " + pet, "Mỗi viên cho đúng 1 hệ, dùng 1 lần là hết. Chưa có thì mua, viên nào cũng " + price + ".", tiles, GardenUi.GridKind.Icon,
                               i => chosen(i < 0 ? AdultForm.None : EvolutionRules.Forms[i]), UiIcon.Stone);
         }
@@ -93,6 +95,21 @@ namespace PawAI.Garden.View
                               (settled ? "lúc bé lên Adult. Bé đã có hệ nên đá để dành cho bé sau." : "lúc bé lên Adult. Để trong túi được mãi, bé mất vẫn còn."),
                               tiles, GardenUi.GridKind.Icon, i => chosen(i < 0 ? AdultForm.None : EvolutionRules.Forms[i]), UiIcon.Stone);
         }
+
+        /// <summary>Đá quà: chọn lấy 1 trong 5 viên.</summary>
+        /// <param name="chosen">None = để sau.</param>
+        public static void Gift(Func<AdultForm, int> have, Action<AdultForm> chosen)
+        {
+            var tiles = new List<GardenUi.GridTile>();
+            foreach (AdultForm f in EvolutionRules.Forms)
+                tiles.Add(new GardenUi.GridTile { Name = StoneName(f), Sub = Strong(f) + (have(f) > 0 ? "\nĐang có " + have(f) + " viên" : ""), Icon = StoneIcon(f) });
+            GardenUi.ShowGrid("Chọn 1 viên đá", "Bạn được tặng 1 viên đá chọn hệ. Lấy viên nào thì bé thành hệ đó, dùng 1 lần lúc bé lên Adult. Chưa quyết thì đóng thẻ, viên đá nằm trong túi.",
+                              tiles, GardenUi.GridKind.Icon, i => chosen(i < 0 ? AdultForm.None : EvolutionRules.Forms[i]), UiIcon.Stone);
+        }
+
+        public static void ConfirmGift(AdultForm f, string formName, Action<bool> done) =>
+            GardenUi.ShowChoice("Lấy " + StoneName(f), "Viên này cho bé thành " + formName + ". Lấy rồi không đổi sang viên khác được.",
+                                new[] { "Lấy viên này", "Chọn lại" }, i => done(i == 0), null, new[] { UiIcon.Check, UiIcon.Back });
 
         public static void Confirm(string pet, AdultForm f, string formName, Action<bool> done) =>
             GardenUi.ShowChoice("Dùng " + StoneName(f), pet + " sẽ thành " + formName + ". Viên đá dùng 1 lần là hết, hệ chọn rồi không đổi lại được.",

@@ -66,11 +66,10 @@ namespace PawAI.Core
         public static bool Book;
 
         /// <summary>
-        /// 3 nhiệm vụ mỗi ngày ở hòm thư (Phase 7.3). Phase 1 gác (Dat 12/12: "Nhiệm vụ ngày tạm ẩn đi. Sẽ làm lại ở phase khác"):
-        /// hòm thư chỉ còn quà mở game theo chuỗi ngày. Mẹo bong bóng (TipService) thì Phase 1 bật lại (Dat 12/12: "Làm mẹo dạng bubble
-        /// hiện lên HUD"), chỉ bỏ mẹo của tính năng đang gác.
+        /// Battle pass free + VIP với nhiệm vụ kiếm điểm (GDD G92, Dat 26/12), thay cho 3 nhiệm vụ ngày trả Coin ở hòm thư (Phase 7.3, từng ẩn từ 12/12).
+        /// Bật mặc định, không tính vào nhóm gác lại. Tắt thì menu không có mục Battle pass, nhiệm vụ không đếm; điểm danh vẫn tự mở.
         /// </summary>
-        public static bool Quests;
+        public static bool BattlePass;
 
         /// <summary>
         /// Khu tưởng niệm (Phase 2.1 / 15.4): bia đá trên đồi + bia mộ khắc tên, ảnh của từng bé đã mất, cảnh camera lia sang bia
@@ -124,7 +123,7 @@ namespace PawAI.Core
             ShopAds = false;
             SeedShop = false;
             Book = false;
-            Quests = false;
+            BattlePass = true;   // Dat 26/12
             Memorial = false;
             TrainingGround = true;   // Dat 16/12: sân tập + đấu trường gộp ở sân sau
             AllSpecies = false;
@@ -146,7 +145,7 @@ namespace PawAI.Core
             ShopAds = true;
             SeedShop = true;
             Book = true;
-            Quests = true;
+            BattlePass = true;
             Memorial = true;
             TrainingGround = true;
             ElementStone = true;
@@ -154,11 +153,11 @@ namespace PawAI.Core
         }
 
         /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1). Đi dạo, PvP, Leo tháp, sân tập, quầy hàng không còn là gác lại.</summary>
-        public static bool IsPhase1 => !Tricks && !Kitchen && !DurableGoods && !ShopAds && !SeedShop && !Book && !Quests && !Memorial;
+        public static bool IsPhase1 => !Tricks && !Kitchen && !DurableGoods && !ShopAds && !SeedShop && !Book && !Memorial;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
         public static int DeferredOn => (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (DurableGoods ? 1 : 0) + (ShopAds ? 1 : 0) +
                                        (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
-                                       (Quests ? 1 : 0) + (Memorial ? 1 : 0);
+                                       (Memorial ? 1 : 0);
     }
 }

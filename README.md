@@ -45,7 +45,8 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm vào khay đồ ăn | Thú chạy tới chòi ăn |
 | Chạm vào **quầy hàng** (góc trái phía trước vườn) | Mở quầy: thức ăn, pháo hoa / đèn trời, thuốc / vitamin / nước tăng lực, túi đồ |
 | Chạm vào **hình nộm** ở sân sau | Bé ra cào móng; Adult trở lên hay khoe chiêu của mình. +6 Sức mạnh mỗi lần, tối đa 30 / ngày |
-| Chạm vào **hòm thư** (cạnh cổng thi đấu) | Cài đặt: bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
+| Chạm vào **hòm thư** (cạnh cổng vườn) | Đọc thông báo của game (G93) |
+| Chân mèo ▸ **Cài đặt** | bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
 | Chạm vào **cổng thi đấu** (huy hiệu 2 kiếm, thảm đỏ, 2 chậu lửa ở sân sau) | 2 ô chọn: **1vs1** (bậc, Elo, Tìm trận, Đấu tập) · **Leo tháp** |
 | Chạm **cuốn sổ trên gốc cây** (bên trái ổ ngủ) | Sổ tay của bé: Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo / Nhật ký. Trái tim trên sổ đập là có quà / kỷ niệm / trang nhật ký mới (Phase 12–13) |
 | Chạm **hộp quà** trước ổ ngủ | Mở quà bé tặng hôm nay (từ tình thân Thân thiết) |
@@ -189,7 +190,6 @@ Cho người thích chăm sóc bé hơn đánh nhau. Số liệu đầy đủ: `
   - **Chụp ảnh:** ảnh vào **Album** trong game, đồng thời lưu ra thư viện ảnh của máy (album **PawAI**). Không muốn lưu ra máy: nút chân mèo ▸ **Cài đặt** ▸ tắt **Lưu ảnh đi dạo ra máy**.
   - Về nhà có tấm ảnh chuyến đi: bấm **X**, vuốt sang bên hoặc chạm ra ngoài để đóng; chạm vào tấm để mở album.
 - **Album ảnh** (nút chân mèo ▸ **Album**): chụp màn hình lúc đang chơi, bấm nút chụp lúc đi dạo, ảnh các mốc lớn lên và bưu thiếp đều nằm ở đây, kèm ngày giờ + tuổi bé. Chạm 1 tấm để xem to, thêm ghi chú hoặc xóa (có 10 giây để Hoàn tác). Android 13 trở xuống: game hiện dải nhỏ hỏi trước khi cất ảnh chụp màn hình. Bé mất thì album vẫn còn.
-- **Nhiệm vụ ngày:** có thêm "dạy / bảo bé làm trò", "dẫn bé đi dạo". Mỗi ngày đổi được 1 nhiệm vụ đấu sang 1 việc chăm (hòm thư ▸ Nhiệm vụ hôm nay ▸ Đổi nhiệm vụ).
 
 ## Đời sống của bé (Phase 13)
 
@@ -264,10 +264,10 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 
 ## Việc mỗi ngày (Phase 7.3)
 
-- **Quà mở game:** mở game mỗi ngày nhận quà ở **hòm thư**. Chuỗi 7 ngày liên tiếp: 10 → 15 → 15 → 20 → 20 → 25 → **60 Coin**. Bỏ 1 ngày thì chuỗi về ngày 1.
-- **3 nhiệm vụ mỗi ngày** *(đang ẩn ở Phase 1)* (hòm thư ▸ Nhiệm vụ hôm nay): 1 việc chăm bé (có thể là "thu hoạch 1 luống rau", "làm trò", "đi dạo"), 1 việc đấu (có thể là "hạ 8 quái rừng"), 1 việc khám phá / chăm. Xong việc nào thì bấm nhận Coin việc đó; xong cả 3 thêm 40 Coin. Không thích đánh nhau: mỗi ngày đổi được 1 nhiệm vụ đấu sang việc chăm (Phase 12).
+- **Điểm danh:** bảng 7 ngày tự mở lần vào game đầu tiên mỗi ngày (ngày mới bắt đầu lúc 6 giờ sáng GMT+7): 8 → 10 → 12 → 14 → 16 → 20 → **40 Coin**. Lỡ 1 ngày thì lùi 1 bậc.
+- **Battle pass theo tháng** (chân mèo ▸ Battle pass, GDD G92): mỗi ngày 3 nhiệm vụ, mỗi tuần 5 nhiệm vụ, đủ 100 điểm lên 1 mốc, 30 mốc. Hàng thường miễn phí, hàng VIP 100 Ngọc cho 1 mùa, không tự gia hạn. Không thích đánh nhau: mỗi ngày đổi được 1 nhiệm vụ.
 - **Kho báu:** mỗi ngày có 2 **ụ đất có dấu X lấp lánh** trong vườn. Chạm vào, bé chạy tới đào: được Coin, đôi khi bánh thưởng hoặc nước tăng lực.
-- **Cờ đỏ hòm thư** dựng lên (có dấu "!") là đang có quà chờ nhận.
+- **Hòm thư** chứa thông báo của game (GDD G93). Cờ đỏ dựng lên (có dấu "!") là có thư chưa đọc. Gửi thư cho người chơi: `Server/README.md` mục 7.
 
 ## Coin, quầy hàng (làm lại 18/12, gọn lại 22/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
 

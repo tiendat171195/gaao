@@ -119,33 +119,5 @@ namespace PawAI.Tests
             Assert.AreEqual(CosmeticRefusal.AlreadyOwned, cos.Buy(ToyKind.Ball), "mua 1 lần");
             CollectionAssert.AreEqual(new[] { ToyKind.Ball }, added, "vườn bày bóng ra");
         }
-
-        [Test]
-        public void DailyQuest_PlayWithPet_OnlyWithToys()
-        {
-            var f = new GardenFixture();
-            var daily = new DailyService(f.Pets, f.Time, f.Bus, null, f.Layout, toLocal: utc => utc, hasToys: () => true);
-            bool seen = false;
-            for (int d = 0; d < 30 && !seen; d++)
-            {
-                f.Time.Advance(TimeSpan.FromDays(1));
-                foreach (QuestState q in daily.Quests) seen |= q.Kind == QuestKind.Play;
-            }
-            Assert.IsTrue(seen, "có đồ chơi thì có ngày ra nhiệm vụ chơi với bé");
-            daily.Quests[0].Kind = QuestKind.Play;
-            daily.Quests[0].Progress = 0;
-            daily.Quests[0].Target = 2;
-            f.Bus.Publish(new PlayDone(PlayKind.Fetch));
-            f.Bus.Publish(new PlayDone(PlayKind.Pounce));
-            Assert.IsTrue(daily.Quests[0].Done);
-            daily.Dispose();
-            var noToys = new DailyService(f.Pets, f.Time, f.Bus, null, f.Layout, toLocal: utc => utc);
-            for (int d = 0; d < 30; d++)
-            {
-                f.Time.Advance(TimeSpan.FromDays(1));
-                foreach (QuestState q in noToys.Quests) Assert.AreNotEqual(QuestKind.Play, q.Kind, "chưa có đồ chơi thì không ra");
-            }
-            noToys.Dispose();
-        }
     }
 }

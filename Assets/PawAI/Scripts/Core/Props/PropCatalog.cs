@@ -204,6 +204,7 @@ namespace PawAI.Core
             new PropSlot("Shop_StrongMedicine", "Lọ thuốc đặc trị", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.11f, 0.2f, 0.11f), 800),
             new PropSlot("Shop_Vitamin", "Lọ vitamin", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.1f, 0.16f, 0.1f), 800),
             new PropSlot("Shop_EnergyDrink", "Chai nước tăng lực", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.1f, 0.24f, 0.1f), 800),
+            new PropSlot("Shop_StoneAny", "Đá tự chọn hệ (cụm 5 viên)", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.2f, 0.22f, 0.2f), 1200),
             new PropSlot("Shop_StoneFire", "Đá Lửa (ngọn lửa mài mặt)", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.2f, 0.22f, 0.2f), 800),
             new PropSlot("Shop_StoneWater", "Đá Nước (giọt nước mài mặt)", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.2f, 0.22f, 0.2f), 800),
             new PropSlot("Shop_StoneLight", "Đá Ánh sáng (sao 8 cánh)", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.2f, 0.22f, 0.2f), 800),

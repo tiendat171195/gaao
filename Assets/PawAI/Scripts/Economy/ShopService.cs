@@ -179,7 +179,7 @@ namespace PawAI.Economy
 
         public ShopRefusal CheckBuy(ShopGood g)
         {
-            if (!ShopCatalog.Sells(g)) return ShopRefusal.NotSold;
+            if (!ShopCatalog.Sells(g) || ShopCatalog.Of(g).GiftOnly) return ShopRefusal.NotSold;
             ShopGoodDef d = ShopCatalog.Of(g);
             if (Count(g) >= d.MaxStock) return ShopRefusal.BagFull;
             return _wallet.Coins >= PriceOf(g) ? ShopRefusal.None : ShopRefusal.NotEnoughCoins;
@@ -224,6 +224,18 @@ namespace PawAI.Economy
             _bus.Publish(new BagChanged(g, b.Counts[i], d.Pack));
             _bus.Publish(new ShopPurchased(g, 0, d.Pack));
             return ShopRefusal.None;
+        }
+
+        /// <summary>Đổi 1 viên đá chưa chọn hệ (quà battle pass) lấy viên của hệ `f`, cùng 1 lần lưu. false = không có viên nào để đổi.</summary>
+        public bool PickStone(AdultForm f)
+        {
+            if (f == AdultForm.None || Count(ShopGood.StoneAny) <= 0) return false;
+            _pets.SaveTogether(() =>
+            {
+                Change(ShopGood.StoneAny, -1);
+                Change(ElementStones.Of(f), 1);
+            });
+            return true;
         }
 
         // ------------------------------------------------------------------ dùng (túi đồ)
@@ -350,6 +362,12 @@ namespace PawAI.Economy
             _pets.Save();
             _log.Info("[PawAI] Khay chòi ăn: bát cứu đói (túi hết đồ ăn, ví " + _wallet.Coins + " Coin) · còn " + RationsLeftToday + " bát hôm nay");
             return true;
+        }
+
+        /// <summary>Quà battle pass vào túi. Không xét MaxStock: quà đã hứa thì luôn vào đủ.</summary>
+        public void Deliver(ShopGood g, int n)
+        {
+            if (n > 0) Change(g, n);
         }
 
         // ------------------------------------------------------------------ DEV

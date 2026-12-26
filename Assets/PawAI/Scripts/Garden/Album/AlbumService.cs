@@ -150,6 +150,7 @@ namespace PawAI.Garden
             }
             _data.Photos.Add(p);
             Save();
+            Kept?.Invoke(p);
             return true;
         }
 
@@ -160,6 +161,9 @@ namespace PawAI.Garden
             Delete(TempOf(p));
             Delete(TempThumbOf(p));
         }
+
+        /// <summary>Vừa cất 1 tấm người chơi tự chụp (nhiệm vụ battle pass đếm).</summary>
+        public Action<AlbumPhoto> Kept { get; set; }
 
         /// <summary>Thêm tấm có file sẵn trong thư mục dữ liệu của game (ảnh mốc lớn vừa lưu), không chép lại.</summary>
         public AlbumPhoto AddFile(AlbumSource source, string file, string title)

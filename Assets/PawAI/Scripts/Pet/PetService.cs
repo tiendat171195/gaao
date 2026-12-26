@@ -120,8 +120,13 @@ namespace PawAI.Pet
         /// <summary>Tiến độ Leo tháp (G53: sao từng tầng, rương khối). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public TowerData Tower;
 
-        /// <summary>Nhiệm vụ ngày + chuỗi ngày đăng nhập + điểm đào hôm nay. File cũ chưa có thì tạo khi cần.</summary>
+        /// <summary>Điểm danh theo chuỗi ngày + điểm đào hôm nay. File cũ chưa có thì tạo khi cần.</summary>
         public DailyData Daily;
+
+        /// <summary>Lịch ngày game (đổi ngày 6 giờ sáng GMT+7), battle pass, hòm thư (26/12, đều của người chơi). File cũ chưa có thì tạo khi cần.</summary>
+        public CalendarData Calendar;
+        public PassData Pass;
+        public NoticeData Notices;
 
         /// <summary>Vườn rau: luống đất, hạt giống, giỏ quả (Phase 10.2). File cũ chưa có thì tạo khi cần.</summary>
         public FarmData Farm;
@@ -361,15 +366,23 @@ namespace PawAI.Pet
             }
         }
 
-        /// <summary>Nhiệm vụ ngày / quà đăng nhập / điểm đào (DailyService đọc / ghi qua đây). null nếu chưa nạp file lưu.</summary>
+        /// <summary>Lịch ngày game (GameCalendar đọc / ghi). null khi chưa nạp game.</summary>
+        public CalendarData Calendar => _game == null ? null : _game.Calendar ?? (_game.Calendar = new CalendarData());
+
+        /// <summary>Battle pass (PassService đọc / ghi). null khi chưa nạp game.</summary>
+        public PassData Pass => _game == null ? null : _game.Pass ?? (_game.Pass = new PassData());
+
+        /// <summary>Hòm thư (NoticeService đọc / ghi). null khi chưa nạp game.</summary>
+        public NoticeData Notices => _game == null ? null : _game.Notices ?? (_game.Notices = new NoticeData());
+
+        /// <summary>Điểm danh / điểm đào (DailyService đọc / ghi qua đây). null nếu chưa nạp file lưu.</summary>
         public DailyData Daily
         {
             get
             {
                 if (_game == null) return null;
                 DailyData d = _game.Daily ?? (_game.Daily = new DailyData());
-                if (d.Quests == null) d.Quests = new List<QuestState>();   // file sửa tay / lỗi: không để null
-                if (d.Dug == null) d.Dug = new List<int>();
+                if (d.Dug == null) d.Dug = new List<int>();   // file sửa tay / lỗi: không để null
                 return d;
             }
         }
@@ -842,9 +855,22 @@ namespace PawAI.Pet
             Tick();
         }
 
+        private int _together;
+
+        /// <summary>
+        /// Làm nhiều việc trong 1 lần lưu (nhận quà battle pass: đánh dấu đã nhận + cộng Coin + bỏ đồ vào túi): tắt app giữa chừng không mất quà, không nhận đôi.
+        /// </summary>
+        public void SaveTogether(Action work)
+        {
+            _together++;
+            try { work(); }
+            finally { _together--; }
+            Save();
+        }
+
         public void Save()
         {
-            if (_game == null) return;
+            if (_game == null || _together > 0) return;
             TrimBrain();
             _save.Save(SaveKey, _game);
         }
@@ -925,8 +951,6 @@ namespace PawAI.Pet
                 if (m != null && m.Memories == null) m.Memories = new List<MemoryEntry>();
             if (g.Version < 12) g.FreeMedicineGiven = true;   // thuốc tặng lần ốm đầu chỉ dành cho người chơi mới
             if (g.Version < 14) g.Walk = null;   // sổ đi dạo cũ (hoa, sương mù, điểm mốc) không dùng nữa: bắt đầu sổ mới
-            int coins = ElementStones.RefundOldStones(g.Bag);
-            if (coins > 0) (g.Wallet ?? (g.Wallet = new WalletData { Coins = cfg.Economy.StartCoins })).Coins += coins;
             g.Version = GameSave.CurrentVersion;
         }
 

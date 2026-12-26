@@ -1,6 +1,6 @@
 # PawAI — Model quầy hàng (quầy làm lại 18/12/2026, GDD G62)
 
-> **22/12: danh sách model còn thiếu nay gộp ở `Docs/MODELS_TODO.md`.** File này giữ để tra cỡ và prompt hàng quầy (14 món đã có đủ; món 15 tới 19 `Shop_Stone…` thêm 26/12, chưa có model).
+> **22/12: danh sách model còn thiếu nay gộp ở `Docs/MODELS_TODO.md`.** File này giữ để tra cỡ và prompt hàng quầy (14 món đã có đủ; món 15 tới 20 `Shop_Stone…` thêm 26/12, chưa có model).
 
 > **18/12:** đã có đủ `Zone_Shop` + 13 `Shop_*` trong `Resources/Garden/Props`. Xem `Docs/RAW_GLB.md` mục 18/12 tối.
 
@@ -33,6 +33,7 @@ Bảng DEV ▸ Đồ vật có dòng soát cỡ / tam giác từng ô.
 | 17 | `Shop_StoneLight` | Đá Ánh sáng | 0,2 × 0,22 × 0,2 | tâm | ≤ 800 | — | `a chunky faceted golden yellow crystal shaped like an eight-pointed star` |
 | 18 | `Shop_StoneSteel` | Đá Thép | 0,2 × 0,22 × 0,2 | tâm | ≤ 800 | — | `a chunky faceted silver grey crystal shaped like a shield` |
 | 19 | `Shop_StoneShadow` | Đá Bóng tối | 0,2 × 0,22 × 0,2 | tâm | ≤ 800 | — | `a chunky faceted purple crystal shaped like a crescent moon` |
+| 20 | `Shop_StoneAny` | Đá tự chọn hệ (cụm 5 viên) | 0,2 × 0,22 × 0,2 | tâm | ≤ 1.200 | — | `a small cluster of five faceted crystals: red flame, blue drop, gold star, grey shield, purple crescent` |
 
 - Mỗi ô có thể thêm kiểu phụ `<Tên>_2` … `<Tên>_4` (game bốc ngẫu nhiên).
 - Thiếu phần `Fuse` / `Flame`: game tự đặt điểm đó ở đỉnh hộp / đáy đèn.

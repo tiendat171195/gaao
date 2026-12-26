@@ -138,13 +138,33 @@ Chạy lại: `dotnet run --project Tools/EconomyBalance -c Release -- 30` (số
 Cách tính: tiền ăn theo đúng tốc độ hao no, hạt theo tỉ lệ rơi thật, luống theo số ngày lớn (vào game 1 lần / ngày thì đất chỉ ẩm nửa ngày); ví trên 500 Coin thì mỗi
 ngày 10% phần dư đi vào pháo hoa, đèn trời.
 
+### Battle pass (26/12, GDD G92)
+
+Quà quy ra Coin theo giá quầy ở trên. Đá chọn hệ (mốc 30 VIP) tính riêng.
+
+| | Hàng thường | Hàng VIP |
+|---|---|---|
+| Số phần quà | 16 | 30 |
+| Coin | 70 | 300 |
+| Đồ, quy ra Coin | khoảng 370 | khoảng 1.000 + 1 đá chọn hệ |
+
+| Hồ sơ, có hàng thường | Thu đều / ngày (chưa có pass → có pass) | Ví ngày 30 | Đủ mua đá |
+|---|---|---|---|
+| Chơi ít | 28 → 34 | 856 | ngày 20 |
+| Người chơi thường | 55 → 70 | 1.011 | ngày 12 |
+| Cày | 98 → 112 | 729 | ngày 11 |
+
+- Nhiệm vụ chỉ cho điểm, không cho Coin, nên không có nguồn Coin nào ngoài bảng quà.
+- VIP 100 Ngọc: bán lẻ riêng viên đá đã là 50 Ngọc. Quà VIP chủ yếu là đồ dùng, không phải Coin, nên mua VIP 3 tháng liền ví vẫn dưới 1.800 Coin (test giữ).
+
 ## 4. Chỉnh số ở đâu
 
 | Muốn | Sửa |
 |---|---|
 | Giá / gói từng món quầy | `Core/Economy/ShopGoods.cs` (`ShopCatalog.Defs`) |
 | Túi mở đầu, bát cứu đói, tác dụng vitamin / nước, vui khi xem pháo | `GameConfig.EconomyConfig` |
-| Quà ngày, nhiệm vụ, kho báu | `GameConfig.DailyConfig`, `Garden/DailyService.cs` |
+| Điểm danh, kho báu | `DailyConfig` (`Garden/DailyService.cs`) |
+| Battle pass: quà từng mốc, điểm, nhiệm vụ, giá VIP | `Economy/PassConfig.cs` |
 | Thưởng trận | `EconomyConfig.BotWinCoins / PvpWinCoins`, `AdventureConfig.CoinsBase / CoinsPerStage` |
 | Thưởng Leo tháp | `TowerConfig.CoinsBase / CoinsPerFloor / BossCoins`, rương ở `TowerConfig.BossChest / StarChest` |
 | Thưởng sổ quái | `AdventureConfig.BookCoins / BossBookCoins` |

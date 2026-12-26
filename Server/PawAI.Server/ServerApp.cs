@@ -89,6 +89,7 @@ namespace PawAI.Server
             builder.Services.AddHostedService(sp => sp.GetRequiredService<MatchService>());
             builder.Services.AddSingleton<PvpHub>();
             builder.Services.AddSingleton<ReceiptVerifier>();
+            builder.Services.AddSingleton(new NoticeBoard(NoticeBoard.FileFor(opt.DbPath)));
             builder.Services.AddRateLimiter(o =>
             {
                 o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -116,6 +117,9 @@ namespace PawAI.Server
             Api.Map(app);
             return app;
         }
+
+        /// <summary>File dữ liệu theo đúng cấu hình của máy chủ (lệnh notice dùng).</summary>
+        public static string DbPath() => ReadOptions(WebApplication.CreateBuilder().Configuration).DbPath;
 
         private static ServerOptions ReadOptions(IConfiguration c)
         {

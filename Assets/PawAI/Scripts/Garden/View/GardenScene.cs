@@ -32,6 +32,7 @@ namespace PawAI.Garden.View
         /// <summary>Cảnh vật 3D (Phase 21) — null nếu đang dùng vườn khối cũ.</summary>
         public GardenScenery Scenery => _scenery;
         private DailyService _daily;
+        private NoticeService _mail;
         private readonly List<TreasureSpotView> _treasures = new List<TreasureSpotView>();
         private string _treasureDay;
         private int _pendingDig = -1;
@@ -291,12 +292,13 @@ namespace PawAI.Garden.View
                 HookSelfPlay();
                 _subs.Add(bus.Subscribe<ToyAdded>(e => StartCoroutine(ShowNewToy(e.Kind))));
             }
-            if (s.TryGet(out _daily))   // việc mỗi ngày (Phase 7.3): điểm đào kho báu + cờ hòm thư
+            s.TryGet(out _mail);
+            if (s.TryGet(out _daily))   // việc mỗi ngày (Phase 7.3): điểm đào kho báu + cờ hòm thư (dựng khi có thư chưa đọc)
             {
                 _router.TreasureTapped = OnTreasureTapped;
                 MailboxView box = built.Obstacles.GetComponentInChildren<MailboxView>();
                 Transform flag = box != null ? PropModels.FindPart(box.transform, "Flag") : null;   // cờ code hoặc phần "Flag" của model ngoài
-                if (flag != null) box.gameObject.AddComponent<MailboxFlag>().Init(flag, () => _daily.HasSomethingToClaim);
+                if (flag != null) box.gameObject.AddComponent<MailboxFlag>().Init(flag, () => _mail != null && _mail.Unread > 0);
                 RebuildTreasures();
                 _subs.Add(bus.Subscribe<DailyChanged>(_ => RebuildTreasures()));
             }
@@ -369,7 +371,7 @@ namespace PawAI.Garden.View
 
             _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · chạm 2 lần = thú tới đó làm việc (hồ = tắm, chòi = vào ngủ) · kéo đất = kéo camera · chạm thú = bé mừng · " +
                       "kéo trên người thú = vuốt ve · chạm khay trước nhà gỗ = chọn món (hạt / cá / táo / sữa), bé ra ăn · " +
-                      "chạm quầy hàng (trước bên trái) = mua đồ ăn, thuốc, pháo hoa · chạm hòm thư (cạnh cổng vườn) = quà mỗi ngày · " +
+                      "chạm quầy hàng (trước bên trái) = mua đồ ăn, thuốc, pháo hoa · chạm hòm thư (cạnh cổng vườn) = tin của game · " +
                       "vuốt bóng = ném cho bé nhặt · kéo cần lông vũ = bé vồ · chạm máy bong bóng = thổi · " +
                       "chạm ghế = bé ra ngồi · chạm đèn lồng = lấp lánh · chạm cối xay gió = bé ăn bánh · chạm vòm hoa = gọi bướm · " +
                       "chạm luống rau = gieo / tưới / hái · chạm khay ăn hoặc giỏ quả cạnh khay = cho bé ăn · " +

@@ -266,8 +266,8 @@ namespace PawAI.Garden
                 case TipId.Arena: return "Cổng thi đấu ở sân sau, có 2 thanh kiếm và chậu lửa. Chạm vào cổng để chọn: " + (Features.Pvp ? "đấu 1vs1 90 giây, thắng được Elo và Coin" : "") +
                                          (Features.Pvp && Features.Tower ? ", hoặc " : "") + (Features.Tower ? "leo tháp 100 tầng" : "") + ".";
                 case TipId.Dig: return "Ụ đất có dấu X lấp lánh là kho báu! Chạm vào để bé chạy tới đào. Mỗi ngày có kho báu mới.";
-                case TipId.Daily: return "Hòm thư cạnh cổng vườn (góc phải phía trước) có quà mỗi ngày" +
-                                         (Features.Quests ? " + 3 nhiệm vụ" : ", mở game liền nhiều ngày quà càng to") + ". Cờ đỏ dựng lên là có quà chờ nhận.";
+                case TipId.Daily: return (Features.BattlePass ? "Nút chân mèo ▸ Battle pass có 3 nhiệm vụ mỗi ngày và 5 nhiệm vụ tuần, đủ điểm là lên mốc nhận quà. " : "") +
+                                         "Hòm thư cạnh cổng vườn báo tin của game, cờ đỏ dựng lên là có thư mới.";
                 case TipId.Adventure: return "Cổng vườn ở góc phải phía trước dẫn ra ngoài: " + (Features.Walks ? "dạo cùng bé cho thư giãn, hoặc " : "") +
                                               "Săn quái rừng (Thám hiểm) gom sao, nhận Coin. Bé lớn lên sẽ đi được xa hơn.";
                 case TipId.Book:

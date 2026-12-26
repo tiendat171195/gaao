@@ -218,20 +218,28 @@ namespace PawAI.Tests
             }
             CollectionAssert.AreEqual(EvolutionRules.Forms, forms);
             Assert.AreEqual(AdultForm.None, ElementStones.FormOf(ShopGood.Kibble));
-            Assert.IsFalse(ShopCatalog.Sells(ShopGood.OldStone));
+            Assert.AreEqual(ShopRefusal.NotSold, _shop.CheckBuy(ShopGood.StoneAny));
         }
 
         [Test]
-        public void OldStone_InTheSave_BecomesCoinsOnce()
+        public void GiftStone_IsSwappedForOneOfTheFive_InOneSave()
         {
-            _shop.DebugGive(ShopGood.OldStone, 2);
-            int coins = _eco.Coins;
+            Assert.IsFalse(_shop.PickStone(AdultForm.Water), "không có viên nào để đổi");
+            Assert.AreEqual(ShopRefusal.NotSold, _shop.Buy(ShopGood.StoneAny), "chỉ được tặng");
+            _shop.Deliver(ShopGood.StoneAny, 2);
+            Assert.IsFalse(_shop.PickStone(AdultForm.None));
+            int writes = _save.Writes, coins = _eco.Coins;
+            Assert.IsTrue(_shop.PickStone(AdultForm.Water));
+            Assert.AreEqual(writes + 1, _save.Writes);
             Boot();
-            Assert.AreEqual(coins + 2 * ShopCatalog.StonePrice, _eco.Coins, "mỗi viên đá chung đổi đúng giá mua lại 1 viên theo hệ");
-            Assert.AreEqual(0, _shop.Count(ShopGood.OldStone));
-            _pets.Save();
-            Boot();
-            Assert.AreEqual(coins + 2 * ShopCatalog.StonePrice, _eco.Coins, "chỉ đổi 1 lần");
+            Assert.AreEqual(1, _shop.Count(ShopGood.StoneAny), "đá chung trong file cũ / quà chưa chọn: còn nguyên, chọn lúc nào cũng được");
+            Assert.AreEqual(1, _evo.StonesOf(AdultForm.Water));
+            Assert.AreEqual(coins, _eco.Coins);
+            ToElementTime();
+            Assert.IsFalse(_evo.ChooseElement(AdultForm.Fire), "phải đổi ra viên của hệ đó trước");
+            Assert.IsTrue(_shop.PickStone(AdultForm.Fire));
+            Assert.IsTrue(_evo.ChooseElement(AdultForm.Fire));
+            Assert.IsFalse(_shop.PickStone(AdultForm.Light), "mỗi viên đổi 1 lần");
         }
 
         [Test]

@@ -40,6 +40,31 @@ namespace PawAI.App
 
         private static string StonePriceText => CoinText(ShopCatalog.StonePrice) + (GemsShown ? " hoặc " + ShopCatalog.StoneGems + " " + GemWallet.Short : "");
 
+        /// <summary>Số đá chưa chọn hệ (quà battle pass) đang có.</summary>
+        private static int GiftStones => _services.Get<ShopService>().Count(ShopGood.StoneAny);
+
+        /// <summary>Vừa nhận đá quà (battle pass) hoặc chạm nó trong túi: chọn 1 trong 5 viên. Đóng thẻ thì viên đá nằm trong túi, chọn sau cũng được.</summary>
+        private static void PickGiftStone(Action back)
+        {
+            if (Garden == null || InFight) return;
+            if (GiftStones <= 0) { back(); return; }
+            StoneCards.Gift(_services.Get<EvolutionService>().StonesOf, f =>
+            {
+                if (f == AdultForm.None)
+                {
+                    GardenUi.Toast("Viên đá nằm trong túi đồ, bạn chọn hệ lúc nào cũng được", 3.5f);
+                    back();
+                    return;
+                }
+                StoneCards.ConfirmGift(f, FormName(f), yes =>
+                {
+                    if (!yes) { PickGiftStone(back); return; }
+                    if (_services.Get<ShopService>().PickStone(f)) GardenUi.Toast("+1 " + StoneCards.StoneName(f) + " vào túi", 3f);
+                    back();
+                });
+            });
+        }
+
         /// <summary>Bé sắp lên Adult: hỏi. Trả false = không cần hỏi, cứ làm lễ.</summary>
         private static bool AskElement()
         {
@@ -47,7 +72,7 @@ namespace PawAI.App
             var evo = _services.Get<EvolutionService>();
             if (!evo.AsksElement) return false;
             evo.ClearChoice();
-            StoneCards.Ask(PetName, evo.LeaningForm, FormName(evo.LeaningForm), evo.StonesOf, StonePriceText, i =>
+            StoneCards.Ask(PetName, evo.LeaningForm, FormName(evo.LeaningForm), evo.StonesOf, GiftStones, StonePriceText, i =>
             {
                 if (i == 0) Grow();
                 else if (i == 1) PickElement();
@@ -61,10 +86,10 @@ namespace PawAI.App
             if (Garden == null || InFight) return;
             var evo = _services.Get<EvolutionService>();
             if (!evo.AsksElement) return;   // bé vừa ốm / vừa mất trong lúc mua: đá nằm trong túi chờ lần sau
-            StoneCards.Pick(PetName, evo.StonesOf, FormName, StonePriceText, f =>
+            StoneCards.Pick(PetName, evo.StonesOf, GiftStones, FormName, StonePriceText, f =>
             {
                 if (f == AdultForm.None) AskElement();
-                else if (_services.Get<EvolutionService>().StonesOf(f) > 0) UseStone(f, PickElement);
+                else if (GiftStones > 0 || _services.Get<EvolutionService>().StonesOf(f) > 0) UseStone(f, PickElement);
                 else BuyStone(f, true);
             });
         }
@@ -76,7 +101,9 @@ namespace PawAI.App
             StoneCards.Confirm(PetName, f, FormName(f), yes =>
             {
                 if (!yes) { back(); return; }
-                if (!_services.Get<EvolutionService>().ChooseElement(f)) { GardenUi.Toast("Chưa dùng được đá lúc này"); return; }
+                var e = _services.Get<EvolutionService>();
+                if (e.StonesOf(f) == 0) _services.Get<ShopService>().PickStone(f);   // dùng viên chưa chọn hệ: thành viên của hệ này
+                if (!e.ChooseElement(f)) { GardenUi.Toast("Chưa dùng được đá lúc này"); return; }
                 Grow();
             });
         }

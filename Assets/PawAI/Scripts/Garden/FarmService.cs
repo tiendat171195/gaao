@@ -458,7 +458,8 @@ namespace PawAI.Garden
         }
 
         /// <summary>Tưới luống đang lớn mà đất đã vơi ẩm quá nửa: ẩm đầy lại WaterHours giờ.</summary>
-        public FarmResult Water(int i)
+        /// <param name="byPet">Bé tự tưới (không tính vào nhiệm vụ của người chơi).</param>
+        public FarmResult Water(int i, bool byPet = false)
         {
             PlotState p = Plot(i);
             if (p == null) return FarmResult.BadPlot;
@@ -468,6 +469,7 @@ namespace PawAI.Garden
             if (!CanWater(i)) return FarmResult.AlreadyWet;
             p.WetUntilUtc = now.AddHours(_cfg.WaterHours);
             Changed(i, "tưới luống " + (i + 1));
+            if (!byPet) _bus.Publish(new CropWatered(i));
             return FarmResult.Ok;
         }
 

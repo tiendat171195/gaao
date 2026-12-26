@@ -35,15 +35,5 @@ namespace PawAI.Pet
             int i = (int)Of(f);
             return bag == null || bag.Counts.Count <= i ? 0 : bag.Counts[i];
         }
-
-        /// <summary>Bản sáng 26/12 bán 1 loại đá dùng cho hệ nào cũng được. Còn trong túi thì đổi lại đúng giá Coin để người chơi tự mua viên mình muốn. Trả số Coin đã đổi.</summary>
-        public static int RefundOldStones(BagData bag)
-        {
-            const int old = (int)ShopGood.OldStone;
-            if (bag == null || bag.Counts.Count <= old || bag.Counts[old] <= 0) return 0;
-            int coins = bag.Counts[old] * ShopCatalog.StonePrice;
-            bag.Counts[old] = 0;
-            return coins;
-        }
     }
 }

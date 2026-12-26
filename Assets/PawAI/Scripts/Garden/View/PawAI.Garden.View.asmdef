@@ -8,6 +8,7 @@
         "PawAI.Pet",
         "PawAI.Pet.View",
         "PawAI.Garden",
+        "PawAI.Economy",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",
         "UnityEngine.UI"

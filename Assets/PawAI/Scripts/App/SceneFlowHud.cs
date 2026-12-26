@@ -56,7 +56,7 @@ namespace PawAI.App
 
         /// <summary>
         /// Nút chân mèo góc dưới phải bung vòng việc với bé (chạm bé vẫn là vuốt ve / chọc bé).
-        /// Mọi nút cùng màu; bé đói thì Cho ăn có nhãn nhỏ "Đang đói"; Hòm thư (quà, nhiệm vụ) có chấm đỏ khi có quà; Cài đặt có mục riêng, Chơi bóng bỏ khỏi menu vì quả bóng có sẵn ngoài vườn (Dat 25/12).
+        /// Mọi nút cùng màu; bé đói thì Cho ăn có nhãn nhỏ "Đang đói"; Battle pass có chấm đỏ khi có quà chờ nhận, Hòm thư khi có thư chưa đọc; Cài đặt có mục riêng, Chơi bóng bỏ khỏi menu vì quả bóng có sẵn ngoài vườn (Dat 25/12).
         /// Mỗi nút gọi đúng lối vào cũ (khay đồ ăn, biển Ra ngoài, cổng sân sau, sổ tay, hòm thư), không thêm luật mới.
         /// </summary>
         private static void OpenActionMenu()
@@ -75,8 +75,9 @@ namespace PawAI.App
                 items.Add(new ActionMenu.Item(PawAI.Core.Features.Book ? "Sổ tay" : "Nhật ký", UiIcon.Book, () => OpenPetBook()));
             }
             if (_services.TryGet(out AlbumService _)) items.Add(new ActionMenu.Item("Album", UiIcon.Camera, () => OpenAlbum()));   // kể cả lúc ấp trứng: ảnh của bé trước vẫn còn
-            bool gift = _services.TryGet(out DailyService daily) && (daily.HasSomethingToClaim || daily.GiftReady);
-            items.Add(new ActionMenu.Item("Hòm thư", UiIcon.Mail, OpenMail, null, gift));
+            if (PassWaiting(out bool pass)) items.Add(new ActionMenu.Item("Battle pass", UiIcon.Pass, () => OpenPass(), null, pass));
+            else items.Add(new ActionMenu.Item("Điểm danh", UiIcon.Calendar, OpenCheckIn, null, pass));   // battle pass tắt: vẫn nhận được quà ngày
+            items.Add(new ActionMenu.Item("Hòm thư", UiIcon.Mail, () => OpenMail(), null, MailWaiting));
             items.Add(new ActionMenu.Item("Cài đặt", UiIcon.Gear, OpenSettings));
             ActionMenu.Toggle(_hud.MailButton, items);
         }
@@ -116,7 +117,9 @@ namespace PawAI.App
             }
             _hud.SetChat(pets.HasPet);
             if (_services.TryGet(out EconomyService economy)) _hud.SetCoins(economy.Coins);
-            _hud.SetMailBadge(_services.TryGet(out DailyService daily) && (daily.HasSomethingToClaim || daily.GiftReady));
+            PassWaiting(out bool pass);
+            _hud.SetMailBadge(pass || MailWaiting);
+            TickCheckIn();
             if (_services.TryGet(out MindHost mind) && mind.Download.Busy)
                 _hud.SetAi("Đang tải bộ não AI " + Mathf.RoundToInt(mind.Download.Progress * 100f) + "%", mind.Download.Progress);
             else _hud.SetAi(null, -1f);
