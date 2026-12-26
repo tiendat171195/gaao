@@ -212,7 +212,7 @@ namespace PawAI.App
                 Debug.Log("[PawAI] Chưa cấu hình máy chủ: chơi offline, PvP với người chơi ảo trên máy");
             }
             Services.Register(_net);
-            _payments = CreatePayments(save, shop, bus, log);   // đá chọn hệ mua bằng tiền thật (GDD G90)
+            _payments = CreatePayments(save, gems, bus, log);   // mua Ngọc Mắt Mèo bằng tiền thật (GDD G90)
             Services.Register(_payments);
             gameObject.AddComponent<FrameGuard>();       // máy tụt khung hình thì tự giảm độ nét cảnh 3D
             gameObject.AddComponent<UiSounds>().Init(bus);   // tiếng "ting" khi nhận / tiêu Coin
@@ -376,10 +376,10 @@ namespace PawAI.App
         }
 
         /// <summary>
-        /// Nạp tiền. Bản phát hành: cửa hàng thật + máy chủ riêng kiểm biên lai; thiếu 1 trong 2 thì đá chỉ bán bằng Coin.
+        /// Nạp tiền. Bản phát hành: cửa hàng thật + máy chủ riêng kiểm biên lai; thiếu 1 trong 2 thì không bán Ngọc, đá chỉ mua bằng Coin.
         /// Editor / bản Dev: cửa hàng giả (không trừ tiền), bảng DEV đổi sang cửa hàng thật được để thử đơn sandbox. Bản phát hành không có mã của cửa hàng giả.
         /// </summary>
-        private PaymentService CreatePayments(ISaveService save, ShopService shop, EventBus bus, ILog log)
+        private PaymentService CreatePayments(ISaveService save, GemWallet gems, EventBus bus, ILog log)
         {
             IStorePlatform store = null;
             IReceiptChecker checker = null;
@@ -398,7 +398,7 @@ namespace PawAI.App
                 store = StorePlatforms.Real();
                 checker = server = new ServerReceiptChecker(_online, bus);
             }
-            var pay = new PaymentService(store, checker, _pets, shop, bus, log) { Backup = () => _online?.UploadIfChanged() };
+            var pay = new PaymentService(store, checker, _pets, gems, bus, log) { Backup = () => _online?.UploadIfChanged() };
             if (server != null)
                 server.Connected = items =>
                 {

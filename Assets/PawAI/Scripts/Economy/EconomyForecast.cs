@@ -33,8 +33,11 @@ namespace PawAI.Economy
         /// <summary>Bữa thêm ngoài lượng no cần (cho ăn để làm nhiệm vụ "cho ăn 3 lần", lấy lòng bé, món khoái).</summary>
         public float ExtraMeals;
 
-        /// <summary>Gói hạt giống gieo mỗi ngày (quả vườn thay bớt bữa khay). Quầy không bán hạt thì là hạt nhặt khi săn quái, 0 Coin.</summary>
+        /// <summary>Gói hạt giống MUA mỗi ngày khi quầy bán hạt (Features.SeedShop). Hạt nhặt khi săn + bé tặng tính riêng từ tỉ lệ rơi thật.</summary>
         public float SeedPacksPerDay;
+
+        /// <summary>Chăm luống được bấy nhiêu phần (0..1): đất khô thì cây gần như đứng lại, vào game 1 lần / ngày thì luống ẩm chừng nửa ngày.</summary>
+        public float FarmCare = 1f;
 
         /// <summary>Thuốc bổ / đồ chơi 1 lần: số lần dùng mỗi ngày.</summary>
         public float VitaminsPerDay, DrinksPerDay, SmallFireworksPerDay, BigFireworksPerDay, LanternsPerDay;
@@ -49,7 +52,7 @@ namespace PawAI.Economy
         {
             Name = "Chơi ít (1 lần/ngày)", PresentHours = 0.15f, QuestRate = 0.5f, AllDoneRate = 0.1f, DigSpots = 1, Ads = 0,
             HuntRepeats = 1, Fights = 1, Wishes = 0.3f, NewStagesPerDay = 0.25f, FoodMix = new[] { 0.8f, 0f, 0.1f, 0.1f, 0f },
-            SeedPacksPerDay = 0f, ExtraMeals = 0.2f, TowerFloorsPerDay = 0.4f, TowerStars = 1.7f, EvolveDays = new[] { 1, 3, 7, 15 },
+            SeedPacksPerDay = 0f, FarmCare = 0.5f, ExtraMeals = 0.2f, TowerFloorsPerDay = 0.4f, TowerStars = 1.7f, EvolveDays = new[] { 1, 3, 7, 15 },
         };
 
         public static PlayerProfile Normal => new PlayerProfile
@@ -84,6 +87,9 @@ namespace PawAI.Economy
         public float Tower, NewStages, Book, Growth;
 
         public float Food, Care, Toys, Seeds, Cosmetics;
+
+        /// <summary>Hạt giống nhặt / được tặng trong ngày, hạt gieo hết trong ngày, phần no của bé do quả vườn lo (0..1).</summary>
+        public float SeedsFound, SeedsPlanted, FruitShare;
         public int CosmeticsOwned;
     }
 
@@ -102,6 +108,8 @@ namespace PawAI.Economy
         public float AvgSpendNoCosmetics(int from, int to) => Avg(from, to, d => d.Spend - d.Cosmetics);
         public float AvgFood(int from, int to) => Avg(from, to, d => d.Food);
         public float AvgIncome(int from, int to) => Avg(from, to, d => d.Income);
+        public float AvgSeedsFound(int from, int to) => Avg(from, to, d => d.SeedsFound);
+        public float AvgFruitShare(int from, int to) => Avg(from, to, d => d.FruitShare);
         public float AvgTower(int from, int to) => Avg(from, to, d => d.Tower);
 
         /// <summary>Tổng thưởng 1 lần cả kỳ theo nguồn: tháp, màn mới, sổ quái, lớn lên + tình thân + sinh nhật.</summary>
@@ -145,14 +153,15 @@ namespace PawAI.Economy
         /// <summary>Ví dư trên mức này (và không còn đồ lâu dài để sắm) thì mỗi ngày tiêu thêm 1 phần khoản dư cho pháo hoa / đèn trời, món ngon.</summary>
         private const float SplurgeAbove = 500f, SplurgeRate = 0.1f;
 
-        /// <param name="splurge">false = người chơi giữ khư khư phần dư (xem ví phình tới đâu khi không mua thêm gì).</param>
+        /// <param name="splurge">false = người chơi để dành: chỉ mua đồ ăn + thuốc bổ, không pháo hoa, không đèn trời (xem ví phình tới đâu, bao lâu đủ mua đá).</param>
         public static ForecastResult Run(PlayerProfile p, int days = 30, GameConfig cfg = null, DailyConfig daily = null,
-                                         AdventureConfig adv = null, FarmConfig farm = null, bool splurge = true)
+                                         AdventureConfig adv = null, FarmConfig farm = null, bool splurge = true, HuntLootConfig loot = null)
         {
             cfg = cfg ?? GameConfig.CreateDefault();
             daily = daily ?? new DailyConfig();
             adv = adv ?? new AdventureConfig();
             farm = farm ?? new FarmConfig();
+            loot = loot ?? new HuntLootConfig();
             EconomyConfig e = cfg.Economy;
             var r = new ForecastResult { Profile = p };
 
@@ -175,7 +184,10 @@ namespace PawAI.Economy
             float questDay = DailyService.ExpectedQuestCoins(true);
             float digSpot = DigCoins(daily);
             float giftDay = (cfg.Bond.GiftCoinsMin + cfg.Bond.GiftCoinsMax) * 0.5f;
-            float fruitSat = FruitSatietyPerCoin(farm);
+            float seedStock = 0f;   // hạt trong túi: 7 hạt tặng lúc mở vườn, rồi nhặt dần
+            foreach (int n in farm.StarterSeeds) seedStock += n;
+            float seedsPerHunt = SeedsPerHunt(loot), bedSeeds = SeedsTheBedsTake(farm) * p.FarmCare, seedSat = SatietyPerSeed(farm), packSeeds = 0f;
+            foreach (CropDef c in farm.Crops) packSeeds += (float)c.PackSeeds / farm.Crops.Length;
             var birthdays = new MemoryConfig();
             for (int day = 0; day < days; day++)
             {
@@ -205,11 +217,12 @@ namespace PawAI.Economy
                         d.Growth += cfg.Bond.LevelCoins[i];
                         bondLevel = i;
                     }
-                float before = stageDone;
+                float before = stageDone, hunts = p.HuntRepeats;
                 stageDone = Math.Min(Stages, stageDone + p.NewStagesPerDay);
                 for (int s = (int)Math.Ceiling(before); s < stageDone; s++) d.NewStages += FirstClearCoins(adv, s);
+                hunts += stageDone - before;
                 float killsBefore = kills;
-                kills += p.HuntRepeats * KillsPerHunt;
+                kills += hunts * KillsPerHunt;
                 d.Book = BookCoins(adv, killsBefore, kills);
                 for (int i = 0; i < birthdays.BirthdayDays.Length; i++)
                     if (birthdays.BirthdayDays[i] == day) d.Growth += birthdays.BirthdayCoins[i];
@@ -226,11 +239,17 @@ namespace PawAI.Economy
                 float hours = 24f;
                 float decay = cfg.Needs.SatietyDecayPerHour * (day < 3 ? cfg.Needs.NewbieDecayFactor : 1f);
                 float need = decay * (p.PresentHours + (hours - p.PresentHours) * cfg.Needs.AwayDecayFactor) + p.Fights * 6f;
-                float seeds = Math.Min(p.SeedPacksPerDay, PacksTheBedsTake(farm)) * AvgSeedPack(farm);   // giá trị hạt gieo (mua, hoặc nhặt khi săn)
-                need = Math.Max(0f, need - seeds * fruitSat);   // quả vườn ăn thay bớt bữa khay
+                float hungry = need, packs = Features.SeedShop ? Math.Min(p.SeedPacksPerDay, bedSeeds / Math.Max(1f, packSeeds)) : 0f;
+                d.SeedsFound = hunts * seedsPerHunt + (day >= 1 ? cfg.Bond.GiftSeedChance : 0f);
+                if (p.EvolveDays[1] == day) d.SeedsFound += e.TeenBlueberrySeeds;
+                seedStock += d.SeedsFound + packs * packSeeds;
+                d.SeedsPlanted = Math.Min(seedStock, bedSeeds);   // có nhiều hạt cũng phải chờ luống trống
+                seedStock -= d.SeedsPlanted;
+                need = Math.Max(0f, need - d.SeedsPlanted * seedSat);   // quả vườn ăn thay bớt bữa khay
+                d.FruitShare = hungry <= 0f ? 0f : 1f - need / hungry;
                 (float satPerMeal, float pricePerMeal) = MealMix(p.FoodMix);
                 d.Food = (need / satPerMeal + p.ExtraMeals) * pricePerMeal;
-                d.Seeds = Features.SeedShop ? seeds : 0f;
+                d.Seeds = packs * AvgSeedPack(farm);
                 d.Care = p.VitaminsPerDay * ShopCatalog.Of(ShopGood.Vitamin).UnitPrice + p.DrinksPerDay * ShopCatalog.Of(ShopGood.EnergyDrink).UnitPrice;
                 d.Toys = p.SmallFireworksPerDay * ShopCatalog.Of(ShopGood.FireworksSmall).Price
                          + p.BigFireworksPerDay * ShopCatalog.Of(ShopGood.FireworksBig).Price
@@ -244,7 +263,7 @@ namespace PawAI.Economy
                     owned++;
                 }
                 // đồ chơi 1 lần là khoản "thích thì mua": ví mỏng thì bỏ
-                if (balance < d.Toys + p.Reserve) d.Toys = 0f;
+                if (!splurge || balance < d.Toys + p.Reserve) d.Toys = 0f;
                 if (splurge && owned == wish.Count) d.Toys += Math.Max(0f, balance - d.Toys - SplurgeAbove) * SplurgeRate;
                 balance -= d.Toys;
                 d.Spend = d.Food + d.Seeds + d.Care + d.Toys + d.Cosmetics;
@@ -289,7 +308,7 @@ namespace PawAI.Economy
         }
 
         /// <summary>Quái hạ được mỗi lần săn (trung bình 1 màn) và số loài thường / trùm có trong 3 chương Phase 1.</summary>
-        private const float KillsPerHunt = 7f;
+        private const float KillsPerHunt = 9.5f;   // đo 26/12 trên các màn thật: 7 đến 18 con, chương 3 ít hơn
         private const int CommonKinds = 4, BossKinds = 3;
 
         /// <summary>Thưởng sổ tay quái rừng khi tổng số quái hạ được đi từ `from` tới `to` (chia đều các loài, trùm ~1 / 12 số con).</summary>
@@ -335,6 +354,44 @@ namespace PawAI.Economy
                 coin += c.PackPrice;
             }
             return coin <= 0f ? 0f : sat / coin;
+        }
+
+        /// <summary>Hạt nhặt được mỗi lần săn, trung bình: từng con quái thường quay 1 lần tới khi đủ MaxDrops, cộng trùm (1 trong 6 màn).</summary>
+        public static float SeedsPerHunt(HuntLootConfig c)
+        {
+            int n = (int)Math.Round(KillsPerHunt);
+            double sum = 0.0;
+            var q = new double[c.MaxDrops + 1];
+            q[0] = 1.0;
+            for (int i = 0; i < n; i++)
+            {
+                var next = new double[c.MaxDrops + 1];
+                for (int k = 0; k <= c.MaxDrops; k++)
+                {
+                    double hit = k < c.MaxDrops ? c.DropChance : 0.0;
+                    next[k] += q[k] * (1.0 - hit);
+                    if (k < c.MaxDrops) next[k + 1] += q[k] * hit;
+                }
+                q = next;
+            }
+            for (int k = 1; k <= c.MaxDrops; k++) sum += k * q[k];
+            return (float)sum + c.BossDropChance * c.BossSeeds / 6f;
+        }
+
+        /// <summary>Số hạt 3 luống gieo hết mỗi ngày (chăm đều, trồng đủ 4 loại 1 / 3 / 5 / 7 ngày).</summary>
+        public static float SeedsTheBedsTake(FarmConfig f)
+        {
+            float days = 0f;
+            foreach (CropDef c in f.Crops) days += c.GrowHours / 24f;
+            return days <= 0f ? 0f : f.PlotCount * f.Crops.Length / days;
+        }
+
+        /// <summary>1 hạt gieo xuống ra bao nhiêu điểm no (trung bình 4 loại).</summary>
+        public static float SatietyPerSeed(FarmConfig f)
+        {
+            float s = 0f;
+            foreach (CropDef c in f.Crops) s += c.Yield * c.Satiety;
+            return f.Crops.Length == 0 ? 0f : s / f.Crops.Length;
         }
 
         /// <summary>Gói hạt gieo được mỗi ngày: 3 luống, cây 1 / 3 / 5 / 7 ngày thì có nhiều hạt cũng phải chờ luống trống (25/12).</summary>

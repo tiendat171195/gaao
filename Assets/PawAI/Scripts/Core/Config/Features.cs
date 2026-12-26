@@ -106,7 +106,7 @@ namespace PawAI.Core
         /// </summary>
         public static bool ElementStone;
 
-        /// <summary>Mua bằng tiền thật (GDD G90). Tắt thì đá chỉ bán bằng Coin; giao dịch đã trả tiền từ trước vẫn được giao đủ.</summary>
+        /// <summary>Mua bằng tiền thật (GDD G90). Tắt thì không bán Ngọc Mắt Mèo nữa; Ngọc đã có vẫn tiêu được, đơn đã trả tiền vẫn được giao đủ.</summary>
         public static bool RealMoney;
 
         static Features() => Reset();

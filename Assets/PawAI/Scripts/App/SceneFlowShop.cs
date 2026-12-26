@@ -83,6 +83,9 @@ namespace PawAI.App
                     case ShopEntry.Care: Add("Thuốc, vitamin · Chữa bệnh, thêm sức", UiIcon.Medicine, () => OpenShelf(ShopShelf.Care)); break;
                     case ShopEntry.Bag: Add("Túi đồ" + (kinds > 0 ? " · Đang có " + kinds + " loại món" : " · Đang trống"), UiIcon.Bag, OpenBag); break;
                     case ShopEntry.Stone: Add("Đá chọn hệ · Tự chọn hệ khi bé lên Adult", UiIcon.Stone, () => OpenStone()); break;
+                    case ShopEntry.Gems:
+                        if (GemsShown) Add(GemWallet.Name + " · Đang có " + _services.Get<IGemWallet>().Gems, UiIcon.Gem, () => OpenGems());
+                        break;
                     case ShopEntry.Seeds: Add("Hạt giống cho vườn rau...", UiIcon.Leaf, OpenSeeds); break;
                     case ShopEntry.GardenToys: Add("Đồ chơi trong vườn (mua 1 lần, có mãi)...", UiIcon.Ball, OpenToys); break;
                     case ShopEntry.Accessories: Add("Phụ kiện cho bé...", UiIcon.Gift, OpenAccessories); break;

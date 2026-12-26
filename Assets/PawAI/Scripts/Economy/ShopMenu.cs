@@ -21,6 +21,9 @@ namespace PawAI.Economy
 
         /// <summary>26/12: đá chọn hệ (Features.ElementStone).</summary>
         Stone = 10,
+
+        /// <summary>26/12: mua Ngọc Mắt Mèo bằng tiền thật (Features.RealMoney).</summary>
+        Gems = 11,
     }
 
     /// <summary>
@@ -33,6 +36,7 @@ namespace PawAI.Economy
         {
             var list = new List<ShopEntry> { ShopEntry.Food, ShopEntry.OneTimeToys, ShopEntry.Care, ShopEntry.Bag };
             if (Features.ElementStone) list.Add(ShopEntry.Stone);
+            if (Features.RealMoney) list.Add(ShopEntry.Gems);
             if (Features.SeedShop && hasFarm) list.Add(ShopEntry.Seeds);
             if (Features.DurableGoods)
             {

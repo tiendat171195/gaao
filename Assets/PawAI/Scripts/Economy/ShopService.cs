@@ -202,6 +202,30 @@ namespace PawAI.Economy
             return ShopRefusal.None;
         }
 
+        /// <summary>Mua được bằng Ngọc lúc này không (GDD G90). NotEnoughCoins = thiếu Ngọc.</summary>
+        public ShopRefusal CheckBuyWithGems(ShopGood g, IGemWallet gems)
+        {
+            if (!ShopCatalog.Sells(g) || ShopCatalog.Of(g).GemPrice <= 0) return ShopRefusal.NotSold;
+            if (Count(g) >= ShopCatalog.Of(g).MaxStock) return ShopRefusal.BagFull;
+            return gems != null && gems.CanAfford(ShopCatalog.Of(g).GemPrice) ? ShopRefusal.None : ShopRefusal.NotEnoughCoins;
+        }
+
+        /// <summary>Đổi Ngọc lấy 1 lần mua. Trừ Ngọc và bỏ món vào túi cùng 1 lần lưu.</summary>
+        public ShopRefusal BuyWithGems(ShopGood g, IGemWallet gems)
+        {
+            ShopRefusal r = CheckBuyWithGems(g, gems);
+            if (r != ShopRefusal.None) return r;
+            ShopGoodDef d = ShopCatalog.Of(g);
+            BagData b = Bag;
+            int i = (int)g;
+            while (b.Counts.Count <= i) b.Counts.Add(0);
+            bool ok = gems.TrySpend(d.GemPrice, "mua " + d.Name, () => { b.Counts[i] += d.Pack; b.Bought += d.Pack; }, () => { b.Counts[i] -= d.Pack; b.Bought -= d.Pack; });
+            if (!ok) return ShopRefusal.NotEnoughCoins;
+            _bus.Publish(new BagChanged(g, b.Counts[i], d.Pack));
+            _bus.Publish(new ShopPurchased(g, 0, d.Pack));
+            return ShopRefusal.None;
+        }
+
         // ------------------------------------------------------------------ dùng (túi đồ)
 
         public UseRefusal CheckUse(ShopGood g)
@@ -326,14 +350,6 @@ namespace PawAI.Economy
             _pets.Save();
             _log.Info("[PawAI] Khay chòi ăn: bát cứu đói (túi hết đồ ăn, ví " + _wallet.Coins + " Coin) · còn " + RationsLeftToday + " bát hôm nay");
             return true;
-        }
-
-        // ------------------------------------------------------------------ mua bằng tiền thật (PaymentService)
-
-        /// <summary>Giao món đã trả tiền thật vào túi (không trừ Coin, không chặn theo MaxStock: tiền đã trả thì phải giao đủ).</summary>
-        public void Deliver(ShopGood g, int n)
-        {
-            if (n > 0) Change(g, n);
         }
 
         // ------------------------------------------------------------------ DEV

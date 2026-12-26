@@ -15,10 +15,10 @@ namespace PawAI.Garden
 
         /// <summary>
         /// Quà mở game ngày 1..7 của chuỗi (sang ngày 8 quay lại ngày 1). Phase 23: lỡ ngày thì không về ngày 1, mỗi ngày lỡ lùi
-        /// StreakStepBackPerMissedDay bậc (0 = về ngày 1 như cũ). Ngày 7 = 60 Coin.
+        /// StreakStepBackPerMissedDay bậc (0 = về ngày 1 như cũ). Ngày 7 = 40 Coin (26/12).
         /// 18/12 (Docs/ECONOMY.md): hạ từ 20…150 xuống 10…60 — thức ăn giờ phải mua, nhưng thu cũ dư gấp ~3 lần chi.
         /// </summary>
-        public int[] StreakCoins = { 10, 15, 15, 20, 20, 25, 60 };
+        public int[] StreakCoins = { 8, 10, 12, 14, 16, 20, 40 };
         public int StreakStepBackPerMissedDay = 1;
 
         /// <summary>Mỗi ngày có bấy nhiêu điểm đào kho báu trong vườn; thú phải đứng cách điểm đào ≤ DigReach mét mới đào được.</summary>
@@ -26,14 +26,14 @@ namespace PawAI.Garden
         public float DigReach = 1.6f;
 
         /// <summary>Đào được: phần lớn là Coin; đôi khi là bánh (no + vui) hoặc nước tăng lực (năng lượng), kèm ít Coin.</summary>
-        public int DigCoinsMin = 5;
-        public int DigCoinsMax = 10;
+        public int DigCoinsMin = 4;
+        public int DigCoinsMax = 7;
         public float DigTreatChance = 0.15f;
         public float DigEnergyChance = 0.15f;
         public float DigTreatSatiety = 15f;
         public float DigTreatMood = 15f;
         public float DigEnergy = 15f;
-        public int DigSideCoins = 3;
+        public int DigSideCoins = 2;
 
         /// <summary>Nhiệm vụ vuốt ve: 2 lần vuốt cách nhau ít nhất bấy nhiêu giây mới tính (như lúc bé được cộng vui).</summary>
         public float CuddleGapSeconds = 4f;

@@ -27,6 +27,7 @@ namespace PawAI.Server
     ///   POST /v1/transfer-code    xin mã chuyển máy                                (cần đăng nhập)
     ///   POST /v1/purchases        kiểm 1 biên lai nạp tiền với cửa hàng            (cần đăng nhập)
     ///   GET  /v1/purchases        mọi đơn đã trả tiền + cửa hàng kiểm được         (cần đăng nhập)
+    ///   POST /v1/apple/notifications  Apple báo hoàn tiền (chữ ký của Apple)
     ///   GET  /v1/pvp              WebSocket tìm trận + PvP (PvpHub)
     /// Đăng nhập = header "Authorization: Bearer &lt;mã đăng nhập&gt;".
     /// </summary>
@@ -147,10 +148,21 @@ namespace PawAI.Server
                     return Err(400, "bad", "Thiếu biên lai");
                 ReceiptVerdict v = await receipts.CheckAsync(req);
                 string key = v.State == PurchaseStates.Valid ? PurchaseKeys.Of(req.Store, v.TransactionId) : null;
-                if (key != null && !store.ClaimPurchase(key, p.Id, req.ProductId, v.Sandbox, time.UtcNow)) v = ReceiptVerdict.Invalid("used");
+                if (key != null && store.IsRefunded(key)) v = ReceiptVerdict.Invalid("refunded");
+                else if (key != null && !store.ClaimPurchase(key, p.Id, req.ProductId, v.Sandbox, time.UtcNow)) v = ReceiptVerdict.Invalid("used");
                 log.LogInformation("Nạp tiền {Id}: {Store} {Product} → {State} {Reason}{Sandbox}", p.Id, req.Store == PurchaseKeys.Google || req.Store == PurchaseKeys.Apple ? req.Store : "?",
                                    StoreProducts.Of(req.ProductId)?.Id ?? "?", v.State, v.Reason, v.Sandbox ? " (đơn thử)" : "");
                 return Json(new PurchaseReply { State = v.State, Reason = v.Reason, Key = v.State == PurchaseStates.Valid ? key : null });
+            }).RequireRateLimiting("purchase");
+
+            // Apple gọi vào đây khi hoàn tiền (App Store Server Notifications V2). Ai cũng gọi được, nên chỉ tin nội dung có chữ ký của Apple.
+            app.MapPost("/v1/apple/notifications", async (HttpContext ctx) =>
+            {
+                JObject body = await ReadAsync<JObject>(ctx);
+                AppleNotice n = receipts.ReadAppleNotice((string)body?["signedPayload"]);
+                if (n == null) return Err(400, "bad", "Thông báo không hợp lệ");
+                if (n.Refund.HasValue && store.SetRefunded(n.Key, n.Refund.Value, time.UtcNow)) log.LogInformation("App Store báo {Type}: {Key}", n.Type, n.Key);
+                return Results.Ok();
             }).RequireRateLimiting("purchase");
 
             app.Map("/v1/pvp", async (HttpContext ctx) =>

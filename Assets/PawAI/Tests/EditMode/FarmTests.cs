@@ -342,15 +342,15 @@ namespace PawAI.Tests
             });
             Assert.IsTrue(_farm.CanEat(CropKind.Carrot, out _));
             Assert.AreEqual(CareResult.Ok, _farm.Eat(CropKind.Carrot));
-            Assert.AreEqual(65f, _f.Pets.Current.Needs.Satiety, 0.01f, "cà rốt +25 no");
+            Assert.AreEqual(55f, _f.Pets.Current.Needs.Satiety, 0.01f, "cà rốt +15 no (26/12: vườn đỡ tiền ăn, không nuôi bé thay quầy)");
             Assert.AreEqual(62f, _f.Pets.Current.Needs.Energy, 0.01f, "cà rốt +12 năng lượng");
-            Assert.AreEqual(7, _farm.InBasket(CropKind.Carrot));
+            Assert.AreEqual(5, _farm.InBasket(CropKind.Carrot));
             Assert.AreEqual(1, feeds, "ăn quả = 1 lần cho ăn (nhiệm vụ ngày, mẹo)");
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 95f);
             Assert.IsFalse(_farm.CanEat(CropKind.Carrot, out string why));
             StringAssert.Contains("no", why);
             Assert.AreEqual(CareResult.Refused, _farm.Eat(CropKind.Carrot));
-            Assert.AreEqual(7, _farm.InBasket(CropKind.Carrot), "bé không ăn thì quả vẫn còn trong giỏ");
+            Assert.AreEqual(5, _farm.InBasket(CropKind.Carrot), "bé không ăn thì quả vẫn còn trong giỏ");
             Assert.IsFalse(_farm.CanEat(CropKind.Pumpkin, out why), "giỏ không có bí ngô");
         }
 
@@ -364,7 +364,7 @@ namespace PawAI.Tests
             Ripen(1);
             _farm.Harvest(0, out _);
             _farm.Harvest(1, out _);
-            Assert.AreEqual(20, _farm.InBasket(CropKind.Blueberry));
+            Assert.AreEqual(16, _farm.InBasket(CropKind.Blueberry));
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 30f);
             float speed = _f.Evo.Training.Get(TrainingAxis.Speed);
             Assert.AreEqual(CareResult.Ok, _farm.Eat(CropKind.Blueberry));

@@ -18,7 +18,7 @@ namespace PawAI.Server.Tests
     /// <summary>Máy chủ kiểm biên lai nạp tiền (GDD G90): Google giả trong RAM, App Store ký bằng chuỗi chứng thư tự làm.</summary>
     public class PurchaseTests
     {
-        private const string Bundle = "com.tiedee.pawai", Stone = StoreProducts.Stone;
+        private const string Bundle = "com.tiedee.pawai", Pack = StoreProducts.Gems50;
 
         /// <summary>Play Developer API giả: nhớ mọi câu hỏi, trả lời theo purchase token.</summary>
         private sealed class FakeGoogle : HttpMessageHandler
@@ -29,6 +29,7 @@ namespace PawAI.Server.Tests
             public JObject Claims;
             public bool TokenDenied;
             public RSA Public;
+            public readonly List<string> Voided = new List<string>();
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
             {
@@ -45,6 +46,14 @@ namespace PawAI.Server.Tests
                     return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"access_token\":\"ve-1\",\"expires_in\":3599}") };
                 }
                 Assert.AreEqual("Bearer ve-1", req.Headers.Authorization.ToString());
+                if (url.Contains("/purchases/voidedpurchases"))   // mỗi trang 1 đơn, để thử lật trang
+                {
+                    int page = url.Contains("token=") ? int.Parse(url.Substring(url.IndexOf("token=", StringComparison.Ordinal) + 6)) : 0;
+                    var o2 = new JObject();
+                    if (page < Voided.Count) o2["voidedPurchases"] = new JArray(new JObject { ["purchaseToken"] = Voided[page] });
+                    if (page + 1 < Voided.Count) o2["tokenPagination"] = new JObject { ["nextPageToken"] = (page + 1).ToString() };
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(o2.ToString()) };
+                }
                 string head = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + Bundle + "/purchases/productsv2/tokens/";
                 StringAssert.StartsWith(head, url);
                 string token = url.Substring(head.Length);
@@ -60,7 +69,7 @@ namespace PawAI.Server.Tests
             return Convert.FromBase64String(s.PadRight(s.Length + (4 - s.Length % 4) % 4, '='));
         }
 
-        private static string Order(string state = "PURCHASED", string product = Stone, bool test = false, int? refundable = 1)
+        private static string Order(string state = "PURCHASED", string product = Pack, bool test = false, int? refundable = 1)
         {
             var o = new JObject
             {
@@ -94,7 +103,7 @@ namespace PawAI.Server.Tests
             return r.Value;
         }
 
-        private static PurchaseReply Check(ServerApi api, string store, string proof, string product = Stone) =>
+        private static PurchaseReply Check(ServerApi api, string store, string proof, string product = Pack) =>
             Wait<PurchaseReply>(api, d => api.CheckPurchase(new PurchaseRequest { Store = store, ProductId = product, Proof = proof }, d));
 
         private static void Expect(PurchaseReply r, string state, string reason = null)
@@ -210,7 +219,7 @@ namespace PawAI.Server.Tests
                 Expect(Check(me, PurchaseKeys.Google, "thu"), PurchaseStates.Valid);
                 List<PurchaseItem> mine = Wait<PurchasesReply>(me, me.Purchases).Items;
                 Assert.AreEqual(2, mine.Count, "không ghi trùng");
-                Assert.AreEqual(Stone, mine[0].ProductId);
+                Assert.AreEqual(Pack, mine[0].ProductId);
                 Assert.IsEmpty(Wait<PurchasesReply>(other, other.Purchases).Items);
             }
             File.Delete(file);
@@ -228,6 +237,30 @@ namespace PawAI.Server.Tests
                 http.DefaultRequestHeaders.Add("Authorization", "Bearer " + Guest(s).Token);
                 Assert.AreEqual(400, (int)http.PostAsync(s.BaseUrl + "/v1/purchases", Body("{\"Store\":\"google\"}")).Result.StatusCode);
             }
+        }
+
+        [Test]
+        public void Google_RefundedLater_IsReportedToThePlayer()
+        {
+            var g = new FakeGoogle();
+            g.Orders["a"] = g.Orders["b"] = g.Orders["c"] = (200, Order());
+            string file;
+            using (LiveServer s = GoogleServer(g, out file))
+            {
+                ServerApi api = Guest(s);
+                Check(api, PurchaseKeys.Google, "a");
+                Check(api, PurchaseKeys.Google, "b");
+                g.Voided.AddRange(new[] { "la", "b", "c" });
+                var watch = (RefundWatcher)s.App.Services.GetService(typeof(RefundWatcher));
+                Assert.AreEqual(3, watch.CheckAsync().Result, "đọc đủ mọi trang");
+                Assert.AreEqual(0, watch.CheckAsync().Result, "hỏi lại không tính trùng");
+                List<PurchaseItem> items = Wait<PurchasesReply>(api, api.Purchases).Items;
+                Assert.AreEqual(2, items.Count);
+                Assert.IsFalse(items.Find(x => x.Key == PurchaseKeys.Of("google", "a")).Refunded);
+                Assert.IsTrue(items.Find(x => x.Key == PurchaseKeys.Of("google", "b")).Refunded);
+                Expect(Check(api, PurchaseKeys.Google, "c"), PurchaseStates.Invalid, "refunded");
+            }
+            File.Delete(file);
         }
 
         // ------------------------------------------------------------------ App Store
@@ -266,10 +299,41 @@ namespace PawAI.Server.Tests
             }
         }
 
-        private static JObject Sale(string id, string env = "Production", string bundle = Bundle, string product = Stone) => new JObject
+        private static JObject Sale(string id, string env = "Production", string bundle = Bundle, string product = Pack) => new JObject
         {
             ["transactionId"] = id, ["bundleId"] = bundle, ["productId"] = product, ["environment"] = env, ["signedDate"] = NetProto.ToMs(DateTime.UtcNow),
         };
+
+        [Test]
+        public void Apple_RefundNotice_OnlyWithApplesSignature()
+        {
+            FakeApple apple = new FakeApple(), stranger = new FakeApple();
+            string root = Path.GetTempFileName();
+            File.WriteAllBytes(root, apple.Root.Export(X509ContentType.Cert));
+            using (var s = new LiveServer(o => o.AppleRootCert = root))
+            using (var http = new HttpClient())
+            {
+                ServerApi api = Guest(s);
+                Expect(Check(api, PurchaseKeys.Apple, apple.Sign(Sale("77"))), PurchaseStates.Valid);
+                string Notice(string type, FakeApple outer, FakeApple inner, string bundle = Bundle) => outer.Sign(new JObject
+                {
+                    ["notificationType"] = type, ["signedDate"] = NetProto.ToMs(DateTime.UtcNow), ["data"] = new JObject { ["signedTransactionInfo"] = inner.Sign(Sale("77", bundle: bundle)) },
+                });
+                int Post(string payload) => (int)http.PostAsync(s.BaseUrl + "/v1/apple/notifications", new StringContent(new JObject { ["signedPayload"] = payload }.ToString(), Encoding.UTF8, "application/json")).Result.StatusCode;
+                bool Refunded() => Wait<PurchasesReply>(api, api.Purchases).Items[0].Refunded;
+                Assert.AreEqual(400, Post(Notice("REFUND", stranger, apple)));
+                Assert.AreEqual(400, Post(Notice("REFUND", apple, stranger)));
+                Assert.AreEqual(400, Post(Notice("REFUND", apple, apple, "com.la.app")));
+                Assert.AreEqual(400, Post("bậy"));
+                Assert.AreEqual(200, Post(Notice("TEST", apple, apple)));
+                Assert.IsFalse(Refunded(), "chữ ký lạ thì không thu gì của ai");
+                Assert.AreEqual(200, Post(Notice("REFUND", apple, apple)));
+                Assert.IsTrue(Refunded());
+                Assert.AreEqual(200, Post(Notice("REFUND_REVERSED", apple, apple)));
+                Assert.IsFalse(Refunded());
+            }
+            File.Delete(root);
+        }
 
         [Test]
         public void Apple_SignatureChainAndContent()

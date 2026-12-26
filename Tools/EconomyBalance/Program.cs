@@ -22,6 +22,10 @@ static class Program
                               $"chi thường {r.AvgSpendNoCosmetics(3, days - 1):0}/ngày (tiền ăn {r.AvgFood(3, days - 1):0}), " +
                               $"ví thấp nhất {r.MinBalance:0}, cuối kỳ còn {r.Days[r.Days.Count - 1].Balance:0} (không mua thêm gì: {hoard.Days[hoard.Days.Count - 1].Balance:0})" +
                               (r.CosmeticsTotal > 0 ? $", sắm đủ {r.CosmeticsTotal} Coin đồ lâu dài: " + (r.AllCosmeticsDay >= 0 ? "D" + r.AllCosmeticsDay : "chưa đủ") : ""));
+            Console.WriteLine($" → hạt giống: nhặt {r.AvgSeedsFound(3, days - 1):0.00}/ngày, quả vườn lo {r.AvgFruitShare(3, days - 1) * 100:0}% phần no; " +
+                              $"D{days / 2}–D{days - 1} thu đều {r.AvgDailyIncome(days / 2, days - 1):0}, cần chi {hoard.AvgSpendNoCosmetics(days / 2, days - 1):0}");
+            int stone = PawAI.Core.ShopCatalog.Of(PawAI.Core.ShopGood.ElementStone).Price, got = hoard.Days.FindIndex(x => x.Balance >= stone);
+            Console.WriteLine($" → đá chọn hệ {stone} Coin: lúc bé lên Adult (D{p.EvolveDays[2]}) ví {hoard.Days[p.EvolveDays[2]].Balance:0}, dành dụm thì đủ ở D{got}");
             Console.WriteLine();
         }
     }

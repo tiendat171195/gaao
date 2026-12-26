@@ -21,17 +21,21 @@ namespace PawAI.Battle
 
     public sealed class HuntLootConfig
     {
-        /// <summary>Quái thường bị hạ: chừng này phần trăm rơi 1 hạt (mỗi lần săn tối đa MaxDrops hạt từ quái thường).</summary>
-        public float DropChance = 0.3f;
-        public int MaxDrops = 4;
+        /// <summary>
+        /// Quái thường bị hạ: xác suất rơi 1 hạt (mỗi lần săn tối đa MaxDrops hạt từ quái thường). Dat 26/12: "Giảm tỉ lệ rớt hạt giống đi". Trước đó 30%,
+        /// tối đa 4: mỗi lần săn ra ~2,6 hạt trong khi 3 luống chỉ gieo hết ~0,75 hạt / ngày, vườn nuôi bé miễn phí (Docs/ECONOMY.md).
+        /// </summary>
+        public float DropChance = 0.012f;
+        public int MaxDrops = 1;
 
-        /// <summary>Trùm bị hạ luôn rơi chừng này hạt quý của vùng.</summary>
-        public int BossSeeds = 2;
+        /// <summary>Trùm bị hạ: xác suất rơi + số hạt quý của vùng. Trước 26/12: lần nào cũng rơi 2 hạt.</summary>
+        public float BossDropChance = 0.25f;
+        public int BossSeeds = 1;
     }
 
     /// <summary>
     /// Quái rừng rơi hạt giống cho vườn rau (Phase 10.3, C# thuần): vùng càng xa hạt càng quý (Đồi Cỏ Gió: dâu tây / cà rốt …
-    /// Núi Lửa, Hang Pha Lê: bí ngô). Trùm luôn rơi 2 hạt quý. Quay số bằng SeededRandom của lần săn nên test lặp lại được.
+    /// Núi Lửa, Hang Pha Lê: bí ngô). Trùm dễ rơi hơn, ra hạt quý. Quay số bằng SeededRandom của lần săn nên test lặp lại được.
     /// </summary>
     public static class HuntLoot
     {
@@ -60,7 +64,7 @@ namespace PawAI.Battle
         {
             if (rng == null) throw new ArgumentNullException(nameof(rng));
             cfg = cfg ?? new HuntLootConfig();
-            if (MonsterBook.Get(kind).Boss) return new SeedDrop(BossSeed(region), Math.Max(1, cfg.BossSeeds), kind);
+            if (MonsterBook.Get(kind).Boss) return rng.NextDouble() < cfg.BossDropChance ? new SeedDrop(BossSeed(region), Math.Max(1, cfg.BossSeeds), kind) : (SeedDrop?)null;
             if (dropped >= cfg.MaxDrops || rng.NextDouble() >= cfg.DropChance) return null;
             CropKind[] pool = RegionSeeds[Clamp(region)];
             return new SeedDrop(pool[rng.Next(pool.Length)], 1, kind);

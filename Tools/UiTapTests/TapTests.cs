@@ -127,7 +127,7 @@ namespace UiPreview.Tests
             foreach ((string text, int want) in new[] { ("Để bé tự chọn", 0), ("Dùng đá chọn hệ", 1) })
             {
                 int got = -9;
-                StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), 0, "1.200 Coin", "49.000 ₫", i => got = i);
+                StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), 0, "1.500 Coin", "50 Ngọc", i => got = i);
                 UiDump.Run(0.6f);
                 Assert.That(Faces().Count, Is.EqualTo(2));
                 Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "2 lựa chọn ngang hàng cùng màu");
@@ -135,20 +135,33 @@ namespace UiPreview.Tests
                 Assert.That(got, Is.EqualTo(want));
                 UiDump.Run(0.3f);
             }
-            foreach ((string text, int want) in new[] { ("Bằng Coin", 0), ("Bằng tiền", 1) })
+            foreach ((string text, int want) in new[] { ("Bằng Coin", 0), ("Bằng Ngọc", 1) })
             {
                 int got = -9;
-                StoneCards.Buy(780, 0, 1200, "Thiếu 420 Coin", "49.000 ₫", null, false, false, i => got = i);
+                StoneCards.Buy(780, 10, 0, 1500, 50, "Thiếu 720 Coin", null, false, i => got = i);
                 UiDump.Run(0.6f);
-                Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "Coin và tiền ngang hàng, không mời bên nào hơn");
-                Assert.That(UiTap.Sees("49.000 ₫"), "giá của cửa hàng hiện trên ô");
+                Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "Coin và Ngọc ngang hàng, không mời bên nào hơn");
+                Assert.That(UiTap.Sees("₫"), Is.False, "món trong game không có giá tiền thật (Dat 26/12)");
                 Assert.That(UiTap.TapText(text), text);
                 Assert.That(got, Is.EqualTo(want));
                 UiDump.Run(0.3f);
             }
-            StoneCards.Buy(780, 0, 1200, null, null, null, false, false, i => { });
+            var packs = new[] { new GemPack { Gems = 50, Price = "49.000 ₫" }, new GemPack { Gems = 110, Price = "99.000 ₫" }, new GemPack { Gems = 240, Price = "199.000 ₫" } };
+            for (int i = 0; i < packs.Length; i++)
+            {
+                int got = -9;
+                GemCards.Packs(0, packs, null, false, x => got = x);
+                UiDump.Run(0.6f);
+                Assert.That(Faces().Count, Is.EqualTo(3));
+                Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "3 gói cùng màu");
+                Assert.That(UiTap.Sees(packs[i].Price), "giá của cửa hàng hiện trên ô");
+                Assert.That(UiTap.TapText(packs[i].Gems + " Ngọc"));
+                Assert.That(got, Is.EqualTo(i));
+                UiDump.Run(0.3f);
+            }
+            StoneCards.Buy(780, -1, 0, 1500, 50, null, null, false, i => { });
             UiDump.Run(0.6f);
-            Assert.That(Faces().Count, Is.EqualTo(1), "bản không bán bằng tiền thì không có ô tiền");
+            Assert.That(Faces().Count, Is.EqualTo(1), "bản không có Ngọc thì không có ô Ngọc");
             GardenUi.Close();
             UiDump.Run(0.3f);
             foreach (AdultForm f in EvolutionRules.Forms)

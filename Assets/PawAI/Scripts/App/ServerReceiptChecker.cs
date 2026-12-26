@@ -29,7 +29,7 @@ namespace PawAI.App
         }
 
         /// <summary>Đã nối và biết mọi đơn của tài khoản: PaymentService giao bù + hỏi lại đơn đang chờ.</summary>
-        public Action<List<KeyValuePair<string, string>>> Connected { get; set; }
+        public Action<List<PaidOrder>> Connected { get; set; }
 
         private void Refresh()
         {
@@ -38,8 +38,8 @@ namespace PawAI.App
                 _stores.Clear();
                 if (!r.Ok || r.Value == null) return;   // máy chủ bản cũ chưa có phần nạp tiền
                 foreach (string s in r.Value.Stores) _stores.Add(s);
-                var items = new List<KeyValuePair<string, string>>();
-                foreach (PurchaseItem i in r.Value.Items) items.Add(new KeyValuePair<string, string>(i.Key, i.ProductId));
+                var items = new List<PaidOrder>();
+                foreach (PurchaseItem i in r.Value.Items) items.Add(new PaidOrder { Key = i.Key, ProductId = i.ProductId, Refunded = i.Refunded });
                 Connected?.Invoke(items);
             });
         }

@@ -71,14 +71,15 @@ namespace PawAI.Tests
         [Test]
         public void Gift_StreakGrowsDaily_ResetsWhenSkipped_Cycles7Days()
         {
+            int[] c = new DailyConfig().StreakCoins;
             Assert.AreEqual(1, _daily.Streak);
             Assert.IsTrue(_daily.GiftReady);
-            Assert.AreEqual(10, _daily.ClaimGift());
+            Assert.AreEqual(c[0], _daily.ClaimGift());
             Assert.IsFalse(_daily.GiftReady, "mỗi ngày nhận 1 lần");
             Assert.AreEqual(0, _daily.ClaimGift());
             NextDay();
             Assert.AreEqual(2, _daily.Streak);
-            Assert.AreEqual(15, _daily.ClaimGift());
+            Assert.AreEqual(c[1], _daily.ClaimGift());
             NextDay(2);   // bỏ 1 ngày
             Assert.AreEqual(1, _daily.Streak, "bỏ 1 ngày: chuỗi về ngày 1");
             for (int i = 0; i < 6; i++)
@@ -90,7 +91,7 @@ namespace PawAI.Tests
             NextDay();
             Assert.AreEqual(8, _daily.Streak);
             Assert.AreEqual(1, _daily.GiftDay, "hết 7 ngày quay lại quà ngày 1");
-            Assert.AreEqual(10 + 15 + 15 + 15 + 20 + 20 + 25 + 60, _wallet.Coins, "ngày chuỗi về 1 (sau khi bỏ ngày) chưa bấm nhận");
+            Assert.AreEqual(c[0] + c[1] + c[1] + c[2] + c[3] + c[4] + c[5] + c[6], _wallet.Coins, "ngày chuỗi về 1 (sau khi bỏ ngày) chưa bấm nhận");
         }
 
         [Test]

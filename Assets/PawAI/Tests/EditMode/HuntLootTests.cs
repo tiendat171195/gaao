@@ -67,13 +67,21 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Boss_AlwaysDropsRareSeeds()
+        public void Boss_DropsRareSeedsMoreOften()
         {
             var rng = new SeededRandom(1);
-            SeedDrop? d = HuntLoot.Roll(MonsterKind.KingSlime, 0, 99, rng, new HuntLootConfig());
-            Assert.IsTrue(d.HasValue, "trùm luôn rơi, kể cả đã rơi nhiều");
-            Assert.AreEqual(HuntLoot.BossSeed(0), d.Value.Kind);
-            Assert.AreEqual(2, d.Value.Count);
+            var cfg = new HuntLootConfig();
+            int got = 0;
+            for (int i = 0; i < 2000; i++)
+            {
+                SeedDrop? d = HuntLoot.Roll(MonsterKind.KingSlime, 0, 99, rng, cfg);   // không tính vào hạn của quái thường
+                if (!d.HasValue) continue;
+                got++;
+                Assert.AreEqual(HuntLoot.BossSeed(0), d.Value.Kind);
+                Assert.AreEqual(cfg.BossSeeds, d.Value.Count);
+            }
+            Assert.AreEqual(cfg.BossDropChance, got / 2000.0, 0.04);
+            Assert.Greater(cfg.BossDropChance, cfg.DropChance * 5f, "trùm đáng đánh hơn");
             Assert.AreEqual(CropKind.Pumpkin, HuntLoot.BossSeed(4), "vùng xa: hạt quý");
             CollectionAssert.Contains(HuntLoot.SeedsOf(0), CropKind.Strawberry);
         }
@@ -92,7 +100,7 @@ namespace PawAI.Tests
                 CollectionAssert.Contains(HuntLoot.SeedsOf(1), d.Value.Kind);
                 Assert.AreEqual(1, d.Value.Count);
             }
-            Assert.AreEqual(cfg.DropChance, drops / 2000.0, 0.05, "khoảng 30% quái thường rơi hạt");
+            Assert.AreEqual(cfg.DropChance, drops / 2000.0, 0.01, "quái thường hiếm khi rơi hạt");
             for (int i = 0; i < 50; i++) Assert.IsNull(HuntLoot.Roll(MonsterKind.Bat, 1, cfg.MaxDrops, rng, cfg), "đủ hạt mỗi lần săn thì thôi");
         }
 
@@ -101,6 +109,7 @@ namespace PawAI.Tests
         {
             var bag = new SeedBag();
             _adv.Seeds = bag;
+            _adv.Loot.DropChance = 0.3f;   // số thật rất thấp (26/12): tăng lên để chắc chắn có hạt mà thử luật nhặt
             var hunted = new List<MonstersHunted>();
             _bus.Subscribe<MonstersHunted>(e => hunted.Add(e));
             HuntSession s = _adv.StartHunt(0, 12345);
@@ -135,6 +144,7 @@ namespace PawAI.Tests
         {
             var bag = new SeedBag();
             _adv.Seeds = bag;
+            _adv.Loot.DropChance = 0.3f;   // số thật rất thấp (26/12): tăng lên để chắc chắn có hạt mà thử luật nhặt
             HuntSession s = _adv.StartHunt(1, 4242);
             Play(s, () => s.Drops.Count > 0);
             Assert.Greater(s.Drops.Count, 0);
