@@ -1340,7 +1340,7 @@
 - **26/12/2026 — Nút "Xóa hết, chơi lại từ đầu" trong bảng DEV** (Dat: "Thêm nút reset all trong dev tool để tôi trải nghiệm game lại từ đầu", "Reset all sẽ xóa coin và mọi thứ nhé")
   - Tab Máy, hỏi lại 1 lần. `FreshStart` xóa cả `persistentDataPath` + PlayerPrefs trừ danh sách giữ (`models`, thư mục của Unity, log), nên file lưu thêm sau này tự được xóa. Để dấu, mở lại tiến trình, xóa trước khi có service nào (`DevReset`), nên app đang tắt có ghi thêm cũng không sót.
   - **Luật cho tính năng mới:** chỉ lưu vào `persistentDataPath` hoặc PlayerPrefs. `FreshStartTests` quét mã nguồn, lưu chỗ khác hoặc lưu vào thư mục được giữ là báo lỗi.
-  - Test: @@
+  - Test (sau khi gộp G91): 1853 logic + 16 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android Dev) 0 lỗi; bản Release không chứa nút này. Chưa chạy trong Unity thật, chưa thử app tự mở lại trên máy.
 - **26/12/2026 — Màn chọn mèo gọn lại: 4 DNA ngẫu nhiên, chỉ lúc vừa nở** (Dat: "Random 4 dna thôi là được, cho coi lúc baby vừa nở thôi. Ko cần cho xem lúc lớn"; GDD G88)
   - Bỏ nút Lúc nhỏ / Lúc lớn, nút "Xem 4 bé khác", `RerollLitter`, `LitterData.Rerolls`. Thay cách chọn bé khác nhất trong 16 lần bốc bằng bốc ngẫu nhiên, chỉ bốc lại khi na ná bé khác. Trứng của bé mới dùng chung màn và luật này.
   - Test (sau khi gộp với ví Ngọc Mắt Mèo): 1836 logic + 16 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi. Chưa chạy trong Unity thật.
