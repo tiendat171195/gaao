@@ -319,6 +319,76 @@ namespace PawAI.Tests
             }
         }
 
+        /// <summary>
+        /// Tai cụp (26/12: mép tai răng cưa, lưng tai rách): tai mèo rỗng lòng, trọng số xương không đều, cụp ở mọi tuổi. Gập xong không mặt nào lộn ngược,
+        /// chóp tai chúc ra trước và thấp hơn chỗ gập, đường nối UV không hở, pháp tuyến theo đúng mặt lưới.
+        /// </summary>
+        [Test]
+        public void Morph_FoldedEar_IsSmooth()
+        {
+            MorphAnchors a = Anchors();
+            Vector3 ax = Vector3.Normalize(a.Ear0Tip - a.Ear0), fwd = Vector3.UnitZ, front = Vector3.Normalize(fwd - ax * Vector3.Dot(fwd, ax)), across = Vector3.Cross(ax, front);
+            float len = Vector3.Distance(a.Ear0, a.Ear0Tip);
+            const int Rings = 16, Sides = 20;   // thưa như lưới tai thật; cột cuối trùng cột đầu = đường nối UV
+            var p = new List<Vector3>();
+            var z = new List<ModelMorph.Zone>();
+            for (int i = 0; i <= Rings; i++)
+                for (int j = 0; j <= Sides; j++)
+                {
+                    float t = i / (float)Rings, r = 1.02f - t;
+                    double f = 2 * Math.PI * (j % Sides) / Sides;
+                    float x = (float)Math.Cos(f) * 0.6f * r, y = (float)Math.Sin(f) * (0.45f * r);
+                    if (y > 0f) y *= 0.35f;   // lòng tai lõm vào
+                    p.Add(a.Ear0 + (ax * t + across * x + front * y) * len);
+                    z.Add(new ModelMorph.Zone { Head = 1f, Ear0 = Math.Min(1f, 0.25f + t * 1.1f + 0.12f * (float)Math.Sin(f * 2 + i)) });
+                }
+            var tris = new List<int>();
+            for (int i = 0; i < Rings; i++)
+                for (int j = 0; j < Sides; j++)
+                {
+                    int v0 = i * (Sides + 1) + j, v1 = v0 + 1, v2 = v0 + Sides + 1;
+                    tris.AddRange(new[] { v0, v1, v2, v1, v2 + 1, v2 });
+                }
+            Vector3 Face(IReadOnlyList<Vector3> v, int t) => Vector3.Cross(v[tris[t + 1]] - v[tris[t]], v[tris[t + 2]] - v[tris[t]]);
+            var n0 = new Vector3[p.Count];
+            for (int t = 0; t < tris.Count; t += 3)
+                for (int c = 0; c < 3; c++) n0[tris[t + c]] += Face(p, t);
+            for (int i = 0; i < n0.Length; i++) n0[i] = Vector3.Normalize(n0[i]);
+            a.FindEars(p, z);
+            Assert.Greater(Vector3.Dot(Vector3.Normalize(a.Ear0Front), front), 0.95f, "đo ra hướng lòng tai");
+            PetDna d = Tabby();
+            d.Ear = EarType.Folded;
+            foreach (EvolutionStage stage in new[] { EvolutionStage.Baby, EvolutionStage.Child, EvolutionStage.Teen, EvolutionStage.Adult })
+            {
+                MorphLook look = MorphLook.For(d, stage, stage == EvolutionStage.Adult ? AdultForm.Shadow : AdultForm.None, Mid);
+                Vector3[] q = p.ToArray(), n = (Vector3[])n0.Clone();
+                ModelMorph.Apply(q, n, z, a, look);
+                ModelMorph.SmoothFold(p, q, n, tris, z, a, look);
+                int bad = 0;
+                for (int t = 0; t < tris.Count; t += 3)
+                {
+                    Vector3 f = Face(q, t);
+                    if (f.LengthSquared() > 1e-14f && Vector3.Dot(f, n[tris[t]] + n[tris[t + 1]] + n[tris[t + 2]]) < 0f) bad++;
+                }
+                Assert.AreEqual(0, bad, stage + ": mặt tai lộn ngược");
+                for (int i = 0; i <= Rings; i++) Assert.Less(Vector3.Distance(q[i * (Sides + 1)], q[i * (Sides + 1) + Sides]), 1e-5f, "hở ở đường nối UV");
+                Vector3 tip = q[Rings * (Sides + 1)], bend = Vector3.Zero;
+                for (int j = 0; j < Sides; j++) bend += q[Rings / 2 * (Sides + 1) + j] / Sides;
+                Assert.Greater(Vector3.Dot(tip - a.Ear0, front), 0.2f * len, stage + ": chóp tai gập ra trước");
+                Assert.Less(Vector3.Dot(tip - bend, ax), 0.12f * len, stage + ": chóp tai không còn dựng");
+            }
+        }
+
+        /// <summary>Hệ có sừng / vây / giáp gắn chung xương tai: gập tai là gập luôn sừng nên các hệ này giữ tai đứng.</summary>
+        [Test]
+        public void Morph_HornedForms_KeepEarsUp()
+        {
+            PetDna d = Tabby();
+            d.Ear = EarType.Folded;
+            foreach (AdultForm f in new[] { AdultForm.Fire, AdultForm.Water, AdultForm.Steel }) Assert.AreEqual(0f, MorphLook.For(d, EvolutionStage.Adult, f, Mid).EarFold, f.ToString());
+            foreach (AdultForm f in new[] { AdultForm.Light, AdultForm.Shadow }) Assert.AreEqual(1f, MorphLook.For(d, EvolutionStage.Adult, f, Mid).EarFold, f.ToString());
+        }
+
         [Test]
         public void Nose_FoundOnFrontOfFace()
         {

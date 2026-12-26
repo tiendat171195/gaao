@@ -101,7 +101,7 @@ namespace PawAI.Pet
         }
 
         /// <summary>Mỗi đỉnh → chỉ số đỉnh đầu tiên cùng vị trí.</summary>
-        private static int[] Weld(IReadOnlyList<Vector3> pos)
+        internal static int[] Weld(IReadOnlyList<Vector3> pos)
         {
             var first = new Dictionary<(int, int, int), int>(pos.Count);
             var map = new int[pos.Count];

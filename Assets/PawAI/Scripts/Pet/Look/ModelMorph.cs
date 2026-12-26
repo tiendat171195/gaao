@@ -68,9 +68,9 @@ namespace PawAI.Pet
             m.Ruff += 0.55f * cool * (stage >= EvolutionStage.Teen ? 1f : 0.4f);
             if (form != AdultForm.None && stage >= EvolutionStage.Adult)
             {
-                // có sừng / vây / giáp / bờm sẵn: nắn nhẹ thôi kẻo méo đồ trang trí
+                // có sừng / vây / giáp / bờm sẵn: nắn nhẹ thôi kẻo méo đồ trang trí (sừng hệ Lửa ăn theo xương tai: tai cụp là sừng gập theo)
                 m.Ruff *= stage == EvolutionStage.Ultimate ? 0f : 0.35f;
-                if (form == AdultForm.Steel || form == AdultForm.Water || stage == EvolutionStage.Ultimate)
+                if (form == AdultForm.Steel || form == AdultForm.Water || form == AdultForm.Fire || stage == EvolutionStage.Ultimate)
                 {
                     m.EarFold = 0f;
                     m.EarLength = 1f + (m.EarLength - 1f) * 0.3f;
@@ -103,6 +103,9 @@ namespace PawAI.Pet
         /// <summary>Gốc + chóp 2 tai (trùng thứ tự trọng số Ear0 / Ear1).</summary>
         public Vector3 Ear0, Ear0Tip, Ear1, Ear1Tip;
 
+        /// <summary>Hướng lòng tai nhìn ra (<see cref="FindEars"/>); 0 = chưa đo.</summary>
+        public Vector3 Ear0Front, Ear1Front;
+
         /// <summary>Các khớp đuôi từ gốc tới chóp.</summary>
         public Vector3[] Tail;
 
@@ -131,6 +134,50 @@ namespace PawAI.Pet
                 Nose = pos[i];
             }
             Mouth = Nose - Vector3.UnitY * (0.22f * d);
+        }
+
+        /// <summary>Đo hướng lòng tai: tai là 1 tấm mỏng, hướng ít trải rộng nhất (vuông góc trục tai) là hướng nhìn ra.</summary>
+        public void FindEars(IReadOnlyList<Vector3> pos, IReadOnlyList<ModelMorph.Zone> zones)
+        {
+            Vector3 right = Eyes[1].Center - Eyes[0].Center;
+            right.Y = 0f;
+            Vector3 fwd = Vector3.Normalize(Vector3.Cross(right, Vector3.UnitY));
+            if (Vector3.Dot(fwd, Eyes[0].Normal + Eyes[1].Normal) < 0f) fwd = -fwd;
+            Ear0Front = Facing(pos, zones, false, Ear0, Ear0Tip, fwd);
+            Ear1Front = Facing(pos, zones, true, Ear1, Ear1Tip, fwd);
+        }
+
+        private static Vector3 Facing(IReadOnlyList<Vector3> pos, IReadOnlyList<ModelMorph.Zone> zones, bool second, Vector3 root, Vector3 tip, Vector3 fwd)
+        {
+            Vector3 ax = tip - root;
+            float len = ax.Length();
+            if (len < 1e-5f) return default;
+            ax /= len;
+            Vector3 u = fwd - ax * Vector3.Dot(fwd, ax);
+            if (u.LengthSquared() < 1e-6f) return default;
+            u = Vector3.Normalize(u);
+            Vector3 v = Vector3.Cross(ax, u);
+            double n = 0, su = 0, sv = 0, uu = 0, vv = 0, uv = 0;
+            for (int i = 0; i < pos.Count; i++)
+            {
+                if ((second ? zones[i].Ear1 : zones[i].Ear0) < 0.5f) continue;
+                Vector3 q = pos[i] - root;
+                if (Vector3.Dot(q, ax) < 0.4f * len) continue;
+                double a = Vector3.Dot(q, u), b = Vector3.Dot(q, v);
+                n++;
+                su += a;
+                sv += b;
+                uu += a * a;
+                vv += b * b;
+                uv += a * b;
+            }
+            if (n < 8) return default;
+            uu -= su * su / n;
+            vv -= sv * sv / n;
+            uv -= su * sv / n;
+            double wide = 0.5 * Math.Atan2(2 * uv, uu - vv), thin = wide + Math.PI / 2;   // wide = hướng trải rộng nhất
+            Vector3 f = u * (float)Math.Cos(thin) + v * (float)Math.Sin(thin);
+            return Vector3.Dot(f, u) < 0f ? -f : f;
         }
     }
 
@@ -175,10 +222,13 @@ namespace PawAI.Pet
 
         private sealed class Field
         {
+            /// <summary>Tai cụp, theo chiều dài tai: chỗ bắt đầu gập, đoạn cong, góc gập (rad); bề dày lòng / lưng tai so với bán kính cong; xoay hướng gập về phía mặt.</summary>
+            private const float Hinge = 0.32f, Bend = 0.64f, Angle = 2f, Inner = 0.75f, Outer = 1.2f, Ahead = 0.5f;
+
             private readonly MorphAnchors _a;
             private readonly MorphLook _m;
             private readonly float _d;
-            private readonly Vector3 _right, _fwd, _neck, _neckAxis;
+            private readonly Vector3 _right, _fwd, _neck, _neckAxis, _front0, _front1;
             private readonly Vector3[] _curve;
 
             public Field(MorphAnchors a, MorphLook m)
@@ -191,10 +241,22 @@ namespace PawAI.Pet
                 _right = r.LengthSquared() > 1e-10f ? Vector3.Normalize(r) : Vector3.UnitX;
                 _fwd = Vector3.Cross(_right, Vector3.UnitY);
                 if (Vector3.Dot(_fwd, a.Eyes[0].Normal + a.Eyes[1].Normal) < 0f) _fwd = -_fwd;
+                _front0 = Front(a.Ear0Tip - a.Ear0, a.Ear0Front);
+                _front1 = Front(a.Ear1Tip - a.Ear1, a.Ear1Front);
                 _neck = Vector3.Lerp(a.Neck, a.Chest, 0.35f);
                 Vector3 ax = a.Neck - a.Chest;
                 _neckAxis = ax.LengthSquared() > 1e-10f ? Vector3.Normalize(ax) : Vector3.UnitY;
                 if (a.Tail != null && a.Tail.Length >= 2) _curve = Curve(a.Tail, 32);
+            }
+
+            /// <summary>Hướng lòng tai nhìn ra, vuông góc với trục tai (chưa đo được thì lấy hướng mặt).</summary>
+            private Vector3 Front(Vector3 ax, Vector3 seen)
+            {
+                if (ax.LengthSquared() < 1e-12f) return _fwd;
+                ax = Vector3.Normalize(ax);
+                Vector3 f = seen.LengthSquared() > 1e-6f ? Vector3.Lerp(seen, _fwd, Ahead) : _fwd;
+                f -= ax * Vector3.Dot(f, ax);
+                return f.LengthSquared() > 1e-6f ? Vector3.Normalize(f) : _fwd;
             }
 
             /// <summary>Đường cong Catmull-Rom qua các khớp, chia đều theo chiều dài.</summary>
@@ -229,8 +291,8 @@ namespace PawAI.Pet
 
             public Vector3 At(Vector3 p, Zone z)
             {
-                if (z.Ear0 > 0.01f) p = Ear(p, _a.Ear0, _a.Ear0Tip, z.Ear0);
-                if (z.Ear1 > 0.01f) p = Ear(p, _a.Ear1, _a.Ear1Tip, z.Ear1);
+                if (z.Ear0 > 0.01f) p = Ear(p, _a.Ear0, _a.Ear0Tip, _front0, z.Ear0);
+                if (z.Ear1 > 0.01f) p = Ear(p, _a.Ear1, _a.Ear1Tip, _front1, z.Ear1);
                 if (z.Tail > 0.01f) p = Tail(p, z.Tail);
                 float face = z.Head * (1f - Math.Min(1f, z.Ear0 + z.Ear1));
                 if (face > 0.01f) p = Face(p, face);
@@ -238,7 +300,7 @@ namespace PawAI.Pet
                 return p;
             }
 
-            private Vector3 Ear(Vector3 p, Vector3 root, Vector3 tip, float w)
+            private Vector3 Ear(Vector3 p, Vector3 root, Vector3 tip, Vector3 front, float w)
             {
                 Vector3 ax = tip - root;
                 float len = ax.Length();
@@ -252,25 +314,25 @@ namespace PawAI.Pet
                 float tall = Math.Max(t, 0f) * (_m.EarLength - 1f) + tuft * 0.3f * Math.Max(0f, t - 0.7f) / 0.3f;
                 side *= wide * (1f - 0.45f * tuft * w);
                 p = root + ax * ((t + tall * w) * len) + side;
-                if (_m.EarFold > 0f)
-                {
-                    const float hinge = 0.34f;   // gập ra trước từ chỗ này lên chóp
-                    float over = Smooth(hinge, hinge + 0.3f, t) * w * _m.EarFold;
-                    if (over > 0f)
-                    {
-                        Vector3 h = root + ax * (hinge * len);
-                        Quaternion q = Quaternion.CreateFromAxisAngle(_right, FoldSign(ax) * 2.05f * over);
-                        p = h + Vector3.Transform(p - h, q);
-                    }
-                }
-                return p;
+                return _m.EarFold > 0f ? Fold(p, root, ax, len * (1f + (_m.EarLength - 1f) * w), front, w) : p;
             }
 
-            /// <summary>Chiều quay quanh trục ngang đưa chóp tai ra phía trước.</summary>
-            private float FoldSign(Vector3 ax)
+            /// <summary>
+            /// Gập tai ra trước như uốn 1 tấm bìa quanh ống tròn: đoạn từ Hinge dài Bend được cuộn quanh trục nằm ngang mặt tai, phần trên đi thẳng tiếp nên chóp tai phẳng.
+            /// Lòng tai lõm vào tối đa Thick bán kính ống nên mặt trong không bao giờ chui qua trục uốn (chui qua = lưới lộn ngược, mép tai răng cưa).
+            /// </summary>
+            private Vector3 Fold(Vector3 p, Vector3 root, Vector3 ax, float len, Vector3 front, float w)
             {
-                Vector3 t = Vector3.Transform(ax, Quaternion.CreateFromAxisAngle(_right, 0.2f));
-                return Vector3.Dot(t - ax, _fwd) > 0f ? 1f : -1f;
+                float grip = Grip(w), turn = Angle * _m.EarFold * grip;
+                if (turn < 1e-3f) return p;
+                Vector3 v = p - root, across = Vector3.Cross(ax, front);
+                float s = Vector3.Dot(v, ax), n = Vector3.Dot(v, front), x = Vector3.Dot(v, across), from = Hinge * len, run = Bend * len, r = run / turn;
+                float cap = (n > 0f ? Inner : Outer) * run / (Angle * _m.EarFold);
+                n = Mix(n, cap * (float)Math.Tanh(n / cap), Smooth(0f, Hinge + 0.15f, s / len) * grip);
+                if (s <= from) return root + ax * s + front * n + across * x;
+                float a = Math.Min((s - from) / r, turn), sin = (float)Math.Sin(a), cos = (float)Math.Cos(a);
+                Vector3 along = ax * cos + front * sin, inward = front * cos - ax * sin;
+                return root + ax * from + front * r - inward * (r - n) + along * Math.Max(0f, s - from - run) + across * x;
             }
 
             /// <summary>
@@ -352,6 +414,82 @@ namespace PawAI.Pet
                 float tuft = 0.72f + 0.28f * (float)Math.Sin(ang * 9f + along / _d * 5f);
                 return p + radial / r * (0.24f * _d * _m.Ruff * g * tuft) - Vector3.UnitY * (0.07f * _d * _m.Ruff * g * tuft);
             }
+        }
+
+        private static float Grip(float w) => Smooth(0.05f, 0.45f, w);
+
+        /// <summary>
+        /// Vuốt phẳng tai cụp sau khi nắn: lưới tai thưa (vài chục đỉnh) nên chỗ gập còn vài mặt nhỏ bị xoắn. Là lượt 1 kéo mỗi đỉnh về giữa các đỉnh kề, lượt 2 đẩy ra
+        /// (Taubin) cho tai không teo, rồi tính lại pháp tuyến theo mặt lưới thật. Đỉnh trùng chỗ (đường nối UV) đi cùng nhau. rest = vị trí trước khi nắn.
+        /// </summary>
+        public static void SmoothFold(IReadOnlyList<Vector3> rest, Vector3[] pos, Vector3[] nrm, IReadOnlyList<int> tris, IReadOnlyList<Zone> zones, MorphAnchors a, MorphLook m)
+        {
+            if (m == null || m.EarFold <= 0f || rest == null || pos == null || tris == null || zones == null || a == null || zones.Count != pos.Length || rest.Count != pos.Length) return;
+            int[] id = MeshWinding.Weld(rest);
+            var soft = new float[pos.Length];
+            var at = new Vector3[pos.Length];
+            for (int i = 0; i < pos.Length; i++)
+            {
+                at[id[i]] = pos[i];
+                soft[id[i]] = Math.Max(Above(rest[i], a.Ear0, a.Ear0Tip) * Grip(zones[i].Ear0), Above(rest[i], a.Ear1, a.Ear1Tip) * Grip(zones[i].Ear1));
+            }
+            var near = new Dictionary<int, HashSet<int>>();
+            for (int t = 0; t + 2 < tris.Count; t += 3)
+                for (int c = 0; c < 3; c++)
+                {
+                    int i = id[tris[t + c]];
+                    if (soft[i] <= 0f) continue;
+                    if (!near.TryGetValue(i, out HashSet<int> l)) near[i] = l = new HashSet<int>();
+                    for (int o = 1; o < 3; o++)
+                    {
+                        int n = id[tris[t + (c + o) % 3]];
+                        if (n != i) l.Add(n);
+                    }
+                }
+            var move = new List<KeyValuePair<int, Vector3>>(near.Count);
+            for (int pass = 0; pass < 8; pass++)
+            {
+                move.Clear();
+                foreach (KeyValuePair<int, HashSet<int>> v in near)
+                {
+                    if (v.Value.Count == 0) continue;
+                    Vector3 mid = Vector3.Zero;
+                    foreach (int n in v.Value) mid += at[n];
+                    move.Add(new KeyValuePair<int, Vector3>(v.Key, (mid / v.Value.Count - at[v.Key]) * (soft[v.Key] * (pass % 2 == 0 ? 0.55f : -0.5f))));
+                }
+                foreach (KeyValuePair<int, Vector3> v in move) at[v.Key] += v.Value;
+            }
+            for (int i = 0; i < pos.Length; i++)
+                if (soft[id[i]] > 0f) pos[i] = at[id[i]];
+            if (nrm == null || nrm.Length != pos.Length) return;
+            var face = new Vector3[at.Length];
+            float same = 0f;
+            for (int t = 0; t + 2 < tris.Count; t += 3)
+            {
+                int i = id[tris[t]], j = id[tris[t + 1]], k = id[tris[t + 2]];
+                if (soft[i] <= 0f && soft[j] <= 0f && soft[k] <= 0f) continue;
+                Vector3 c = Vector3.Cross(at[j] - at[i], at[k] - at[i]);
+                face[i] += c;
+                face[j] += c;
+                face[k] += c;
+                same += Vector3.Dot(c, nrm[tris[t]] + nrm[tris[t + 1]] + nrm[tris[t + 2]]);
+            }
+            float side = same < 0f ? -1f : 1f;   // chiều quay của tam giác tuỳ nơi nhập lưới
+            for (int i = 0; i < pos.Length; i++)
+            {
+                Vector3 f = face[id[i]];
+                if (soft[id[i]] <= 0f || f.LengthSquared() < 1e-20f) continue;
+                Vector3 n = Vector3.Lerp(nrm[i], Vector3.Normalize(f) * side, Math.Min(1f, soft[id[i]] * 2f));
+                if (n.LengthSquared() > 1e-6f) nrm[i] = Vector3.Normalize(n);
+            }
+        }
+
+        /// <summary>0 ở gốc tai, 1 từ chỗ bắt đầu gập.</summary>
+        private static float Above(Vector3 p, Vector3 root, Vector3 tip)
+        {
+            Vector3 ax = tip - root;
+            float len = ax.LengthSquared();
+            return len < 1e-10f ? 0f : Smooth(0f, 0.3f, Vector3.Dot(p - root, ax) / len);
         }
 
         // ------------------------------------------------------------------

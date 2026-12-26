@@ -1331,6 +1331,11 @@
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
 - **26/12/2026 — Bé nằm trọn trên nệm chòi**: nệm kê theo đáy trũng làm thân lún 13–18 cm, nay kê ngang vành nệm và nằm chếch với camera (GDD G85). Test `HutNest_HoldsTheBodyOnTopOfThePillow` (lưới nệm thật), `SleepHut_PetLiesHeadToDoor_AndSlantedToCamera`. Chưa chạy trong Unity thật.
+- **26/12/2026 — Tai cụp hết răng cưa, 4 bé đầu tiên mỗi bé một dáng tai** (GDD G88)
+  - **Nguyên nhân nằm trong game, không phải do ảnh dựng:** phép gập cũ quay từng đỉnh quanh 1 điểm theo góc tăng dần, nhân thẳng với trọng số xương tai (không đều). Tai mèo dày như hình nón nên lòng tai chui qua điểm quay, 16-42 mặt lưới mỗi bé lộn ngược. Ở vườn, đi săn, đấu đều bị vì dùng chung `CoatDress`.
+  - **Sửa:** `ModelMorph.Fold` uốn quanh ống tròn, `MorphAnchors.FindEars` đo hướng lòng tai, `SmoothFold` vuốt lưới và tính lại pháp tuyến. Còn 0-1 mặt lộn trên Baby, Teen, Adult Light, Adult Shadow.
+  - **Sửa kèm:** mèo Lửa trưởng thành tai cụp bị gập luôn 2 sừng, giờ giữ tai đứng như Nước và Thép.
+  - Test: `Morph_FoldedEar_IsSmooth`, `Morph_HornedForms_KeepEarsUp`, `CatLitterTests` thêm 4 dáng tai. Tổng 1811 logic + 10 server + 36 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi. Chưa chạy trong Unity thật.
 - **26/12/2026 — Chọn 1 trong 4 mẫu mèo lúc đầu game** (Dat; GDD G88, ảnh `Docs/art/48_chon_meo.jpg`)
   - Người mới chọn mèo trước, rồi trứng của đúng bé đó nở. Bé mất thì trứng mới cũng cho chọn, 4 bé cùng giữ 1 nét của bé cũ. Đổi 4 bé khác miễn phí 3 lần.
   - Màn chọn quay bé thật bằng `CatPickBooth` (1 máy to + 4 ô, mỗi khung hình chỉ vẽ 2 máy). `SpeciesAvatar.ViewFrom` để lớp lông tính theo máy của sân khấu này.

@@ -52,6 +52,8 @@ namespace PawAI.Tests
                 List<PetDna> four = CatLitter.Roll(new SeededRandom(seed));
                 Assert.That(four.Count, Is.EqualTo(CatLitter.Count));
                 Assert.That(four.Select(d => d.Variant).Distinct().Count(), Is.EqualTo(4), "4 giống khác nhau");
+                Assert.That(four.Select(d => d.Ear).Distinct().Count(), Is.EqualTo(4), "4 dáng tai khác nhau");
+                Assert.That(four.All(d => d.Variant != 5 || d.Ear == EarType.Fin), "Linh Miêu không cụp tai");
                 foreach (PetDna d in four)
                 {
                     d.Validate();
@@ -182,6 +184,7 @@ namespace PawAI.Tests
                 Assert.That(w.Pets.IsChoosing, Is.False, "không có bé nào đứng giờ");
                 foreach (PetDna d in l.Options) Assert.That(EggFactory.SameTrait(d, old, w.Pets.Egg.Trait), w.Pets.Egg.Trait + " giữ từ bé cũ");
                 Assert.That(l.Options.Select(d => d.Variant).Distinct().Count(), Is.EqualTo(4));
+                Assert.That(l.Options.Select(d => d.Ear).Distinct().Count(), Is.EqualTo(w.Pets.Egg.Trait == InheritedTrait.Ears ? 1 : 4), "tai: " + w.Pets.Egg.Trait);
                 Assert.That(w.Pets.RerollLitter());
                 foreach (PetDna d in w.Pets.Litter.Options) Assert.That(EggFactory.SameTrait(d, old, w.Pets.Egg.Trait));
                 List<PetDna> four = w.Pets.Litter.Options.Select(d => d.Clone()).ToList();

@@ -99,18 +99,18 @@ namespace UiPreview
                 GardenUi.Close();
             }
             Shot("chonmeo_1", null);
-            Shot("chonmeo_2", () => UiTap.TapText(CatWords.Short(Litter(CatSeed)[2])));
+            Shot("chonmeo_2", () => UiTap.TapText(CatWords.Short(Litter(CatSeed).Find(d => d.Ear == EarType.Round))));
             Shot("chonmeo_3", () =>
             {
-                UiTap.TapText(CatWords.Short(Litter(CatSeed)[3]));
+                UiTap.TapText(CatWords.Short(Litter(CatSeed).Find(d => d.Ear == EarType.Folded)));
                 UiTap.TapText("Lúc lớn");
-                UiTap.TapText(CatWords.Short(Litter(CatSeed)[3]));   // ảnh tĩnh: chọn lại để lấy hình lúc lớn
+                UiTap.TapText(CatWords.Short(Litter(CatSeed).Find(d => d.Ear == EarType.Folded)));   // ảnh tĩnh: chọn lại để lấy hình lúc lớn
             });
             Shot("chonmeo_dai", null, 1080, 2400, 90, 40);
             Shot("chonmeo_bang", null, 1536, 2048);
             Shot("chonmeo_trung", () => UiTap.TapText("Tam Thể"), egg: true, seed: 3);
         }
 
-        private static ulong CatSeed => ulong.TryParse(Environment.GetEnvironmentVariable("CAT_SEED"), out ulong s) ? s : 8UL;
+        private static ulong CatSeed => ulong.TryParse(Environment.GetEnvironmentVariable("CAT_SEED"), out ulong s) ? s : 6UL;
     }
 }

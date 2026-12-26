@@ -78,6 +78,8 @@ namespace PawAI.Pet.View
             }
             MorphAnchors a = Anchors(data, b, fit, back);
             a.FindNose(pos);
+            ModelMorph.Zone[] zones = Zones(bw, bones);
+            a.FindEars(pos, zones);
 
             // model làm riêng cho 1 hướng (tên có _Cute / _Cool) đã mang dáng sẵn: nắn thêm nhẹ thôi
             float shape = ModelCatalog.IsStyled(file) ? 0.35f : 1f;
@@ -93,7 +95,9 @@ namespace PawAI.Pet.View
             d._props = CoatProps.For(d.Look, a, rest);
             d._eyeSpots = new Vector3[a.Eyes.Length];
             for (int i = 0; i < d._eyeSpots.Length; i++) d._eyeSpots[i] = head.InverseTransformPoint(U(fit.Point(a.Eyes[i].Center)));
-            ModelMorph.Apply(pos, nrm.Length > 0 ? nrm : null, Zones(bw, bones), a, d.Morph);
+            N3[] raw = d.Morph.EarFold > 0f ? (N3[])pos.Clone() : null;
+            ModelMorph.Apply(pos, nrm.Length > 0 ? nrm : null, zones, a, d.Morph);
+            if (raw != null) ModelMorph.SmoothFold(raw, pos, nrm.Length > 0 ? nrm : null, mesh.triangles, zones, a, d.Morph);
 
             Matrix4x4 toMesh = toWorld.inverse;
             FurCoat fur = nrm.Length > 0 ? Fur(mesh, pos, nrm, bw, bones, a, d.Morph, FurCoat.FluffOf(dna, stage, style)) : null;

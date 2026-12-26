@@ -15,7 +15,7 @@ namespace PawAI.Pet
 
     /// <summary>
     /// 4 mẫu mèo cho người chơi chọn lúc đầu game và mỗi lần nở trứng mới (Dat 26/12: "cho người chơi 4 option dna để chọn. Xem họ thích mẫu dna mèo nào").
-    /// 4 bé luôn khác giống; mỗi giống bốc nhiều DNA rồi lấy bé KHÁC 3 bé kia nhất (đo trên màu lông, mặt, bụng, hoa văn, mắt thật sự hiện ra), nên nhìn là phân biệt được.
+    /// 4 bé luôn khác giống; mỗi giống bốc nhiều DNA rồi lấy bé KHÁC 3 bé kia nhất (đo trên màu lông, mặt, bụng, hoa văn, mắt thật sự hiện ra), nên nhìn là phân biệt được. Dáng tai cũng mỗi bé một kiểu.
     /// "Xem 4 bé khác": 2 giống chưa thấy ở lứa trước chắc chắn có mặt. C# thuần.
     /// </summary>
     public static class CatLitter
@@ -36,6 +36,8 @@ namespace PawAI.Pet
             var looks = new List<CoatLook>();
             List<int> order = Breeds(rng, before), byRange = new List<int>(order);
             byRange.Sort((a, b) => b.CompareTo(a));   // Mướp (giống 0) đủ dải màu nên chọn sau cùng: né được màu của 3 bé kia
+            // 4 bé, 4 dáng tai (nhọn, tròn, cụp, xòe); trứng thừa hưởng đôi tai thì cả lứa giữ tai của bé cũ
+            Dictionary<int, EarType> ears = parent == null || trait != InheritedTrait.Ears ? EarsFor(order, rng) : null;
             foreach (int breed in byRange)
             {
                 PetDna best = null;
@@ -45,6 +47,7 @@ namespace PawAI.Pet
                 {
                     PetDna d = DnaGenerator.Random(rng, gen, Species.Cat, breed);
                     if (parent != null) EggFactory.CopyTrait(parent, d, trait);
+                    if (ears != null) d.Ear = ears[breed];
                     CoatLook l = LookOf(d);
                     float gap = float.MaxValue;
                     for (int k = 0; k < picked.Count; k++) gap = Math.Min(gap, Difference(d, l, picked[k], looks[k]));
@@ -88,6 +91,21 @@ namespace PawAI.Pet
             List<int> four = all.GetRange(0, Math.Min(Count, n));
             Shuffle(four, rng);   // giống mới không phải lúc nào cũng nằm ô đầu
             return four;
+        }
+
+        private static Dictionary<int, EarType> EarsFor(List<int> breeds, IRandom rng)
+        {
+            var kinds = new List<int> { (int)EarType.Pointed, (int)EarType.Round, (int)EarType.Folded, (int)EarType.Fin };
+            Shuffle(kinds, rng);
+            int lynx = breeds.IndexOf(5);   // Linh Miêu giống nào cũng có túm lông tai, không cụp được: nhận dáng xòe
+            if (lynx >= 0)
+            {
+                int fin = kinds.IndexOf((int)EarType.Fin);
+                (kinds[lynx], kinds[fin]) = (kinds[fin], kinds[lynx]);
+            }
+            var o = new Dictionary<int, EarType>();
+            for (int i = 0; i < breeds.Count; i++) o[breeds[i]] = (EarType)kinds[i];
+            return o;
         }
 
         private static void Shuffle(List<int> l, IRandom rng)
@@ -174,7 +192,7 @@ namespace PawAI.Pet
         /// <summary>Theo thứ tự CoatLook.EyeHex.</summary>
         private static readonly string[] EyeNames = { "xanh ngọc", "hổ phách", "xanh da trời", "nâu đồng", "xanh lá", "tím khói", "cam", "hồng đất", "xanh dương", "vàng", "xanh cốm", "nâu ô liu" };
 
-        private static string Ears(PetDna d) => d.Ear == EarType.Round ? "tai tròn" : d.Ear == EarType.Folded ? "tai cụp" : d.Ear == EarType.Fin ? "tai xòe" : "tai nhọn";
+        private static string Ears(PetDna d) => d.Variant == 5 ? "tai có túm lông" : d.Ear == EarType.Round ? "tai tròn" : d.Ear == EarType.Folded ? "tai cụp" : d.Ear == EarType.Fin ? "tai xòe" : "tai nhọn";
 
         /// <summary>Tên màu của gene FurHue, theo màu mốc gần nhất của FurPalette.</summary>
         public static string Hue(int hue)
