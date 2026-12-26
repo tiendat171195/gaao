@@ -490,7 +490,8 @@ namespace PawAI.Tests
             float size = 0f;
             for (int i = 1; i < tail.Count; i++) size += (rig.Rest[tail[i]] - rig.Rest[tail[i - 1]]).Length();
             var goal = new float[tail.Count];
-            float worst = 0f, deep = 0f, bulge = 0f;
+            float worst = 0f, deep = 0f, bulge = 0f, spun = 0f;
+            var held = new Quaternion[tail.Count];
             string at = "";
             var rng = new Random(7);
             float Pick(float lo, float hi) => lo + (hi - lo) * (float)rng.NextDouble();
@@ -513,6 +514,18 @@ namespace PawAI.Tests
                     Vector3 now = rig.WorldPos[last];
                     deep = Math.Max(deep, ground - now.Y);
                     for (int i = 1; i < tail.Count; i++) bulge = Math.Max(bulge, rig.WorldPos[tail[i]].Y - Math.Max(goal[i], ground + chain.Radius));
+                    for (int i = 0; i + 1 < tail.Count; i++)   // vây đuôi không lật nửa vòng quanh trục đốt đuôi trong 1 khung
+                    {
+                        Quaternion rot = rig.WorldRot[tail[i]];
+                        Vector3 rest = Vector3.Normalize(rig.Rest[tail[i + 1]] - rig.Rest[tail[i]]), a = Vector3.Transform(rest, held[i]), to = Vector3.Transform(rest, rot);
+                        if (k > 0)
+                        {
+                            Quaternion d = rot * Quaternion.Conjugate(Quaternion.Normalize(MotionMath.FromTo(a, to) * held[i]));
+                            float twist = 2f * MathF.Atan2(Math.Abs(Vector3.Dot(new Vector3(d.X, d.Y, d.Z), to)), Math.Abs(d.W)) / MotionMath.Deg;
+                            spun = Math.Max(spun, twist);
+                        }
+                        held[i] = rot;
+                    }
                     float step = (now - was).Length();
                     if (k > 5 && step - 3f * before > worst)
                     {
@@ -526,6 +539,7 @@ namespace PawAI.Tests
             Assert.Less(deep, 0.002f, "đuôi không chui xuống đất");
             Assert.Less(bulge, 0.035f, "đuôi nằm theo mặt đất, không đốt nào bị dựng lên");
             Assert.Less(worst, 0.012f, "đuôi không lật hướng trong 1 khung: " + at);
+            Assert.Less(spun, 9f, "đốt đuôi vặn quanh trục tối đa 8 độ mỗi khung");
         }
 
         [Test]

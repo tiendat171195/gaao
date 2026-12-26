@@ -46,7 +46,9 @@ THREE_DIR=<nơi cài three> NODE_PATH=$(npm root -g) node Tools/TowerPreview/sho
 | `model`, `seed`, `dna`, `cute`, `cool`, `fat`, `fit` | bé nào |
 | `at` / `from`, `to`, `n` | các thời điểm (giây) xếp cạnh nhau trong 1 ảnh |
 | `fps` + `to` | xuất từng khung `tên_0000` để ghép phim; `cam: [quanh, cao]`, `tall`, `follow` đặt ở ngoài `film` |
-| `steps` | lệnh theo giờ: `speed`, `face` (đổi hướng đích ngay), `turn` (độ/giây), `sleep`, `sit`, `belly`, `guard`, `attack` + `windup` + `hold`, `jump`, `leap`, `perch`, `rest` (đổi kiểu nằm; trên nệm / ghế game chỉ dùng `Sphinx`, `Loaf`, `Curl`), `knead` |
+| `steps` | lệnh theo giờ: `speed`, `face` (đổi hướng đích ngay), `turn` (độ/giây), `sleep`, `sit`, `belly`, `guard`, `attack` + `windup` + `hold`, `jump`, `leap`, `perch`, `rest` (đổi kiểu nằm; trên nệm / ghế game chỉ dùng `Sphinx`, `Loaf`, `Curl`), `knead`, `emote`, `idle` + `sec` (`RollOver` = lăn ngửa), `chase` (±1 = đuổi đuôi bên trái / phải) |
+| `supple` | 0 = dáng đi cũ, 1 = dáng dẻo (không ghi thì theo tuổi của model) |
+| `child` | 1 = model Baby phóng to thành Child |
 | `steps` ▸ `look` | mắt nhìn vào điểm `[x, y, z]`, `false` = thôi nhìn |
 | `movie` | dùng với `at`: xuất từng mốc thành 1 cảnh riêng `tên_0000` thay vì xếp chung 1 ảnh |
 | `rest` | ép kiểu nằm: `Sphinx`, `Loaf`, `Curl`, `Side`, `Belly` |
@@ -72,3 +74,5 @@ Sửa `Scripts/Pet/Motion` xong nên đo lại `log` và `pops` trên cả 12 mo
 | `gio_lang`, `gio_manh`, `gio_chay` | lông lúc lặng gió, gió mạnh, chạy | `24_long_bay.jpg` |
 | `nam_*` | 5 kiểu nằm | `25_kieu_nam.jpg` |
 | `cao_1` … `cao_3`, `nhay_*` | 3 đường cào, 2 kiểu nhảy | `26_cao_nhay.jpg` |
+
+Đo dáng đi: `{ "name": "Teen", "gait": [1.06, 2.24], "film": { "model": "Cat_Teen" } }` in độ xoay của hông, eo, ngực, chân theo từng nhịp bước.

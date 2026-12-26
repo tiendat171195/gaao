@@ -34,6 +34,8 @@ namespace PawAI.Pet
             _slow = new Vector3[n];
             _lay = new Vector3[n];
             _len = new float[bones.Length];
+            _rot = new Quaternion[bones.Length];
+            _dir = new Vector3[bones.Length];
         }
 
         /// <summary>Bán kính ống đuôi (m, cỡ gốc).</summary>
@@ -64,6 +66,12 @@ namespace PawAI.Pet
 
         public void Reset() => _ready = false;
 
+        /// <summary>Đốt đuôi vặn quanh trục của nó nhanh nhất bấy nhiêu độ mỗi giây.</summary>
+        private const float TwistMost = 480f;
+
+        private readonly Quaternion[] _rot;   // hướng từng đốt ở khung trước (hệ của rig)
+        private readonly Vector3[] _dir;
+
         private Vector3 RestTip(int i)
         {
             if (i + 1 < _bones.Length) return _rig.Rest[_bones[i + 1]] - _rig.Rest[_bones[i]];
@@ -87,9 +95,11 @@ namespace PawAI.Pet
                 if (i == n - 1) _goal[n] = toWorld(_rig.WorldPos[_bones[i]] + Rotate(_rig.WorldRot[_bones[i]], r));
             }
             LayGoal(ground, scale, dt);
+            bool fresh = false;
             if (!_ready || (_goal[0] - _was[0]).Length() > 0.6f)
             {
                 _ready = true;
+                fresh = true;
                 for (int i = 0; i <= n; i++)
                 {
                     _x[i] = _was[i] = _goal[i];
@@ -146,7 +156,20 @@ namespace PawAI.Pet
             {
                 _rig.FkBone(_bones[i]);
                 Vector3 now = Rotate(_rig.WorldRot[_bones[i]], RestTip(i)), to = toModelDir(_x[i + 1] - _x[i]);
-                _rig.SetWorldRot(_bones[i], Quaternion.Normalize(FromTo(now, to) * _rig.WorldRot[_bones[i]]));
+                Quaternion q = Quaternion.Normalize(FromTo(now, to) * _rig.WorldRot[_bones[i]]);
+                Vector3 axis = Direction(to, Vector3.UnitZ);
+                if (!fresh)   // đuôi trải trên đất có khi gần ngược hẳn dáng gốc: cách xoay ngắn nhất đổi bên đột ngột, vây đuôi lật nửa vòng trong 1 khung → cho vặn từ từ
+                {
+                    Quaternion carried = Quaternion.Normalize(FromTo(_dir[i], axis) * _rot[i]), d = q * Inv(carried);
+                    float twist = 2f * MathF.Atan2(Vector3.Dot(new Vector3(d.X, d.Y, d.Z), axis), d.W) / Deg;
+                    if (twist > 180f) twist -= 360f;
+                    else if (twist < -180f) twist += 360f;
+                    float most = TwistMost * dt;
+                    if (MathF.Abs(twist) > most) q = Quaternion.Normalize(Axis(axis, Clamp(twist, -most, most)) * carried);
+                }
+                _rot[i] = q;
+                _dir[i] = axis;
+                _rig.SetWorldRot(_bones[i], q);
             }
             if (_tip >= 0) _rig.FkBone(_tip);
         }

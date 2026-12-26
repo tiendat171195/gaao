@@ -1406,6 +1406,13 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Cỡ bảng** tự co giãn 0,78–1,15 lần theo chỗ trống ở nửa dưới màn, để không che bé.
   - **Nút:** nút vàng là đi tiếp. Tháp có 3 nút: "Tầng N" / "Đánh lại" cả hàng trên, "Về vườn" và "Bản đồ tháp" cùng màu chia đôi hàng dưới. "Về vườn" đi thẳng về vườn; sao và Coin đã ghi vào file lưu từ lúc bảng hiện ra.
   - Săn quái dùng thẻ riêng (`BattleUi.ResultCard`), không đổi.
+- **G95 — Child tới Ultimate đi đứng dẻo, nằm lăn và đuổi đuôi liền mạch, 1 lúc 1 việc** (26/12/2026, `Pet/Motion/{LoungeMove,TailChase,PawSteps,QuadMotion}.cs`, `Garden/GardenPace.cs`, ảnh `Docs/art/53_deo_nam_lan_duoi_duoi.jpg`; Dat: "Bé baby thì di chuyển mượt rồi... child và teen hiện tại còn hơi cứng. Động tác nằm xoay chân lên trời cũng chưa mượt, lâu lâu bị vừa nằm vừa làm hành động khác. Động tác dí đuôi xoay vòng cũng chưa mượt", "Giai đoạn cao hơn cũng đang hơi cứng").
+  - **Baby giữ nguyên** dáng đi, tốc độ, cách cất bước (`Supple` = 0). Mọi tuổi khác = 1.
+  - **Đi:** hông và vai xoay theo chân, sống lưng lượn chữ S, đầu gật nhẹ, gối luôn còn hơi chùng. Đi thong thả thì 4 chân lần lượt chạm đất, nhanh hẳn mới 2 chân chéo cùng nhịp. **Chạy:** cuộn lưng gom chân rồi duỗi dài. **Đứng:** dồn trọng tâm từ chân này sang chân kia.
+  - **Tốc độ trong vườn** (nhân với tốc độ gốc): Baby 0,45, Child 0,53, Teen 0,66, Adult 0,84, Ultimate 0,92. Từ Child trở lên cất bước nhanh dần, tới nơi thả chậm dần; bạn dắt hoặc đang chơi bóng thì vẫn bám sát ngay.
+  - **Nằm lăn:** hạ người, lăn ngửa, khua chân, lăn sấp lại, đứng dậy, cả lượt 5,4 giây. Chưa nằm thì chưa lăn, chưa lăn lại thì chưa đứng.
+  - **1 lúc 1 việc:** đang nằm mà có việc khác thì bé đứng dậy xong mới làm (hẹn sau đè hẹn trước, quá 3 giây thì bỏ). Muốn đi cũng phải đứng dậy đã, không trượt đi trong lúc nằm. Ra đòn thì bật dậy ngay nên nhịp trận không đổi.
+  - **Đuổi đuôi:** 11,5 giây: ngoái nhìn, xoay nhanh dần, chậm lại khều hụt, quay sang chiều kia, lơi dần, lảo đảo. Nhanh nhất 165°/giây (Baby) tới 240°/giây (Adult, Ultimate). Bàn chân bước thật theo vòng, đuôi hạ ngang tầm mắt.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

@@ -695,7 +695,7 @@ namespace PawAI.Pet
             for (int i = 0; i < 4; i++) SolveLeg(i, m, lie, sit, ref p);
             SolveHead(ref p);
             SteadyHead(dt, m, ref p);
-            if (Fit != null) RestHead(ref p);
+            if (Fit != null) RestHead(dt, ref p);
             SolveFace(dt, ref p);
             SolveTail(m, ref p);
             SolveExtra(dt, m, ref p);
@@ -811,28 +811,36 @@ namespace PawAI.Pet
         /// Đầu không chìm xuống đất; ngủ thì cằm gối lên đất / lên chân. Cổ gập 1 ít, còn lại cả đầu trượt xuống (cổ rút trong lớp lông) và mặt giữ
         /// nguyên hướng: gập cổ cho bằng tới đất thì bé con úp mặt, gáy chổng lên cao, da cổ xoắn (26/12, Dat: "hình dạng biến đổi khi ngủ").
         /// </summary>
-        private void RestHead(ref MotionPose p)
+        private void RestHead(float dt, ref MotionPose p)
         {
             if (Neck < 0 || Head < 0 || Fit.Head.Count == 0) return;
             float chin = Clamp01(p.Chin), floor = Lerp(0.006f, 0.004f + 0.55f * PawThick * (1f - Math.Abs(Clamp(p.Side, -1f, 1f))), chin);
             float d = floor - LowHead(), k = d < 0f ? chin : 1f;
-            if (d < 0f && chin <= 0f) return;
-            if (Math.Abs(d) < 0.002f) return;
+            bool off = (d < 0f && chin <= 0f) || Math.Abs(d) < 0.002f;
+            if (off && MathF.Abs(_nod) < 0.2f)
+            {
+                _nod = 0f;
+                return;
+            }
             Vector3 up = Up, fwd = Rotate(Rig.ParentRot(Neck), Vector3.UnitZ);   // "lên" thật, không phải lưng: nằm ngửa thì cằm mới là phía trên
             fwd -= up * Vector3.Dot(fwd, up);
             if (fwd.LengthSquared() < 1e-6f) return;
             fwd = Vector3.Normalize(fwd);
             Vector3 axis = Vector3.Cross(up, fwd);
             Quaternion neck0 = Rig.WorldRot[Neck], head0 = Rig.WorldRot[Head];
-            float a = d < 0f ? 0f : -NeckBendMost, b = d < 0f ? NeckBendMost : 0f;
-            for (int n = 0; n < 7; n++)
+            // thiếu ít thì chỉ được gập ít: lúc lật người, chỗ thấp nhất có khi nằm ngay dưới khớp cổ, gập mấy cũng không lên → dò ra thẳng góc lớn nhất, đầu giật 1 cái
+            float turnMost = Math.Min(NeckBendMost, 5f * Math.Abs(d) / Math.Max(0.02f, NeckLen + Fit.HeadRadius) / Deg);
+            float a = d < 0f ? 0f : -turnMost, b = d < 0f ? turnMost : 0f;
+            for (int n = 0; n < 7 && !off; n++)
             {
                 float mid = 0.5f * (a + b);
                 BendNeck(axis, mid, neck0, head0);
                 if (LowHead() > floor) a = mid;   // còn cao: cúi thêm
                 else b = mid;
             }
-            BendNeck(axis, 0.5f * (a + b) * k, neck0, head0);
+            _nod = Toward(_nod, off ? 0f : 0.5f * (a + b) * k, NodMost * dt);   // phần cổ chưa gập kịp thì đầu trượt bù (dưới đây) nên vẫn không chìm
+            BendNeck(axis, _nod, neck0, head0);
+            if (off) return;
             d = (floor - LowHead()) * k;
             if (Math.Abs(d) < 0.002f) return;
             float most = (d < 0f ? SlideDown * (1f - 0.35f * MathF.Abs(Clamp(p.Side, -1f, 1f))) : SlideUp) * Fit.HeadRadius + 0.3f * NeckLen, far = Math.Abs(d);
@@ -848,6 +856,10 @@ namespace PawAI.Pet
             Rig.Offset[Neck] += Rotate(Inv(Rig.ParentRot(Neck)), slide);
             Rig.FkFrom(Neck);
         }
+
+        /// <summary>Góc cổ đang gập thêm vì mặt đất (độ) và tốc độ đổi nhanh nhất (độ/giây).</summary>
+        private float _nod;
+        private const float NodMost = 260f;
 
         /// <summary>Đầu và cổ: chỗ thấp nhất (cổ được ép vào đất 1 chút).</summary>
         private float LowHead() => Math.Min(Lowest(Fit.Head), Lowest(Fit.Torso, 4) + 0.015f);
