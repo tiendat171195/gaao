@@ -37,7 +37,7 @@ namespace PetPreview
             public bool Seated;
             public bool Up;   // đang ngồi / đang lên ghế ("mount")
             public Vector3 Seat, Floor;
-            public float SeatYaw, Stand, Aim, Ride, RideTime = 0.5f;
+            public float SeatYaw, Stand, Aim, Rise, Ride, RideTime = 0.5f;
             public Vector3? Look, Owner;   // điểm bé nhìn / chỗ máy quay (thế giới; Owner tính từ chân bé)
         }
 
@@ -280,6 +280,12 @@ namespace PetPreview
                 a.Aim += dt;
                 a.Yaw = a.Stand;
                 if (flat > 0.3f && MathF.Abs(BodyTrack.Wrap(a.Stand - to)) > 20f && a.Aim < 0.7f) return;
+            }
+            a.Rise = !a.Up && a.Ride >= 1f ? a.Rise + dt : 0f;
+            if (!a.Up && a.Ride >= 1f && a.Rise < SeatFit.RiseTime)
+            {
+                a.Cm.SitGoal = 0f;
+                return;
             }
             if (a.Up && a.Ride <= 0f || !a.Up && a.Ride >= 1f)
             {

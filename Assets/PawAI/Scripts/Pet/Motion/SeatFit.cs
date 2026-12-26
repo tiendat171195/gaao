@@ -112,6 +112,9 @@ namespace PawAI.Pet
             return lift * Smooth(0f, 0.5f, k) + (0.16f + 0.3f * Math.Abs(lift)) * 4f * k * (1f - k);
         }
 
+        /// <summary>Trước khi nhảy khỏi ghế, bé đứng dậy trong bấy nhiêu giây.</summary>
+        public const float RiseTime = 0.24f;
+
         /// <summary>Đi được `k` quãng đường thì đã xoay được bao nhiêu phần từ hướng nhảy sang hướng ngồi: xoay xong trên không, trước khi đầu tới lưng ghế.</summary>
         public static float Swivel(float k) => Smooth(0f, 0.62f, k);
 

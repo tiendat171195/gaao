@@ -22,7 +22,7 @@ namespace PawAI.Walk.View
         private Vector3 _pos;
         private float _yaw, _petted, _rideK;
         private bool _seated, _airborne;
-        private float _rideTime = 0.6f, _aim, _side = 1f;
+        private float _rideTime = 0.6f, _aim, _rise, _side = 1f;
         private Vector3? _ride;
         private Vector3 _rideAt, _rideGround;
         private Vector3? _plank;
@@ -89,6 +89,8 @@ namespace PawAI.Walk.View
                 if (flat > 0.3f && off > 20f && _aim < 0.7f) return;   // còn đang quay lại phía ghế
             }
             else _aim = 0f;
+            _rise = !up && _rideK >= 1f && _seated ? _rise + dt : 0f;
+            if (_rise > 0f && _rise < SeatFit.RiseTime) return;   // đứng dậy trên ghế đã rồi mới nhảy xuống
             if ((up && _rideK <= 0f) || (!up && _rideK >= 1f))
             {
                 _rideTime = Mathf.Clamp(0.4f + 0.16f * flat, 0.42f, 0.7f);

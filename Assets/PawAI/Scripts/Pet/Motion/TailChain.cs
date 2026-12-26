@@ -18,7 +18,8 @@ namespace PawAI.Pet
         private readonly int _tip;         // điểm chóp đuôi (con của đốt cuối), −1 = tự kéo dài
         private readonly Vector3[] _x, _v, _goal, _was, _slow, _lay;
         private readonly float[] _len;
-        private bool _ready;
+        private bool _ready, _leant;
+        private float _loosed = 1f;   // vừa rời món đang tựa (nhảy khỏi ghế) được bấy nhiêu giây
 
         public TailChain(CreatureRig rig, int[] bones, int tip)
         {
@@ -95,12 +96,17 @@ namespace PawAI.Pet
                     _v[i] = Vector3.Zero;
                 }
             }
+            bool leant = solids != null && solids.Count > 0;
+            _loosed = _leant && !leant ? 0f : _loosed + dt;
+            _leant = leant;
             int steps = Math.Max(1, (int)MathF.Ceiling(dt * 100f));
             float h = dt / steps;
             for (int s = 1; s <= steps; s++)
             {
                 float t = s / (float)steps;
+                Vector3 root = _x[0];
                 _x[0] = Vector3.Lerp(_was[0], _goal[0], t);
+                root = _x[0] - root;
                 for (int i = 1; i <= n; i++)
                 {
                     float k = i / (float)n;
@@ -115,6 +121,12 @@ namespace PawAI.Pet
                     Vector3 want = g - Vector3.Lerp(_was[i - 1], _goal[i - 1], t);
                     want = want.LengthSquared() > 1e-10f ? Vector3.Normalize(want) : -Vector3.UnitZ;
                     p = _x[i - 1] + Limit(Direction(p - _x[i - 1], want), want, i == 1 ? 14f : 34f + 16f * k) * _len[i - 1];
+                    if (_loosed < 0.35f)   // món đỡ vừa mất: đuôi thả xuống dần, không bật về dáng gốc trong 1 khung hình
+                    {
+                        Vector3 d = p - _x[i] - root;
+                        float l = d.Length(), most = Lerp(1.2f, 7f, _loosed / 0.35f) * h;
+                        if (l > most) p = _x[i - 1] + Direction(_x[i] + root + d * (most / l) - _x[i - 1], want) * _len[i - 1];
+                    }
                     p = Collide(_x[i - 1], p, _len[i - 1], i, Thick(i) * scale, ground, solids);
                     _v[i] = Vector3.Lerp(_v[i], (p - _x[i]) / h, 0.5f);
                     _x[i] = p;
