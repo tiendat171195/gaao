@@ -6,12 +6,13 @@ using PawAI.Garden.Scenery;
 using PawAI.Pet;
 using PawAI.Pet.View;
 using UnityEngine;
+using NVec3 = System.Numerics.Vector3;
 
 namespace PawAI.Garden.View
 {
     /// <summary>
     /// Lau khô bé sau tắm (17/12, Dat: "thêm việc lau cho bé sau tắm nữa"): bé còn ướt (vừa tắm / dầm mưa) mà bạn xoa lên người bé thì là lau khăn —
-    /// khăn bông vắt trên lưng chà theo tay, nước vắt ra nhỏ giọt, lông khô dần; khô hẳn thì lông xù bông, bé sướng kêu, tim bay, được tính 1 lần
+    /// khăn bông vắt trên lưng chà theo tay (vải thật, 26/12: <see cref="TowelMotion"/>), nước vắt ra nhỏ giọt, lông khô dần; khô hẳn thì lông xù bông, bé sướng kêu, tim bay, được tính 1 lần
     /// chăm sóc (CareKind.Towel: vui + tình thân + bộ não nhớ "bạn lau khô cho mình"). Bộ não chọn ngồi chờ lau (BathDry.Towel): lắc mình xong
     /// bé ngồi trên bờ nhìn bạn, khăn gấp sẵn trên cỏ cạnh bé.
     /// </summary>
@@ -23,9 +24,10 @@ namespace PawAI.Garden.View
         private TowelView _towel;
         private bool _towelAwarded, _towelWaiting;
         private float _towelSizeT;
-        private float _towelScale = 0.55f, _backMinZ = -0.35f, _backMaxZ = 0.35f;
-        private readonly List<Vector3> _backPts = new List<Vector3>(), _verts = new List<Vector3>();
+        private readonly List<NVec3> _bodyPts = new List<NVec3>(), _headPts = new List<NVec3>();
+        private readonly List<Vector3> _verts = new List<Vector3>();
         private Mesh _bake;
+        private readonly Dictionary<Mesh, byte[]> _parts = new Dictionary<Mesh, byte[]>();   // mỗi đỉnh da thuộc phần nào: 0 = thân + chân, 1 = đầu, 2 = tai, đuôi (không đo)
 
         /// <summary>Bộ não chọn lần tắm (GardenScene nối vào InstinctService + <see cref="BathMood"/>).</summary>
         public void SetChooseBath(Func<bool, BathChoice> choose) => _brain.ChooseBath = choose;
@@ -46,7 +48,7 @@ namespace PawAI.Garden.View
         {
             _towelWaiting = true;
             MeasureBody();
-            Towel()?.Offer(transform, _towelScale);
+            Towel().Offer(transform);
             GardenUi.Toast("Bé tắm xong ướt sũng, ngồi chờ bạn lau · xoa lên người bé để lau khô", 3f);
         }
 
@@ -74,12 +76,15 @@ namespace PawAI.Garden.View
         {
             if (_bath == null || _avatar == null) return;
             float wet = _bath.WetAny;
-            if (wet < 0.03f && (_towel == null || !_towel.Showing)) return;
+            if (wet < 0.03f)   // lông khô rồi: cất khăn, xoa tiếp chỉ là vuốt ve
+            {
+                _towel?.Hide();
+                return;
+            }
             if (Time.time >= _towelSizeT) MeasureBody();
-            Vector3 back = BackPoint(hand);
-            Towel().Rub(transform, back, hand, _towelScale);
-            if (passes <= 0 || wet <= 0f) return;
-            bool dried = _bath.TowelRub(TowelPerPass * passes, back);
+            Towel().Rub(transform, hand, wet);
+            if (passes <= 0) return;
+            bool dried = _bath.TowelRub(TowelPerPass * passes, _towel.Contact);
             if (UnityEngine.Random.value < 0.5f) Sfx.Play(SoundId.StrokeFur, 0.4f, 0.9f);   // khăn bông sột soạt trên lông
             if (!dried) return;
             // khô hẳn: lông xù bông, bé sướng
@@ -97,74 +102,82 @@ namespace PawAI.Garden.View
         private void EndTowelStroke()
         {
             if (_towel == null) return;
-            if (_bath != null && _bath.WaitingForTowel) _towel.Offer(transform, _towelScale);
+            if (_bath != null && _bath.WaitingForTowel) _towel.Offer(transform);
             else _towel.Hide();
         }
 
         /// <summary>
-        /// Đo hình bé (mỗi giây 1 lần lúc đang lau): lấy lưới hình thật đang cử động (bake), giữ các điểm theo tọa độ của bé — khăn đặt đúng trên
-        /// đỉnh lông ở chỗ tay xoa (không chìm vào thân, không lơ lửng ngoài vùng chạm to hơn hình), cỡ khăn theo bề ngang thân.
+        /// Đo hình bé (8 lần mỗi giây lúc đang lau): lấy lưới hình thật đang cử động (bake) theo tọa độ của bé, da thân và da đầu riêng, để vải khăn
+        /// ôm đúng lưng, không chìm vào thân, không chui vào đầu (<see cref="BodyShell"/>).
         /// </summary>
         private void MeasureBody()
         {
-            _towelSizeT = Time.time + 1f;
-            _backPts.Clear();
+            _towelSizeT = Time.time + 0.12f;
+            _bodyPts.Clear();
+            _headPts.Clear();
             Transform root = (_avatar as Component) != null ? ((Component)_avatar).transform : transform;
-            foreach (Renderer r in root.GetComponentsInChildren<Renderer>())
+            SkinnedMeshRenderer[] skins = root.GetComponentsInChildren<SkinnedMeshRenderer>();
+            foreach (SkinnedMeshRenderer smr in skins)
             {
-                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
-                if (r is SkinnedMeshRenderer smr && smr.sharedMesh != null)
+                if (!smr.enabled || smr.sharedMesh == null) continue;
+                if (_bake == null) _bake = new Mesh();
+                smr.BakeMesh(_bake, true);
+                _bake.GetVertices(_verts);
+                byte[] parts = PartsOf(smr, _verts.Count);
+                Transform tr = smr.transform;
+                int step = Mathf.Max(1, _verts.Count / 3500);
+                for (int i = 0; i < _verts.Count; i += step)
                 {
-                    if (_bake == null) _bake = new Mesh();
-                    smr.BakeMesh(_bake, true);
-                    _bake.GetVertices(_verts);
-                    Transform tr = smr.transform;
-                    int step = Mathf.Max(1, _verts.Count / 2500);
-                    for (int i = 0; i < _verts.Count; i += step) _backPts.Add(transform.InverseTransformPoint(tr.position + tr.rotation * _verts[i]));
+                    int part = parts != null ? parts[i] : 0;
+                    if (part == 2) continue;
+                    Vector3 p = transform.InverseTransformPoint(tr.position + tr.rotation * _verts[i]);
+                    (part == 1 ? _headPts : _bodyPts).Add(new NVec3(p.x, p.y, p.z));
                 }
-                else if (r is MeshRenderer)
+            }
+            if (skins.Length == 0)   // thú dựng từ khối (không có da bọc xương)
+                foreach (MeshRenderer r in root.GetComponentsInChildren<MeshRenderer>())
                 {
                     MeshFilter mf = r.GetComponent<MeshFilter>();
-                    if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
+                    if (!r.enabled || mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
                     mf.sharedMesh.GetVertices(_verts);
                     Matrix4x4 m = r.transform.localToWorldMatrix;
                     int step = Mathf.Max(1, _verts.Count / 600);
-                    for (int i = 0; i < _verts.Count; i += step) _backPts.Add(transform.InverseTransformPoint(m.MultiplyPoint3x4(_verts[i])));
+                    for (int i = 0; i < _verts.Count; i += step)
+                    {
+                        Vector3 p = transform.InverseTransformPoint(m.MultiplyPoint3x4(_verts[i]));
+                        _bodyPts.Add(new NVec3(p.x, p.y, p.z));
+                    }
                 }
-            }
-            if (_backPts.Count < 8)   // không đọc được hình: ước theo chiều cao
+            BodyShell body = Towel().Motion.Body;
+            if (!body.Measure(_bodyPts, 0.6f))
             {
-                _towelScale = 0.55f;
-                _backMinZ = -0.35f;
-                _backMaxZ = 0.35f;
+                if (!body.Ready) body.Round(0.13f, 0.45f, -0.3f, 0.3f);   // không đọc được hình: thân tròn cỡ mèo
                 return;
             }
-            float minZ = float.MaxValue, maxZ = float.MinValue;
-            foreach (Vector3 p in _backPts)
-            {
-                minZ = Mathf.Min(minZ, p.z);
-                maxZ = Mathf.Max(maxZ, p.z);
-            }
-            _backMinZ = minZ;
-            _backMaxZ = maxZ;
-            // bề ngang thân ở giữa mình (bỏ đầu, đuôi): khăn rộng hơn chút cho 2 mép buông xuống hông
-            float mid = Mathf.Lerp(minZ, maxZ, 0.45f), win = (maxZ - minZ) * 0.15f, half = 0f;
-            foreach (Vector3 p in _backPts)
-                if (Mathf.Abs(p.z - mid) < win) half = Mathf.Max(half, Mathf.Abs(p.x));
-            _towelScale = Mathf.Clamp(2.5f * half / TowelGen.Width, 0.35f, 2.6f) * 0.55f;   // TowelView: 0,55 = khăn chuẩn
+            body.MeasureHead(_headPts, 0.6f);
         }
 
-        /// <summary>Chỗ trên lưng bé ngay dưới tay xoa: dọc sống lưng (tránh đầu, đuôi), cao đúng bằng đỉnh lông ở đó.</summary>
-        private Vector3 BackPoint(Vector3 hand)
+        /// <summary>Phần của từng đỉnh da theo xương nặng nhất (tính 1 lần cho mỗi lưới). null = không đọc được, coi cả bé là thân.</summary>
+        private byte[] PartsOf(SkinnedMeshRenderer smr, int count)
         {
-            float len = Mathf.Max(0.1f, _backMaxZ - _backMinZ);
-            Vector3 lh = transform.InverseTransformPoint(hand);
-            float z = Mathf.Clamp(lh.z, _backMinZ + 0.3f * len, _backMaxZ - 0.42f * len);
-            float top = float.MinValue, near = Mathf.Max(0.04f, len * 0.07f);
-            foreach (Vector3 p in _backPts)
-                if (Mathf.Abs(p.z - z) < near && Mathf.Abs(p.x) < len * 0.12f) top = Mathf.Max(top, p.y);
-            if (top == float.MinValue) top = 0.5f;
-            return transform.TransformPoint(new Vector3(0f, top, z));
+            Mesh mesh = smr.sharedMesh;
+            if (_parts.TryGetValue(mesh, out byte[] parts)) return parts;
+            if (_parts.Count > 8) _parts.Clear();   // bé lớn lên thay lưới nhiều lần
+            _parts[mesh] = null;
+            if (!mesh.isReadable || smr.bones == null) return null;
+            BoneWeight[] w = mesh.boneWeights;
+            if (w == null || w.Length != count) return null;
+            var kind = new byte[smr.bones.Length];
+            for (int b = 0; b < kind.Length; b++)
+            {
+                string n = smr.bones[b] != null ? smr.bones[b].name : "";
+                kind[b] = n.StartsWith("ear", StringComparison.Ordinal) || n.StartsWith("tail", StringComparison.Ordinal) ? (byte)2
+                    : n == "head" || n == "jaw" || n.StartsWith("soft_cheek", StringComparison.Ordinal) ? (byte)1 : (byte)0;
+            }
+            parts = new byte[count];
+            for (int i = 0; i < count; i++) parts[i] = kind[w[i].boneIndex0];   // Unity xếp xương nặng nhất ở ô đầu
+            _parts[mesh] = parts;
+            return parts;
         }
     }
 }

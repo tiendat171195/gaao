@@ -136,3 +136,8 @@ __pycache__/
 /Tools/GardenTapTests/bin/
 /Tools/GardenTapTests/obj/
 /Tools/GardenTapTests/TestResults/
+
+# ---- Ảnh xem trước khăn lau (Tools/TowelPreview) ----
+!/Tools/TowelPreview/TowelPreview.csproj
+/Tools/TowelPreview/bin/
+/Tools/TowelPreview/obj/

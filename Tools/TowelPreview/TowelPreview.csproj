@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Khăn lau thật của game (TowelMotion) chạy trên khung hình bé của Tools/PetPreview, xuất lưới cho Blender (Tools/Blender/towel_film.py). KHÔNG phải ảnh chụp Unity. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Pet/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Pet/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Battle/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

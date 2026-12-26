@@ -393,6 +393,11 @@ Plugin để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện tho�
 - Model cảnh vật đẹp (tool AI): làm theo `Docs/GARDEN_SPEC.md`. FBX đúng tên ô đặt vào `Assets/PawAI/Resources/Garden/Models/` (tự tạo thư mục), Inspector ▸ tab Model:
   Scale Factor `1`, Convert Units ✓, **Bake Axis Conversion ✓**, **Read/Write ✓** ▸ Apply. Lệnh đưa model về chuẩn cần Blender 4.x; trên Mac gọi
   `/Applications/Blender.app/Contents/MacOS/Blender` thay cho `blender`. FBX khuôn ở `Tools/Blender/garden_templates/` không vào bản build.
+- **Khăn lau sau tắm (26/12), cần xem trên máy thật:** bảng DEV ▸ tắm ▸ cho bé ướt rồi xoa lên lưng.
+  1. Console không có dòng `Thiếu shader PawAI/Towel`. Có dòng đó thì khăn vẫn hiện nhưng trắng trơn: gửi tôi lỗi shader.
+  2. Khăn ôm lưng, không có lông hay da đâm qua mặt khăn (thử cả Baby và Adult), khăn không lọt vào đầu.
+  3. Mép khăn tơi bông mềm, không thấy từng lớp tách rời khi phóng gần.
+  4. fps lúc đang xoa: vải chỉ tính lúc khăn đang hiện. Tụt rõ thì gửi tôi tên máy, tôi giảm số hạt vải.
 
 ## 20. Album ảnh + quyền chụp / lưu ảnh (GDD G84)
 

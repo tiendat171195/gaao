@@ -73,7 +73,8 @@ Người chơi cũ đã mua phụ kiện / đồ chơi từ trước vẫn thấ
 | `Fence_Post`, `Fence_Rails`, `Fence_GatePost` | phải thẳng hàng theo lối và dốc đất |
 | `Plant_LilyPad`, `Plant_Lotus` | nằm trên mặt nước; sen nở / khép theo giờ chỉ chạy với bản code |
 | `Rock_Small`, `Stone_Step` | cuội và phiến đá lối mòn ≤ 350 tam giác, rất nhiều hòn |
-| Khăn lau, ụ đất + hố đào, cỏ, địa hình, nước, trời, bướm, chuồn chuồn, lá rơi | đổi hình theo thân bé / mặt đất / giờ giấc |
+| Khăn lau | 26/12 làm lại bằng vải mô phỏng (`TowelCloth`): khăn phải rủ, gấp, dồn nếp theo thân từng bé, model gen là khối cứng không uốn được |
+| Ụ đất + hố đào, cỏ, địa hình, nước, trời, bướm, chuồn chuồn, lá rơi | đổi hình theo thân bé / mặt đất / giờ giấc |
 
 ## 5. Cách gen (như các đợt trước)
 

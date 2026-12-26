@@ -1,102 +1,213 @@
+using System.Collections.Generic;
 using PawAI.Garden.Scenery;
+using PawAI.Pet.View;
 using UnityEngine;
 using UnityEngine.Rendering;
+using NVec3 = System.Numerics.Vector3;
 
 namespace PawAI.Garden.View
 {
     /// <summary>
-    /// Chiếc khăn lau khô bé sau tắm (17/12, Dat: "thêm việc lau cho bé sau tắm"): bạn xoa lên người bé đang ướt thì khăn hiện ra vắt trên lưng,
-    /// trượt theo tay xoa, xoa qua lại thì khăn chà nghiêng nghiêng như đang lau thật. Thôi xoa: khăn nhấc lên thu nhỏ biến đi.
-    /// Bé ngồi chờ lau: khăn gấp gọn nằm trên cỏ cạnh bé (gợi ý bạn lấy khăn lau). Hình theo <see cref="TowelGen"/>.
+    /// Chiếc khăn bông lau khô bé sau tắm (17/12; làm lại 26/12, Dat: "đang không thật"). Khăn làm gì do <see cref="TowelMotion"/> tính (vải thật: gấp tư trên cỏ →
+    /// bung ra vắt qua lưng → chà theo tay, dồn nếp → nhấc lên biến đi); ở đây chỉ đưa lưới lên màn hình với shader PawAI/Towel (mặt vải + vài lớp vòng bông).
+    /// Vải tính theo tọa độ của bé nên bé xoay người, nhún nhảy thì khăn đi theo.
     /// </summary>
     public sealed class TowelView : MonoBehaviour
     {
-        private Transform _pet;
-        private Vector3 _pos, _vel, _lastHand, _lastRaw;
-        private float _pop, _scrub, _scrubVel, _body = 0.55f;
-        private bool _on, _folded;
+        /// <summary>Số lớp vòng bông (máy yếu ít hơn).</summary>
+        private const int Shells = 5, ShellsLowEnd = 3;
+
+        private static readonly List<Vector3> Pos = new List<Vector3>(), Nrm = new List<Vector3>();
+        private static Texture2D _design, _terry;
+
+        public readonly TowelMotion Motion = new TowelMotion();
+
+        private Transform _pet, _fold;
+        private Mesh _mesh;
+        private MeshRenderer _cloth;
+        private Material[] _mats;
+        private bool _foldPlaced;
+        private float _tiled;
 
         public static TowelView Create(Transform parent)
         {
-            GameObject go = SceneryUnity.Spawn(TowelGen.Towel(Random.Range(0, 1000)), parent, "Towel", ShadowCastingMode.Off);
+            var go = new GameObject("Towel");
+            go.transform.SetParent(parent, false);
             var t = go.AddComponent<TowelView>();
-            go.transform.localScale = Vector3.zero;
+            t.Build();
             return t;
         }
 
         /// <summary>Đang hiện (vắt trên lưng hoặc gấp cạnh bé).</summary>
-        public bool Showing => _on || _pop > 0.01f;
+        public bool Showing => Motion.Showing;
 
-        /// <summary>
-        /// Đang xoa: khăn vắt trên lưng bé `pet` ở điểm `at`, chà theo tay `hand` (xoa ngang: khăn nghiêng qua lại). `body` = cỡ khăn (0,55 = chuẩn).
-        /// </summary>
-        public void Rub(Transform pet, Vector3 at, Vector3 hand, float body)
+        /// <summary>Chỗ khăn đang áp lên lưng bé (thế giới): nước vắt ra nhỏ giọt ở đây.</summary>
+        public Vector3 Contact => _pet != null ? _pet.TransformPoint(ToUnity(Motion.Contact)) : transform.position;
+
+        /// <summary>Đang xoa: khăn áp vào người bé `pet` ở chỗ tay `hand` (thế giới). `wet` = lông còn ướt bao nhiêu 0..1.</summary>
+        public void Rub(Transform pet, Vector3 hand, float wet)
         {
-            if (!_on || _folded) _lastRaw = hand;
-            if (_folded) _pos = transform.position;   // nhấc khăn đang gấp lên lưng
             _pet = pet;
-            _body = Mathf.Clamp(body, 0.2f, 1.8f);
-            _on = true;
-            _folded = false;
-            _lastHand = at;
-            Vector3 d = hand - _lastRaw;
-            _lastRaw = hand;
-            _scrubVel += Vector3.Dot(d, pet.right) * 28f + Vector3.Dot(d, pet.forward) * 14f;
+            Vector3 h = pet.InverseTransformPoint(hand);
+            Motion.Rub(new NVec3(h.x, h.y, h.z), wet);
         }
 
         /// <summary>Bé ngồi chờ lau: khăn gấp gọn nằm trên cỏ cạnh bé.</summary>
-        public void Offer(Transform pet, float body)
+        public void Offer(Transform pet)
         {
             _pet = pet;
-            _body = Mathf.Clamp(body, 0.2f, 1.8f);
-            _on = true;
-            _folded = true;
+            Motion.Offer();
         }
 
-        public void Hide() => _on = false;
+        public void Hide() => Motion.Hide();
+
+        private void Build()
+        {
+            _mats = Materials();
+            // vải đang rủ: tam giác + UV cố định, mỗi khung chỉ ghi vị trí + pháp tuyến
+            _mesh = SceneryUnity.ToMesh(Motion.Sheet.Mesh, out Material[] plain);
+            _mesh.MarkDynamic();
+            _cloth = Layer("Cloth", _mesh, plain);
+            Mesh folded = SceneryUnity.ToMesh(TowelGen.Folded(), out plain);
+            folded.UploadMeshData(true);
+            _fold = Layer("Folded", folded, plain).transform;
+            _cloth.enabled = false;
+            _fold.gameObject.SetActive(false);
+        }
+
+        private MeshRenderer Layer(string name, Mesh mesh, Material[] plain)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = _mats ?? plain;   // thiếu shader khăn: vẫn thấy khăn trắng trơn
+            r.shadowCastingMode = ShadowCastingMode.On;
+            r.receiveShadows = true;
+            return r;
+        }
+
+        private static Material[] Materials()
+        {
+            Shader s = Shader.Find("PawAI/Towel");
+            if (s == null || !s.isSupported)
+            {
+                Debug.LogWarning("[PawAI] Thiếu shader PawAI/Towel, khăn lau sẽ không có vòng bông. Gửi tôi dòng lỗi shader trong Console.");
+                return null;
+            }
+            if (_design == null) _design = SceneryUnity.ToTexture(TowelGen.Design(), true, TextureWrapMode.Clamp);
+            if (_terry == null) _terry = SceneryUnity.ToTexture(TowelGen.Terry(), true, TextureWrapMode.Repeat, true);
+            int n = FurShell.LowEnd ? ShellsLowEnd : Shells;
+            var mats = new Material[n + 1];
+            for (int i = 0; i <= n; i++)
+            {
+                var m = new Material(s) { name = "Towel" + i };
+                m.SetTexture("_DesignTex", _design);
+                m.SetTexture("_TerryTex", _terry);
+                m.SetFloat("_Shell", i / (float)n);
+                if (i > 0)   // vỏ vòng bông: trong mờ, vẽ sau cảnh đặc, trước lớp lông của bé (2510+)
+                {
+                    m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                    m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                    m.renderQueue = 2502 + i;
+                    m.SetShaderPassEnabled("ShadowCaster", false);
+                }
+                mats[i] = m;
+            }
+            return mats;
+        }
 
         private void LateUpdate()
         {
-            float dt = Time.deltaTime;
-            _pop = Mathf.MoveTowards(_pop, _on ? 1f : 0f, dt * (_on ? 5f : 3.5f));
-            if (_pop <= 0f || _pet == null)
+            if (_pet == null)
             {
-                transform.localScale = Vector3.zero;
+                _cloth.enabled = false;
+                _fold.gameObject.SetActive(false);
                 return;
             }
-            float k = _body / 0.55f;
-            Vector3 up = Vector3.up;
-            Quaternion face = Quaternion.LookRotation(Flat(_pet.forward), up);
-            Vector3 want;
-            Quaternion rot;
-            Vector3 scale;
-            if (_folded)   // gấp làm 4 nằm trên cỏ, cạnh chân trước bé
+            bool moved = Motion.Update(Time.deltaTime);
+            Tile(Motion.Scale);
+            _cloth.enabled = moved;
+            if (moved)
             {
-                want = _pet.position + _pet.right * (0.28f * k) + _pet.forward * (0.12f * k) + up * (0.035f * k);
-                rot = face * Quaternion.Euler(0f, 18f, 0f);
-                scale = new Vector3(0.42f, 0.25f, 0.85f) * k;
+                transform.SetPositionAndRotation(_pet.position, _pet.rotation);
+                transform.localScale = _pet.lossyScale;
+                Upload(Motion.Sheet.Mesh);
             }
-            else   // vắt trên lưng ở chỗ tay xoa, chà qua lại
-            {
-                want = _lastHand + up * (0.015f * k);   // _lastHand = đỉnh lông ở chỗ xoa (PetController đo từ hình thật)
-                _scrubVel += (-_scrub * 60f - _scrubVel * 9f) * dt;   // lò xo: chà rồi trả về giữa
-                _scrub += _scrubVel * dt;
-                _scrub = Mathf.Clamp(_scrub, -18f, 18f);
-                rot = face * Quaternion.Euler(0f, _scrub * 0.6f, _scrub);
-                scale = Vector3.one * k;
-            }
-            _pos = Vector3.SmoothDamp(_pos == Vector3.zero ? want : _pos, want, ref _vel, _folded ? 0.12f : 0.05f);
-            float pop = Ease(_pop);
-            transform.SetPositionAndRotation(_pos + up * ((1f - pop) * 0.08f * k), rot);
-            transform.localScale = scale * Mathf.Lerp(0.6f, 1f, pop) * (pop > 0.02f ? 1f : 0f);
+            PlaceFolded();
         }
 
-        private static Vector3 Flat(Vector3 v)
+        private void Upload(MeshData d)
         {
-            v.y = 0f;
-            return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward;
+            Pos.Clear();
+            Nrm.Clear();
+            for (int i = 0; i < d.VertexCount; i++)
+            {
+                NVec3 p = d.Pos[i], n = d.Nrm[i];
+                Pos.Add(new Vector3(p.X, p.Y, p.Z));
+                Nrm.Add(new Vector3(n.X, n.Y, n.Z));
+            }
+            _mesh.SetVertices(Pos);
+            _mesh.SetNormals(Nrm);
+            _mesh.RecalculateBounds();
         }
 
-        private static float Ease(float x) => x * x * (3f - 2f * x);
+        /// <summary>Khăn gấp: đặt 1 lần lúc hiện ra, nằm theo dốc của bãi cỏ, bé cựa quậy khăn vẫn nằm yên.</summary>
+        private void PlaceFolded()
+        {
+            float show = Motion.FoldShown;
+            bool on = show > 0.01f;
+            if (_fold.gameObject.activeSelf != on) _fold.gameObject.SetActive(on);
+            if (!on)
+            {
+                _foldPlaced = false;
+                return;
+            }
+            if (!_foldPlaced)
+            {
+                _foldPlaced = true;
+                Vector3 at = _pet.TransformPoint(ToUnity(Motion.FoldAt)), fwd = _pet.rotation * (Quaternion.Euler(0f, TowelMotion.FoldYaw, 0f) * Vector3.forward);
+                Vector3 up = Vector3.up;
+                if (GardenGround.Terrain != null)
+                {
+                    const float e = 0.12f;
+                    float hx = GardenGround.Height(at.x + e, at.z) - GardenGround.Height(at.x - e, at.z), hz = GardenGround.Height(at.x, at.z + e) - GardenGround.Height(at.x, at.z - e);
+                    up = new Vector3(-hx, 2f * e, -hz).normalized;
+                    at = GardenGround.Rest(GardenGround.Snap(at), 0.1f);
+                }
+                _foldAt = at;
+                _foldRot = Quaternion.LookRotation(Vector3.ProjectOnPlane(fwd, up), up);
+            }
+            _fold.SetPositionAndRotation(_foldAt, _foldRot);
+            float k = Motion.Scale * show * show * (3f - 2f * show);
+            Vector3 mine = transform.lossyScale, pet = _pet.lossyScale;
+            _fold.localScale = new Vector3(k * pet.x / Mathf.Max(1e-4f, mine.x), k * pet.y / Mathf.Max(1e-4f, mine.y), k * pet.z / Mathf.Max(1e-4f, mine.z));
+        }
+
+        private Vector3 _foldAt;
+        private Quaternion _foldRot = Quaternion.identity;
+
+        /// <summary>Bé to nhỏ khác nhau thì khăn to nhỏ theo, còn vòng bông luôn cỡ thật.</summary>
+        private void Tile(float scale)
+        {
+            if (_mats == null || Mathf.Abs(scale - _tiled) < 0.02f) return;
+            _tiled = scale;
+            var tile = new Vector4(TowelGen.Width * scale / TowelGen.TerryTile, TowelGen.Length * scale / TowelGen.TerryTile, 0f, 0f);
+            foreach (Material m in _mats)
+            {
+                m.SetVector("_Tile", tile);
+                m.SetFloat("_Pile", TowelGen.Pile);
+            }
+        }
+
+        private static Vector3 ToUnity(NVec3 v) => new Vector3(v.X, v.Y, v.Z);
+
+        private void OnDestroy()
+        {
+            if (_mesh != null) Destroy(_mesh);
+            if (_fold != null) Destroy(_fold.GetComponent<MeshFilter>().sharedMesh);
+            if (_mats == null) return;
+            foreach (Material m in _mats) Destroy(m);
+        }
     }
 }

@@ -1,0 +1,148 @@
+using System;
+using System.Numerics;
+
+namespace PawAI.Garden.Scenery
+{
+    /// <summary>
+    /// Chiếc khăn lau bé làm gì mỗi khung hình (26/12), C# thuần, tọa độ của bé: khăn gấp nằm trên cỏ cạnh bé (bé ngồi chờ lau) → tay nhấc lên, khăn bung ra
+    /// vắt qua lưng → chà theo tay → nhấc khỏi lưng rồi biến đi (hoặc gấp lại chỗ cũ nếu bé còn chờ). View chỉ đưa lưới lên màn hình.
+    /// </summary>
+    public sealed class TowelMotion
+    {
+        public readonly BodyShell Body = new BodyShell();
+        public readonly TowelCloth Cloth = new TowelCloth();
+        public readonly TowelGen.Sheet Sheet = new TowelGen.Sheet();
+
+        private const float CarrySeconds = 0.5f, LeaveSeconds = 0.3f;
+
+        private bool _wiping, _offered, _live, _flat;
+        private float _show, _carry, _spin, _spinVel, _angle, _z, _lastX, _lastZ, _size;
+
+        /// <summary>Khăn vải đang hiện (đang lau / đang cất).</summary>
+        public bool Draped => _live;
+
+        /// <summary>Khăn gấp trên cỏ hiện bao nhiêu 0..1.</summary>
+        public float FoldShown { get; private set; }
+
+        public bool Showing => _live || FoldShown > 0.01f || _wiping || _offered;
+
+        /// <summary>Khăn to gấp mấy lần khăn chuẩn: theo bề ngang thân bé, bé lưng ngắn đầu to thì nhỏ bớt cho vừa phần lưng trống.</summary>
+        public float Scale
+        {
+            get
+            {
+                float wide = Body.Half / TowelGen.BodyHalf, fit = Body.Back * 0.95f / TowelGen.Length;
+                return Clamp(Math.Min(wide, Math.Max(fit, wide * 0.85f)), 0.3f, 3f);
+            }
+        }
+
+        /// <summary>Chỗ tay đang ấn trên lưng.</summary>
+        public Vector3 Contact => Body.Point(Cloth.HandZ, Cloth.HandAngle, Cloth.Offset);
+
+        /// <summary>Chỗ đặt khăn gấp: trên cỏ, bên phải bé, ngang chân trước, hơi xoay cho tự nhiên.</summary>
+        public Vector3 FoldAt => new Vector3(Body.Half + TowelGen.Length * 0.5f * Scale + 0.05f * Scale, 0f, Body.MinZ + (Body.MaxZ - Body.MinZ) * 0.6f);
+
+        public const float FoldYaw = 14f;
+
+        /// <summary>Bé ngồi chờ lau: khăn gấp nằm cạnh bé.</summary>
+        public void Offer()
+        {
+            _offered = true;
+            _wiping = false;
+        }
+
+        /// <summary>
+        /// Tay đang xoa ở `hand` (tọa độ của bé). `wet` 0..1 = lông còn ướt bao nhiêu (ướt thì lông bết sát da, khô dần thì phồng, khăn nằm cao hơn).
+        /// </summary>
+        public void Rub(Vector3 hand, float wet)
+        {
+            if (!Body.Ready) Body.Round(0.1f, 0.45f, -0.35f, 0.35f);
+            float back = Body.Back, reach = TowelGen.Length * Scale * 0.42f;
+            float lo = Body.MinZ + 0.24f * back, hi = Math.Max(lo + 0.12f * back, Body.MinZ + back - reach);
+            _z = Clamp(hand.Z, lo, hi);   // giữa lưng: tránh đầu, đuôi
+            _angle = Clamp(0.7f * (float)Math.Atan2(hand.X - Body.CenterX(_z), Math.Max(0.4f * Body.Half, hand.Y - Body.CenterY(_z))), -0.6f, 0.6f);
+            Cloth.Offset = Scale * (0.0085f + 0.0095f * (1f - Clamp(wet, 0f, 1f)));
+            if (!_wiping || !_live) Begin(hand);
+            _spinVel += ((hand.X - _lastX) * 9f + (hand.Z - _lastZ) * 5f) / Scale;   // chà qua lại: khăn xoay nhẹ theo cổ tay
+            _lastX = hand.X;
+            _lastZ = hand.Z;
+            _wiping = true;
+            _offered = false;
+        }
+
+        private void Begin(Vector3 hand)
+        {
+            _lastX = hand.X;
+            _lastZ = hand.Z;
+            if (_live) return;   // đang cất dở mà xoa tiếp: hạ khăn xuống lại
+            _size = Scale;
+            Cloth.Resize(TowelGen.Width * _size, TowelGen.Length * _size);
+            Cloth.HandZ = _z;
+            Cloth.HandAngle = _angle;
+            Cloth.Twist = _spin = _spinVel = 0f;
+            Cloth.Lift = 0f;
+            _live = true;
+            _flat = FoldShown < 0.5f;
+            if (_flat)
+            {
+                Cloth.StartAbove(Body, 0.1f * _size);
+                Cloth.CarryFrom = Contact + new Vector3(0f, 0.1f * _size, 0f);
+                _carry = 0.35f;
+                _show = 0f;
+            }
+            else   // nhấc khăn đang gấp trên cỏ: vải bung ra trên đường tới lưng bé
+            {
+                Cloth.StartFrom((u, v) => FoldToPet(TowelGen.FoldPoint(u, v, out _)));
+                Cloth.CarryFrom = FoldAt + new Vector3(0f, 0.03f * _size, 0f);
+                _carry = 0f;
+                _show = 1f;
+                FoldShown = 0f;
+            }
+        }
+
+        /// <summary>Điểm của khăn gấp chuẩn → tọa độ của bé.</summary>
+        public Vector3 FoldToPet(Vector3 p)
+        {
+            float a = FoldYaw * (float)Math.PI / 180f, c = (float)Math.Cos(a), s = (float)Math.Sin(a);
+            return FoldAt + new Vector3(p.X * c + p.Z * s, p.Y, p.Z * c - p.X * s) * Scale;
+        }
+
+        /// <summary>Cất khăn (cả khăn gấp).</summary>
+        public void Hide()
+        {
+            _wiping = false;
+            _offered = false;
+        }
+
+        /// <summary>Mỗi khung hình. true = lưới <see cref="Sheet"/> vừa đổi.</summary>
+        public bool Update(float dt)
+        {
+            FoldShown = Toward(FoldShown, _offered && !_live ? 1f : 0f, dt * 4f);
+            if (!_live) return false;
+            _show = Toward(_show, _wiping ? 1f : 0f, _wiping ? dt * 5f : dt / LeaveSeconds);
+            if (!_wiping && _show <= 0f)
+            {
+                _live = false;
+                return false;
+            }
+            if (_wiping) _carry = Math.Min(1f, _carry + dt / CarrySeconds);
+            float k = 1f - (float)Math.Exp(-dt * 16f);
+            Cloth.Carry = _carry;
+            Cloth.HandZ += (_z - Cloth.HandZ) * k;
+            Cloth.HandAngle += (_angle - Cloth.HandAngle) * k;
+            float t = Math.Min(dt, 0.05f);
+            _spinVel += (-_spin * 70f - _spinVel * 10f) * t;
+            _spin = Clamp(_spin + _spinVel * t, -0.28f, 0.28f);
+            Cloth.Twist = _spin;
+            Cloth.Press = _wiping ? 1f : 0f;
+            Cloth.Lift = _wiping ? 0f : 0.16f * _size * Ease(1f - _show);
+            Cloth.Update(dt, Body);
+            Sheet.Fill(Cloth, TowelGen.Thick * _size, Contact + new Vector3(0f, Cloth.Lift, 0f), _wiping ? 0.6f + 0.4f * Ease(_show) : Ease(Math.Min(1f, _show * 1.4f)));
+            return true;
+        }
+
+        private static float Ease(float x) => x * x * (3f - 2f * x);
+        private static float Clamp(float x, float a, float b) => x < a ? a : x > b ? b : x;
+        private static float Toward(float x, float to, float d) => x < to ? Math.Min(to, x + d) : Math.Max(to, x - d);
+    }
+}

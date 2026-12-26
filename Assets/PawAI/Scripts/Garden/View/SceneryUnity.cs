@@ -93,9 +93,10 @@ namespace PawAI.Garden.View
             return t;
         }
 
-        public static Texture2D ToTexture(TexData d, bool mips, TextureWrapMode wrap)
+        /// <summary>`data` = ảnh chứa số đo (độ cao, vùng...), không phải màu: Unity không đổi sang tuyến tính khi đọc.</summary>
+        public static Texture2D ToTexture(TexData d, bool mips, TextureWrapMode wrap, bool data = false)
         {
-            var t = new Texture2D(d.Width, d.Height, TextureFormat.RGBA32, mips) { name = d.Name, wrapMode = wrap, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
+            var t = new Texture2D(d.Width, d.Height, TextureFormat.RGBA32, mips, data) { name = d.Name, wrapMode = wrap, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
             var px = new Color32[d.Width * d.Height];
             for (int i = 0; i < px.Length; i++) px[i] = new Color32(d.Rgba[i * 4], d.Rgba[i * 4 + 1], d.Rgba[i * 4 + 2], d.Rgba[i * 4 + 3]);
             t.SetPixels32(px);

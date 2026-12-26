@@ -353,6 +353,7 @@ namespace UnityEngine
         public void SetTextureScale(string name, Vector2 value) { }
         public void SetTextureOffset(string name, Vector2 value) { }
         public int renderQueue { get; set; }
+        public void SetShaderPassEnabled(string passName, bool enabled) { }
     }
 
     public sealed class MaterialPropertyBlock

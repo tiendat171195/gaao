@@ -232,21 +232,6 @@ namespace PawAI.Tests
             Assert.AreEqual(0f, w.Line, 1e-4f);
         }
 
-        [Test]
-        public void Towel_IsACleanDrapedClothMesh()
-        {
-            MeshData m = TowelGen.Towel(3);
-            Assert.IsTrue(m.IsValid(out string why), why);
-            m.Bounds(out Vector3 min, out Vector3 max);
-            Assert.That(max.X - min.X, Is.InRange(TowelGen.Width * 0.85f, TowelGen.Width * 1.1f), "vắt qua lưng: bề ngang co lại vì buông xuống");
-            Assert.That(max.Y, Is.LessThan(0.02f), "nằm trên lưng (gốc = chỗ chạm lưng)");
-            Assert.That(min.Y, Is.InRange(-TowelGen.Drape * 1.4f, -TowelGen.Drape * 0.7f), "2 mép buông xuống 2 bên hông");
-            Assert.That(TowelGen.Sag(0f), Is.EqualTo(0f).Within(1e-5f));
-            Assert.That(TowelGen.Sag(TowelGen.Width * 0.25f), Is.LessThan(0f));
-            Assert.That(TowelGen.Sag(TowelGen.Width * 0.5f), Is.LessThan(TowelGen.Sag(TowelGen.Width * 0.25f)), "càng ra mép càng buông");
-            Assert.AreNotEqual(TowelGen.Paint(0.5f, 0.5f, 1), TowelGen.Paint(0.85f, 0.5f, 1), "có sọc màu gần 2 mép");
-        }
-
         // ------------------------------------------------------------------ nối với bộ não
 
         [Test]
