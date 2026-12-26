@@ -1331,6 +1331,9 @@
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
 - **26/12/2026 — Bé nằm trọn trên nệm chòi**: nệm kê theo đáy trũng làm thân lún 13–18 cm, nay kê ngang vành nệm và nằm chếch với camera (GDD G85). Test `HutNest_HoldsTheBodyOnTopOfThePillow` (lưới nệm thật), `SleepHut_PetLiesHeadToDoor_AndSlantedToCamera`. Chưa chạy trong Unity thật.
+- **26/12/2026 — Màn chọn mèo gọn lại: 4 DNA ngẫu nhiên, chỉ lúc vừa nở** (Dat: "Random 4 dna thôi là được, cho coi lúc baby vừa nở thôi. Ko cần cho xem lúc lớn"; GDD G88)
+  - Bỏ nút Lúc nhỏ / Lúc lớn, nút "Xem 4 bé khác", `RerollLitter`, `LitterData.Rerolls`. Thay cách chọn bé khác nhất trong 16 lần bốc bằng bốc ngẫu nhiên, chỉ bốc lại khi na ná bé khác. Trứng của bé mới dùng chung màn và luật này.
+  - Test: @@
 - **26/12/2026 — Tai cụp hết răng cưa, 4 bé đầu tiên mỗi bé một dáng tai** (GDD G88)
   - **Nguyên nhân nằm trong game, không phải do ảnh dựng:** phép gập cũ quay từng đỉnh quanh 1 điểm theo góc tăng dần, nhân thẳng với trọng số xương tai (không đều). Tai mèo dày như hình nón nên lòng tai chui qua điểm quay, 16-42 mặt lưới mỗi bé lộn ngược. Ở vườn, đi săn, đấu đều bị vì dùng chung `CoatDress`.
   - **Sửa:** `ModelMorph.Fold` uốn quanh ống tròn, `MorphAnchors.FindEars` đo hướng lòng tai, `SmoothFold` vuốt lưới và tính lại pháp tuyến. Còn 0-1 mặt lộn trên Baby, Teen, Adult Light, Adult Shadow.

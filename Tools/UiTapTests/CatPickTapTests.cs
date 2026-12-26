@@ -26,7 +26,7 @@ namespace UiPreview.Tests
         [TestCase(1080, 2400, 90, 40)]
         [TestCase(1536, 2048, 0, 0)]
         [TestCase(750, 1334, 0, 0)]
-        public void Every_cat_age_reroll_and_choose_take_the_tap(int w, int h, int top, int bottom)
+        public void Every_cat_and_choose_take_the_tap(int w, int h, int top, int bottom)
         {
             Screen.Set(w, h, top, bottom);
             var log = new List<string>();
@@ -50,24 +50,12 @@ namespace UiPreview.Tests
                 UiDump.Run(0.2f);
             }
 
-            log.Clear();
-            Assert.That(UiTap.TapText("Lúc lớn"));
-            Assert.That(UiTap.TapText("Lúc lớn"));
-            Assert.That(UiTap.TapText("Lúc nhỏ"));
-            Assert.That(log, Is.EqualTo(new[] { "lớn", "nhỏ" }));
+            foreach (string gone in new[] { "Lúc nhỏ", "Lúc lớn", "Xem 4 bé khác" }) Assert.That(UiTap.Sees(gone), Is.False, "chỉ 4 bé vừa nở, không nút thừa: " + gone);
+            Assert.That(Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Length, Is.EqualTo(5), "4 ô + nút chọn");
 
             Graphic view = UiTap.Top(UiTap.Centre((RectTransform)Object.FindObjectsByType<RawImage>(FindObjectsSortMode.None).Single(g => g.name == "View").transform));
             Assert.That(view.gameObject.GetComponent<CatPickDrag>(), Is.Not.Null, "kéo giữa khung to là xoay bé, không vướng gì che");
 
-            for (int left = 3; left > 0; left--)
-            {
-                var before = four.ToList();
-                Assert.That(UiTap.TapText("Xem 4 bé khác (" + left + ")"));
-                Assert.That(four.Intersect(before), Is.Empty);
-                foreach (PetDna d in four) Assert.That(UiTap.Sees(CatWords.Short(d)));
-                UiDump.Run(0.2f);
-            }
-            Assert.That(UiTap.TapText("Hết lượt đổi"), Is.False, "nút đã tắt");
             Assert.That(UiTap.TapText(CatWords.Short(four[2])));
             log.Clear();
             Vector2 take = UiTap.Centre(Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Single(t => t.text == "Chọn bé này").rectTransform);
