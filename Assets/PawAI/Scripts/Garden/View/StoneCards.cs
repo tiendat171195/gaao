@@ -146,26 +146,46 @@ namespace PawAI.Garden.View
         public string Price;
     }
 
+    /// <summary>Món đang định mua mà thiếu Ngọc: thẻ nạp ghi rõ cần bao nhiêu, còn thiếu bao nhiêu.</summary>
+    public sealed class GemNeed
+    {
+        public int Cost;
+
+        /// <summary>"mở VIP mùa 1".</summary>
+        public string What;
+
+        /// <summary>1 câu nên biết trước khi trả tiền; null = không có.</summary>
+        public string Note;
+
+        /// <summary>Đóng thẻ nạp thì về đâu.</summary>
+        public Action Cancel;
+    }
+
     /// <summary>Thẻ mua Ngọc Mắt Mèo (GDD G90): chỗ duy nhất trong game hiện tiền thật.</summary>
     public static class GemCards
     {
         /// <param name="blocked">Lý do chưa trả tiền được lúc này; null = mua được.</param>
         /// <param name="test">Bản thử: ghi rõ không trừ tiền thật.</param>
         /// <param name="chosen">Thứ tự gói, -1 = đóng.</param>
-        public static void Packs(int have, IReadOnlyList<GemPack> packs, string blocked, bool test, Action<int> chosen)
+        public static void Packs(int have, IReadOnlyList<GemPack> packs, string blocked, bool test, Action<int> chosen, GemNeed need = null)
         {
+            int missing = need != null ? Math.Max(0, need.Cost - have) : 0;
             var tiles = new List<GardenUi.GridTile>();
             for (int i = 0; i < packs.Count; i++)
             {
                 GemPack p = packs[i];
                 int extra = i == 0 ? 0 : p.Gems - p.Gems / packs[0].Gems * packs[0].Gems;   // so với mua lẻ nhiều gói nhỏ nhất
+                string fits = have + p.Gems >= (need?.Cost ?? 0) ? "Đủ, còn dư " + (have + p.Gems - (need?.Cost ?? 0)) : "Chưa đủ, thiếu " + (need.Cost - have - p.Gems);
                 tiles.Add(new GardenUi.GridTile
                 {
                     Name = p.Gems + " Ngọc", Icon = UiIcon.Gem, Price = p.Price ?? "", Money = true, Locked = blocked,
-                    Sub = (i == 0 ? "Gói lẻ" : "Thêm " + extra + " Ngọc") + "\n" + (i == 0 ? "Vừa đủ 1 viên đá chọn hệ" : "So với mua " + p.Gems / packs[0].Gems + " gói lẻ"),
+                    Sub = (i == 0 ? "Gói lẻ" : "Thêm " + extra + " Ngọc") + "\n" + (missing > 0 ? fits : i == 0 ? "Vừa đủ 1 viên đá chọn hệ" : "So với mua " + p.Gems / packs[0].Gems + " gói lẻ"),
                 });
             }
-            GardenUi.ShowGrid("Ngọc Mắt Mèo", "Bạn có " + have + " Ngọc. Ngọc để được mãi, bé mất vẫn còn.\n" +
+            string first = missing > 0
+                ? "Để " + need.What + " cần " + need.Cost + " Ngọc. Bạn có " + have + ", còn thiếu " + missing + "." + (need.Note != null ? " " + need.Note : "")
+                : "Bạn có " + have + " Ngọc. Ngọc để được mãi, bé mất vẫn còn.";
+            GardenUi.ShowGrid(missing > 0 ? "Thiếu " + missing + " Ngọc" : "Ngọc Mắt Mèo", first + "\n" +
                               (test ? "BẢN THỬ: không trừ tiền thật." : "Trước khi xóa game hoặc đổi máy, lấy mã chuyển máy ở Cài đặt để giữ Ngọc."),
                               tiles, GardenUi.GridKind.Goods, chosen, UiIcon.Gem);
         }

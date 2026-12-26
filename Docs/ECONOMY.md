@@ -154,8 +154,9 @@ Quà quy ra Coin theo giá quầy ở trên. Đá chọn hệ (mốc 30 VIP) tí
 | Người chơi thường | 55 → 70 | 1.011 | ngày 12 |
 | Cày | 98 → 112 | 729 | ngày 11 |
 
+- Mùa dài 5 tuần (35 ngày). Bảng trên tính 30 ngày đầu, nên cả mùa thì phần thu từ pass mỗi ngày thấp hơn một chút.
 - Nhiệm vụ chỉ cho điểm, không cho Coin, nên không có nguồn Coin nào ngoài bảng quà.
-- VIP 100 Ngọc: bán lẻ riêng viên đá đã là 50 Ngọc. Quà VIP chủ yếu là đồ dùng, không phải Coin, nên mua VIP 3 tháng liền ví vẫn dưới 1.800 Coin (test giữ).
+- VIP 100 Ngọc: bán lẻ riêng viên đá đã là 50 Ngọc. Quà VIP chủ yếu là đồ dùng, không phải Coin, nên mua VIP 3 mùa liền ví vẫn dưới 1.800 Coin (test giữ).
 
 ## 4. Chỉnh số ở đâu
 

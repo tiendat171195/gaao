@@ -33,20 +33,6 @@ namespace PawAI.Core
 
         /// <summary>Tuần tính từ thứ Hai: ngày thứ Hai của tuần chứa ngày này.</summary>
         public static int WeekStart(int day) => day - ((int)Date(day).DayOfWeek + 6) % 7;
-
-        /// <summary>Mùa = tháng dương lịch, vd 202612.</summary>
-        public static int Month(int day)
-        {
-            DateTime d = Date(day);
-            return d.Year * 100 + d.Month;
-        }
-
-        /// <summary>Ngày đầu tiên của tháng sau.</summary>
-        public static int NextMonthStart(int day)
-        {
-            DateTime d = Date(day);
-            return (int)(new DateTime(d.Year, d.Month, 1).AddMonths(1) - Epoch).TotalDays;
-        }
     }
 
     /// <summary>Lịch game trong file lưu: ngày xa nhất đã tới (đồng hồ chỉnh lùi thì ngày game đứng yên) + số lần đã sửa lại khi máy từng chạy sai ngày.</summary>

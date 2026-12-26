@@ -668,6 +668,7 @@ namespace PawAI.Garden.View
             if (_toast != null) UnityEngine.Object.Destroy(_toast);
             float width = Mathf.Clamp(text.Length * 19f + 170f, 420f, 980f), height = text.Length > 46 ? 150f : 104f;
             RectTransform root = Ui.Node(Safe, "Toast");
+            Safe.SetAsLastSibling();   // thẻ cao (battle pass) lên tới chỗ dòng báo: báo phải nằm trên
             root.anchorMin = root.anchorMax = new Vector2(0.5f, 1f);
             root.pivot = new Vector2(0.5f, 1f);
             root.sizeDelta = new Vector2(width, height);
@@ -997,7 +998,7 @@ namespace PawAI.Garden.View
             Ui.Stretch(area);
             area.gameObject.AddComponent<UiSafeArea>();
             _open = layer.gameObject;
-            if (_notice != null) _notice.transform.SetAsLastSibling();   // lớp mới tạo sau: kéo bong bóng báo lên trên
+            if (_notice != null || _toast != null) Safe.SetAsLastSibling();   // lớp mới tạo sau: kéo bong bóng báo lên trên
             return area;
         }
 

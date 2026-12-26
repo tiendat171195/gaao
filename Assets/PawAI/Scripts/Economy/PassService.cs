@@ -8,7 +8,7 @@ namespace PawAI.Economy
 {
     /// <summary>
     /// Battle pass (GDD G92, C# thuần). Dat 26/12: "Làm phần battle pass (có free và vip)... Battle pass có nhiệm vụ kiếm điểm".
-    ///  * Mùa = tháng dương lịch, đổi lúc 6 giờ sáng ngày 1 (GMT+7). 30 mốc, mỗi mốc 100 điểm.
+    ///  * Mùa đánh số 1, 2, 3..., mỗi mùa 5 tuần, đổi lúc 6 giờ sáng thứ Hai (GMT+7), không theo tháng (PassConfig.SeasonOf). 30 mốc, mỗi mốc 100 điểm.
     ///  * Điểm chỉ từ nhiệm vụ: 3 nhiệm vụ ngày + thưởng xong cả 3, 5 nhiệm vụ tuần (đổi 6 giờ sáng thứ Hai). Xong là tự cộng.
     ///  * VIP mua bằng Ngọc cho đúng 1 mùa, không tự gia hạn; mua muộn vẫn nhận được quà các mốc đã qua.
     ///  * Hết mùa: quà đã đạt mà chưa nhận tự vào túi, có thư kể rõ. Bé mất không ảnh hưởng gì.
@@ -85,15 +85,20 @@ namespace PawAI.Economy
         public int Level => PassConfig.LevelOf(Points);
         public bool Vip => Season?.Vip ?? false;
 
-        public string SeasonName => Name(GameDay.Month(_calendar.Today));
+        /// <summary>Số mùa đang chạy (1, 2, 3...).</summary>
+        public int Number => PassConfig.SeasonOf(_calendar.Today) + (_pets.Pass?.DebugSeasons ?? 0);
 
-        public static string Name(int id) => "Battle pass tháng " + id % 100;
+        public string SeasonName => Name(Number);
+
+        public static string Name(int id) => "Battle pass mùa " + id;
+
+        private int EndDay => PassConfig.SeasonEnd(PassConfig.SeasonOf(_calendar.Today));
 
         /// <summary>Số ngày game còn lại của mùa, tính cả hôm nay.</summary>
-        public int DaysLeft => GameDay.NextMonthStart(_calendar.Today) - _calendar.Today;
+        public int DaysLeft => EndDay - _calendar.Today;
 
         /// <summary>Lúc mùa kết thúc (UTC).</summary>
-        public DateTime EndsUtc => GameDay.StartUtc(GameDay.NextMonthStart(_calendar.Today));
+        public DateTime EndsUtc => GameDay.StartUtc(EndDay);
 
         public TimeSpan UntilDaily => _calendar.UntilReset;
         public TimeSpan UntilWeekly => GameDay.StartUtc(GameDay.WeekStart(_calendar.Today) + 7) - _time.UtcNow;
@@ -218,10 +223,10 @@ namespace PawAI.Economy
             return true;
         }
 
-        /// <summary>Ngày mùa kết thúc: "1/1".</summary>
+        /// <summary>Ngày mùa kết thúc: "25/1".</summary>
         public string EndText()
         {
-            DateTime d = GameDay.Date(GameDay.NextMonthStart(_calendar.Today));
+            DateTime d = GameDay.Date(EndDay);
             return d.Day + "/" + d.Month;
         }
 
@@ -317,7 +322,7 @@ namespace PawAI.Economy
         private PassSeason Now()
         {
             PassData d = _pets.Pass;
-            int id = GameDay.Month(_calendar.Today);
+            int id = Number;
             return d?.Seasons.Find(s => s.Id == id);
         }
 
@@ -326,7 +331,8 @@ namespace PawAI.Economy
         {
             PassData d = _pets.Pass;
             if (d == null || _rolling || !Features.BattlePass) return;
-            int today = _calendar.Today, week = GameDay.WeekStart(today), id = GameDay.Month(today);
+            int today = _calendar.Today, week = GameDay.WeekStart(today), id = Number;
+            if (d.Seasons.Exists(s => s.Id > MonthId)) _pets.SaveTogether(() => FromMonths(d, id));
             PassSeason now = Now();
             if (now != null && !now.Closed && d.Day == today && d.Week == week) return;
             _rolling = true;
@@ -360,6 +366,30 @@ namespace PawAI.Economy
             _bus.Publish(new PassChanged());
         }
 
+        /// <summary>Mùa tính theo tháng có Id kiểu 202612.</summary>
+        private const int MonthId = 10000;
+
+        /// <summary>File lưu còn mùa theo tháng: tháng đang chơi thành mùa hiện tại, giữ nguyên điểm, VIP, quà đã nhận. Tháng cũ hơn thì trả nốt quà rồi bỏ.</summary>
+        private void FromMonths(PassData d, int id)
+        {
+            List<PassSeason> old = d.Seasons.FindAll(s => s.Id > MonthId);
+            old.Sort((a, b) => b.Id.CompareTo(a.Id));
+            d.Seasons.RemoveAll(s => s.Id > MonthId);
+            foreach (PassSeason s in old)
+            {
+                foreach (string key in new[] { "end", "open", "vip" }) _notices?.Delete("g:" + key + s.Id);   // thư cũ ghi "tháng 12"
+                if (!s.Closed && !d.Seasons.Exists(x => x.Id == id))
+                {
+                    s.Id = id;
+                    d.Seasons.Add(s);
+                    if (s.Points > 0 || s.Vip)
+                        _notices?.Post("season" + id, "Battle pass chuyển sang tính theo mùa",
+                                       "Điểm, quà đã nhận" + (s.Vip ? " và VIP" : "") + " của bạn giữ nguyên. Mùa " + id + " kéo dài tới 6 giờ sáng " + EndText() + ".");
+                }
+                else if (!s.Closed) Collect(s);
+            }
+        }
+
         /// <summary>Khép các mùa đã qua (quà chưa nhận tự vào túi) rồi mở mùa `id`.</summary>
         private void Turn(PassData d, PassSeason now, int id)
         {
@@ -376,7 +406,7 @@ namespace PawAI.Economy
             }
             bool returning = d.Seasons.Count > 0;
             if (now == null) d.Seasons.Add(new PassSeason { Id = id });
-            else now.Closed = false;   // máy từng chạy sai tháng làm khép sớm: mở lại, điểm + VIP còn nguyên
+            else now.Closed = false;   // máy từng chạy sai ngày làm khép sớm: mở lại, điểm + VIP còn nguyên
             if (now == null && returning)
                 _notices?.Post("open" + id, Name(id) + " đã mở", PassConfig.Levels + " mốc quà mới, tới 6 giờ sáng " + EndText() + ". Làm nhiệm vụ ngày và nhiệm vụ tuần để lên mốc.");
             while (d.Seasons.Count > 6) d.Seasons.RemoveAt(d.Seasons.FindIndex(s => s.Id != id));
@@ -422,13 +452,12 @@ namespace PawAI.Economy
             return false;
         }
 
-        /// <summary>Coi mùa này như của tháng trước rồi sang mùa mới (thử khép mùa, quà tự vào túi, thư báo).</summary>
+        /// <summary>Nhảy sang mùa sau (thử khép mùa, quà tự vào túi, thư báo).</summary>
         public void NextSeasonForDebug()
         {
             PassSeason s = Season;
             if (s == null) return;
-            s.Id = GameDay.Month(GameDay.NextMonthStart(_calendar.Today) - 40);
-            _pets.Pass.Seasons.RemoveAll(x => x != s && x.Id == s.Id);
+            _pets.Pass.DebugSeasons++;
             Refresh();
         }
 

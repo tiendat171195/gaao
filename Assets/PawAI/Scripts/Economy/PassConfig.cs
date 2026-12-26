@@ -61,6 +61,29 @@ namespace PawAI.Economy
         /// <summary>Còn từ bấy nhiêu ngày trở xuống thì thẻ mua VIP nhắc rõ là sắp hết mùa.</summary>
         public const int LateDays = 10;
 
+        // ---- mùa (Dat 26/12: "Battle pass theo season, đừng tính theo tháng")
+
+        /// <summary>1 mùa = 5 tuần trọn, mở và khép lúc 6 giờ sáng thứ Hai (GMT+7) nên nhiệm vụ tuần không bị cắt ngang. Người chơi thường xong khoảng ngày 27, còn hơn 1 tuần dư.</summary>
+        public const int SeasonDays = 35;
+
+        /// <summary>Ngày mở Mùa 1 (phải là thứ Hai). Mùa sau nối ngay mùa trước. Đổi ngày này trước khi phát hành để người chơi đầu tiên vào đúng Mùa 1; phát hành rồi thì giữ nguyên.</summary>
+        public const string SeasonOne = "2026-12-21";
+
+        private static readonly int FirstDay = GameDay.Parse(SeasonOne);
+
+        /// <summary>Số mùa của 1 ngày game (trước ngày mở thì vẫn là Mùa 1).</summary>
+        public static int SeasonOf(int day) => day < FirstDay ? 1 : (day - FirstDay) / SeasonDays + 1;
+
+        /// <summary>Ngày mùa này khép = ngày mùa sau mở.</summary>
+        public static int SeasonEnd(int season) => FirstDay + season * SeasonDays;
+
+        private static readonly string[] Themes = { "Vương miện vàng", "Đêm đầy sao", "Vườn ngọc", "Hoa anh đào" };
+
+        /// <summary>Chủ đề của mùa (tên + màu nhung trên thẻ), xoay vòng: 0..3.</summary>
+        public static int ThemeOf(int season) => (Math.Max(1, season) - 1) % Themes.Length;
+
+        public static string ThemeName(int season) => Themes[ThemeOf(season)];
+
         private static PassReward C(int n) => PassReward.Coin(n);
         private static PassReward G(ShopGood g, int n = 1) => PassReward.Of(g, n);
 

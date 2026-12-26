@@ -13,7 +13,7 @@ namespace PawAI.Core
         public bool Done => Progress >= Target;
     }
 
-    /// <summary>1 mùa của người chơi. Id = tháng (202612).</summary>
+    /// <summary>1 mùa của người chơi. Id = số mùa (1, 2, 3...). File lưu trước chiều 26/12 dùng tháng (202612), PassService tự đổi.</summary>
     public sealed class PassSeason
     {
         public int Id;
@@ -36,6 +36,9 @@ namespace PawAI.Core
     public sealed class PassData
     {
         public List<PassSeason> Seasons = new List<PassSeason>();
+
+        /// <summary>Bảng DEV đã nhảy trước mấy mùa (người chơi thật luôn là 0).</summary>
+        public int DebugSeasons;
 
         public int Day;
         public List<PassMission> Daily = new List<PassMission>();

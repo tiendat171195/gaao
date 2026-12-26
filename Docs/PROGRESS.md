@@ -1330,6 +1330,12 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **26/12/2026 — Battle pass theo mùa, giao diện sang, lối mua VIP bằng Ngọc** (Dat: "Battle pass theo season, đừng tính theo tháng. Điểm danh không cần chú thích rule, làm mờ các ngày chưa điểm danh. Battle pass làm giao diện luxury hơn... Battle pass vip nếu chưa nạp cũng làm mờ luôn. Thêm entry để mua bằng ngọc, nếu ko có ngọc thì nhảy tiếp với entry nạp ngọc bằng tiền"; GDD G92, ảnh `Docs/art/51_battle_pass.jpg`)
+  - **Mùa:** 5 tuần, 4 chủ đề xoay vòng. File lưu cũ theo tháng tự chuyển, không mất điểm / VIP.
+  - **Thẻ:** vật liệu riêng `GardenUiLuxe.cs`, 8 hình nhỏ ở `Resources/UI/Pass` (khoảng 400 KB) vẽ bằng `Tools/Icons/pass_art.py`.
+  - **Mua VIP:** `VipFlow` + thẻ nạp nhận `GemNeed` (cần bao nhiêu, thiếu bao nhiêu, đóng thì về đâu).
+  - **Sửa kèm:** dòng báo nhanh từng bị thẻ cao che mất, nay luôn nằm trên thẻ đang mở.
+  - Test: 1875 logic + 51 chạm giao diện (có trọn đường 0 Ngọc → nạp cửa hàng giả → mua → nhận quà) + 19 chạm vườn + 20 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android + iOS) 0 lỗi. Chưa chạy trong Unity thật, trên điện thoại, hay với cửa hàng thật.
 - **26/12/2026 — Battle pass free + VIP, điểm danh tự mở, hòm thư chứa thông báo thật** (Dat: "Làm phần battle pass (có free và vip) thay cho hộp thư điểm danh, hộp thư giờ sẽ chứa thông báo thật. Battle pass có nhiệm vụ kiếm điểm. Phần điểm danh tự động hiện lúc vào game lần đầu tiên trong ngày. 1 ngày reset lúc 6h am gmt+7"; GDD G92, G93, ảnh `Docs/art/51_battle_pass.jpg`)
   - **Battle pass:** mùa theo tháng, 30 mốc × 100 điểm, 3 nhiệm vụ ngày + 5 nhiệm vụ tuần, VIP 100 Ngọc / mùa. Thay hẳn 3 nhiệm vụ ngày trả Coin. Số liệu: `Docs/ECONOMY.md` mục Battle pass.
   - **Ngày game** đổi lúc 6 giờ sáng GMT+7 cho mọi giới hạn thưởng mỗi ngày, có chốt chặn chỉnh giờ máy (`GameCalendar`).

@@ -204,7 +204,7 @@ namespace PawAI.Economy
                 float inc = daily.StreakCoins[day % daily.StreakCoins.Length];
                 if (Features.BattlePass)   // quà battle pass: Coin + đồ tính theo giá quầy (có đồ thì đỡ phải mua). Đá chọn hệ là món riêng, không tính
                 {
-                    int from = PassConfig.LevelOf((int)(p.PassPointsPerDay * (day % 30))), to = PassConfig.LevelOf((int)(p.PassPointsPerDay * (day % 30 + 1)));
+                    int from = PassConfig.LevelOf((int)(p.PassPointsPerDay * (day % PassConfig.SeasonDays))), to = PassConfig.LevelOf((int)(p.PassPointsPerDay * (day % PassConfig.SeasonDays + 1)));
                     for (int lv = from + 1; lv <= to; lv++)
                     {
                         d.Pass += PassConfig.Reward(lv, false).Value;

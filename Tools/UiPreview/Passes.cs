@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PawAI.Core;
+using PawAI.Core.Unity;
 using PawAI.Economy;
 using PawAI.Garden;
 using PawAI.Garden.View;
@@ -26,11 +27,11 @@ namespace UiPreview
             public DailyService Daily;
         }
 
-        /// <summary>Người chơi mẫu: ngày 18/12, `points` điểm.</summary>
-        internal static PassWorld World(int points, int gems = 0, bool vip = false, int day = 18)
+        /// <summary>Người chơi mẫu: ngày thứ `day` của Mùa 1, `points` điểm.</summary>
+        internal static PassWorld World(int points, int gems = 0, bool vip = false, int day = 18, int season = 1)
         {
             Features.Reset();
-            var w = new PassWorld { Time = new ManualTimeProvider(new DateTime(2026, 12, day, 3, 40, 0, DateTimeKind.Utc)) };
+            var w = new PassWorld { Time = new ManualTimeProvider(GameDay.StartUtc(GameDay.Parse(PassConfig.SeasonOne) + (season - 1) * PassConfig.SeasonDays + day - 1).AddHours(4.7)) };
             GameConfig cfg = GameConfig.CreateDefault();
             w.Pets = new PetService(w.Time, new SeededRandom(3), new InMemorySaveService(new NewtonsoftSerializer()), w.Bus, cfg);
             w.Pets.LoadOrCreate("Mochi");
@@ -54,11 +55,21 @@ namespace UiPreview
         internal static List<Notice> SampleNotices(DateTime now) => new List<Notice>
         {
             new Notice { Id = "3", Title = "Bảo trì máy chủ tối nay", AtUtc = now.AddHours(-2), Body = "Máy chủ nghỉ từ 23:00 tới 23:30 tối nay để nâng cấp.\nLúc đó đấu 1vs1 với người thật tạm dừng, chăm bé và các phần khác vẫn chơi bình thường.\nTiến độ của bạn không bị ảnh hưởng." },
-            new Notice { Id = "2", Title = "Bản mới: battle pass và album ảnh", AtUtc = now.AddDays(-3), Body = "Bản này có battle pass theo tháng, bảng điểm danh tự mở mỗi sáng và album ảnh của bé." },
+            new Notice { Id = "2", Title = "Bản mới: battle pass và album ảnh", AtUtc = now.AddDays(-3), Body = "Bản này có battle pass theo mùa, bảng điểm danh tự mở mỗi sáng và album ảnh của bé." },
         };
+
+        private static GardenUi.PassActions Acts(PassWorld w) => new GardenUi.PassActions { BuyVip = () => { }, TopUp = () => { }, Gems = () => w.Gems.Gems };
+
+        private static readonly List<GemPack> SamplePacks = new List<GemPack> { new GemPack { Gems = 50, Price = "49.000 ₫" }, new GemPack { Gems = 110, Price = "99.000 ₫" }, new GemPack { Gems = 240, Price = "199.000 ₫" } };
 
         private static void PassHuds()
         {
+            for (int s = 2; s <= 4; s++)
+            {
+                int season = s;
+                Garden("pass_mua" + s, h => { PassWorld w = World(640, 130, false, 9, season); GardenUi.ShowPass(w.Pass, w.Daily, Acts(w)); });
+            }
+            Garden("pass_nap", h => GemCards.Packs(40, SamplePacks, null, false, i => { }, new GemNeed { Cost = PassConfig.VipGems, What = "mở VIP mùa 1" }));
             void Do(PassWorld w, params QuestKind[] kinds)
             {
                 foreach (IReadOnlyList<PassMission> l in new[] { w.Pass.Daily, w.Pass.Weekly })
@@ -70,7 +81,7 @@ namespace UiPreview
             {
                 PassWorld w = World(1240, 130);
                 for (int i = 1; i <= 9; i++) w.Pass.Claim(i, false, out _);
-                GardenUi.ShowPass(w.Pass, w.Daily, () => { });
+                GardenUi.ShowPass(w.Pass, w.Daily, Acts(w));
             });
             Garden("pass_vip", h =>
             {
@@ -80,26 +91,26 @@ namespace UiPreview
                     w.Pass.Claim(i, false, out _);
                     w.Pass.Claim(i, true, out _);
                 }
-                GardenUi.ShowPass(w.Pass, w.Daily, () => { });
+                GardenUi.ShowPass(w.Pass, w.Daily, Acts(w));
             });
-            Garden("pass_moi", h => { PassWorld w = World(0, 0, false, 1); GardenUi.ShowPass(w.Pass, w.Daily, () => { }); });
-            Garden("pass_cuoi", h => { PassWorld w = World(3000, 130, true); GardenUi.ShowPass(w.Pass, w.Daily, () => { }); UiDump.Run(0.6f); UiTap.TapText("Nhận hết 46 phần quà"); });
+            Garden("pass_moi", h => { PassWorld w = World(0, 0, false, 1); GardenUi.ShowPass(w.Pass, w.Daily, Acts(w)); });
+            Garden("pass_cuoi", h => { PassWorld w = World(3000, 130, true); GardenUi.ShowPass(w.Pass, w.Daily, Acts(w)); UiDump.Run(0.6f); UiTap.TapText("Nhận hết 46 phần quà"); });
             Garden("pass_nhiemvu", h =>
             {
                 PassWorld w = World(1240, 130);
                 Do(w);
-                GardenUi.ShowPass(w.Pass, w.Daily, () => { }, GardenUi.PassTab.Missions);
+                GardenUi.ShowPass(w.Pass, w.Daily, Acts(w), GardenUi.PassTab.Missions);
             });
-            Garden("pass_diemdanh", h => { PassWorld w = World(1240); GardenUi.ShowPass(w.Pass, w.Daily, () => { }, GardenUi.PassTab.CheckIn); });
-            Garden("pass_mua", h => { PassWorld w = World(1240, 130); GardenUi.ShowVipOffer(w.Pass, w.Gems.Gems, true, i => { }); });
-            Garden("pass_muatre", h => { PassWorld w = World(1240, 40, false, 26); GardenUi.ShowVipOffer(w.Pass, w.Gems.Gems, true, i => { }); });
+            Garden("pass_diemdanh", h => { PassWorld w = World(1240); GardenUi.ShowPass(w.Pass, w.Daily, Acts(w), GardenUi.PassTab.CheckIn); });
+            Garden("pass_mua", h => { PassWorld w = World(1240, 130); GardenUi.ShowVipOffer(w.Pass, w.Gems.Gems, i => { }); });
+            Garden("pass_muatre", h => { PassWorld w = World(1240, 140, false, 30); GardenUi.ShowVipOffer(w.Pass, w.Gems.Gems, i => { }); });
             Garden("diemdanh", h => GardenUi.ShowCheckIn(World(0).Daily));
             Garden("hopthu", h =>
             {
                 PassWorld w = World(1430, 130, false, 30);
                 w.Mail.Receive(SampleNotices(w.Time.UtcNow));
                 w.Pass.BuyVip();
-                w.Time.Advance(TimeSpan.FromDays(3));
+                w.Time.Advance(TimeSpan.FromDays(8));
                 w.Pass.Refresh();
                 w.Mail.MarkRead("s:2");
                 GardenUi.ShowMail(w.Mail);

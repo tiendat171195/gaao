@@ -22,6 +22,9 @@ namespace PawAI.App
         /// <summary>Việc làm tiếp khi Ngọc vừa mua tới ví (chỉ khi người chơi còn đang chờ ở bước đó).</summary>
         private static Action _afterGems;
 
+        /// <summary>Đang mua Ngọc cho 1 món mà thôi / hỏng: về lại chỗ bán món đó (battle pass). null = ở lại vườn.</summary>
+        private static Action _quitGems;
+
         private static void HookStone()
         {
             PetController.AskBeforeGrowing = AskElement;
@@ -176,9 +179,9 @@ namespace PawAI.App
 
         /// <summary>
         /// Thẻ mua Ngọc Mắt Mèo, chỗ duy nhất hiện tiền thật. Tính năng khác thiếu Ngọc thì gọi hàm này. `after` = làm tiếp khi Ngọc tới ví hoặc khi đóng thẻ
-        /// (thường là mở lại thẻ vừa rồi); null = về quầy hàng.
+        /// (thường là mở lại thẻ vừa rồi); null = về quầy hàng. `need` = đang thiếu Ngọc để mua món gì: thẻ ghi còn thiếu bao nhiêu, đóng thẻ thì về need.Cancel.
         /// </summary>
-        public static void OpenGems(Action after = null)
+        public static void OpenGems(Action after = null, GemNeed need = null)
         {
             if (Garden == null || InFight) return;
             var pay = _services.Get<PaymentService>();
@@ -197,22 +200,23 @@ namespace PawAI.App
             {
                 if (i < 0)
                 {
-                    back();
+                    (need?.Cancel ?? back)();
                     return;
                 }
                 if (blocked != null)
                 {
                     GardenUi.Toast(blocked + ", bạn thử lại sau nhé");
-                    OpenGems(after);
+                    OpenGems(after, need);
                     return;
                 }
                 _afterGems = back;
+                _quitGems = need?.Cancel;
                 _moneyAsked = true;
                 if (pay.Buy(StoreProducts.All[i].Id) == PayBlock.None) return;
                 _afterGems = null;
                 _moneyAsked = false;
                 GardenUi.Toast("Chưa mở được bảng thanh toán, bạn thử lại sau nhé");
-            });
+            }, need);
         }
 
         private static string WhyNotPay(PayBlock b)
@@ -255,8 +259,10 @@ namespace PawAI.App
                 case PayStep.Cancelled:
                 case PayStep.Failed:
                     GardenUi.Toast(e.Step == PayStep.Cancelled ? "Đã thôi mua, bạn chưa bị trừ tiền" : "Chưa mua được, bạn chưa bị trừ tiền", 3.5f);
+                    bool asked = _moneyAsked;
                     _moneyAsked = false;
                     _afterGems = null;
+                    if (asked && _quitGems != null && Garden != null && !InFight && !_inCeremony && !GardenUi.IsOpen) _quitGems();
                     break;
                 case PayStep.Rejected:
                     if (_moneyAsked) GardenUi.Toast("Cửa hàng chưa xác nhận đơn này nên " + item + " chưa vào ví. Nếu tiền đã bị trừ, bạn yêu cầu hoàn tiền ở cửa hàng nhé", 7f);

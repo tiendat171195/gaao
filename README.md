@@ -265,7 +265,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 ## Việc mỗi ngày (Phase 7.3)
 
 - **Điểm danh:** bảng 7 ngày tự mở lần vào game đầu tiên mỗi ngày (ngày mới bắt đầu lúc 6 giờ sáng GMT+7): 8 → 10 → 12 → 14 → 16 → 20 → **40 Coin**. Lỡ 1 ngày thì lùi 1 bậc.
-- **Battle pass theo tháng** (chân mèo ▸ Battle pass, GDD G92): mỗi ngày 3 nhiệm vụ, mỗi tuần 5 nhiệm vụ, đủ 100 điểm lên 1 mốc, 30 mốc. Hàng thường miễn phí, hàng VIP 100 Ngọc cho 1 mùa, không tự gia hạn. Không thích đánh nhau: mỗi ngày đổi được 1 nhiệm vụ.
+- **Battle pass theo mùa, mỗi mùa 5 tuần** (chân mèo ▸ Battle pass, GDD G92): mỗi ngày 3 nhiệm vụ, mỗi tuần 5 nhiệm vụ, đủ 100 điểm lên 1 mốc, 30 mốc. Hàng thường miễn phí, hàng VIP 100 Ngọc cho 1 mùa, không tự gia hạn. Không thích đánh nhau: mỗi ngày đổi được 1 nhiệm vụ.
 - **Kho báu:** mỗi ngày có 2 **ụ đất có dấu X lấp lánh** trong vườn. Chạm vào, bé chạy tới đào: được Coin, đôi khi bánh thưởng hoặc nước tăng lực.
 - **Hòm thư** chứa thông báo của game (GDD G93). Cờ đỏ dựng lên (có dấu "!") là có thư chưa đọc. Gửi thư cho người chơi: `Server/README.md` mục 7.
 

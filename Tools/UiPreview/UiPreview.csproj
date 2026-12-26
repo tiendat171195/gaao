@@ -7,6 +7,8 @@
          dotnet run -c Release (project Tools/UiPreview), tham số: thư mục ra [tên cảnh]   rồi   node Tools/UiPreview/shot.js thư-mục-ra
        Gai bóng của bé nhiễm bóng đo từ lưới model thật: chạy trước node Tools/TowerPreview/rig.js thư-mục tên-model..., đặt biến PET_RIGS = thư mục đó. -->
   <PropertyGroup>
+    <!-- PAWAI_TEST: có cửa hàng giả TestStore như trong Unity Editor -->
+    <DefineConstants>$(DefineConstants);PAWAI_TEST</DefineConstants>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <LangVersion>9</LangVersion>

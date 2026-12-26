@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using PawAI.Core;
 using PawAI.Core.Audio;
@@ -83,40 +84,27 @@ namespace PawAI.App
             if (Garden == null || InFight || !Features.BattlePass) return;
             TipDone(TipId.Daily);
             TutorialDid(TutorialSignal.MailOpened);
-            GardenUi.ShowPass(_services.Get<PassService>(), _services.Get<DailyService>(), OfferVip, tab, () => PickGiftStone(() => OpenPass()));
+            ShowPass(tab, false);
         }
 
-        /// <summary>Hỏi lại trước khi trừ Ngọc. Thiếu Ngọc thì sang thẻ nạp, nạp xong (hoặc đóng thẻ) quay lại đây.</summary>
-        private static void OfferVip()
+        private static void ShowPass(GardenUi.PassTab tab, bool fresh)
         {
-            var pass = _services.Get<PassService>();
             var gems = _services.Get<IGemWallet>();
-            if (pass.Vip)
+            GardenUi.ShowPass(_services.Get<PassService>(), _services.Get<DailyService>(), new GardenUi.PassActions
             {
-                OpenPass();
-                return;
-            }
-            GardenUi.ShowVipOffer(pass, gems.Gems, GemsShown, i =>
-            {
-                if (i != 0)
-                {
-                    OpenPass();
-                    return;
-                }
-                if (!gems.CanAfford(PassConfig.VipGems))
-                {
-                    OpenGems(OfferVip);
-                    return;
-                }
-                if (pass.BuyVip())
-                {
-                    Sfx.Play(SoundId.Treasure, 0.5f);
-                    GardenUi.Toast("Đã mở VIP " + pass.SeasonName.ToLowerInvariant() + " · -" + PassConfig.VipGems + " " + GemWallet.Short, 3.5f);
-                }
-                else GardenUi.Toast("Chưa mua được, bạn chưa bị trừ Ngọc. Thử lại nhé", 3.5f);
-                OpenPass();
-            });
+                BuyVip = OfferVip,
+                PickStone = () => PickGiftStone(() => OpenPass()),
+                Gems = () => gems.Gems,
+                TopUp = GemsShown ? () => OpenGems(() => OpenPass()) : (Action)null,
+            }, tab, fresh);
         }
+
+        /// <summary>Mua VIP: đủ Ngọc thì hỏi lại rồi trừ, thiếu thì sang thẻ nạp rồi quay lại (<see cref="VipFlow"/>).</summary>
+        private static void OfferVip() => new VipFlow
+        {
+            Pass = _services.Get<PassService>(), Gems = _services.Get<IGemWallet>(), Sells = () => GemsShown, TopUp = OpenGems,
+            Back = fresh => ShowPass(GardenUi.PassTab.Rewards, fresh), Bought = () => Sfx.Play(SoundId.Treasure, 0.5f),
+        }.Open();
 
         /// <summary>Chạm hòm thư (ngoài vườn hoặc trong menu chân mèo): thư của đội làm game + thư của game.</summary>
         public static void OpenMail(string open = null)

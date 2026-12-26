@@ -11,8 +11,8 @@ namespace PawAI.Tests
     /// <summary>Battle pass (GDD G92), ngày game 6 giờ sáng GMT+7, hòm thư (GDD G93).</summary>
     public class PassTests
     {
-        /// <summary>10:00 sáng thứ Bảy 5/12/2026 giờ Việt Nam.</summary>
-        private static readonly DateTime T0 = new DateTime(2026, 12, 5, 3, 0, 0, DateTimeKind.Utc);
+        /// <summary>10:00 sáng thứ Bảy 26/12/2026 giờ Việt Nam.</summary>
+        private static readonly DateTime T0 = new DateTime(2026, 12, 26, 3, 0, 0, DateTimeKind.Utc);
 
         private ManualTimeProvider _time;
         private EventBus _bus;
@@ -102,8 +102,6 @@ namespace PawAI.Tests
             Assert.AreEqual(GameDay.Of(T0), GameDay.Parse(GameDay.Key(GameDay.Of(T0))));
             Assert.AreEqual(DayOfWeek.Monday, GameDay.Date(GameDay.WeekStart(GameDay.Of(T0))).DayOfWeek);
             for (int d = 0; d < 14; d++) Assert.That(GameDay.Of(T0) + d - GameDay.WeekStart(GameDay.Of(T0) + d), Is.InRange(0, 6));
-            Assert.AreEqual(202612, GameDay.Month(GameDay.Of(T0)));
-            Assert.AreEqual("2027-01-01", GameDay.Key(GameDay.NextMonthStart(GameDay.Of(T0))));
         }
 
         [Test]
@@ -242,8 +240,8 @@ namespace PawAI.Tests
         [Test]
         public void Missions_WeekChangesMonday6Am()
         {
-            _pass.Weekly[0].Progress = 1;   // thứ Bảy 5/12
-            _time.UtcNow = new DateTime(2026, 12, 6, 22, 59, 0, DateTimeKind.Utc);   // 5:59 sáng thứ Hai
+            _pass.Weekly[0].Progress = 1;   // thứ Bảy 26/12
+            _time.UtcNow = new DateTime(2026, 12, 27, 22, 59, 0, DateTimeKind.Utc);   // 5:59 sáng thứ Hai
             Assert.AreEqual(1, _pass.Weekly[0].Progress);
             Assert.AreEqual(1.0, _pass.UntilWeekly.TotalMinutes, 0.01);
             _time.Advance(TimeSpan.FromMinutes(1));
@@ -288,7 +286,7 @@ namespace PawAI.Tests
             Assert.AreEqual(1, got.FindAll(x => x.IsCoin).Count);
             Boot();
             Assert.IsTrue(_pass.Vip);
-            _time.UtcNow = new DateTime(2026, 12, 31, 23, 0, 0, DateTimeKind.Utc);   // 6:00 sáng 1/1
+            _time.UtcNow = new DateTime(2027, 1, 24, 23, 0, 0, DateTimeKind.Utc);   // 6:00 sáng thứ Hai 25/1
             Assert.IsFalse(_pass.Vip, "mùa mới không tự gia hạn");
             Assert.AreEqual(130 - PassConfig.VipGems, _gems.Gems, "không tự trừ Ngọc");
         }
@@ -301,23 +299,77 @@ namespace PawAI.Tests
             _pass.BuyVip();
             _pass.Claim(1, false, out _);
             int lanterns = _shop.Count(ShopGood.FireworksBig), coins = _eco.Coins;
-            _time.UtcNow = new DateTime(2026, 12, 31, 22, 59, 0, DateTimeKind.Utc);
-            Assert.AreEqual(1050, _pass.Points, "5:59 sáng 1/1 vẫn là mùa cũ");
+            _time.UtcNow = new DateTime(2027, 1, 24, 22, 59, 0, DateTimeKind.Utc);
+            Assert.AreEqual(1050, _pass.Points, "5:59 sáng 25/1 vẫn là mùa cũ");
             Assert.AreEqual(1, _pass.DaysLeft);
             _time.Advance(TimeSpan.FromMinutes(1));
             Assert.AreEqual(0, _pass.Points);
-            Assert.AreEqual("Battle pass tháng 1", _pass.SeasonName);
+            Assert.AreEqual("Battle pass mùa 2", _pass.SeasonName);
             Assert.AreEqual(lanterns + 1, _shop.Count(ShopGood.FireworksBig));
             Assert.Greater(_eco.Coins, coins);
-            Notice end = _mail.Find("g:end202612");
+            Notice end = _mail.Find("g:end1");
             Assert.IsNotNull(end);
             StringAssert.Contains("mốc 10/30", end.Body);
             StringAssert.Contains("pháo hoa lớn", end.Body);
-            Assert.IsNotNull(_mail.Find("g:open202701"));
+            Assert.IsNotNull(_mail.Find("g:open2"));
             int after = _eco.Coins;
             Boot();
             Assert.AreEqual(0, _pass.Points);
             Assert.AreEqual(after, _eco.Coins, "không trả quà lần hai");
+        }
+
+        [Test]
+        public void Seasons_FiveWholeWeeks_NotMonths()
+        {
+            int first = GameDay.Parse(PassConfig.SeasonOne);
+            Assert.AreEqual(DayOfWeek.Monday, GameDay.Date(first).DayOfWeek);
+            Assert.AreEqual(0, PassConfig.SeasonDays % 7, "nhiệm vụ tuần không bị mùa cắt ngang");
+            Assert.AreEqual(1, PassConfig.SeasonOf(first - 200), "trước ngày mở vẫn là Mùa 1");
+            for (int s = 1; s <= 12; s++)
+            {
+                Assert.AreEqual(s, PassConfig.SeasonOf(PassConfig.SeasonEnd(s) - 1));
+                Assert.AreEqual(s + 1, PassConfig.SeasonOf(PassConfig.SeasonEnd(s)), "mùa sau nối ngay");
+            }
+            Assert.AreEqual("Battle pass mùa 1", _pass.SeasonName);
+            Points(200);
+            _time.UtcNow = new DateTime(2027, 1, 10, 3, 0, 0, DateTimeKind.Utc);
+            Assert.AreEqual(200, _pass.Points, "sang tháng mới không mất điểm");
+            Assert.AreEqual("25/1", _pass.EndText());
+        }
+
+        [Test]
+        public void OldMonthlySave_BecomesThisSeason_KeepsPointsVipClaims()
+        {
+            _pets.Pass.Seasons.Clear();
+            _pets.Pass.Seasons.Add(new PassSeason { Id = 202611, Points = 300 });   // tháng trước chưa kịp khép
+            _pets.Pass.Seasons.Add(new PassSeason { Id = 202612, Points = 1240, Vip = true, Free = { 1, 3 }, Paid = { 1 } });
+            _mail.Post("vip202612", "Đã mở VIP battle pass tháng 12", "x");
+            int had = _shop.Count(ShopGood.Kibble);
+            Boot();
+            Assert.AreEqual(1240, _pass.Points);
+            Assert.IsTrue(_pass.Vip);
+            Assert.IsTrue(_pass.Claimed(3, false) && _pass.Claimed(1, true));
+            Assert.AreEqual(1, _pets.Pass.Seasons.Count);
+            Assert.AreEqual(1, _pets.Pass.Seasons[0].Id);
+            Assert.AreEqual(had + 3, _shop.Count(ShopGood.Kibble), "quà tháng cũ hơn trả nốt vào túi");
+            Assert.IsNull(_mail.Find("g:vip202612"));
+            StringAssert.Contains("VIP", _mail.Find("g:season1").Body);
+            int coins = _eco.Coins;
+            Boot();
+            Assert.AreEqual(1240, _pass.Points);
+            Assert.AreEqual(coins, _eco.Coins, "chỉ đổi 1 lần");
+        }
+
+        [Test]
+        public void DebugNextSeason_ClosesAndOpens()
+        {
+            Points(500);
+            _pass.NextSeasonForDebug();
+            Assert.AreEqual(2, _pass.Number);
+            Assert.AreEqual(0, _pass.Points);
+            Assert.IsNotNull(_mail.Find("g:end1"));
+            Boot();
+            Assert.AreEqual(2, _pass.Number);
         }
 
         [Test]
@@ -326,11 +378,11 @@ namespace PawAI.Tests
             Points(300);
             _time.Advance(TimeSpan.FromDays(120));
             Assert.AreEqual(0, _pass.Points);
-            Assert.IsNotNull(_mail.Find("g:end202612"));
+            Assert.IsNotNull(_mail.Find("g:end1"));
         }
 
         [Test]
-        public void WrongClockIntoNextMonth_KeepsPointsAndVip()
+        public void WrongClockIntoNextSeason_KeepsPointsAndVip()
         {
             Points(400);
             _gems.Refund(100, "test");
@@ -382,8 +434,8 @@ namespace PawAI.Tests
         [Test]
         public void Pace_NormalPlayerFinishes_CasualGetsHalf()
         {
-            Assert.That(3000f / PlayerProfile.Normal.PassPointsPerDay, Is.InRange(22f, 29f), "người chơi thường xong mùa trước khi hết tháng");
-            Assert.That(PlayerProfile.Casual.PassPointsPerDay * 30f / 100f, Is.InRange(12f, 20f));
+            Assert.That(3000f / PlayerProfile.Normal.PassPointsPerDay, Is.LessThan(PassConfig.SeasonDays - 5f), "người chơi thường xong mùa, còn dư gần 1 tuần phòng khi bận");
+            Assert.That(PlayerProfile.Casual.PassPointsPerDay * PassConfig.SeasonDays / 100f, Is.InRange(14f, 22f));
         }
 
         [Test]

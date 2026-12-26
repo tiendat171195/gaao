@@ -518,5 +518,8 @@ Thử trên điện thoại:
 1. Mở game lần đầu trong ngày: sau khoảng 2 giây bảng **Điểm danh** tự mở. Nhận xong, tắt hẳn rồi mở lại: không tự mở nữa.
 2. Chân mèo ▸ **Battle pass**: 3 thẻ Phần quà, Nhiệm vụ, Điểm danh. Vuốt ve, cho ăn, đi dạo rồi xem điểm tự cộng.
 3. Bản Dev, nút **DEV** ▸ mục Coin: `+100 điểm`, `Xong 1 nhiệm vụ`, `Sang mùa mới` (quà chưa nhận tự vào túi, có thư), `Thư thử`, `Điểm danh lại (ngày mới)`.
-4. Có Ngọc thử (mục 24) thì mở VIP, xem Ngọc bị trừ đúng 100 và quà VIP các mốc cũ nhận được ngay.
-5. Tua giờ bằng DEV rồi mở lại app mà ngày bị lệch: bấm `Lấy hôm nay làm mốc`.
+4. Mua VIP: lúc chưa có Ngọc bấm **Mở VIP** (hoặc chạm 1 quà VIP đang mờ) thì sang thẻ nạp, ghi còn thiếu bao nhiêu. Nạp bằng cửa hàng giả (mục 24), tự quay lại hỏi mua, Ngọc bị trừ đúng 100, quà VIP các mốc cũ nhận được ngay. Thử cả bấm X và thôi trả tiền: phải về lại battle pass.
+5. Bấm `Sang mùa mới` vài lần để xem 4 màu của 4 chủ đề.
+6. Tua giờ bằng DEV rồi mở lại app mà ngày bị lệch: bấm `Lấy hôm nay làm mốc`.
+
+**Trước khi phát hành:** đặt `PassConfig.SeasonOne` (`Economy/PassConfig.cs`) thành thứ Hai của tuần phát hành, để người chơi đầu tiên vào đúng Mùa 1. Có người chơi rồi thì không đổi nữa.
