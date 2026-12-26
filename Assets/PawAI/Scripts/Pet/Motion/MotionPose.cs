@@ -53,6 +53,12 @@ namespace PawAI.Pet
         /// <summary>0..1: nằm ngửa phơi bụng (lăn hẳn lưng xuống đất, 4 chân co lên) — model cứng cũng lăn được qua kênh này.</summary>
         public float Belly;
 
+        /// <summary>Vặn mình (độ): ngực lăn trước hông bấy nhiêu, lúc lăn qua lăn lại dưới đất.</summary>
+        public float Twist;
+
+        /// <summary>0..1: đang ngửa, 4 chân buông lỏng (khuỷu, gối gập, cổ chân cụp xuống) thay cho co cứng như lúc nhảy.</summary>
+        public float Limp;
+
         /// <summary>Hạ / nâng cả thân thêm (m) — chân vẫn bám đất.</summary>
         public float Drop;
 

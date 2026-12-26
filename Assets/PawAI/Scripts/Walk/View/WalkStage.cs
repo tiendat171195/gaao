@@ -279,7 +279,8 @@ namespace PawAI.Walk.View
             float dt = Time.deltaTime;
             if (_awaiting && Time.unscaledTime - _askedAt > 32f) _awaiting = false;   // câu không về (LLM bận / lỗi): thôi chờ
             ReadInput();
-            _runner.Tick(dt);
+            if (_pet.Floored && WalkPetView.Roams(_runner.Phase)) _pet.GetUp();   // đang nằm lăn mà tới lúc đi tiếp: đứng dậy xong mới đi
+            else _runner.Tick(dt);
             foreach (WalkEvent e in _runner.Events) OnEvent(e);
             _runner.Events.Clear();
             if (_leaving) return;

@@ -134,8 +134,9 @@ namespace PawAI.Pet
         /// IK 2 đốt: đặt khớp cuối `end` (con của `mid`, con của `upper`) vào `target`, khớp giữa gập về phía `pole` (vd khuỷu chân trước gập ra sau,
         /// gối chân sau gập ra trước). Với tới không được thì duỗi thẳng về phía mục tiêu. `endWorld` = hướng mong muốn của khớp cuối (bàn chân phẳng
         /// trên đất...) trộn theo `endWeight`. FK của cha `upper` phải tính xong trước khi gọi.
+        /// `soft` &gt; 0 = gối mềm (26/12): duỗi tới còn chừng đó phần thì chậm dần, không bao giờ khoá thẳng đơ cái rụp như chân gỗ.
         /// </summary>
-        public void Ik2(int upper, int mid, int end, Vector3 target, Vector3 pole, Quaternion endWorld, float endWeight = 1f)
+        public void Ik2(int upper, int mid, int end, Vector3 target, Vector3 pole, Quaternion endWorld, float endWeight = 1f, float soft = 0f)
         {
             if (upper < 0 || mid < 0 || end < 0) return;
             FkBone(upper);
@@ -147,6 +148,8 @@ namespace PawAI.Pet
             Vector3 d = target - a;
             float len = d.Length();
             Vector3 dir = len > 1e-6f ? d / len : Vector3.Normalize(Rotate(wp, u0 + l0));
+            float zone = soft * (l1 + l2), from = l1 + l2 - zone;
+            if (zone > 1e-5f && len > from) len = from + zone * (1f - MathF.Exp((from - len) / zone));
             float dist = Clamp(len, Math.Abs(l1 - l2) * 1.02f + 1e-4f, (l1 + l2) * 0.9995f);
             Vector3 p = pole - dir * Vector3.Dot(pole, dir);
             if (p.LengthSquared() < 1e-8f)

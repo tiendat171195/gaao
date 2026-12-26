@@ -48,7 +48,7 @@ namespace PawAI.Pet
                 case PetEmote.Scratch: return 1.8f;
                 case PetEmote.ShakeOff: return 1.0f;
                 case PetEmote.NodOff: return 2.2f;
-                case PetEmote.Flop: return 4.5f;
+                case PetEmote.Flop: return 5.4f;
                 case PetEmote.ButtWiggle: return 1.2f;
                 case PetEmote.Content: return 2.2f;
                 case PetEmote.Dizzy: return 1.6f;

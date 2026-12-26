@@ -394,10 +394,10 @@ namespace PawAI.Garden
                 case HabitKind.CoilShade: return 14f;
                 case HabitKind.SkyLoop: return 12f;
                 case HabitKind.Zoomies: return 9f;
-                case HabitKind.RollGrass: return 7f;
-                case HabitKind.ChaseTail: return 9.5f;
+                case HabitKind.RollGrass: return 13f;   // đi tới bãi cỏ (tối đa 5 giây) + cả lượt lăn 5,4 giây + đứng dậy
+                case HabitKind.ChaseTail: return TailChase.Seconds + 3f;   // dư ra để đứng dậy đã nếu đang nằm
                 case HabitKind.PounceLeaf: return 13f;
-                case HabitKind.BellyUp: return 11f;
+                case HabitKind.BellyUp: return 13f;
                 case HabitKind.PawWater: return 15f;
                 case HabitKind.HideBush: return 24f;
                 case HabitKind.WaterCrops: return 40f;

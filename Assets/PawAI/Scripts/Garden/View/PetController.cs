@@ -37,6 +37,7 @@ namespace PawAI.Garden.View
         private float _growTextFree;
         private int _capToastDay = -1;
         private NVec2 _sentTarget = NoTarget;
+        private float _pace, _spinT, _spinSpeed;   // tốc độ đang đi (nhanh dần, chậm dần); tập tính tự xoay bé (HabitSpin)
         private PetActivity _lastActivity = (PetActivity)(-1);
         private AccessoryKind _accessory;
         private bool _dead;
@@ -285,11 +286,17 @@ namespace PawAI.Garden.View
             if (held) { }   // view đang đặt thân bé
             else if (_brain.IsMoving)
             {
-                _agent.isStopped = false;
+                bool down = Floored;   // đang nằm lăn: đứng dậy xong mới đi, không trượt đi trong lúc nằm
+                if (down) ((SpeciesAvatar)_avatar).GetUp();
+                _agent.isStopped = down;
                 float baseSpeed = _brain.Activity == PetActivity.Led ? _cfg.LeadSpeed : (_brain.Run ? _cfg.RunSpeed : _cfg.WalkSpeed);
                 if (_brain.Activity == PetActivity.Habit) baseSpeed *= _habitSpeed;   // Phase 20.5: rình mồi đi chậm
-                _agent.speed = baseSpeed * _brain.SpeedFactor * NeedGait();   // mệt / ốm đi chậm; buồn / kiệt sức lê bước, vui nhanh nhẹn
+                baseSpeed *= _brain.SpeedFactor * NeedGait();   // mệt / ốm đi chậm; buồn / kiệt sức lê bước, vui nhanh nhẹn
                 NVec2 t = _brain.Target;
+                bool byHand = _brain.Activity == PetActivity.Led || _brain.Activity == PetActivity.Playing;   // theo tay bạn, theo bóng: bám sát ngay
+                float left = _brain.Activity == PetActivity.Habit ? 0f : NVec2.Distance(t, transform.position.ToGround());
+                _pace = byHand || down ? (down ? 0f : baseSpeed) : GardenPace.Step(_pace, baseSpeed, left, _evo != null ? _evo.Stage : EvolutionStage.Baby, dt);
+                _agent.speed = Mathf.Max(0.05f, _pace);
                 if (float.IsNaN(_sentTarget.X) || NVec2.Distance(t, _sentTarget) > 0.05f)
                 {
                     _agent.SetDestination(t.ToGarden());
@@ -302,6 +309,8 @@ namespace PawAI.Garden.View
                 _agent.ResetPath();
                 _sentTarget = NoTarget;
             }
+            if (held || !_brain.IsMoving) _pace = 0f;
+            _spinT -= dt;
 
             if (_brain.Activity == PetActivity.Reacting || _brain.Activity == PetActivity.Petted)
                 FaceTowards(_cam != null ? _cam.transform.position : transform.position);
@@ -363,7 +372,7 @@ namespace PawAI.Garden.View
                 _avatar.SetGrowth(look);
                 _fx.SetAura(look.Ultimate);
             }
-            float v = held ? _bath.Speed : _agent.velocity.magnitude;
+            float v = held ? _bath.Speed : _spinT > 0f ? _spinSpeed : _agent.velocity.magnitude;
             if (_steps != null) _steps.Wet = _bath != null ? _bath.RainOnGround : 0f;   // mưa: bước nào cũng lép nhép chút nước
             NeedDust(held ? 0f : v);
             _avatar.SetMoveSpeed(v);
@@ -375,6 +384,7 @@ namespace PawAI.Garden.View
             if (_avatar is SpeciesAvatar held3d)   // dáng giữ lâu chỉ thân có bộ chuyển động riêng mới có
                 held3d.SetHeld(sit: _perched && _benchSeat.HasValue && _brain.Activity == PetActivity.Resting ? 1f : 0f,
                                bend: habit ? HabitBend : 0f, belly: habit ? HabitBelly : 0f, knead: kneading ? 1f : 0f);
+            if (_avatar is SpeciesAvatar spun) spun.TurnLed = _spinT > 0f;
             UpdateExpression(dt, v);
         }
 
@@ -597,7 +607,7 @@ namespace PawAI.Garden.View
 
         private void FaceTowards(Vector3 point)
         {
-            if (_bathHeld) return;   // dưới hồ: PondBathView tự quay bé
+            if (_bathHeld || Floored) return;   // dưới hồ: PondBathView tự quay bé; đang nằm: khoan xoay, không thì bé xoay tròn trên lưng
             Vector3 d = point - transform.position;
             d.y = 0f;
             if (d.sqrMagnitude < 0.01f) return;
@@ -941,6 +951,23 @@ namespace PawAI.Garden.View
             _brain.HabitHold();
             _faceGoal = face;
         }
+
+        /// <summary>
+        /// Trong lúc làm tập tính: khung hình này tự xoay `turn` độ/giây và đi tới `speed` m/giây theo hướng mặt (đuổi đuôi: 1 vòng tròn liền), không qua
+        /// tìm đường. Vẫn bị NavMesh giữ lại ở mép vườn, gốc cây.
+        /// </summary>
+        public void HabitSpin(float turn, float speed, float dt)
+        {
+            HabitHold();
+            _spinT = 0.12f;
+            _spinSpeed = speed;
+            if (!_agent.isOnNavMesh) return;
+            transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y + turn * dt, 0f);
+            _agent.Move(transform.forward * (speed * dt));
+        }
+
+        /// <summary>Đang nằm lăn hay đang bò dậy.</summary>
+        public bool Floored => _avatar is SpeciesAvatar a && a.Floored;
 
         public void EndHabit()
         {

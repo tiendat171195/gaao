@@ -1144,7 +1144,7 @@ namespace UnityEngine.AI
     }
 
     public sealed class NavMeshAgent : Behaviour
-    {
+    { public void Move(Vector3 offset) { } 
         public float radius { get; set; }
         public float height { get; set; }
         public float speed { get; set; }

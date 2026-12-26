@@ -378,11 +378,14 @@ namespace PawAI.Walk.View
                 }
 
                 case WalkMoment.RollInGrass:
-                    if (At(0.4f)) Av.PlayEmote(PetEmote.Flop);
-                    if (At(0.7f) || At(3.4f)) Bits(_at, new Color(0.55f, 0.8f, 0.35f, 1f), 10);
-                    if (At(3.2f)) Av.PlayEmote(PetEmote.ButtWiggle);
-                    if (At(4f)) PetVoicePlayer.Play(VoiceMood.Content, 0.35f);
-                    if (At(6.5f)) Av.PlayEmote(PetEmote.Content);
+                    if (At(0.4f))
+                    {
+                        if (Av is SpeciesAvatar own) own.PlayIdle(IdleAct.RollOver, 5.4f);
+                        else Av.PlayEmote(PetEmote.Flop);
+                    }
+                    if (At(1.4f) || At(2.6f) || At(3.8f)) Bits(_at, new Color(0.55f, 0.8f, 0.35f, 1f), 10);
+                    if (At(3f)) PetVoicePlayer.Play(VoiceMood.Content, 0.35f);
+                    if (At(6f)) Av.PlayEmote(PetEmote.Content);
                     break;
 
                 case WalkMoment.ClawTree:

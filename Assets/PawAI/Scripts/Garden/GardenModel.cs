@@ -171,7 +171,7 @@ namespace PawAI.Garden
         /// Bé càng nhỏ đi càng chậm (26/12, Dat: "di chuyển chân hơi nhanh, nhất là khi bé còn nhỏ"): mọi tốc độ trên nhân với số này.
         /// Theo thứ tự Baby, Child, Teen, Adult, Ultimate.
         /// </summary>
-        public float[] AgeSpeed = { 0.45f, 0.6f, 0.76f, 0.84f, 0.92f };
+        public float[] AgeSpeed = { 0.45f, 0.53f, 0.66f, 0.84f, 0.92f };
 
         /// <summary>Vừa nhỏ vừa ốm thì cũng không chậm hơn mức này (0,58 m/giây): bé còn lết được về ổ trước khi bạn sốt ruột.</summary>
         public float SlowestSpeed = 0.36f;

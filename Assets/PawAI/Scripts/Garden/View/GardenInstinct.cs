@@ -49,6 +49,7 @@ namespace PawAI.Garden.View
                 // nhiều dáng (trú mưa: ngồi, liếm lông, ngó quanh; chơi mưa: lăn, đào, vẫy đuôi...): đổi dáng mỗi lượt
                 _poseIndex = _posed == c ? _poseIndex + 1 : 0;
                 IdleAct pose = c.Poses != null && c.Poses.Length > 0 ? c.Poses[_poseIndex % c.Poses.Length] : c.Pose.Value;
+                if (pose == IdleAct.RollOver) seconds = Mathf.Clamp(c.Linger, LoungeMove.Shortest, 5.4f);   // lăn ngửa cần đủ giờ lăn qua, lăn về
                 sa.PlayIdle(pose, seconds);
             }
             _posed = c;

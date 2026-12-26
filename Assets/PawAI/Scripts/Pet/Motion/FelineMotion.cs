@@ -223,16 +223,6 @@ namespace PawAI.Pet
                     p.TailLift += 10f * bell;
                     p.HeadYaw += MathF.Sin(t * Tau) * 15f;
                     break;
-                case IdleAct.RollOver:   // nằm rồi lăn ngửa, 4 chân co lên trời
-                {
-                    float roll = Hold(t, 0.3f, 0.75f);
-                    p.Lie += Hold(t, 0.15f, 0.88f);
-                    p.Belly += roll;
-                    p.HeadRoll -= 25f * roll;
-                    p.TailCurl += 0.5f * roll;
-                    p.Jaw += 10f * roll;
-                    break;
-                }
                 case IdleAct.Sit:
                     p.Sit += hold;
                     p.HeadPitch -= 8f * hold;
@@ -335,7 +325,7 @@ namespace PawAI.Pet
             base.Locomotion(dt, m, ref p);
             if (SleepBlend <= 0f)
             {
-                if (Rest >= 0 && _slept > 5f && m < 0.05f && !Busy) PlayIdle(IdleAct.Stretch, 2.2f);   // ngủ dậy thì vươn vai
+                if (Rest >= 0 && _slept > 5f && m < 0.05f && !Busy && ActT < 0f && !Waiting && !Lounge.Wanted) PlayIdle(IdleAct.Stretch, 2.2f);   // ngủ dậy thì vươn vai
                 Rest = -1;
                 _slept = 0f;
                 return;
@@ -398,6 +388,7 @@ namespace PawAI.Pet
             p.NeckReach += 0.2f * side;
 
             p.Belly += belly;
+            p.Limp = Math.Max(p.Limp, belly);
             p.HeadRoll -= 26f * belly;
         }
 

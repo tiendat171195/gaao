@@ -120,6 +120,18 @@ namespace PawAI.Walk.View
             return v;
         }
 
+        /// <summary>Nhịp mà bé đang đi (không phải dừng chơi, ngồi nghỉ).</summary>
+        public static bool Roams(WalkPhase p) =>
+            p == WalkPhase.Walking || p == WalkPhase.Approach || p == WalkPhase.Return || p == WalkPhase.TrailIn || p == WalkPhase.TrailOut;
+
+        /// <summary>Đang nằm lăn hay đang bò dậy: cảnh chờ bé đứng lên đã.</summary>
+        public bool Floored => _avatar is SpeciesAvatar a && a.Floored;
+
+        public void GetUp()
+        {
+            if (_avatar is SpeciesAvatar a) a.GetUp();
+        }
+
         /// <summary>Đặt ngay vào chỗ (lúc vào cảnh).</summary>
         public void Snap(WalkRunner r)
         {
@@ -165,7 +177,7 @@ namespace PawAI.Walk.View
                 _host.localRotation = Quaternion.Slerp(Quaternion.Euler(0f, _yaw, 0f), _rideFacing, SeatFit.Swivel(k));
             }
 
-            bool moving = r.Phase == WalkPhase.Walking || r.Phase == WalkPhase.Approach || r.Phase == WalkPhase.Return || r.Phase == WalkPhase.TrailIn || r.Phase == WalkPhase.TrailOut;
+            bool moving = Roams(r.Phase) && !Floored;
             float speed = moving && !r.Held && _rideK <= 0.05f ? Mathf.Max(v, r.Speed * 0.9f) : 0f;
             Speed = Mathf.Lerp(Speed, speed, 1f - Mathf.Exp(-dt * 6f));
             float tall = _avatar.HeadTop.y - transform.position.y;

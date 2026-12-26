@@ -86,7 +86,7 @@ namespace PawAI.Pet
         /// <summary>Nhồi đệm 0..1 (2 chân trước giẫm giẫm lên đệm trước khi nằm, mắt lim dim).</summary>
         public float KneadGoal;
 
-        protected float SitK, BendK, BellyK, KneadK;
+        protected float SitK, BendK, KneadK;
 
         // ---- 24/12: thân có trọng lượng (chỗ đứng thật, thịt mềm, đuôi trễ, vật cứng)
 
@@ -117,6 +117,15 @@ namespace PawAI.Pet
 
         /// <summary>Tính cách theo cách nuôi (0..1): dễ thương hay nằm phơi bụng, cuộn tròn; ngầu hay nằm nhân sư canh gác.</summary>
         public float Cute = 0.3f, Cool = 0.2f;
+
+        /// <summary>
+        /// Độ dẻo của dáng đi 0..1 (26/12, Dat: "child và teen hiện tại còn hơi cứng"): sống lưng lượn, vai và hông nhô so le, đầu gật theo bước, đứng yên thì
+        /// dồn trọng tâm qua lại. 0 = Baby (giữ nguyên dáng cũ, Dat đã ưng).
+        /// </summary>
+        public float Supple;
+
+        /// <summary>Độ dẻo theo tuổi.</summary>
+        public static float SuppleOf(EvolutionStage stage) => stage == EvolutionStage.Baby ? 0f : 1f;
 
         /// <summary>Báo chỗ đứng của avatar trong thế giới (gọi mỗi frame trước Update). Không gọi thì coi như chạy thẳng.</summary>
         public void Place(Vector3 world, float yaw) => Track.Place(world, yaw);
@@ -238,6 +247,7 @@ namespace PawAI.Pet
         /// <summary>Nhảy lên mừng: mỗi lần 1 kiểu (bật thẳng, xoáy người, nhún 2 nhịp).</summary>
         public void PlayHop()
         {
+            if (Later(PlayHop)) return;
             if (!HasWeight)
             {
                 HopT = 0f;
@@ -263,6 +273,7 @@ namespace PawAI.Pet
         /// <summary>Bật nhảy trong trận: cảnh tự nâng thân lên, ở đây chỉ làm dáng (lấy đà, vươn, co chân, duỗi chân đáp) khớp `seconds` giây.</summary>
         public void PlayLeap(float seconds)
         {
+            _lounge.End(4f);
             if (!HasWeight)
             {
                 HopT = 0f;
@@ -273,20 +284,92 @@ namespace PawAI.Pet
             _jump.Ant = 0.05f;
             _jump.Air = t - 0.05f;
         }
-        public void PlayEat() => EatT = 0f;
-        public void PlayBathe() => BatheT = 0f;
-        public void PlayRefuse() => RefuseT = 0f;
-        public void PlayCry() => CryT = 0f;
-        public void PlayYawn() => YawnT = 0f;
+
+        public void PlayEat()
+        {
+            if (!Later(PlayEat)) EatT = 0f;
+        }
+
+        public void PlayBathe()
+        {
+            if (!Later(PlayBathe)) BatheT = 0f;
+        }
+
+        public void PlayRefuse()
+        {
+            if (!Later(PlayRefuse)) RefuseT = 0f;
+        }
+
+        public void PlayCry()
+        {
+            if (!Later(PlayCry)) CryT = 0f;
+        }
+
+        public void PlayYawn()
+        {
+            if (!Later(PlayYawn)) YawnT = 0f;
+        }
+
+        // ---- 1 lúc 1 việc: đang nằm dưới đất thì đứng dậy xong mới làm việc khác (26/12) ----
+
+        private readonly LoungeMove _lounge = new LoungeMove();
+        private Action _after;
+        private float _afterLeft;
+
+        /// <summary>Nằm chơi (lăn ngửa, nằm vật ra): test / bảng DEV / cảnh đọc.</summary>
+        public LoungeMove Lounge => _lounge;
+
+        /// <summary>Đang nằm, đang lăn hoặc đang bò dậy: cảnh khoan dời, khoan xoay bé.</summary>
+        public bool OnFloor => _lounge.Down > 0.12f || (!Sleep && SleepBlend > 0.35f);
+
+        /// <summary>Có việc đang chờ bé đứng dậy.</summary>
+        public bool Waiting => _after != null;
+
+        /// <summary>Cảnh cần bé đi: thôi nằm chơi, dậy nhanh hơn thường.</summary>
+        public void GetUp() => _lounge.End(1.7f);
+
+        /// <summary>true = bé đang nằm: việc này được hẹn lại, đứng dậy xong tự làm (hẹn sau đè hẹn trước, quá lâu thì bỏ).</summary>
+        private bool Later(Action act)
+        {
+            _lounge.End(1.5f);
+            if (!OnFloor)
+            {
+                _after = null;
+                return false;
+            }
+            _after = act;
+            _afterLeft = 3f;
+            return true;
+        }
+
+        private void StepLounge(float dt)
+        {
+            if (Speed > 0.15f || Bathing || SwimBlend > 0.1f) _lounge.End(1.7f);
+            else if (Sleep || GuardGoal > 0f) _lounge.End();
+            float was = _lounge.Down;
+            _lounge.Step(dt, BellyGoal > 0.5f && !Sleep && Speed < 0.15f, Acting || Leaping || SleepBlend > 0.1f);
+            if (HasWeight && was < 0.6f && _lounge.Down >= 0.6f) Touch(BodyTouchKind.Lie, 0.5f);
+            else if (HasWeight && was > 0.85f && _lounge.Down <= 0.85f) Touch(BodyTouchKind.Rise, 0.4f);
+            if (_after == null) return;
+            if (_lounge.Down < 0.01f && (Sleep || SleepBlend < 0.01f))
+            {
+                Action act = _after;
+                _after = null;
+                act();
+            }
+            else if ((_afterLeft -= dt) <= 0f) _after = null;
+        }
 
         public void PlayTrain(float seconds)
         {
+            if (Later(() => PlayTrain(seconds))) return;
             TrainSeconds = Math.Max(0.5f, seconds);
             TrainT = 0f;
         }
 
         public void PlayTrick(TrickKind kind)
         {
+            if (Later(() => PlayTrick(kind))) return;
             Trick = kind;
             TrickT = 0f;
         }
@@ -294,6 +377,14 @@ namespace PawAI.Pet
         /// <summary>Tập tính của loài (đang làm việc khác thì tự thôi).</summary>
         public void PlayIdle(IdleAct act, float seconds = 2.6f)
         {
+            if (act == IdleAct.RollOver)   // lăn ngửa có bộ riêng: nằm → lăn → lăn về → dậy, không bị cắt ngang
+            {
+                ActT = -1f;
+                _after = null;
+                _lounge.Start(false, seconds);
+                return;
+            }
+            if (Later(() => PlayIdle(act, seconds))) return;
             Act = act;
             ActSeconds = Math.Max(0.8f, seconds);
             ActT = 0f;
@@ -302,6 +393,8 @@ namespace PawAI.Pet
         /// <summary>Ra đòn theo kiểu đòn: lấy đà `windup` giây (chạm đối thủ đúng lúc hết), giữ dáng `hold` giây, rồi thu về.</summary>
         public void PlayAttack(AttackMotion motion, float windup, float hold = 0f)
         {
+            _lounge.End(4f);   // có đòn thì bật dậy ngay, không bắt trận đấu chờ
+            _after = null;
             AtkMotion = motion;
             AtkWindup = Math.Max(0.06f, windup);
             AtkHold = Math.Max(0f, hold);
@@ -326,6 +419,15 @@ namespace PawAI.Pet
         public void PlayEmote(PetEmote emote, float seconds)
         {
             if (emote == PetEmote.None) return;
+            if (emote == PetEmote.Flop)
+            {
+                ActT = -1f;
+                _after = null;
+                _lounge.Start(true, seconds > 0.1f ? seconds : PetEmotes.Seconds(emote));
+                return;
+            }
+            if (SwipeMotion.Is(emote)) _lounge.End(4f);
+            else if (Later(() => PlayEmote(emote, seconds))) return;
             EmoteSeconds = seconds > 0.1f ? seconds : 0f;
             if (emote == PetEmote.PawBat) PawLeft = !PawLeft;   // vờn bóng: đổi chân mỗi lần khều
             else if (SwipeMotion.Is(emote))   // cào: chân do trận săn chọn (đổi mỗi nhát)
@@ -337,6 +439,9 @@ namespace PawAI.Pet
             EmoteT = 0f;
         }
 
+        /// <summary>Cảnh đang tự xoay bé theo 1 đường cong êm (đuổi đuôi): thân bám sát hướng đó thay vì xoay trễ có đà.</summary>
+        public bool TurnLed;
+
         /// <summary>Số nhát đã ra: mỗi nhát cào kế tiếp đổi 1 kiểu (móc ngang, bổ dọc, móc ngược).</summary>
         protected int Claws { get; private set; }
 
@@ -347,7 +452,7 @@ namespace PawAI.Pet
         protected bool PawLeft { get; private set; }
 
         /// <summary>Cử chỉ đang diễn (None = không).</summary>
-        public PetEmote CurrentEmote => EmoteT >= 0f ? Emote : PetEmote.None;
+        public PetEmote CurrentEmote => EmoteT >= 0f ? Emote : _lounge.OnSide && (_lounge.Wanted || _lounge.Down > 0f) ? PetEmote.Flop : PetEmote.None;
 
         /// <summary>Nằm cuộn / nằm nghiêng quay mặt về bên nào của bé: +1 phải, −1 trái, 0 = tự chọn (nằm ghế: quay ra trước, không úp mặt vào lưng tựa).</summary>
         public float Lean;
@@ -359,6 +464,7 @@ namespace PawAI.Pet
             float up = localOffset.Y - _perch.Y;
             _perchGoal = localOffset;
             if (!move) return;
+            _lounge.End(4f);
             if (HasWeight) StartJump(up < -0.08f ? JumpKind.Down : JumpKind.Up);
             else HopT = 0f;
         }
@@ -374,6 +480,7 @@ namespace PawAI.Pet
             m.FaceRest = FaceRest;
             m.TailRootShare = TailRootShare;
             m.HardBack = HardBack;
+            m.Supple = Supple;
             m.Cute = Cute;
             m.Cool = Cool;
             m.Fit = Fit;
@@ -475,7 +582,10 @@ namespace PawAI.Pet
         protected virtual void JumpPose(JumpMove j, ref MotionPose p) { }
 
         /// <summary>Đang bận việc gì (không tự làm tập tính).</summary>
-        public bool Busy => EatT >= 0f || TrickT >= 0f || TrainT >= 0f || BatheT >= 0f || CryT >= 0f || YawnT >= 0f || AtkT >= 0f || GuardK > 0.01f || EmoteT >= 0f;
+        public bool Busy => Acting || _lounge.Wanted || _lounge.Down > 0f;
+
+        /// <summary>Như <see cref="Busy"/> nhưng không kể nằm lăn: có việc này thì khoan nằm xuống.</summary>
+        private bool Acting => EatT >= 0f || TrickT >= 0f || TrainT >= 0f || BatheT >= 0f || CryT >= 0f || YawnT >= 0f || AtkT >= 0f || GuardK > 0.01f || EmoteT >= 0f;
 
         public bool Attacking => AtkT >= 0f;
 
@@ -487,7 +597,7 @@ namespace PawAI.Pet
             if (dt > 0.1f) dt = 0.1f;
             CleanInput();
             Clock += dt;
-            Track.Update(dt, Speed, HasWeight ? TurnSpeed : 1e5f);
+            Track.Update(dt, Speed, HasWeight ? TurnSpeed : 1e5f, TurnLed);
             // nằm xuống từ từ (hạ mông, rồi hạ ngực), đứng dậy nhanh hơn; đang nhảy vào ổ thì đáp xong mới nằm
             float lieRate = !HasWeight ? 1.4f : Sleep ? (Leaping ? 0f : 0.8f) : Speed > 0.3f ? 2.6f : 1.3f;
             float slept = SleepBlend;
@@ -501,7 +611,7 @@ namespace PawAI.Pet
             GuardK = Toward(GuardK, GuardGoal, dt * (GuardGoal > GuardK ? 9f : 4f));
             SitK = Toward(SitK, Clamp01(SitGoal), dt * 2.2f);
             BendK = Damp(BendK, Clamp(BendGoal, -80f, 80f), 5f, dt);
-            BellyK = Toward(BellyK, Clamp01(BellyGoal), dt * 0.9f);
+            StepLounge(dt);
             KneadK = Toward(KneadK, Clamp01(KneadGoal), dt * 3f);
             float m = MoveBlend * (1f - SleepBlend);
 
@@ -550,9 +660,9 @@ namespace PawAI.Pet
             float belly = Clamp01(p.Belly);
             if (belly > 0f)   // nằm ngửa (kênh riêng, model cứng vẫn lăn): nghiêng dần qua 1 bên rồi ngửa hẳn, ưỡn qua ưỡn lại
             {
-                float wriggle = MathF.Sin(Clock * 2.3f) * 9f + MathF.Sin(Clock * 0.9f) * 5f;
+                float wriggle = (MathF.Sin(Clock * 1.5f) * 6f + MathF.Sin(Clock * 0.67f) * 5f) * (1f - 0.8f * SleepBlend);
                 p.RollSide = Lerp(p.RollSide, BellyRoll + wriggle * Smooth(0.6f, 1f, belly), Smooth(0f, 1f, belly));
-                p.Tuck = Math.Max(p.Tuck, BellyTuck * Smooth(0.5f, 1f, belly));
+                p.Tuck = Math.Max(p.Tuck, BellyTuck * Smooth(0.5f, 1f, belly) * (1f - Clamp01(p.Limp)));
             }
             float lag = HasWeight ? Track.Lag : 0f;   // hướng thân hiện còn trễ so với hướng avatar
             Quaternion rot = Euler(0f, p.Spin - lag, shiver + p.RollSide);
@@ -739,15 +849,28 @@ namespace PawAI.Pet
                 p.HeadRoll -= BendK * 0.15f;
             }
             if (KneadK > 0f) KneadPose(KneadK, ref p);
-            if (BellyK > 0f)
+            if (_lounge.Live) LoungePose(_lounge, ref p);
+        }
+
+        /// <summary>Mắt lim dim thêm chừng này (0..1) trong khung hình đang tính.</summary>
+        protected void Doze(float shut) => _emoteShut = Math.Max(_emoteShut, shut);
+
+        /// <summary>Dáng nằm chơi (thú 4 chân ghi đè cho 4 chân khua, thân uốn).</summary>
+        protected virtual void LoungePose(LoungeMove l, ref MotionPose p)
+        {
+            p.Lie += l.Down;
+            p.EarBack += (l.OnSide ? 0.5f : 0.15f) * l.Over;
+            p.TailCurl += 0.4f * l.Over;
+            if (l.OnSide)   // nằm vật ra: đầu gục, mắt lim dim
             {
-                p.Belly += BellyK;
-                p.Lie += BellyK;
-                p.HeadRoll -= 28f * BellyK;   // ngửa ra mà đầu nghiêng nhìn bạn
-                p.HeadPitch -= 10f * BellyK;
-                p.TailCurl += 0.4f * BellyK;
-                p.EarBack += 0.15f * BellyK;
+                p.HeadPitch += 14f * l.Over;
+                p.RollSide += 28f * l.Over;
+                _emoteShut = Math.Max(_emoteShut, 0.7f * l.Over);
+                return;
             }
+            p.Belly += l.Over;
+            p.HeadRoll -= 28f * l.Over;   // ngửa ra mà đầu nghiêng nhìn bạn
+            p.HeadPitch -= 10f * l.Over;
         }
 
         /// <summary>Nhồi đệm (mặc định: hạ người, đầu gật nhẹ); mèo ghi đè cho 2 chân trước giẫm so le.</summary>
@@ -835,7 +958,7 @@ namespace PawAI.Pet
             }
 
             // tập tính lúc rảnh
-            if (ActT < 0f && !Busy && !Sleep && !Bathing && m < 0.05f && Hover < 0.02f && Def.Idles != null && Def.Idles.Length > 0 && (NextAct -= dt) <= 0f)
+            if (ActT < 0f && !Busy && !OnFloor && !_lounge.Wanted && _after == null && !Sleep && !Bathing && m < 0.05f && Hover < 0.02f && Def.Idles != null && Def.Idles.Length > 0 && (NextAct -= dt) <= 0f)
             {
                 PlayIdle(Def.Idles[Rnd.Next(Def.Idles.Length)], 2.4f + (float)Rnd.NextDouble() * 1.8f);
                 NextAct = 6f + (float)Rnd.NextDouble() * 7f;
@@ -871,8 +994,9 @@ namespace PawAI.Pet
             float rate = HeadSnap ? 14f : HasWeight && Math.Abs(Track.Lag) > 8f ? 13f : 6f;
             LookYaw = Damp(LookYaw, targetYaw, rate, dt);
             LookPitch = Damp(LookPitch, targetPitch, rate, dt);
-            p.HeadYaw += LookYaw;
-            p.HeadPitch += LookPitch * 0.7f;
+            float free = 1f - 0.75f * _lounge.Over;   // đang ngửa: đầu gối lên đất, chỉ nghiêng nhẹ theo chứ không vặn cổ
+            p.HeadYaw += LookYaw * free;
+            p.HeadPitch += LookPitch * 0.7f * free;
         }
 
         /// <summary>Chim: đầu quay giật nhanh từng nhịp.</summary>
@@ -1018,7 +1142,7 @@ namespace PawAI.Pet
             p.TailLift += (-16f * s + 18f * b) * awake;
             p.TailWag += 0.5f * b * awake;
             p.Crouch += 0.12f * s * awake;
-            p.Leap += MathF.Abs(MathF.Sin(Clock * Pi * 2.6f)) * 0.035f * b * m;   // bước nảy tưng tưng
+            p.Leap += MathF.Abs(MathF.Sin(Clock * Pi * 2.6f)) * 0.035f * b * m * (1f - Clamp01(Supple));   // bước nảy tưng tưng (dáng dẻo nảy theo đúng nhịp chân: QuadMotion.Flow)
             p.BodyRoll += (MathF.Sin(Clock * 2.3f) * 7f * w + Clamp(Mood.Lean, -1f, 1f) * 8f * m) * awake;
             p.HeadRoll += MathF.Sin(Clock * 2.3f + 0.8f) * 9f * w * awake;
         }
@@ -1092,23 +1216,12 @@ namespace PawAI.Pet
                     _emoteShut = Math.Max(_emoteShut, drop);
                     break;
                 }
-                case PetEmote.Flop:   // nằm phịch xuống nghiêng 1 bên, đầu gục, mắt lim dim
-                {
-                    float lie = Hold(t, 0.1f, 0.88f);
-                    p.Lie += lie;
-                    p.RollSide += 28f * lie;
-                    p.HeadPitch += 14f * lie;
-                    p.EarBack += 0.5f * lie;
-                    p.TailCurl += 0.4f * lie;
-                    _emoteShut = Math.Max(_emoteShut, 0.7f * lie);
-                    break;
-                }
                 case PetEmote.ButtWiggle:   // khom thấp, ngực sát đất, lắc mông, mắt dán vào mục tiêu
                 {
-                    float c = Hold(t, 0.15f, 0.9f);
+                    float c = Hold(t, 0.28f, 0.8f);
                     p.Crouch += 0.45f * c;
                     p.BodyPitch += 6f * c;
-                    p.Wiggle += MathF.Sin(t * 36f) * 14f * c;
+                    p.Wiggle += MathF.Sin(t * 27f) * 12f * c;
                     p.HeadPitch -= 4f * c;
                     p.NeckReach += 0.3f * c;
                     p.TailWag += 0.8f * c;
@@ -1157,7 +1270,7 @@ namespace PawAI.Pet
                 }
                 case PetEmote.Dizzy:   // chóng mặt: đầu + thân lảo đảo
                 {
-                    float k = 1f - t;
+                    float k = (1f - t) * Smooth(0f, 0.18f, t);
                     p.HeadRoll += MathF.Sin(t * 14f) * 22f * k;
                     p.BodyRoll += MathF.Sin(t * 14f + 1f) * 8f * k;
                     p.HeadYaw += MathF.Sin(t * 9f) * 18f * k;

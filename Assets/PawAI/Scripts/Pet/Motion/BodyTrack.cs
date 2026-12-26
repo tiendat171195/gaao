@@ -47,7 +47,7 @@ namespace PawAI.Pet
 
         private bool _fresh, _has;
         private Vector3 _next, _slow;
-        private float _nextYaw;
+        private float _nextYaw, _led;
 
         /// <summary>Avatar báo chỗ đứng (gọi trước Update mỗi frame).</summary>
         public void Place(Vector3 world, float yaw)
@@ -58,11 +58,12 @@ namespace PawAI.Pet
             _fresh = true;
         }
 
-        /// <summary>`turn` = tốc độ xoay tối đa (độ/giây).</summary>
-        public void Update(float dt, float speed, float turn)
+        /// <summary>`turn` = tốc độ xoay tối đa (độ/giây). `led` = cảnh tự xoay bé theo 1 đường cong êm sẵn (đuổi đuôi): thân theo sát, không trễ.</summary>
+        public void Update(float dt, float speed, float turn, bool led = false)
         {
             Jumped = false;
             Vector3 was = Pos;
+            float goal = Goal;
             if (_fresh)
             {
                 if (!Placed || !_has || (_next - Pos).Length() > 1.2f)
@@ -83,7 +84,8 @@ namespace PawAI.Pet
 
             // xoay có đà: gia tốc về phía đích, hãm vừa tới nơi thì dừng (lò xo tắt dần tới hạn, chặn tốc độ)
             float lag = Lag, w = Math.Max(6f, turn / 55f);
-            float acc = w * w * lag - 2f * w * YawRate;
+            _led = Damp(_led, led && !Jumped ? Clamp(Wrap(Goal - goal) / dt, -500f, 500f) : 0f, led ? 30f : 8f, dt);   // tốc độ xoay của cảnh: bù trước phần trễ của lò xo
+            float acc = w * w * lag - 2f * w * (YawRate - _led);
             YawRate = Clamp(YawRate + acc * dt, -turn, turn);
             float step = YawRate * dt;
             if (Math.Abs(lag) < 0.05f && Math.Abs(YawRate) < 1f)

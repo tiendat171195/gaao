@@ -35,6 +35,8 @@ namespace PetPreview
             public readonly EyeGaze Gaze = new EyeGaze(5) { Light = 0.8f };
             public Vector4? Perch;   // chỗ ngồi trên ghế vườn: x y z + hướng ("seat")
             public bool Seated;
+            public TailChase Tail;
+            public EvolutionStage Stage;
             public bool Up;   // đang ngồi / đang lên ghế ("mount")
             public Vector3 Seat, Floor;
             public float SeatYaw, Stand, Aim, Rise, Ride, RideTime = 0.5f;
@@ -141,6 +143,12 @@ namespace PetPreview
             string file = (string)f["model"] ?? "Cat_Teen";
             var a = new Actor { File = file, M = PetPreviewProgram.Load(meshDir, file) };
             a.D = PetPreviewProgram.Dress(a.M, file, f);
+            if (f["child"] != null)   // Child dùng model Baby phóng to (ModelDress nhân localScale rồi mới đo xương)
+            {
+                float big = ModelCatalog.Rescale(EvolutionStage.Child, EvolutionStage.Baby);
+                for (int i = 0; i < a.D.Pos.Length; i++) a.D.Pos[i] *= big;
+                foreach (string b in a.D.Bones.Keys.ToList()) a.D.Bones[b] *= big;
+            }
             a.EyeGlow0 = a.D.Props.TryGetValue("_EyeGlow", out float[] glow) ? glow[0] : 0f;
             SculptSpec spec = new SculptSpec { Name = file };
             foreach (string b in a.M.Order) spec.AddBone(b, a.M.Parents[b], a.D.Bones[b]);
@@ -156,6 +164,9 @@ namespace PetPreview
             a.Cm.Fit = BodyFit.Measure(a.D.Pos, a.M.Bone, a.M.Weight, a.M.Order, Enumerable.Range(0, 6).Select(i => a.D.Bones["tail_" + i]).Append(a.D.Bones["socket_tail_tip"]).ToArray());
             a.Cm.Flab = MotionMath.Clamp01(0.3f + 0.6f * ((float?)f["fat"] ?? 0f) - 0.25f * ((float?)f["fit"] ?? 0f));
             a.Cm.HardBack = ModelCatalog.HardBack(file);
+            a.Stage = f["child"] != null ? EvolutionStage.Child : ModelCatalog.StageOf(file, EvolutionStage.Teen);
+            a.Cm.Supple = (float?)f["supple"] ?? CreatureMotion.SuppleOf(a.Stage);
+            a.Cm.Mood = new BodyMood { Bounce = (float?)f["bounce"] ?? 0f };
             a.Cm.Cute = (float?)f["cute"] ?? 0.3f;
             a.Cm.Cool = (float?)f["cool"] ?? 0.2f;
             if (f["wind"] is JArray w)
@@ -197,6 +208,11 @@ namespace PetPreview
             if (s["knead"] != null) a.Cm.KneadGoal = (float)s["knead"];
             if (s["sit"] != null) a.Cm.SitGoal = (float)s["sit"];
             if (s["belly"] != null) a.Cm.BellyGoal = (float)s["belly"];
+            if (s["chase"] != null)
+            {
+                a.Tail = new TailChase();
+                a.Tail.Start((float)s["chase"], a.Stage);
+            }
             if (s["guard"] != null) a.Cm.SetGuard((float)s["guard"]);
             if (s["prowl"] != null) a.Cm.Prowl = (float)s["prowl"];
             if (s["plank"] is JArray pl) a.Cm.Plank = new Vector3((float)pl[0], (float)pl[1], (float)pl[2]);
@@ -225,9 +241,29 @@ namespace PetPreview
 
         private static void Tick(Actor a, float dt)
         {
+            float speed = a.Speed;
+            if (a.Tail != null)   // đuổi đuôi: như GardenHabits.ChaseTail + PetController.HabitSpin
+            {
+                a.Tail.Step(dt);
+                if (a.Tail.Entered)
+                {
+                    PetEmote e = a.Tail.Now == TailChase.Beat.Notice ? PetEmote.ButtWiggle : a.Tail.Now == TailChase.Beat.Catch ? PetEmote.PawBat : a.Tail.Now == TailChase.Beat.Dizzy ? PetEmote.Dizzy : PetEmote.None;
+                    if (e != PetEmote.None) a.Cm.PlayEmote(e);
+                }
+                a.Yaw += a.Tail.Turn * dt;
+                speed = a.Tail.Speed;
+                a.Cm.BendGoal = a.Tail.Bend;
+                a.Cm.TurnLed = a.Tail.Now != TailChase.Beat.Done;
+                if (a.Tail.Now == TailChase.Beat.Done) a.Tail = null;
+            }
+            if (a.Speed > 0f && a.Cm.OnFloor)   // như PetController: đang nằm thì gọi dậy, đứng lên rồi mới đi
+            {
+                a.Cm.GetUp();
+                speed = 0f;
+            }
             a.Yaw += a.Turn * dt;
             float r = a.Yaw * MathF.PI / 180f;
-            a.Pos += new Vector3(MathF.Sin(r), 0f, MathF.Cos(r)) * (a.Speed * dt);
+            a.Pos += new Vector3(MathF.Sin(r), 0f, MathF.Cos(r)) * (speed * dt);
             if (a.Up || a.Ride > 0f) Mount(a, dt);
             if (a.Perch.HasValue)
             {
@@ -241,7 +277,7 @@ namespace PetPreview
                 a.Cm.SetPerch(Vector3.Zero);
                 a.Seated = false;
             }
-            a.Cm.Speed = a.Speed;
+            a.Cm.Speed = speed;
             a.Cm.Place(a.Pos, a.Yaw);
             Vector3 L(Vector3 world) => MotionMath.Rotate(MotionMath.Euler(0f, -a.Yaw, 0f), world - a.Pos);
             a.Cm.LookAt = a.Look.HasValue ? L(a.Look.Value) : (Vector3?)null;

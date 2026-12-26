@@ -255,6 +255,7 @@ namespace PawAI.Pet.View
                     _cm.Fit = ModelDress.Measure(_built, _visual);   // da thật nằm ở đâu: nằm chạm đất, đầu / đuôi không xuyên
                     _cm.Flab = Mathf.Clamp01(0.3f + 0.6f * _bodyLook.Fat - 0.25f * _bodyLook.Fit + (stage <= EvolutionStage.Child ? 0.15f : 0f));
                     _cm.HardBack = ModelCatalog.HardBack(_built.File);
+                    _cm.Supple = CreatureMotion.SuppleOf(stage);
                     _cm.Cute = _style.Cute;
                     _cm.Cool = _style.Cool;
                     _glowShown = -1f;
@@ -501,6 +502,21 @@ namespace PawAI.Pet.View
 
         /// <summary>Đang diễn 1 cử chỉ nhu cầu / cảm xúc (Phase 24): lớp phản ứng chờ xong mới làm dáng của nó.</summary>
         public bool EmotePlaying => _cm != null && _cm.CurrentEmote != PetEmote.None;
+
+        /// <summary>Đang nằm lăn hay đang bò dậy (thức): cảnh khoan dời, khoan xoay bé; muốn bé đi thì <see cref="GetUp"/> rồi chờ.</summary>
+        public bool Floored => _cm != null && _cm.OnFloor;
+
+        /// <summary>Gọi dậy: lăn sấp lại rồi đứng lên, nhanh hơn lúc tự dậy.</summary>
+        public void GetUp() => _cm?.GetUp();
+
+        /// <summary>Cảnh đang tự xoay bé theo 1 đường cong êm (đuổi đuôi): thân bám sát hướng đó.</summary>
+        public bool TurnLed
+        {
+            set
+            {
+                if (_cm != null) _cm.TurnLed = value;
+            }
+        }
 
         /// <summary>Tập tính của loài (bảng DEV / bộ não của bé gọi được). Đang làm việc khác thì bỏ qua.</summary>
         public void PlayIdle(IdleAct act, float seconds = 2.6f)

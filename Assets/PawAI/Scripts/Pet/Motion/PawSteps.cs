@@ -18,9 +18,9 @@ namespace PawAI.Pet
             public Vector3 At, From;   // chỗ đang đặt / chỗ vừa nhấc lên
             public float Yaw, FromYaw; // hướng bàn chân (độ, thế giới)
             public float W, W0;        // −1 đang đặt; 0..1 đang nhấc; W0 = nhịp lúc bắt đầu nhấc
-            public bool Ready;
+            public bool Ready, Own;    // Own = bước nhỏ tại chỗ (không theo nhịp đi)
             public Vector3 Fix, Shown; // độ lệch còn lại sau khi đổi trạng thái (tan dần, bàn chân không nhảy cóc) / chỗ đã hiện khung trước
-            public float FixYaw, ShownYaw;
+            public float FixYaw, ShownYaw, Rate;   // Rate = 1 / số giây của cả bước
             public int State;
         }
 
@@ -80,7 +80,16 @@ namespace PawAI.Pet
                 if (go)
                 {
                     float f = phase[i];
-                    if (f < duty)
+                    if (p.Own && (f < duty || f - duty > 0.5f * (1f - duty) || p.W > 0.35f))   // vừa bắt đầu đi mà chân này còn dở bước nhỏ tại chỗ: bước nốt cho xong, đừng dập xuống
+                    {
+                        p.W += dt * p.Rate;
+                        if (p.W >= 1f)
+                        {
+                            Planted |= 1 << i;
+                            Land(ref p, home[i], pos, yaw, vel, yawRate, 0f, stance * Clamp01(1f - f / duty) * 0.5f, solids, pawRadius);
+                        }
+                    }
+                    else if (f < duty)
                     {
                         if (p.W >= 0f)
                         {
@@ -92,12 +101,22 @@ namespace PawAI.Pet
                     {
                         float w = (f - duty) / (1f - duty);
                         if (p.W < 0f && w < 0.6f) Raise(ref p, w);   // vào nhịp giữa chừng (vừa bắt đầu đi): cuối nhịp thì chờ nhịp sau
+                        else if (p.Own)   // nhập nhịp đi: giữ nguyên đang bước được bao nhiêu
+                        {
+                            float u = Math.Min(0.9f, p.W);
+                            w = Math.Min(w, 0.95f);
+                            p.W0 = (w - u) / (1f - u);
+                            p.W = w;
+                            p.Own = false;
+                        }
                         if (p.W >= 0f) p.W = Math.Max(p.W, w);
+                        p.Rate = Math.Min(12f, 1f / swing);
                     }
                 }
                 else if (p.W >= 0f)
                 {
-                    p.W += dt / StepSeconds;
+                    p.Rate = Toward(p.Rate, 1f / StepSeconds, 9f * dt);   // vừa dừng: bước dở đi nốt theo nhịp cũ rồi mới nhanh lên
+                    p.W += dt * p.Rate;
                     if (p.W >= 1f)
                     {
                         Planted |= 1 << i;
@@ -108,6 +127,8 @@ namespace PawAI.Pet
                 Vector3 off = p.At - now;
                 float l = new Vector2(off.X, off.Z).Length();
                 if (p.W < 0f && l > reach) p.At = now + off * (reach / l);
+                float twist = BodyTrack.Wrap(p.Yaw - yaw);
+                if (p.W < 0f && Math.Abs(twist) > 75f) p.Yaw = yaw + 75f * Math.Sign(twist);   // thân xoay quá xa: bàn chân xoay theo
             }
             if (!go && !free) Settle(home, pos, yaw, yawRate, reach);
 
@@ -120,7 +141,7 @@ namespace PawAI.Pet
                     continue;
                 }
                 float u = Clamp01((p.W - p.W0) / Math.Max(0.05f, 1f - p.W0));
-                float left = go ? (1f - p.W) * swing : (1f - p.W) * StepSeconds;
+                float left = go && !p.Own ? (1f - p.W) * swing : (1f - p.W) / Math.Max(1f, p.Rate);
                 Vector3 to = Target(home[i], pos, yaw, vel, yawRate, left, go ? stance * 0.5f : 0f, solids, pawRadius);
                 float s = Smooth(u);
                 Vector3 at = Vector3.Lerp(p.From, to, s);
@@ -155,7 +176,7 @@ namespace PawAI.Pet
         }
 
         /// <summary>1 bước nhỏ khi đứng tại chỗ (giây).</summary>
-        private const float StepSeconds = 0.17f;
+        public float StepSeconds = 0.17f;
 
         private static readonly int[] Diagonal = { 3, 2, 1, 0 };   // FL–BR, FR–BL
 
@@ -184,7 +205,12 @@ namespace PawAI.Pet
                     pick = i;
                 }
             }
-            if (pick >= 0 && (up < 0 || _p[up].W < 0.45f)) Raise(ref _p[pick], 0f);
+            if (pick >= 0 && (up < 0 || _p[up].W < 0.45f)) 
+            {
+                Raise(ref _p[pick], 0f);
+                _p[pick].Own = true;
+                _p[pick].Rate = 1f / StepSeconds;
+            }
         }
 
         private static void Raise(ref Paw p, float w)
@@ -192,6 +218,7 @@ namespace PawAI.Pet
             p.From = p.At;
             p.FromYaw = p.Yaw;
             p.W = p.W0 = w;
+            p.Own = false;
         }
 
         private static void Land(ref Paw p, Vector3 home, Vector3 pos, float yaw, Vector3 vel, float yawRate, float after, float ahead, List<Solid> solids, float r)
@@ -199,6 +226,7 @@ namespace PawAI.Pet
             p.At = Target(home, pos, yaw, vel, yawRate, after, ahead, solids, r);
             p.Yaw = yaw;
             p.W = -1f;
+            p.Own = false;
         }
 
         /// <summary>Chỗ đặt chân: chỗ đứng của lúc chạm đất (`after` giây nữa), nhích trước nửa bước để giữa thì chống thân ở ngay trên bàn chân.</summary>

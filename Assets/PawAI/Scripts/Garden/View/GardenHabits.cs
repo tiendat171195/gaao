@@ -374,7 +374,6 @@ namespace PawAI.Garden.View
                     break;
                 case HabitKind.ChaseTail:
                     _dir = Random.value < 0.5f ? 1f : -1f;   // +1: đuôi bên trái, đuổi vòng ngược chiều kim đồng hồ
-                    _anchor = TailCircleCenter(pc);
                     break;
                 case HabitKind.PounceLeaf:
                     _goal = PointNear(pos, 2.2f, 3.2f);
@@ -878,6 +877,8 @@ namespace PawAI.Garden.View
             if (_phaseT > 2.3f) Done(pc);
         }
 
+        private const float RollFor = 5.4f;   // cả lượt lăn: hạ người, lăn ngửa, khua chân, lăn về, đứng dậy (giây)
+
         /// <summary>Lăn lộn trên cỏ: tới bãi cỏ gần, nằm ngửa lăn qua lại, cỏ vụn bay.</summary>
         private void RollGrass(PetController pc, Vector3 pos, float dt)
         {
@@ -886,18 +887,18 @@ namespace PawAI.Garden.View
                 pc.HabitMove(_goal, false);
                 if (pc.GroundDistance(_goal) > 0.4f && _phaseT < 5f) return;
                 Phase(1);
-                Idle(pc, IdleAct.RollOver, 3.4f);
+                Idle(pc, IdleAct.RollOver, RollFor);
                 return;
             }
             pc.HabitHold();
-            if (Rate(ref _acc, 9f, dt) > 0 && _phaseT < 3.2f)   // cỏ vụn
+            if (_phaseT > 0.9f && _phaseT < RollFor - 1.5f && Rate(ref _acc, 9f, dt) > 0)   // cỏ vụn
                 _g.Emit(new Glow
                 {
                     Pos = pos + new Vector3(Random.Range(-0.25f, 0.25f), 0.08f, Random.Range(-0.25f, 0.25f)),
                     Vel = new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.2f), Random.Range(-0.5f, 0.5f)),
                     Color = new Color(0.45f, 0.75f, 0.3f), EndColor = new Color(0.4f, 0.65f, 0.25f), Size = 0.05f, EndSize = 0.035f, Life = 0.7f, Gravity = 4f, Opacity = 0.9f,
                 });
-            if (_phaseT > 3.8f)
+            if (_phaseT > RollFor + 0.2f && (!pc.Floored || _phaseT > RollFor + 2f))   // đứng hẳn dậy rồi mới xong
             {
                 Voice(VoiceMood.Content);
                 Done(pc);
@@ -947,7 +948,7 @@ namespace PawAI.Garden.View
                     break;
                 default:   // lăn sấp lại, đứng dậy
                     pc.HabitHold();
-                    if (_phaseT > 1.6f)
+                    if (_phaseT > LoungeMove.UpSeconds && (!pc.Floored || _phaseT > 3f))
                     {
                         Voice(VoiceMood.Content);
                         Done(pc);
@@ -956,68 +957,40 @@ namespace PawAI.Garden.View
             }
         }
 
-        private const float TailCircle = 0.3f;   // bán kính vòng chạy quanh khi đuổi đuôi (m): hông gần như tại chỗ, 4 chân bước thật
-
-        /// <summary>Tâm vòng đuổi đuôi: lệch sang phía đuôi đang cong về (_dir = +1 bên trái).</summary>
-        private Vector3 TailCircleCenter(PetController pc) =>
-            pc.transform.position - Flat(pc.transform.right).normalized * (_dir * TailCircle);
-
-        /// <summary>Chạy vòng nhỏ quanh tâm: đích luôn đi trước ~70° trên vòng, NavMeshAgent bước theo nên chân chạy thật (không xoay cả model tại chỗ).</summary>
-        private void CircleAfterTail(PetController pc, Vector3 pos)
-        {
-            Vector3 radial = Flat(pos - _anchor);
-            if (radial.sqrMagnitude < 0.0004f) radial = Flat(pc.transform.right) * _dir;
-            radial.Normalize();
-            Vector3 tangent = _dir * Vector3.Cross(radial, Vector3.up);   // tâm nằm phía bên cong của người
-            const float lead = 1.2f;
-            pc.HabitMove(_anchor + (radial * Mathf.Cos(lead) + tangent * Mathf.Sin(lead)) * TailCircle, false, 0.95f);
-        }
+        private readonly TailChase _tail = new TailChase();
 
         /// <summary>
-        /// Đuổi đuôi (13/12, như mèo thật): ngoái đầu thấy chóp đuôi ngoe nguẩy, khom lắc mông; rồi uốn cong người hình chữ C (đầu vòng về
-        /// phía đuôi), 4 chân chạy vòng nhỏ đuổi theo; khựng lại khều đuôi 1 cái, quay ngoắt đổi chiều đuổi tiếp; xong chóng mặt lảo đảo (sao vàng).
+        /// Đuổi đuôi (13/12, 26/12 làm lại cho liền mạch, như mèo thật): ngoái đầu thấy chóp đuôi ngoe nguẩy, khom lắc mông; uốn cong người hình chữ C rồi xoay
+        /// nhanh dần đuổi theo; chậm lại khều hụt 1 cái, quay ngoắt đuổi chiều kia; lơi dần rồi chóng mặt lảo đảo (sao vàng). Đường cong: <see cref="TailChase"/>.
         /// </summary>
         private void ChaseTail(PetController pc, Vector3 pos, float dt)
         {
-            switch (_phase)
+            if (_phase == 0)   // đang nằm hay còn đà đi: đứng yên hẳn đã
             {
-                case 0:   // ngoái đầu nhìn đuôi, lắc mông
-                    pc.HabitBend = 40f * _dir;
-                    pc.HabitHold(pos + Flat(pc.transform.forward) * 2f);
-                    if (_phaseT < dt * 1.5f) pc.Avatar.PlayEmote(PetEmote.ButtWiggle);
-                    if (_phaseT > 1.2f)
-                    {
-                        _anchor = TailCircleCenter(pc);
-                        Phase(1);
-                    }
+                pc.HabitHold();
+                if (pc.Floored && _phaseT < 2.5f) return;
+                if (_phaseT < 0.25f) return;
+                _tail.Start(_dir, _pets != null && _pets.HasPet ? _pets.Current.Growth.Stage : EvolutionStage.Teen);
+                Phase(1);
+            }
+            _tail.Step(dt);
+            pc.HabitBend = _tail.Bend;
+            pc.HabitSpin(_tail.Turn, _tail.Speed, dt);
+            if (_tail.Entered)
+                switch (_tail.Now)
+                {
+                    case TailChase.Beat.Notice: pc.Avatar.PlayEmote(PetEmote.ButtWiggle); break;
+                    case TailChase.Beat.Catch: pc.Avatar.PlayEmote(PetEmote.PawBat); break;
+                    case TailChase.Beat.Dizzy: pc.Avatar.PlayEmote(PetEmote.Dizzy); break;
+                }
+            switch (_tail.Now)
+            {
+                case TailChase.Beat.Chase:
+                case TailChase.Beat.Back:
+                    if (Mathf.Abs(_tail.Turn) > 90f && Rate(ref _acc, 2.2f, dt) > 0) Sfx.PlayVaried(SoundId.Swish, 0.2f, 0.15f);
                     break;
-                case 1:   // cong người đuổi vòng
-                case 3:   // đổi chiều đuổi tiếp
-                    pc.HabitBend = 60f * _dir;
-                    CircleAfterTail(pc, pos);
-                    if (Rate(ref _acc, 2.2f, dt) > 0) Sfx.PlayVaried(SoundId.Swish, 0.2f, 0.15f);
-                    if (_phase == 1 && _phaseT > 2.4f) Phase(2);
-                    else if (_phase == 3 && _phaseT > 2f)
-                    {
-                        Phase(4);
-                        pc.Avatar.PlayEmote(PetEmote.Dizzy);
-                    }
-                    break;
-                case 2:   // khựng lại, khều chóp đuôi, rồi quay ngoắt đổi chiều
-                    pc.HabitBend = 70f * _dir;
-                    pc.HabitHold();
-                    if (_phaseT < dt * 1.5f) pc.Avatar.PlayEmote(PetEmote.PawBat);
-                    if (_phaseT > 0.75f)
-                    {
-                        _dir = -_dir;
-                        _anchor = TailCircleCenter(pc);
-                        Phase(3);
-                    }
-                    break;
-                default:   // chóng mặt
-                    pc.HabitBend = 15f * _dir * Mathf.Sin(_phaseT * 5f);   // người còn lắc lư
-                    pc.HabitHold();
-                    if (Rate(ref _acc, 6f, dt) > 0 && _phaseT < 1.5f)
+                case TailChase.Beat.Dizzy:
+                    if (_tail.T < 1.6f && Rate(ref _acc, 6f, dt) > 0)
                     {
                         float a = _fxClock * 6f + Random.Range(0f, 6.3f);
                         _g.Emit(new Glow
@@ -1027,11 +1000,10 @@ namespace PawAI.Garden.View
                             EndColor = new Color(1.6f, 1.2f, 0.3f), Size = 0.06f, EndSize = 0.02f, Life = 0.6f, Opacity = 1f,
                         });
                     }
-                    if (_phaseT > 1.9f)
-                    {
-                        Voice(VoiceMood.Surprise);
-                        Done(pc);
-                    }
+                    break;
+                case TailChase.Beat.Done:
+                    Voice(VoiceMood.Surprise);
+                    Done(pc);
                     break;
             }
         }

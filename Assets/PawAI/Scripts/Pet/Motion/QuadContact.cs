@@ -39,7 +39,8 @@ namespace PawAI.Pet
             float left = Head >= 0 ? -_sink - HeadLow(out _) : 0f;
             for (int i = 0; i < 4 && down > 0f; i++)
                 if (Legs[i].Upper >= 0) left = Math.Max(left, -LegLow(Legs[i]) - _sink);
-            if (left > 0f) RootPos += new Vector3(0f, left * Scale, 0f);
+            _prop = Lounge.Live ? Damp(_prop, Math.Max(0f, left), 20f, dt) : Math.Max(0f, left);   // đang lăn chơi: chân nọ vừa thôi chống chân kia chống, đừng để cả bé nảy theo
+            if (_prop > 0f) RootPos += new Vector3(0f, _prop * Scale, 0f);
         }
 
         /// <summary>Ngực to hơn hông (bờm, giáp vai) hay ngược lại: nằm xuống thì cả bé nghiêng nhẹ quanh ngực cho ngực và hông cùng tựa đất, không đầu nào lơ lửng.</summary>
@@ -69,7 +70,7 @@ namespace PawAI.Pet
             (Jump.On || Attacking || p.Lie > 0f || p.Sit > 0f || p.Belly > 0f || p.Crouch > 0f || p.Rear > 0f || p.Reach > 0f || MathF.Abs(p.RollSide) > 2f);
 
         private readonly float[] _shrug = new float[4];
-        private float _sink, _tilt, _tiltTo;
+        private float _sink, _tilt, _tiltTo, _prop;
         private bool _lying;   // khung này có đo da với mặt đất (nằm, ngồi, lăn, nhảy, rình)
         private LiftFlow _lift, _drape;
 
