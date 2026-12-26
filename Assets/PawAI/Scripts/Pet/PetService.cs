@@ -445,21 +445,6 @@ namespace PawAI.Pet
             return _game.Litter;
         }
 
-        /// <summary>Còn xem 4 bé khác được mấy lần.</summary>
-        public int RerollsLeft => Litter == null ? 0 : Math.Max(0, CatLitter.MaxRerolls - Litter.Rerolls);
-
-        /// <summary>"Xem 4 bé khác". false = hết lượt / không có lứa nào.</summary>
-        public bool RerollLitter()
-        {
-            if (RerollsLeft <= 0) return false;
-            LitterData l = Litter;
-            PetDna line = HasPet ? null : Egg?.Dna;
-            l.Options = CatLitter.Roll(_rng, 1, line, Egg != null ? Egg.Trait : default, l.Options);
-            l.Rerolls++;
-            Save();
-            return true;
-        }
-
         /// <summary>Chọn mẫu thứ `index`: đầu game thì bé tạm được thay bằng bé này (vừa chào đời), trứng thì mang DNA này. Trả DNA đã chọn, null nếu không có.</summary>
         public PetDna ChooseFromLitter(int index)
         {

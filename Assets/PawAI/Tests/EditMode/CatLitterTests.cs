@@ -68,19 +68,22 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Every_breed_turns_up_and_a_reroll_brings_the_unseen_ones()
+        public void Every_breed_ear_and_fur_hue_turns_up()
         {
-            var seen = new HashSet<int>();
-            for (ulong seed = 1; seed <= 60; seed++)
-            {
-                var rng = new SeededRandom(seed);
-                List<PetDna> a = CatLitter.Roll(rng), b = CatLitter.Roll(rng, before: a);
-                foreach (PetDna d in a) seen.Add(d.Variant);
-                Assert.That(a.Concat(b).Select(d => d.Variant).Distinct().Count(), Is.EqualTo(6), "2 lứa liền nhau thấy đủ 6 giống");
-                Assert.That(b.Any(x => a.Any(y => x.Equals(y))), Is.False, "không lặp lại bé vừa xem");
-                Assert.That(Closest(b), Is.GreaterThan(0.5f));
-            }
-            Assert.That(seen.Count, Is.EqualTo(6));
+            var breeds = new Dictionary<int, int>();
+            var ears = new HashSet<EarType>();
+            var hues = new HashSet<int>();
+            for (ulong seed = 1; seed <= 300; seed++)
+                foreach (PetDna d in CatLitter.Roll(new SeededRandom(seed)))
+                {
+                    breeds[d.Variant] = breeds.TryGetValue(d.Variant, out int n) ? n + 1 : 1;
+                    ears.Add(d.Ear);
+                    hues.Add(d.FurHue);
+                }
+            Assert.That(breeds.Count, Is.EqualTo(6));
+            Assert.That(breeds.Values.Min(), Is.GreaterThan(150), "6 giống ra đều nhau (trung bình 200)");
+            Assert.That(ears.Count, Is.EqualTo(4));
+            Assert.That(hues.Count, Is.EqualTo(64), "ngẫu nhiên thật: không màu nào bị loại");
         }
 
         [Test]
@@ -111,7 +114,6 @@ namespace PawAI.Tests
         public void Quitting_on_the_pick_screen_keeps_the_same_four_and_nobody_starves()
         {
             var w = new World();
-            Assert.That(w.Pets.RerollLitter());
             List<PetDna> four = w.Pets.Litter.Options.Select(d => d.Clone()).ToList();
             w.Time.Advance(TimeSpan.FromDays(12));   // bỏ đó quá hạn mất của 1 bé thật
             w.Pets.Tick();
@@ -119,7 +121,6 @@ namespace PawAI.Tests
             w.Pets.Tick();
             Assert.That(w.Pets.IsChoosing);
             Assert.That(w.Pets.Litter.Options, Is.EqualTo(four));
-            Assert.That(w.Pets.RerollsLeft, Is.EqualTo(CatLitter.MaxRerolls - 1));
             Assert.That(w.Pets.LastAwayHours, Is.Zero, "không có lời 'trong lúc bạn vắng'");
             Assert.That(w.Pets.Memorials, Is.Empty);
             w.Pets.ChooseFromLitter(2);
@@ -127,17 +128,6 @@ namespace PawAI.Tests
             w.Time.Advance(TimeSpan.FromHours(3));
             w.Pets.Tick();
             Assert.That(w.Pets.Current.Needs.Satiety, Is.LessThan(w.Cfg.Needs.StartValue), "chọn xong thì giờ chạy");
-        }
-
-        [Test]
-        public void Rerolls_run_out()
-        {
-            var w = new World();
-            for (int i = 0; i < CatLitter.MaxRerolls; i++) Assert.That(w.Pets.RerollLitter());
-            Assert.That(w.Pets.RerollsLeft, Is.Zero);
-            List<PetDna> last = w.Pets.Litter.Options;
-            Assert.That(w.Pets.RerollLitter(), Is.False);
-            Assert.That(w.Pets.Litter.Options, Is.SameAs(last));
         }
 
         [Test]
@@ -185,8 +175,6 @@ namespace PawAI.Tests
                 foreach (PetDna d in l.Options) Assert.That(EggFactory.SameTrait(d, old, w.Pets.Egg.Trait), w.Pets.Egg.Trait + " giữ từ bé cũ");
                 Assert.That(l.Options.Select(d => d.Variant).Distinct().Count(), Is.EqualTo(4));
                 Assert.That(l.Options.Select(d => d.Ear).Distinct().Count(), Is.EqualTo(w.Pets.Egg.Trait == InheritedTrait.Ears ? 1 : 4), "tai: " + w.Pets.Egg.Trait);
-                Assert.That(w.Pets.RerollLitter());
-                foreach (PetDna d in w.Pets.Litter.Options) Assert.That(EggFactory.SameTrait(d, old, w.Pets.Egg.Trait));
                 List<PetDna> four = w.Pets.Litter.Options.Select(d => d.Clone()).ToList();
                 Assert.That(Closest(four), Is.GreaterThan(0.2f), "chung 1 nét vẫn phân biệt được: " + w.Pets.Egg.Trait);
                 w.Open();   // tắt game ở màn chọn

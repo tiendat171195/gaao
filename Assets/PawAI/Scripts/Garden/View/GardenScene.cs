@@ -913,13 +913,8 @@ namespace PawAI.Garden.View
             CatPickBooth booth = _booth = CatPickBooth.Create(litter.Options, _pets.Config.Evolution);
             GardenUi.ShowCatPick(new GardenUi.CatPick
             {
-                Title = title, Lead = lead, Options = () => _pets.Litter.Options, Tile = booth.Tile, Big = () => booth.Big,
-                Framed = booth.SetAspect, Focus = booth.Focus, Grown = booth.SetGrown, Turn = booth.Turn,
-                RerollsLeft = () => _pets.RerollsLeft,
-                Reroll = () =>
-                {
-                    if (_pets.RerollLitter()) booth.Show(_pets.Litter.Options);
-                },
+                Title = title, Lead = lead, Options = litter.Options, Tile = booth.Tile, Big = () => booth.Big,
+                Framed = booth.SetAspect, Focus = booth.Focus, Turn = booth.Turn,
                 Chosen = i =>
                 {
                     bool starter = _pets.IsChoosing;

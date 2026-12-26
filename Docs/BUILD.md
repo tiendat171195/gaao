@@ -443,11 +443,9 @@ Xem nhanh: bảng DEV ▸ **Màn chọn 4 mèo (thay bé này)**. Bé đang nuô
 
 - [ ] Mở game lần đầu: màn chọn hiện ngay, 4 ô đều có hình bé, không ô nào trống hay đen. Lông không bị trong suốt nhìn thấy giấy phía sau.
 - [ ] Chạm từng ô: bé lên khung to, nhún 1 cái. Kéo ngang: bé xoay theo ngón tay, quay ngang vẫn lọt khung.
-- [ ] Lúc lớn: cả 4 bé đổi sang dáng Teen, chân không bị 2 nhãn che.
 - [ ] 4 bé đầu tiên có 4 dáng tai khác nhau. Bé tai cụp: chỗ gập tròn, mép tai không răng cưa, cả ngoài vườn lúc nhỏ và lúc lớn.
-- [ ] Xem 4 bé khác: đổi được 3 lần rồi nút xám đi. Máy yếu có khựng lúc đổi không.
 - [ ] Chọn bé này: vườn hiện lại đúng giờ trong ngày, trứng có đốm màu lông của bé, nở ra đúng bé đã chọn.
-- [ ] Tắt hẳn app ở màn chọn, mở lại: vẫn 4 bé cũ và số lần đổi còn lại.
+- [ ] Tắt hẳn app ở màn chọn, mở lại: vẫn 4 bé cũ.
 - [ ] Buổi tối vào màn chọn: bé vẫn sáng rõ như ban ngày.
 - [ ] Bảng DEV cho bé mất ▸ Trứng nở được ngay ▸ chạm trứng: màn chọn hiện, chọn xong trứng đổi màu đốm, nở, hỏi tên.
 
