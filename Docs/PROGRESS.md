@@ -1330,6 +1330,9 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **26/12/2026 — Thẻ chọn hệ gọn lại** (Dat: "Chọn hệ không cần chú thích hệ theo cách nuôi là gì. Giấu đi..."; GDD G89)
+  - Ô "Để bé tự chọn" không nói bé nghiêng về hệ nào. Ô đá kể 5 hệ. Giá chỉ hiện ở thẻ mua từng viên. Vòng sáng chờ của bé Teen trước đây mang màu hệ sắp thành nên cũng lộ, nay để màu trung tính.
+  - Test: 1876 logic + 51 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, UnityCompileCheck (Android + iOS) 0 lỗi. Chưa chạy trong Unity thật.
 - **26/12/2026 — Battle pass theo mùa, giao diện sang, lối mua VIP bằng Ngọc** (Dat: "Battle pass theo season, đừng tính theo tháng. Điểm danh không cần chú thích rule, làm mờ các ngày chưa điểm danh. Battle pass làm giao diện luxury hơn... Battle pass vip nếu chưa nạp cũng làm mờ luôn. Thêm entry để mua bằng ngọc, nếu ko có ngọc thì nhảy tiếp với entry nạp ngọc bằng tiền"; GDD G92, ảnh `Docs/art/51_battle_pass.jpg`)
   - **Mùa:** 5 tuần, 4 chủ đề xoay vòng. File lưu cũ theo tháng tự chuyển, không mất điểm / VIP.
   - **Thẻ:** vật liệu riêng `GardenUiLuxe.cs`, 8 hình nhỏ ở `Resources/UI/Pass` (khoảng 400 KB) vẽ bằng `Tools/Icons/pass_art.py`.

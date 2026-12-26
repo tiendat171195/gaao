@@ -23,11 +23,11 @@ namespace PawAI.Garden.View
 
         private EvolutionReadyFx _ready;
 
-        /// <summary>Vòng sáng "đủ lớn rồi, chạm bé" bật / tắt; màu theo hệ bé sắp thành.</summary>
+        /// <summary>Vòng sáng "đủ lớn rồi, chạm bé" bật / tắt. Sắp có hệ thì vòng màu trung tính, không để lộ hệ bé đang nghiêng về (Dat 26/12: "Giấu đi").</summary>
         private void ShowReady(bool on)
         {
             _ready = EvolutionReadyFx.Attach(gameObject);
-            _ready.Set(on && !InCeremony, NextForm);
+            _ready.Set(on && !InCeremony, _evo != null && _evo.NextStage == EvolutionStage.Adult ? AdultForm.None : NextForm);
         }
 
         /// <summary>Hệ của bé sau lần lớn tới: lên Adult thì theo hướng đang nghiêng, lên Ultimate thì hệ đang có, còn nhỏ thì chưa có hệ.</summary>
