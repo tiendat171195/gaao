@@ -529,6 +529,7 @@ namespace UnityEngine
         public static int GetInt(string key, int defaultValue) => defaultValue;
         public static void SetInt(string key, int value) { }
         public static void DeleteKey(string key) { }
+        public static void DeleteAll() { }
         public static void Save() { }
     }
 
@@ -1354,7 +1355,10 @@ namespace UnityEditor
         public static bool isPlaying { get; set; }
         public delegate void CallbackFunction();
         public static CallbackFunction delayCall;
+        public static event Action<PlayModeStateChange> playModeStateChanged { add { } remove { } }
     }
+
+    public enum PlayModeStateChange { EnteredEditMode, ExitingEditMode, EnteredPlayMode, ExitingPlayMode }
 
     [AttributeUsage(AttributeTargets.Method)]
     public sealed class InitializeOnLoadMethodAttribute : Attribute { }

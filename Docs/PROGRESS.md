@@ -1331,6 +1331,10 @@
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
 - **26/12/2026 — Bé nằm trọn trên nệm chòi**: nệm kê theo đáy trũng làm thân lún 13–18 cm, nay kê ngang vành nệm và nằm chếch với camera (GDD G85). Test `HutNest_HoldsTheBodyOnTopOfThePillow` (lưới nệm thật), `SleepHut_PetLiesHeadToDoor_AndSlantedToCamera`. Chưa chạy trong Unity thật.
+- **26/12/2026 — Nút "Xóa hết, chơi lại từ đầu" trong bảng DEV** (Dat: "Thêm nút reset all trong dev tool để tôi trải nghiệm game lại từ đầu", "Reset all sẽ xóa coin và mọi thứ nhé")
+  - Tab Máy, hỏi lại 1 lần. `FreshStart` xóa cả `persistentDataPath` + PlayerPrefs trừ danh sách giữ (`models`, thư mục của Unity, log), nên file lưu thêm sau này tự được xóa. Để dấu, mở lại tiến trình, xóa trước khi có service nào (`DevReset`), nên app đang tắt có ghi thêm cũng không sót.
+  - **Luật cho tính năng mới:** chỉ lưu vào `persistentDataPath` hoặc PlayerPrefs. `FreshStartTests` quét mã nguồn, lưu chỗ khác hoặc lưu vào thư mục được giữ là báo lỗi.
+  - Test: @@
 - **26/12/2026 — Màn chọn mèo gọn lại: 4 DNA ngẫu nhiên, chỉ lúc vừa nở** (Dat: "Random 4 dna thôi là được, cho coi lúc baby vừa nở thôi. Ko cần cho xem lúc lớn"; GDD G88)
   - Bỏ nút Lúc nhỏ / Lúc lớn, nút "Xem 4 bé khác", `RerollLitter`, `LitterData.Rerolls`. Thay cách chọn bé khác nhất trong 16 lần bốc bằng bốc ngẫu nhiên, chỉ bốc lại khi na ná bé khác. Trứng của bé mới dùng chung màn và luật này.
   - Test (sau khi gộp với ví Ngọc Mắt Mèo): 1836 logic + 16 server + 39 UiTapTests + 19 GardenTapTests; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi. Chưa chạy trong Unity thật.

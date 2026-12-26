@@ -19,7 +19,7 @@ namespace PawAI.App
     ///  * Lớn: tiến hóa, thang hệ + điểm tập, chiêu, thử động tác + tập tính vườn
     ///  * Vườn: giờ ngày / đêm, thời tiết, vườn rau, hồ tắm, bộ não AI
     ///  * Săn: săn quái, sân tập, Coin + quà mỗi ngày
-    ///  * Máy: máy chủ, thông báo, soát model 3D, fps
+    ///  * Máy: xóa hết để chơi lại từ đầu, máy chủ, thông báo, soát model 3D, fps
     /// Mục của tính năng đang gác (đi dạo, PvP, dạy trò, bếp, quầy hàng / phụ kiện / quảng cáo, sổ tay đầy đủ, nhiệm vụ ngày,
     /// đủ 12 loài) tự hiện lại khi bật cờ tương ứng ở <see cref="Features"/> (Phase 2-3). Công tắc cũ (vườn khối, thú tạm, thân da
     /// liền, tắt model ngoài, "tính năng gác lại") đã bỏ khỏi bảng; xem lịch sử git nếu cần lại.
@@ -131,7 +131,8 @@ namespace PawAI.App
                     DrawHunt();
                     DrawEconomy();
                     break;
-                default:   // Máy: máy chủ, thông báo, model, khung hình
+                default:   // Máy: xóa hết, máy chủ, thông báo, model, khung hình
+                    DrawReset();
                     DrawServer();
                     DrawNotifications();
                     DrawModels();
@@ -165,6 +166,7 @@ namespace PawAI.App
                 if (GUILayout.Button(TabNames[i], _button) && _tab != i)
                 {
                     _tab = i;
+                    _askReset = false;
                     _scroll = Vector2.zero;
                 }
             }
@@ -853,6 +855,33 @@ namespace PawAI.App
         }
 
         // ------------------------------------------------------------------ tab Máy
+
+        private bool _askReset;
+
+        /// <summary>Dat 26/12: xóa hết để chơi lại từ đầu như mới cài. Hỏi lại 1 lần vì không lấy lại được.</summary>
+        private void DrawReset()
+        {
+            Section("Chơi lại từ đầu");
+            if (!_askReset)
+            {
+                if (GUILayout.Button("Xóa hết, chơi lại từ đầu", _button)) _askReset = true;
+                return;
+            }
+            GUILayout.Label("Xóa bé, Coin, Ngọc, đá, túi đồ, vườn, tiến độ, album trong game và cài đặt. Không lấy lại được.", _label);
+            GUILayout.Label("Giữ lại: bộ não AI đã tải (tải lại rất lâu), ảnh trong thư viện của máy, địa chỉ máy chủ gõ ở dưới.", _small);
+            GUILayout.BeginHorizontal();
+            Color bg = GUI.backgroundColor;
+            GUI.backgroundColor = new Color(1f, 0.45f, 0.4f);
+            if (GUILayout.Button("Xóa hết", _button))
+            {
+                _askReset = false;
+                string error = DevReset.EraseAndRestart(OnlineService.LoadAccount(S.Get<ISaveService>()).ServerUrlOverride);
+                if (error != null) GardenUi.Toast("Chưa xóa được: " + error);
+            }
+            GUI.backgroundColor = bg;
+            if (GUILayout.Button("Thôi", _button)) _askReset = false;
+            GUILayout.EndHorizontal();
+        }
 
         /// <summary>Máy chủ riêng: trạng thái + đổi địa chỉ (vd máy Mac trong nhà http://192.168.1.10:5080), mở lại app mới dùng.</summary>
         private void DrawServer()

@@ -439,7 +439,12 @@ Bảng DEV có 4 nút cho bé ngủ ngay ở **Cỏ / Cây / Ghế / Chòi**.
 
 ## 23. Màn chọn 4 mẫu mèo (GDD G88)
 
-Xem nhanh: bảng DEV ▸ **Màn chọn 4 mèo (thay bé này)**. Bé đang nuôi bị thay, nên thử trên máy test. Xem đúng luồng người mới: gỡ app cài lại, hoặc xóa thư mục `save`.
+Xem nhanh: bảng DEV ▸ **Màn chọn 4 mèo (thay bé này)**. Bé đang nuôi bị thay, nên thử trên máy test. Xem đúng luồng người mới: bảng DEV ▸ tab **Máy** ▸ **Xóa hết, chơi lại từ đầu**.
+
+**Nút xóa hết** (chỉ Editor / bản Dev): xóa bé, Coin, Ngọc, đá, túi đồ, vườn, tiến độ, album trong game, cài đặt, tài khoản khách trên máy. Giữ lại bộ não AI đã tải, ảnh trong thư viện máy, địa chỉ máy chủ gõ tay. Tài khoản cũ trên máy chủ vẫn còn, máy chủ tạo tài khoản khách mới.
+
+- [ ] Android: bấm **Xóa hết** thì app tự tắt rồi tự mở lại, vào thẳng màn chọn mèo, Coin về như mới. Nếu app không tự mở lại thì mở tay, dữ liệu vẫn được xóa. Trong Editor: tự dừng rồi tự Play lại. iPhone: app tắt, mở lại bằng tay.
+- [ ] Sau khi xóa: bộ não AI không phải tải lại (bảng DEV ▸ Vườn ▸ bộ não AI). Lỗi thì xem dòng "Xóa hết: còn sót" ở nút Lỗi.
 
 - [ ] Mở game lần đầu: màn chọn hiện ngay, 4 ô đều có hình bé, không ô nào trống hay đen. Lông không bị trong suốt nhìn thấy giấy phía sau.
 - [ ] Chạm từng ô: bé lên khung to, nhún 1 cái. Kéo ngang: bé xoay theo ngón tay, quay ngang vẫn lọt khung.
