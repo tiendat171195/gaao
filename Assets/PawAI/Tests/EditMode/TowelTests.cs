@@ -297,29 +297,5 @@ namespace PawAI.Tests
                 if (t > 0.1f) Assert.IsTrue(m.Draped, "chạm liên tục: khăn không nháy tắt mở");
             }
         }
-
-        [Test]
-        public void WarmTowel_LiesOnTheBlanketNotInsideIt()
-        {
-            TowelMotion m = WarmMotion();
-            var at = new Vector3(0f, 0.42f, -0.05f);
-            var half = new Vector3(0.35f, 0.05f, 0.3f);
-            m.Body.Cover(at, half);
-            m.WipeOnce();
-            for (float t = 0f; t < 1.4f; t += Dt)
-            {
-                m.Update(Dt);
-                if (t < 0.7f) continue;
-                foreach (Vector3 p in m.Cloth.Pos)
-                {
-                    Vector3 d = Vector3.Abs(p - at);
-                    float sink = Math.Min(half.X - d.X, Math.Min(half.Y - d.Y, half.Z - d.Z));
-                    Assert.That(sink, Is.LessThan(0.012f), "vải không chui vào trong chăn");
-                }
-            }
-            m.Body.Uncover();
-            Vector3 beside = new Vector3(0.3f, 0.42f, -0.05f);
-            Assert.IsFalse(m.Body.PushOut(ref beside, 0.01f, out _), "hết chăn thì về lại hình bé");
-        }
     }
 }

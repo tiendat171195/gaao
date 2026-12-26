@@ -220,6 +220,7 @@ namespace PawAI.Garden.View
             CancelCeremony();   // rời vườn giữa lễ: không để thẻ chúc mừng bị giữ mãi
             if (_towel != null) Destroy(_towel.gameObject);
             if (_warm != null) Destroy(_warm.gameObject);
+            if (_blanket != null) Destroy(_blanket.gameObject);
             if (_bake != null) Destroy(_bake);
             _careSub?.Dispose();
             _createdSub?.Dispose();
@@ -265,6 +266,7 @@ namespace PawAI.Garden.View
             _fx.SetFlies(0);
             _fx.SetSleeping(false);
             _fx.SetHealth(0f, false, false);
+            if (_blanket != null) _blanket.Motion.TakeOff();
             _needFx?.SetLasting(false, false, false);
             PetDeathFx.Play(gameObject, _avatar, done);
         }
@@ -317,6 +319,7 @@ namespace PawAI.Garden.View
                 FaceTowards(_cam != null ? _cam.transform.position : transform.position);
             UpdatePetting(dt);
             UpdateTowel();
+            UpdateBlanket(dt);
             StepCeremony(dt);
             if (_brain.Activity == PetActivity.Training) FaceTowards(_trainPoint);
             if (_brain.Activity == PetActivity.Habit && _faceGoal.HasValue && !_brain.IsMoving) FaceTowards(_faceGoal.Value);

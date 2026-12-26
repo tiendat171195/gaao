@@ -1330,6 +1330,14 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **27/12/2026 — Chăn lúc bé ốm ngủ thành chăn bông mềm** (Dat: "Đổi luôn cái chăn"; GDD G61, ảnh `Docs/art/57_chan_be_om.jpg`):
+  - **Trước:** 1 khối hộp cam 0,7 × 0,78 m nằm ngang ở độ cao cố định trên chỗ bé đứng (`PetMoodFx.MakeBlanket`, đã bỏ): không theo dáng nằm, ngủ trong chòi hay trên ghế thì chăn vẫn ở dưới đất.
+  - **Giờ:** chăn chần bông (`TowelGen.Blanket`, 8 × 6 ô phồng, đầu chăn kem, thêu dấu chân) dùng chung vải với khăn. `LieShell` đo hình bé nằm nhìn từ trên xuống (thân, chân, đuôi, nền cỏ dốc / đệm / ghế); `BlanketMotion` chọn hướng và chỗ đắp phủ được nhiều thân nhất mà không trùm đầu, rồi cho vải rủ.
+  - **Nhẹ máy:** rủ xong khoảng 2,5 giây thì thôi tính vải, chăn chỉ nhích theo xương ngực, eo, hông (nhịp thở). Bé trở mình (xương dời quá 3,5 cm) thì vải lại được tính vài giây.
+  - Khăn ấm lau trên mặt chăn thật (`TowelMotion.Over`), thay cho khối hộp giả `BodyShell.Cover` (đã bỏ).
+  - Đo trên cả 12 model mèo × 4 kiểu nằm: da thò qua chăn 0 mm, khăn chìm dưới chăn 0 mm; vải tính 0,6–1,1 ms mỗi khung lúc rủ, 0,1–0,3 ms lúc yên (máy làm việc).
+  - Đồ vải khác lúc tắm và chăm ốm: không còn món nào là khối hộp; túi chườm trên đầu vẫn là 2 khối cầu dẹt (chưa đổi).
+  - Test: 1908 logic + 59 `UiTapTests` + 19 `GardenTapTests` qua (8 test mới trong `BlanketTests`); AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; shader biên dịch thử đạt. Chưa chạy trong Unity thật; hình là vẽ thử bằng Blender, chỗ ngủ trong chòi và trên ghế mới chỉ kiểm bằng test, chưa nhìn thấy hình.
 - **27/12/2026 — Khăn ấm lau người lúc bé ốm cũng thành vải thật** (Dat: "Đổi luôn khăn ấm"; GDD G61, ảnh `Docs/art/56_khan_am.jpg`):
   - **Trước:** 2 khối hộp trắng xanh trượt 0,9 giây phía trên lưng, không chạm vào bé (`PetMoodFx.Wipe`, đã bỏ).
   - **Giờ:** dùng lại vải của khăn tắm với khăn khác (`TowelGen.Warm`): khăn mặt nhỏ 38 × 25, cam đào, viền kem, 2 đầu thêu dấu chân mèo, bông xẹp và sẫm hơn vì nhúng nước ấm (`_Damp` trong `PawAI/Towel`), hơi ấm mỏng bay lên (`TowelView.Steam`).

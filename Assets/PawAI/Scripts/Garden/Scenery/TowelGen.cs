@@ -38,6 +38,9 @@ namespace PawAI.Garden.Scenery
         {
             public string Name;
             public float Width, Length, Thick, Pile, Damp;
+
+            /// <summary>Chăn chần bông: mỗi ô phồng lên, số ô ngang × dọc (0 = vải phẳng).</summary>
+            public int CellsU, CellsV;
             public Func<float, float, Vector4> Paint;
         }
 
@@ -46,6 +49,9 @@ namespace PawAI.Garden.Scenery
 
         /// <summary>Khăn ấm lau người lúc bé ốm (27/12, Dat: "Đổi luôn khăn ấm"): khăn mặt nhỏ hơn, màu cam đào, nhúng nước ấm vắt ráo nên bông xẹp, thêu dấu chân.</summary>
         public static readonly Style Warm = new Style { Name = "TowelWarm", Width = 0.38f, Length = 0.25f, Thick = 0.0062f, Pile = 0.0028f, Damp = 1f, Paint = PaintWarm };
+
+        /// <summary>Chăn đắp lúc bé ốm nằm ngủ (27/12, Dat: "Đổi luôn cái chăn"): chăn chần bông cam ấm, đầu chăn gập viền kem, thêu dấu chân ở các ô so le.</summary>
+        public static readonly Style Blanket = new Style { Name = "SickBlanket", Width = 0.82f, Length = 0.64f, Thick = 0.019f, Pile = 0.0032f, CellsU = 8, CellsV = 6, Paint = PaintBlanket };
 
         private static readonly Vector3 Body = Srgb("#F6EFE3"), Hem = Srgb("#EADFCD"), Band = Srgb("#5F9CC9"), BandLight = Srgb("#F3EADB"), Line = Srgb("#8FBBDB");
 
@@ -132,6 +138,45 @@ namespace PawAI.Garden.Scenery
             return new Vector4(c, pile);
         }
 
+        private static readonly Vector3 Quilt = Srgb("#E58B45"), QuiltDeep = Srgb("#C9662F"), Cream = Srgb("#FFF0D8"), PawCream = Srgb("#FBD9A8");
+
+        /// <summary>Đầu chăn (v lớn) từ đây trở lên là mặt trong màu kem gập ra.</summary>
+        public const float CuffFrom = 5f / 6f;
+
+        /// <summary>Chăn chần bông: ô vuông phồng, đường chần lún, dấu chân thêu ở ô so le, đầu chăn màu kem.</summary>
+        public static Vector4 PaintBlanket(float u, float v)
+        {
+            Style s = Blanket;
+            float blot = TextureGen.PNoise(u * 9f, v * 7f, 64, 41) * 0.6f + TextureGen.PNoise(u * 23f, v * 18f, 64, 42) * 0.4f;
+            bool cuff = v > CuffFrom;
+            Vector3 c = (cuff ? Cream : Quilt) * (0.95f + 0.07f * blot);
+            float pile = 1f, a = u * s.CellsU, b = v * s.CellsV;
+            float ex = Math.Abs(a - (float)Math.Round(a)) * s.Width / s.CellsU, ey = Math.Abs(b - (float)Math.Round(b)) * s.Length / s.CellsV;   // cách đường chần (m)
+            int iu = (int)a, iv = (int)b;
+            if (!cuff && (iu + iv) % 2 == 0)
+            {
+                float x = (Saw(b) - 0.46f) * s.Length / s.CellsV, y = (Saw(a) - 0.5f) * s.Width / s.CellsU;
+                float paw = Blob(x + 0.008f, y, 0.0125f, 0.016f);
+                for (int t = -1; t <= 1; t += 2)
+                    paw = Math.Min(paw, Math.Min(Blob(x - 0.0135f, y - 0.0078f * t, 0.0078f, 0.0056f), Blob(x - 0.0045f, y - 0.0195f * t, 0.0072f, 0.0052f)));
+                if (paw < 1f)
+                {
+                    c = PawCream * (0.93f + 0.1f * Saw((x + y) * 420f));
+                    pile = 0.15f;
+                }
+            }
+            float line = Math.Min(ex, ey);
+            if (line < 0.0032f && (!cuff || ey < ex))
+            {
+                c = Vector3.Lerp(cuff ? Cream * 0.86f : QuiltDeep, c, 0.35f * line / 0.0032f);
+                pile = 0f;
+            }
+            if (cuff && v < CuffFrom + 0.014f) (c, pile) = (QuiltDeep, 0f);   // nẹp giữa 2 màu
+            float hem = Math.Min(Math.Min(u, 1f - u) * s.Width, Math.Min(v, 1f - v) * s.Length);
+            if (hem < 0.011f) (c, pile) = ((cuff ? Cream * 0.93f : QuiltDeep) * (0.96f + 0.05f * Saw((u + v) * 90f)), 0f);   // viền bọc mép
+            return new Vector4(c, pile);
+        }
+
         private static float Blob(float x, float y, float a, float b) => x * x / (a * a) + y * y / (b * b);
 
         private const int Loops = 22;
@@ -194,9 +239,20 @@ namespace PawAI.Garden.Scenery
             public readonly MeshData Mesh = new MeshData("Towel");
             private readonly Vector3[] _p = new Vector3[Face], _n = new Vector3[Face];
             private readonly int[] _ring = new int[Ring];
+            private readonly float[] _puff;   // chăn chần: mặt trên phồng thêm bấy nhiêu lần nửa bề dày
 
-            public Sheet()
+            public Sheet(Style style = null)
             {
+                if (style != null && style.CellsU > 0)
+                {
+                    _puff = new float[Face];
+                    for (int i = 0; i < Fu; i++)
+                    for (int k = 0; k < Fv; k++)
+                    {
+                        double a = Math.Sin(Math.PI * style.CellsU * i / (Fu - 1.0)), b = Math.Sin(Math.PI * style.CellsV * k / (Fv - 1.0));
+                        _puff[i * Fv + k] = 1.7f * (float)Math.Sqrt(Math.Abs(a * b));
+                    }
+                }
                 for (int side = 0; side < 2; side++)
                     for (int i = 0; i < Fu; i++)
                     for (int k = 0; k < Fv; k++) Vertex(i, k, side);
@@ -252,9 +308,10 @@ namespace PawAI.Garden.Scenery
                 for (int a = 0; a < Face; a++)
                 {
                     Vector3 p = _p[a], n = _n[a];
-                    Set(a, pin + (p + n * half - pin) * shrink, n);
+                    Set(a, pin + (p + n * (half * (_puff != null ? 1f + _puff[a] : 1f)) - pin) * shrink, n);
                     Set(Face + a, pin + (p - n * half - pin) * shrink, -n);
                 }
+                if (_puff != null) PuffNormals();
                 for (int r = 0; r < Ring; r++)
                 {
                     int a = _ring[r], i = a / Fv, k = a % Fv;
@@ -266,6 +323,19 @@ namespace PawAI.Garden.Scenery
                     // mép trên / dưới ngả pháp tuyến ra ngoài: viền nhìn tròn, không sắc như giấy
                     Mesh.Nrm[a] = Vector3.Normalize(_n[a] + o * 0.6f);
                     Mesh.Nrm[Face + a] = Vector3.Normalize(o * 0.6f - _n[a]);
+                }
+            }
+
+            /// <summary>Pháp tuyến mặt trên theo các ô bông phồng.</summary>
+            private void PuffNormals()
+            {
+                for (int i = 1; i < Fu - 1; i++)
+                for (int k = 1; k < Fv - 1; k++)
+                {
+                    int a = i * Fv + k;
+                    Vector3 n = Vector3.Cross(Mesh.Pos[a + 1] - Mesh.Pos[a - 1], Mesh.Pos[a + Fv] - Mesh.Pos[a - Fv]);
+                    float l = n.Length();
+                    if (l > 1e-10f) Mesh.Nrm[a] = n / l;
                 }
             }
 

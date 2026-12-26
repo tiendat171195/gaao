@@ -399,6 +399,7 @@ Plugin để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện tho�
   3. Mép khăn tơi bông mềm, không thấy từng lớp tách rời khi phóng gần.
   4. fps lúc đang xoa: vải chỉ tính lúc khăn đang hiện. Tụt rõ thì gửi tôi tên máy, tôi giảm số hạt vải.
   5. Khăn ấm (27/12): cho bé ốm rồi chạm vào bé, cả lúc đứng lẫn lúc ngủ đắp chăn. Khăn cam đào ôm lưng (hoặc nằm trên mặt chăn), chà rồi tự cất, có hơi ấm mỏng, ban đêm hơi không sáng chói.
+  6. Chăn (27/12): cho bé ốm rồi cho ngủ (bảng DEV ▸ Ngủ ở: Cỏ, Cây, Ghế, Chòi). Khoảng 2 giây sau khi nằm, chăn rơi xuống phủ thân, chừa đầu, không có lông đâm qua. Chờ bé trở mình (24–45 giây): chăn rủ lại theo dáng mới. Trong chòi và trên ghế: mép chăn không đâm qua vách, lưng tựa. fps lúc chăn đang rủ (vài giây đầu) và lúc đã yên.
 
 ## 20. Album ảnh + quyền chụp / lưu ảnh (GDD G84)
 

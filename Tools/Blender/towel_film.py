@@ -56,7 +56,7 @@ def image(path, nm, color):
 design, terry = image(os.path.join(cloth_dir, "TowelWarm.bin" if DAMP > 0 else "TowelDesign.bin"), "design", True), image(os.path.join(cloth_dir, "TowelTerry.bin"), "terry", False)
 
 
-def towel_mat(h):
+def towel_mat(h, design, across, along, damp):
     """1 lớp khăn: h = 0 mặt vải, 0..1 = vỏ vòng bông (như shader)."""
     m = bpy.data.materials.new("towel%.2f" % h)
     m.use_nodes = True
@@ -87,7 +87,7 @@ def towel_mat(h):
 
     def tiled(k):
         mp = node("ShaderNodeMapping")
-        mp.inputs["Scale"].default_value = (W * SIZE / TILE * k, L * SIZE / TILE * k, 1)
+        mp.inputs["Scale"].default_value = (across / TILE * k, along / TILE * k, 1)
         nt.links.new(uv.outputs[0], mp.inputs[0])
         t = node("ShaderNodeTexImage", image=terry)
         nt.links.new(mp.outputs[0], t.inputs[0])
@@ -102,9 +102,9 @@ def towel_mat(h):
     lay = math_('ADD', math_('MULTIPLY', s.outputs[2], 0.5), math_('MULTIPLY', s2.outputs[2], 0.5))
     k = math_('ADD', 0.88 + 0.16 * h, math_('MULTIPLY', math_('SUBTRACT', lay, 0.5), 0.34))
     k = math_('ADD', k, math_('MULTIPLY', s.outputs[1], 0.08 * h))
-    k = math_('MULTIPLY', k, 1 - 0.16 * DAMP)
-    b.inputs["Roughness"].default_value = 1 - 0.35 * DAMP
-    b.inputs["Specular IOR Level"].default_value = 0.05 + 0.25 * DAMP
+    k = math_('MULTIPLY', k, 1 - 0.16 * damp)
+    b.inputs["Roughness"].default_value = 1 - 0.35 * damp
+    b.inputs["Specular IOR Level"].default_value = 0.05 + 0.25 * damp
     k = math_('MULTIPLY', k, math_('SUBTRACT', 1, math_('MULTIPLY', aos.outputs[0], 0.62)))
     mix = node("ShaderNodeVectorMath", operation='SCALE')
     nt.links.new(d.outputs[0], mix.inputs[0])
@@ -116,7 +116,10 @@ def towel_mat(h):
     return m
 
 
-mats = [towel_mat(i / SHELLS) for i in range(SHELLS + 1)]
+mats = [towel_mat(i / SHELLS, design, W * SIZE, L * SIZE, DAMP) for i in range(SHELLS + 1)]
+QUILT = float(first[12]) if len(first) > 12 else 0.0   # chăn to gấp mấy lần chăn chuẩn (TowelGen.Blanket), 0 = không có chăn
+quilt = image(os.path.join(cloth_dir, "SickBlanket.bin"), "quilt", True) if QUILT > 0 else None
+quilt_mats = [towel_mat(i / SHELLS, quilt, 0.82 * QUILT, 0.64 * QUILT, 0) for i in range(SHELLS + 1)] if QUILT > 0 else None
 
 
 def read_towel(path):
@@ -153,10 +156,10 @@ def mesh(nm, co, tri, uvs, mat, shade=None):
     return ob
 
 
-def towel(v, tri, k):
+def towel(v, tri, k, mats=mats, pile=PILE):
     obs = []
     for i in range(SHELLS + 1):
-        ob = mesh("towel%d" % i, v[:, :3] + v[:, 3:6] * (PILE * k * i / SHELLS), tri, v[:, 6:8], mats[i], v[:, 9])
+        ob = mesh("towel%d" % i, v[:, :3] + v[:, 3:6] * (pile * k * i / SHELLS), tri, v[:, 6:8], mats[i], v[:, 9])
         if i > 0:
             ob.visible_shadow = False
         obs.append(ob)
@@ -213,18 +216,6 @@ cb.inputs["Roughness"].default_value = 0.75
 cb.inputs["Sheen Weight"].default_value = 0.2
 ti = cat.node_tree.nodes.new("ShaderNodeTexImage")
 cat.node_tree.links.new(ti.outputs[0], cb.inputs["Base Color"])
-
-
-def blanket():
-    """Chăn khối của PetMoodFx.MakeBlanket."""
-    obs = []
-    for i, (z, sy, sz, sx, c) in enumerate(((0, 0.1, 0.78, 0.7, (0.88, 0.38, 0.1, 1)), (0.25, 0.104, 0.12, 0.71, (1, 0.88, 0.67, 1)), (-0.15, 0.104, 0.06, 0.71, (0.75, 0.2, 0.04, 1)))):
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, z - 0.05, 0.36))
-        ob = bpy.context.object
-        ob.scale = (sx, sz, sy)
-        ob.data.materials.append(simple("blanket%d" % i, c))
-        obs.append(ob)
-    return obs
 
 
 def steam(t):
@@ -285,8 +276,10 @@ for f in (int(x) for x in frames.split(",")):
     if pose[6] > 0:
         tv, tt = read_towel(os.path.join(cloth_dir, "%s_%04d.towel" % (name, f)))
         old += towel(tv, tt, pose[5])
-    if len(pose) > 12 and pose[12] > 0:
-        old += blanket()
+    lay = os.path.join(cloth_dir, "%s_%04d.blanket" % (name, f))
+    if os.path.exists(lay):
+        qv, qt = read_towel(lay)
+        old += towel(qv, qt, QUILT, quilt_mats, 0.0032)
     if DAMP > 0 and pose[6] > 0:
         old += steam(f / 15)
     scn.cycles.seed = f

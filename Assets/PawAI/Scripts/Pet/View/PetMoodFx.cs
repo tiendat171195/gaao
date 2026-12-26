@@ -10,7 +10,7 @@ namespace PawAI.Pet.View
     /// <summary>
     /// Hiệu ứng "nói bằng hình" quanh thú (không có chữ / thanh số):
     ///   ruồi bay quanh khi bẩn · bong bóng có quả táo khi đòi ăn · chữ Z bay lên khi ngủ · tiếng kêu / ngáp
-    ///   ốm: túi chườm trên đầu, nguy kịch có đám mây mưa nhỏ, đắp chăn khi nằm, dấu + xanh khi đang hồi phục.
+    ///   ốm: túi chườm trên đầu, nguy kịch có đám mây mưa nhỏ, dấu + xanh khi đang hồi phục.
     /// Dựng bằng khối cơ bản; tiếng phát qua Sfx (âm tạo bằng code, không cần asset).
     /// </summary>
     public sealed class PetMoodFx : MonoBehaviour
@@ -43,7 +43,7 @@ namespace PawAI.Pet.View
         // ---- ốm (Phase 2.1) ----
         private float _sickness;
         private bool _critical, _recovering;
-        private Transform _iceBag, _cloud, _blanket;
+        private Transform _iceBag, _cloud;
         private readonly List<Transform> _drops = new List<Transform>();
         private readonly List<Glyph> _pluses = new List<Glyph>();
         private float _plusTimer;
@@ -80,15 +80,8 @@ namespace PawAI.Pet.View
             _recovering = recovering;
         }
 
-        /// <summary>Khổ chăn đắp lúc bé ốm nằm ngủ (m).</summary>
-        public static readonly Vector3 BlanketSize = new Vector3(0.71f, 0.104f, 0.78f);
-
-        /// <summary>Đang đắp chăn thì tâm chăn ở đâu (thế giới): khăn ấm lau trên mặt chăn, không chui vào chăn.</summary>
-        public bool BlanketAt(out Vector3 at)
-        {
-            at = transform.position + Vector3.up * 0.36f + transform.forward * (-0.05f);
-            return _sickness >= 0.6f && _sleeping;
-        }
+        /// <summary>Bé ốm rõ mà đang ngủ: được đắp chăn (PetController.Blanket.cs).</summary>
+        public bool SickInBed => _sickness >= 0.6f && _sleeping;
 
         /// <summary>Đòi ăn: bong bóng có quả táo trên đầu + tiếng kêu.</summary>
         public void Cry()
@@ -234,18 +227,6 @@ namespace PawAI.Pet.View
                     }
                 }
             }
-            // đắp chăn khi đang ốm mà nằm ngủ
-            bool blanket = BlanketAt(out Vector3 blanketAt);
-            if (blanket && _blanket == null) _blanket = MakeBlanket();
-            if (_blanket != null)
-            {
-                _blanket.gameObject.SetActive(blanket);
-                if (blanket)
-                {
-                    _blanket.position = blanketAt;
-                    _blanket.rotation = transform.rotation;
-                }
-            }
             // đang hồi phục: dấu + xanh thỉnh thoảng bay lên
             if (_recovering)
             {
@@ -307,15 +288,6 @@ namespace PawAI.Pet.View
             Prim.Make(PrimitiveType.Sphere, t, new Vector3(0.13f, -0.02f, 0f), new Vector3(0.17f, 0.12f, 0.13f), c);
             for (int i = 0; i < 3; i++)
                 _drops.Add(Prim.Make(PrimitiveType.Sphere, t, Vector3.zero, Vector3.one * 0.03f, Prim.Hex("#5FA8E6"), smoothness: 0.8f).transform);
-            return t;
-        }
-
-        private Transform MakeBlanket()
-        {
-            Transform t = Prim.Group(_root, "Blanket");
-            Prim.Make(PrimitiveType.Cube, t, Vector3.zero, new Vector3(0.7f, 0.1f, 0.78f), Prim.Hex("#F2A65A"), smoothness: 0.05f);
-            Prim.Make(PrimitiveType.Cube, t, new Vector3(0f, 0.002f, 0.25f), new Vector3(0.71f, 0.1f, 0.12f), Prim.Hex("#FFF1D6"));
-            Prim.Make(PrimitiveType.Cube, t, new Vector3(0f, 0.002f, -0.15f), new Vector3(0.71f, 0.1f, 0.06f), Prim.Hex("#E07B39"));
             return t;
         }
 

@@ -28,7 +28,7 @@ namespace PawAI.Garden.View
         private readonly List<NVec3> _bodyPts = new List<NVec3>(), _headPts = new List<NVec3>();
         private readonly List<Vector3> _verts = new List<Vector3>();
         private Mesh _bake;
-        private readonly Dictionary<Mesh, byte[]> _parts = new Dictionary<Mesh, byte[]>();   // mỗi đỉnh da thuộc phần nào: 0 = thân + chân, 1 = đầu, 2 = tai, đuôi (không đo)
+        private readonly Dictionary<Mesh, byte[]> _parts = new Dictionary<Mesh, byte[]>();   // mỗi đỉnh da thuộc phần nào: 0 = thân + chân, 1 = đầu, 2 = tai (không đo), 3 = đuôi (chỉ chăn cần)
 
         /// <summary>Bộ não chọn lần tắm (GardenScene nối vào InstinctService + <see cref="BathMood"/>).</summary>
         public void SetChooseBath(Func<bool, BathChoice> choose) => _brain.ChooseBath = choose;
@@ -82,17 +82,13 @@ namespace PawAI.Garden.View
             _warm.WipeOnce(transform);
         }
 
-        /// <summary>Đo lưng bé cho khăn ấm; bé đang ngủ đắp chăn thì khăn nằm trên mặt chăn.</summary>
+        /// <summary>Đo lưng bé cho khăn ấm; bé đang ngủ đắp chăn thì khăn lau trên mặt chăn.</summary>
         private void MeasureWarm()
         {
-            BodyShell body = _warm.Motion.Body;
-            MeasureBody(body);
-            if (_fx.BlanketAt(out Vector3 at))
-            {
-                Vector3 c = transform.InverseTransformPoint(at), k = transform.lossyScale, half = PetMoodFx.BlanketSize * 0.5f;
-                body.Cover(new NVec3(c.x, c.y, c.z), new NVec3(half.x / k.x, half.y / k.y, half.z / k.z));
-            }
-            else body.Uncover();
+            _towelSizeT = Time.time + 0.12f;
+            CollectSkin();
+            _warm.Motion.Over = _blanket != null ? _blanket.Motion.Top(_bodyPts) : null;
+            MeasureShell(_warm.Motion.Body);
         }
 
         /// <summary>Đang xoa lên người bé: bé còn ướt thì là lau khăn.</summary>
@@ -137,8 +133,26 @@ namespace PawAI.Garden.View
         private void MeasureBody(BodyShell body)
         {
             _towelSizeT = Time.time + 0.12f;
+            CollectSkin();
+            MeasureShell(body);
+        }
+
+        private void MeasureShell(BodyShell body)
+        {
+            if (!body.Measure(_bodyPts, 0.6f))
+            {
+                if (!body.Ready) body.Round(0.13f, 0.45f, -0.3f, 0.3f);   // không đọc được hình: thân tròn cỡ mèo
+                return;
+            }
+            body.MeasureHead(_headPts, 0.6f);
+        }
+
+        /// <summary>Lấy các điểm da đang thấy (tọa độ của bé), chia thân / đầu / đuôi.</summary>
+        private void CollectSkin()
+        {
             _bodyPts.Clear();
             _headPts.Clear();
+            _tailPts.Clear();
             Transform root = (_avatar as Component) != null ? ((Component)_avatar).transform : transform;
             SkinnedMeshRenderer[] skins = root.GetComponentsInChildren<SkinnedMeshRenderer>();
             foreach (SkinnedMeshRenderer smr in skins)
@@ -155,7 +169,7 @@ namespace PawAI.Garden.View
                     int part = parts != null ? parts[i] : 0;
                     if (part == 2) continue;
                     Vector3 p = transform.InverseTransformPoint(tr.position + tr.rotation * _verts[i]);
-                    (part == 1 ? _headPts : _bodyPts).Add(new NVec3(p.x, p.y, p.z));
+                    (part == 1 ? _headPts : part == 3 ? _tailPts : _bodyPts).Add(new NVec3(p.x, p.y, p.z));
                 }
             }
             if (skins.Length == 0)   // thú dựng từ khối (không có da bọc xương)
@@ -172,12 +186,6 @@ namespace PawAI.Garden.View
                         _bodyPts.Add(new NVec3(p.x, p.y, p.z));
                     }
                 }
-            if (!body.Measure(_bodyPts, 0.6f))
-            {
-                if (!body.Ready) body.Round(0.13f, 0.45f, -0.3f, 0.3f);   // không đọc được hình: thân tròn cỡ mèo
-                return;
-            }
-            body.MeasureHead(_headPts, 0.6f);
         }
 
         /// <summary>Phần của từng đỉnh da theo xương nặng nhất (tính 1 lần cho mỗi lưới). null = không đọc được, coi cả bé là thân.</summary>
@@ -194,7 +202,7 @@ namespace PawAI.Garden.View
             for (int b = 0; b < kind.Length; b++)
             {
                 string n = smr.bones[b] != null ? smr.bones[b].name : "";
-                kind[b] = n.StartsWith("ear", StringComparison.Ordinal) || n.StartsWith("tail", StringComparison.Ordinal) ? (byte)2
+                kind[b] = n.StartsWith("tail", StringComparison.Ordinal) ? (byte)3 : n.StartsWith("ear", StringComparison.Ordinal) ? (byte)2
                     : n == "head" || n == "jaw" || n.StartsWith("soft_cheek", StringComparison.Ordinal) ? (byte)1 : (byte)0;
             }
             parts = new byte[count];

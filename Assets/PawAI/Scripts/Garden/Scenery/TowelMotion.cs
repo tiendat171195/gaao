@@ -15,6 +15,9 @@ namespace PawAI.Garden.Scenery
 
         public readonly TowelGen.Style Style;
 
+        /// <summary>Có vật phủ trên lưng bé (chăn lúc ốm): khăn nằm trên mặt này. null = nằm trên người bé.</summary>
+        public IClothBody Over;
+
         public TowelMotion(TowelGen.Style style = null) => Style = style ?? TowelGen.Bath;
 
         private const float CarrySeconds = 0.5f, LeaveSeconds = 0.3f;
@@ -170,7 +173,7 @@ namespace PawAI.Garden.Scenery
             Cloth.Twist = _spin;
             Cloth.Press = _wiping ? 1f : 0f;
             Cloth.Lift = _wiping ? 0f : 0.16f * _size * Ease(1f - _show);
-            Cloth.Update(dt, Body);
+            Cloth.Update(dt, Body, Over ?? Body);
             Sheet.Fill(Cloth, Style.Thick * _size, Contact + new Vector3(0f, Cloth.Lift, 0f), _wiping ? 0.6f + 0.4f * Ease(_show) : Ease(Math.Min(1f, _show * 1.4f)));
             return true;
         }

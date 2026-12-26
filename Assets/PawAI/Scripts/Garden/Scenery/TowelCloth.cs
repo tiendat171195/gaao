@@ -47,6 +47,16 @@ namespace PawAI.Garden.Scenery
         public float Carry = 1f;
         public Vector3 CarryFrom;
 
+        /// <summary>Mặt đất phẳng (m, tọa độ của bé). Chăn để rất thấp: nền dốc đã nằm trong <see cref="LieShell"/>.</summary>
+        public float FloorY;
+
+        /// <summary>Độ níu khi trượt trên người bé 0..1 (khăn chà thì trơn, chăn bông thì nằm yên).</summary>
+        public float Rough = 0.3f;
+
+        /// <summary>Kéo nhẹ từng hạt về chỗ (x, z) này, 0 = thả tự do (chăn theo bé trở mình).</summary>
+        public readonly Vector2[] Guide = new Vector2[Count];
+        public float GuideK;
+
         private float _time;
 
         public TowelCloth()
@@ -137,17 +147,23 @@ namespace PawAI.Garden.Scenery
             _time = 0f;
         }
 
-        public void Update(float dt, BodyShell body)
+        public void Update(float dt, BodyShell body) => Update(dt, body, body);
+
+        /// <summary>Vải nằm lên 1 vật bất kỳ, không có tay giữ (chăn).</summary>
+        public void Update(float dt, IClothBody solid) => Update(dt, null, solid);
+
+        /// <summary>`held` = thân để tay ấn khăn lên, `solid` = bề mặt vải thật sự nằm trên (bé đắp chăn: mặt chăn).</summary>
+        public void Update(float dt, BodyShell held, IClothBody solid)
         {
             _time = Math.Min(_time + Math.Max(0f, dt), Step * MaxSteps);
             while (_time >= Step)
             {
                 _time -= Step;
-                Tick(body);
+                Tick(held, solid);
             }
         }
 
-        private void Tick(BodyShell body)
+        private void Tick(BodyShell held, IClothBody body)
         {
             const float gravity = 9.8f * Step * Step, drag = 0.978f;
             float cap = 0.02f * Math.Max(0.5f, Width);   // không hạt nào lao quá nhanh trong 1 bước
@@ -161,7 +177,14 @@ namespace PawAI.Garden.Scenery
                 p.Y -= gravity;
                 Pos[i] = p;
             }
-            Hold(body);
+            if (held != null) Hold(held);
+            if (GuideK > 0f)
+                for (int i = 0; i < Count; i++)
+                {
+                    Vector3 pull = new Vector3(Guide[i].X - Pos[i].X, 0f, Guide[i].Y - Pos[i].Z) * (GuideK * (0.15f + 0.85f * _grip[i]));
+                    Pos[i] += pull;
+                    _old[i] += pull * 0.7f;
+                }
             Pull(_threads, _links.Length);
             Pull(0, _threads);
             if (Carry >= 1f) Apart();   // đang bung ra giữa không trung thì các lớp gấp phải tách tự do
@@ -174,11 +197,11 @@ namespace PawAI.Garden.Scenery
                     // lông níu khăn: trượt trên da bị ghì lại
                     Vector3 s = p - _old[i];
                     Vector3 t = s - n * Vector3.Dot(s, n);
-                    _old[i] += t * 0.3f;
+                    _old[i] += t * Rough;
                 }
-                if (p.Y < Offset)
+                if (p.Y < FloorY + Offset)
                 {
-                    p.Y = Offset;
+                    p.Y = FloorY + Offset;
                     _old[i] += (p - _old[i]) * 0.5f;
                 }
                 Pos[i] = p;

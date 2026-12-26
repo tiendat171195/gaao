@@ -83,7 +83,7 @@ namespace PawAI.Garden.View
             // vải đang rủ: tam giác + UV cố định, mỗi khung chỉ ghi vị trí + pháp tuyến
             _mesh = SceneryUnity.ToMesh(Motion.Sheet.Mesh, out Material[] plain);
             _mesh.MarkDynamic();
-            _cloth = Layer("Cloth", _mesh, plain);
+            _cloth = Layer(transform, "Cloth", _mesh, _mats ?? plain);   // thiếu shader khăn: vẫn thấy khăn trắng trơn
             _cloth.enabled = false;
             if (Motion.Style.Damp > 0f)   // khăn ấm: không có lúc nằm gấp trên cỏ, có hơi ấm
             {
@@ -92,23 +92,23 @@ namespace PawAI.Garden.View
             }
             Mesh folded = SceneryUnity.ToMesh(TowelGen.Folded(), out plain);
             folded.UploadMeshData(true);
-            _fold = Layer("Folded", folded, plain).transform;
+            _fold = Layer(transform, "Folded", folded, _mats ?? plain).transform;
             _fold.gameObject.SetActive(false);
         }
 
-        private MeshRenderer Layer(string name, Mesh mesh, Material[] plain)
+        internal static MeshRenderer Layer(Transform parent, string name, Mesh mesh, Material[] mats)
         {
             var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterials = _mats ?? plain;   // thiếu shader khăn: vẫn thấy khăn trắng trơn
+            r.sharedMaterials = mats;
             r.shadowCastingMode = ShadowCastingMode.On;
             r.receiveShadows = true;
             return r;
         }
 
-        private static Material[] Materials(TowelGen.Style style)
+        internal static Material[] Materials(TowelGen.Style style)
         {
             Shader s = Shader.Find("PawAI/Towel");
             if (s == null || !s.isSupported)
@@ -155,7 +155,7 @@ namespace PawAI.Garden.View
             {
                 transform.SetPositionAndRotation(_pet.position, _pet.rotation);
                 transform.localScale = _pet.lossyScale;
-                Upload(Motion.Sheet.Mesh);
+                Upload(_mesh, Motion.Sheet.Mesh);
             }
             if (_fold != null) PlaceFolded();
             if (_steam != null) Steam(Time.deltaTime);
@@ -179,7 +179,7 @@ namespace PawAI.Garden.View
             });
         }
 
-        private void Upload(MeshData d)
+        internal static void Upload(Mesh mesh, MeshData d)
         {
             Pos.Clear();
             Nrm.Clear();
@@ -189,9 +189,9 @@ namespace PawAI.Garden.View
                 Pos.Add(new Vector3(p.X, p.Y, p.Z));
                 Nrm.Add(new Vector3(n.X, n.Y, n.Z));
             }
-            _mesh.SetVertices(Pos);
-            _mesh.SetNormals(Nrm);
-            _mesh.RecalculateBounds();
+            mesh.SetVertices(Pos);
+            mesh.SetNormals(Nrm);
+            mesh.RecalculateBounds();
         }
 
         /// <summary>Khăn gấp: đặt 1 lần lúc hiện ra, nằm theo dốc của bãi cỏ, bé cựa quậy khăn vẫn nằm yên.</summary>
@@ -234,11 +234,16 @@ namespace PawAI.Garden.View
         {
             if (_mats == null || Mathf.Abs(scale - _tiled) < 0.02f) return;
             _tiled = scale;
-            var tile = new Vector4(Motion.Style.Width * scale / TowelGen.TerryTile, Motion.Style.Length * scale / TowelGen.TerryTile, 0f, 0f);
-            foreach (Material m in _mats)
+            Tile(_mats, Motion.Style, scale);
+        }
+
+        internal static void Tile(Material[] mats, TowelGen.Style style, float scale)
+        {
+            var tile = new Vector4(style.Width * scale / TowelGen.TerryTile, style.Length * scale / TowelGen.TerryTile, 0f, 0f);
+            foreach (Material m in mats)
             {
                 m.SetVector("_Tile", tile);
-                m.SetFloat("_Pile", Motion.Style.Pile);
+                m.SetFloat("_Pile", style.Pile);
             }
         }
 
