@@ -21,8 +21,11 @@ namespace PawAI.Garden.View
             /// <summary>Món bán ở quầy: chữ trên viên giá có đồng Coin ("40"); null = không phải món bán.</summary>
             public string Price;
 
-            /// <summary>Giá là tiền thật (chữ do cửa hàng ứng dụng đưa): không vẽ đồng Coin cạnh giá.</summary>
+            /// <summary>Giá là tiền thật (chữ do cửa hàng ứng dụng đưa): không vẽ hình tiền cạnh giá.</summary>
             public bool Money;
+
+            /// <summary>Hình cạnh số trên viên giá: Coin (mặc định) hoặc Gem khi giá tính bằng Ngọc.</summary>
+            public UiIcon PriceIcon;
 
             /// <summary>Lý do chưa chọn được ("Thiếu 12 Coin", "Túi đầy"): ô mờ đi + nhãn xám; chạm vào vẫn báo lý do ở bên gọi. null = chọn được.</summary>
             public string Locked;
@@ -149,7 +152,7 @@ namespace PawAI.Garden.View
             Text money = Ui.Fit(Ui.Label(mask.rectTransform, label, on ? 36 : 30, on ? UiTheme.InkDark : UiTheme.TextOn(UiStyle.Stone), TextAnchor.MiddleCenter, true), 18);
             bool coin = on && !d.Money && label != null && label.Length > 0 && char.IsDigit(label[0]);
             Ui.Stretch(money.rectTransform, coin ? 52f : 14f, 0f, 14f, 0f);
-            if (coin) Ui.Disc(mask.rectTransform, UiIcon.Coin, 40f, new Vector2(0.5f, 0.5f), new Vector2(-label.Length * 11f - 14f, 1f));
+            if (coin) Ui.Disc(mask.rectTransform, d.PriceIcon, 40f, new Vector2(0.5f, 0.5f), new Vector2(-label.Length * 11f - 14f, 1f));
         }
 
         private static readonly Dictionary<string, Sprite> Pictures = new Dictionary<string, Sprite>();

@@ -105,6 +105,9 @@ namespace PawAI.Pet
         /// <summary>Sổ giao dịch tiền thật đã giao hàng (GDD G90, của người chơi). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public PurchaseLedger Purchases;
 
+        /// <summary>Ví Ngọc Mắt Mèo, tiền tệ mua bằng tiền thật (GDD G90, của người chơi). File cũ chưa có thì tạo rỗng khi cần.</summary>
+        public GemData Gems;
+
         /// <summary>Phụ kiện + đồ trang trí đã mua (còn nguyên khi thú mất). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public CosmeticsData Cosmetics;
 
@@ -251,6 +254,9 @@ namespace PawAI.Pet
 
         /// <summary>Sổ giao dịch tiền thật đã giao hàng. null khi chưa nạp game.</summary>
         public PurchaseLedger Purchases => _game == null ? null : _game.Purchases ?? (_game.Purchases = new PurchaseLedger());
+
+        /// <summary>Ví Ngọc Mắt Mèo (đọc / ghi qua IGemWallet). null khi chưa nạp game.</summary>
+        public GemData Gems => _game == null ? null : _game.Gems ?? (_game.Gems = new GemData());
 
         /// <summary>Rank của người chơi (RankService đọc / ghi qua đây). null nếu chưa nạp file lưu.</summary>
         public RankData Rank
