@@ -75,7 +75,7 @@ namespace PawAI.App
             var evo = _services.Get<EvolutionService>();
             if (!evo.AsksElement) return false;
             evo.ClearChoice();
-            StoneCards.Ask(PetName, evo.LeaningForm, FormName(evo.LeaningForm), evo.StonesOf, GiftStones, StonePriceText, i =>
+            StoneCards.Ask(PetName, i =>
             {
                 if (i == 0) Grow();
                 else if (i == 1) PickElement();
@@ -89,7 +89,7 @@ namespace PawAI.App
             if (Garden == null || InFight) return;
             var evo = _services.Get<EvolutionService>();
             if (!evo.AsksElement) return;   // bé vừa ốm / vừa mất trong lúc mua: đá nằm trong túi chờ lần sau
-            StoneCards.Pick(PetName, evo.StonesOf, GiftStones, FormName, StonePriceText, f =>
+            StoneCards.Pick(PetName, evo.StonesOf, GiftStones, FormName, f =>
             {
                 if (f == AdultForm.None) AskElement();
                 else if (GiftStones > 0 || _services.Get<EvolutionService>().StonesOf(f) > 0) UseStone(f, PickElement);

@@ -60,6 +60,9 @@ namespace UiPreview
 
         public static bool Sees(string text) => Shown<Text>().Any(t => t.text == text);
 
+        /// <summary>Có chữ nào đang hiện chứa đoạn này không.</summary>
+        public static bool Mentions(string part) => Shown<Text>().Any(t => t.text != null && t.text.Contains(part));
+
         /// <summary>Mọi nút đang hiện và bấm được mà chạm giữa nút lại không tới nó: "nút: lý do". Nút nằm dưới lớp canvas khác (thẻ đang mở che) và vùng "Outside" (chạm ra ngoài để đóng) thì bỏ qua.</summary>
         public static List<string> Faults()
         {

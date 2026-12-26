@@ -463,6 +463,7 @@ Xem nhanh: bảng DEV ▸ **Màn chọn 4 mèo (thay bé này)**. Bé đang nuô
 3. Chạm bé: thẻ hỏi hiện lên. Thử cả 3 đường: để bé tự chọn, mua đá bằng Coin, mua đá bằng Ngọc (thiếu Ngọc thì sang thẻ mua Ngọc).
 4. Mua Ngọc ở bản này dùng **cửa hàng giả**, không trừ tiền. Bảng DEV chọn được kết quả: thành công, hủy, bị từ chối, chờ duyệt.
 
+- [ ] Vòng sáng dưới chân bé Teen chờ lớn màu hồng dù bé nghiêng về hệ nào; thẻ hỏi không có giá, không nói hệ.
 - [ ] Đóng thẻ hỏi: bé vẫn là Teen, vòng phép còn, chạm lại hỏi lại.
 - [ ] Chọn hệ rồi tắt app ngay đầu lễ: mở lại đá vẫn còn trong túi.
 - [ ] Trả tiền (giả) xong tắt app ngay: mở lại Ngọc tự vào ví, đúng số của gói, không nhân đôi.
@@ -523,3 +524,9 @@ Thử trên điện thoại:
 6. Tua giờ bằng DEV rồi mở lại app mà ngày bị lệch: bấm `Lấy hôm nay làm mốc`.
 
 **Trước khi phát hành:** đặt `PassConfig.SeasonOne` (`Economy/PassConfig.cs`) thành thứ Hai của tuần phát hành, để người chơi đầu tiên vào đúng Mùa 1. Có người chơi rồi thì không đổi nữa.
+
+## 26. Bảng kết quả sau trận (GDD G94)
+
+1. Leo tháp thắng 1 tầng: bảng không che bé, chữ đọc được khi cầm máy bình thường. Chạm **Về vườn**: về thẳng vườn, Coin đã cộng; mở lại tháp thấy tầng kế đã mở.
+2. Leo tháp thua: có **Đánh lại**, **Về vườn**, **Bản đồ tháp**, cả 3 đều ăn.
+3. 1vs1 thắng, thua: Elo, Coin, bảng Bé | Đối thủ không bị cắt chữ.

@@ -304,22 +304,40 @@ namespace PawAI.Battle.View
         // ------------------------------------------------------------------ kết quả
 
         /// <summary>
-        /// Kết quả: tờ giấy khung gỗ trượt lên từ đáy (không phủ tối, không chặn cảnh). Tháp: 3 sao trên mép, dòng từng mục tiêu được / hụt (`goals`), thưởng, 4 số liệu, 2 nút.
-        /// 1vs1: huy chương thay sao, thêm hàng Elo (số chạy tới Elo mới, tăng / giảm, bậc). Thua thì có thanh máu còn lại của đối thủ (biết mình còn thiếu bao nhiêu).
+        /// Kết quả: tờ giấy khung gỗ trượt lên từ đáy (không phủ tối, không chặn cảnh), chữ đủ to để liếc là đọc được (26/12: từ cỡ 23-28 lên 36-46).
+        /// Trên xuống: thắng / thua, tháp thắng thì 3 sao + mỗi mục tiêu 1 hàng (`goals`), Elo (1vs1), thưởng, bảng Bé | Đối thủ, nút.
+        /// Thua thì có thanh máu còn lại của đối thủ (biết mình còn thiếu bao nhiêu). Nút cuối trong `buttons` là nút chính (vàng); 3 nút thì nút chính 1 hàng, 2 nút kia chia đôi hàng dưới.
+        /// Cả bảng co giãn (<see cref="_k"/>) cho vừa nửa dưới màn: thoáng thì to thêm, màn thấp thì nhỏ lại để không che bé.
         /// </summary>
         public void ShowSheet(string title, string how, DuelReward reward, IList<Stat> stats, IList<KeyValuePair<string, Action>> buttons, bool won, bool climbs, float foeLeft01,
                               IList<KeyValuePair<string, bool>> goals = null, bool draw = false)
         {
             if (_result != null) return;
             ClearInputLook();
-            const float w = 1044f, pad = 30f, gap = 12f, inner = w - pad * 2f;
-            int notes = reward != null && reward.Notes != null ? reward.Notes.Count : 0, coins = reward != null ? reward.Coins : 0;
-            const float line = 42f, statH = 104f, buttonH = 114f, eloH = 108f;
-            bool ranked = reward != null && reward.EloBefore >= 0 && reward.EloAfter >= 0, stars = won && reward != null && reward.Stars >= 0;
-            float headH = won ? goals != null && goals.Count > 0 ? 194f : 178f : draw ? 178f : 186f;
-            int coinsLow = ranked ? 0 : coins;   // có hàng Elo thì Coin nằm chung hàng đó
-            float giftH = notes > 0 || coinsLow > 0 ? Mathf.Max(coinsLow > 0 ? 92f : 0f, 26f + notes * line) : 0f;
-            _sheetH = headH + (ranked ? eloH + gap : 0f) + giftH + (giftH > 0f ? gap : 0f) + statH + gap + 4f + buttonH + 24f;
+            const float w = 1044f, pad = 30f, inner = w - pad * 2f;
+            int notes = reward != null && reward.Notes != null ? reward.Notes.Count : 0, coins = reward != null ? reward.Coins : 0, n = stats != null ? stats.Count : 0, nb = buttons != null ? Mathf.Min(buttons.Count, 3) : 0;
+            bool ranked = reward != null && reward.EloBefore >= 0 && reward.EloAfter >= 0, stars = won && reward != null && reward.Stars >= 0, crowned = won || draw;   // sao / huy chương chiếm mép trên: chữ lùi xuống
+            int rows = won && goals != null ? goals.Count : 0, coinsLow = ranked ? 0 : coins;   // có hàng Elo thì Coin nằm chung hàng đó
+            float gap = 12f, line = 48f, goalH = 56f, eloH = 128f, tableHead = 50f, statH = 64f, mainH = 124f, sideH = 104f, foot = 26f;
+            float headH = (crowned ? 162f : 126f) + (rows > 0 ? rows * goalH + gap : 56f) + (crowned ? 0f : 66f);
+            float giftH = notes > 0 || coinsLow > 0 ? Mathf.Max(coinsLow > 0 ? 100f : 0f, 28f + notes * line) : 0f;
+            float tableH = n > 0 ? tableHead + n * statH + 8f : 0f, buttonH = nb == 0 ? 0f : nb == 3 ? mainH + gap + sideH : mainH;
+            _sheetH = headH + (ranked ? eloH + gap : 0f) + (giftH > 0f ? giftH + gap : 0f) + (tableH > 0f ? tableH + gap + 4f : 0f) + buttonH + foot;
+
+            float canvasH = ((RectTransform)_canvas.transform).rect.height, room = canvasH * (0.5f - _safe.anchorMin.y) - SheetGap - (crowned ? 100f : 0f);   // cuối trận bé đứng ở nửa trên màn
+            float k = _k = Mathf.Clamp(room / _sheetH, 0.78f, 1.15f);
+            gap *= k;
+            line *= k;
+            goalH *= k;
+            eloH *= k;
+            tableHead *= k;
+            statH *= k;
+            mainH *= k;
+            sideH *= k;
+            headH *= k;
+            giftH *= k;
+            tableH *= k;
+            _sheetH *= k;
 
             _sheet = Ui.Node(_safe, "Sheet");
             Ui.Place(_sheet, new Vector2(0.5f, 0f), new Vector2(0f, -_sheetH), new Vector2(w, _sheetH));
@@ -331,7 +349,7 @@ namespace PawAI.Battle.View
             Color ink = won ? UiTheme.LeafDeep : draw ? Prim.Hex("#2E6E8E") : UiTheme.InkBad;   // chữ trên giấy: cùng ý, đậm hơn quầng
             var top = new Vector2(0.5f, 1f);
 
-            if (!stars && (won || draw))   // 1vs1: huy chương trên mép
+            if (!stars && crowned)   // 1vs1: huy chương trên mép
             {
                 BattleUi.ResultLook(title, out _, out UiIcon icon, out UiStyle medal);
                 Image shine = Ui.Img(_sheet, UiSprites.SoftGlow(), new Color(tone.r, tone.g, tone.b, 0.6f), "Shine");
@@ -369,34 +387,35 @@ namespace PawAI.Battle.View
                     _starAt.Add(new Vector3(at.x, at.y, delay + 0.16f));
                 }
             }
-            Text head = Ui.Fit(Ui.Label(_sheet, title.ToUpperInvariant(), 64, ink, TextAnchor.MiddleCenter, true), 34);
-            bool crowned = won || draw;   // sao / huy chương chiếm mép trên: chữ lùi xuống
-            Ui.Place(head.rectTransform, top, new Vector2(0f, crowned ? -98f : -52f), new Vector2(inner, 76f));
-            if (won && goals != null && goals.Count > 0) GoalChips(goals, pad, inner, -156f);
+            Text head = Ui.Fit(Ui.Label(_sheet, title.ToUpperInvariant(), Px(88f), ink, TextAnchor.MiddleCenter, true), 34);
+            Ui.Place(head.rectTransform, top, new Vector2(0f, (crowned ? -110f : -68f) * k), new Vector2(inner, 104f * k));
+            float y = (crowned ? 162f : 126f) * k;
+            if (rows > 0) GoalRows(goals, pad, inner, y, goalH);
             else
             {
-                Text sub = Ui.Fit(Ui.Label(_sheet, how ?? "", 28, UiTheme.InkSoft, TextAnchor.MiddleCenter), 18);
-                Ui.Place(sub.rectTransform, top, new Vector2(0f, crowned ? -150f : -104f), new Vector2(inner, 40f));
+                Text sub = Ui.Fit(Ui.Label(_sheet, how ?? "", Px(38f), UiTheme.Ink, TextAnchor.MiddleCenter), 22);
+                Ui.Place(sub.rectTransform, top, new Vector2(0f, -y - 22f * k), new Vector2(inner, 52f * k));
             }
             if (!crowned)
             {
                 foeLeft01 = Mathf.Clamp01(foeLeft01);
-                Text lt = Ui.Fit(Ui.Label(_sheet, "Đối thủ còn " + Percent(foeLeft01) + "% máu", 26, UiTheme.Ink, TextAnchor.MiddleLeft, true), 16);
-                Ui.Place(lt.rectTransform, new Vector2(0f, 1f), new Vector2(pad + 150f, -150f), new Vector2(300f, 38f));
-                float bw = inner - 320f;
-                UiBar bar = Ui.Bar(_sheet, new Vector2(bw, 24f), FoeHp, new Color(0.35f, 0.2f, 0.1f, 0.28f), false, "FoeLeft");
-                Ui.Place((RectTransform)bar.transform, new Vector2(0f, 1f), new Vector2(pad + 320f + bw * 0.5f, -150f), new Vector2(bw, 24f));
+                float by = -y - 82f * k, tw = 430f;
+                Text lt = Ui.Fit(Ui.Label(_sheet, "Đối thủ còn " + Percent(foeLeft01) + "% máu", Px(36f), UiTheme.Ink, TextAnchor.MiddleLeft, true), 20);
+                Ui.Place(lt.rectTransform, new Vector2(0f, 1f), new Vector2(pad + 8f + tw * 0.5f, by), new Vector2(tw, 50f * k));
+                float bw = inner - tw - 24f;
+                UiBar bar = Ui.Bar(_sheet, new Vector2(bw, 34f * k), FoeHp, new Color(0.35f, 0.2f, 0.1f, 0.28f), false, "FoeLeft");
+                Ui.Place((RectTransform)bar.transform, new Vector2(0f, 1f), new Vector2(w - pad - bw * 0.5f, by), new Vector2(bw, 34f * k));
                 bar.Set(1f, true);
                 bar.Set(foeLeft01);
             }
 
-            float y = headH;
+            y = headH;
             if (ranked)
             {
-                const float side = 270f;
+                const float side = 236f;
                 float ew = coins > 0 ? inner - side - gap : inner;
                 EloCell(SheetCell(pad, y, ew, eloH, UiTheme.PaperCell, "Elo"), ew, reward);
-                if (coins > 0) CoinCell(pad + ew + gap, y, side, eloH, coins, tone);
+                if (coins > 0) CoinCell(pad + ew + gap, y, side, eloH, coins);
                 y += eloH + gap;
             }
             if (giftH > 0f)
@@ -404,8 +423,8 @@ namespace PawAI.Battle.View
                 float x = pad;
                 if (coinsLow > 0)
                 {
-                    float cw = notes > 0 ? 300f : inner;
-                    CoinCell(x, y, cw, giftH, coinsLow, tone);
+                    float cw = notes > 0 ? 250f : inner;
+                    CoinCell(x, y, cw, giftH, coinsLow);
                     x += cw + gap;
                 }
                 if (notes > 0)
@@ -415,38 +434,36 @@ namespace PawAI.Battle.View
                     for (int i = 0; i < notes; i++)
                     {
                         float ny = giftH * 0.5f + ((notes - 1) * 0.5f - i) * line;
-                        Image dot = Ui.Icon(cell, won ? UiIcon.Check : UiIcon.Info, won ? UiTheme.LeafDeep : UiTheme.InkAccent, 28f);
-                        Ui.Place(dot.rectTransform, Vector2.zero, new Vector2(32f, ny), new Vector2(28f, 28f));
-                        Text t = Ui.Fit(Ui.Label(cell, reward.Notes[i], 27, UiTheme.Ink, TextAnchor.MiddleLeft), 15);
-                        Ui.Place(t.rectTransform, Vector2.zero, new Vector2(58f + (nw - 74f) * 0.5f, ny), new Vector2(nw - 74f, line));
+                        Image dot = Ui.Icon(cell, won ? UiIcon.Check : UiIcon.Info, won ? UiTheme.LeafDeep : UiTheme.InkAccent, 36f * k);
+                        Ui.Place(dot.rectTransform, Vector2.zero, new Vector2(38f, ny), new Vector2(36f * k, 36f * k));
+                        Text t = Ui.Fit(Ui.Label(cell, reward.Notes[i], Px(36f), UiTheme.Ink, TextAnchor.MiddleLeft), 18);
+                        Ui.Place(t.rectTransform, Vector2.zero, new Vector2(68f + (nw - 84f) * 0.5f, ny), new Vector2(nw - 84f, line));
                     }
                 }
                 y += giftH + gap;
             }
-
-            int n = stats != null ? stats.Count : 0;
-            for (int i = 0; i < n; i++)
+            if (n > 0)
             {
-                float sw = (inner - gap * (n - 1)) / n;
-                RectTransform cell = SheetCell(pad + i * (sw + gap), y, sw, statH, UiTheme.PaperCell, "Stat" + i);
-                Image ic = Ui.Art(cell, stats[i].Icon, UiTheme.InkSoft, 32f);
-                Ui.Place(ic.rectTransform, new Vector2(0f, 1f), new Vector2(30f, -29f), ic.rectTransform.sizeDelta);
-                Text nm = Ui.Fit(Ui.Label(cell, stats[i].Name, 24, UiTheme.InkSoft, TextAnchor.MiddleLeft), 15);
-                Ui.Place(nm.rectTransform, new Vector2(0f, 1f), new Vector2(54f + (sw - 64f) * 0.5f, -29f), new Vector2(sw - 64f, 36f));
-                Text mine = Ui.Fit(Ui.Label(cell, stats[i].Mine, 40, UiTheme.Ink, TextAnchor.MiddleLeft, true), 22);
-                Ui.Place(mine.rectTransform, Vector2.zero, new Vector2(18f + sw * 0.27f, 34f), new Vector2(sw * 0.54f, 52f));
-                Text foe = Ui.Fit(Ui.Label(cell, "địch " + stats[i].Foe, 23, UiTheme.InkSoft, TextAnchor.MiddleRight), 13);
-                Ui.Place(foe.rectTransform, new Vector2(1f, 0f), new Vector2(-14f - sw * 0.2f, 31f), new Vector2(sw * 0.4f, 40f));
+                StatTable(SheetCell(pad, y, inner, tableH, UiTheme.PaperCell, "Stats"), inner, tableHead, statH, stats);
+                y += tableH + gap + 4f * k;
             }
-            y += statH + gap + 4f;
 
-            int nb = buttons != null ? Mathf.Min(buttons.Count, 2) : 0;
             for (int i = 0; i < nb; i++)
             {
                 bool main = i == nb - 1;
-                float bw = nb == 1 ? inner : main ? inner * 0.58f - gap * 0.5f : inner * 0.42f - gap * 0.5f, bx = i == 0 ? pad : pad + inner * 0.42f + gap * 0.5f;
-                Button b = Ui.Button(_sheet, buttons[i].Key, main ? UiStyle.Gold : UiStyle.Light, new Vector2(bw, buttonH), nb == 1 || !main ? _floor != null ? UiIcon.Map : UiIcon.Home : climbs ? UiIcon.Up : UiIcon.Sword, main ? 48 : 34, 36f, "Go" + i);
-                Ui.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(bx + bw * 0.5f, -y - buttonH * 0.5f), new Vector2(bw, buttonH));
+                float bw, bx, bh = main ? mainH : nb == 3 ? sideH : mainH, by = nb == 3 && !main ? y + mainH + gap : y;
+                if (nb == 3)
+                {
+                    bw = main ? inner : (inner - gap) * 0.5f;
+                    bx = main || i == 0 ? pad : pad + bw + gap;
+                }
+                else
+                {
+                    bw = nb == 1 ? inner : main ? inner * 0.58f - gap * 0.5f : inner * 0.42f - gap * 0.5f;
+                    bx = i == 0 ? pad : pad + inner * 0.42f + gap * 0.5f;
+                }
+                Button b = Ui.Button(_sheet, buttons[i].Key, main ? UiStyle.Gold : UiStyle.Light, new Vector2(bw, bh), GoIcon(buttons[i].Key, climbs), Px(main ? 54f : 42f), 36f, "Go" + i);
+                Ui.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(bx + bw * 0.5f, -by - bh * 0.5f), new Vector2(bw, bh));
                 Action act = buttons[i].Value;
                 b.onClick.AddListener(() => act?.Invoke());
             }
@@ -455,15 +472,52 @@ namespace PawAI.Battle.View
             Sfx.Play(SoundId.UiOpen, 0.4f);
         }
 
-        private void CoinCell(float x, float y, float w, float h, int coins, Color tone)
+        /// <summary>Tấm kết quả to nhỏ mấy lần so với cỡ gốc (chỗ trống nửa dưới màn quyết định).</summary>
+        private float _k = 1f;
+
+        private int Px(float size) => Mathf.RoundToInt(size * _k);
+
+        /// <summary>Icon của nút trên tấm kết quả theo chữ trên nút.</summary>
+        private static UiIcon GoIcon(string label, bool climbs)
+        {
+            string l = (label ?? "").ToLowerInvariant();
+            return l.Contains("vườn") ? UiIcon.Home : l.Contains("bản đồ") ? UiIcon.Map : climbs ? UiIcon.Up : UiIcon.Sword;
+        }
+
+        /// <summary>Bảng số liệu: tên mục ở giữa, số của bé bên trái, số của đối thủ bên phải (cùng phía + cùng màu với 2 thanh máu lúc đánh).</summary>
+        private void StatTable(RectTransform cell, float w, float headH, float rowH, IList<Stat> stats)
+        {
+            const float side = 270f;
+            void Put(string text, float size, Color c, bool title, float x, float y, float width, float height, TextAnchor align = TextAnchor.MiddleCenter)
+            {
+                Text t = Ui.Fit(Ui.Label(cell, text, Px(size), c, align, title), 20);
+                Ui.Place(t.rectTransform, new Vector2(0f, 1f), new Vector2(x, y), new Vector2(width, height));
+            }
+            float left = side * 0.5f, right = w - side * 0.5f;
+            Put("Bé", 34f, UiTheme.LeafDeep, true, left, -headH * 0.5f - 4f, side, headH);
+            Put("Đối thủ", 34f, UiTheme.InkBad, true, right, -headH * 0.5f - 4f, side, headH);
+            for (int i = 0; i < stats.Count; i++)
+            {
+                float y = -headH - (i + 0.5f) * rowH;
+                Image rule = Ui.Img(cell, null, UiTheme.Line, "Rule");
+                Ui.Place(rule.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, y + rowH * 0.5f), new Vector2(w - 48f, 2f));
+                Image ic = Ui.Art(cell, stats[i].Icon, UiTheme.InkSoft, 40f * _k);
+                Ui.Place(ic.rectTransform, new Vector2(0f, 1f), new Vector2(w * 0.5f - 132f, y), ic.rectTransform.sizeDelta);
+                Put(stats[i].Name, 36f, UiTheme.Ink, false, w * 0.5f + 40f, y, 270f, rowH, TextAnchor.MiddleLeft);
+                Put(stats[i].Mine, 48f, UiTheme.Ink, true, left, y, side, rowH);
+                Put(stats[i].Foe, 48f, UiTheme.Ink, true, right, y, side, rowH);
+            }
+        }
+
+        private void CoinCell(float x, float y, float w, float h, int coins)
         {
             RectTransform cell = SheetCell(x, y, w, h, new Color(UiTheme.Honey.r, UiTheme.Honey.g, UiTheme.Honey.b, 0.55f), "Coins");
             RectTransform row = Ui.Node(cell, "Row");
             Ui.Place(row, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(Mathf.Min(270f, w - 20f), 80f));
-            Image icon = Ui.Art(row, UiIcon.Coin, UiTheme.GoldDeep, 62f);
-            Ui.Place(icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(44f, 0f), icon.rectTransform.sizeDelta);
-            Text t = Ui.Fit(Ui.Label(row, "", 50, UiTheme.Ink, TextAnchor.MiddleLeft, true), 24);
-            Ui.Stretch(t.rectTransform, 88f, 2f, 4f, 2f);
+            Image icon = Ui.Art(row, UiIcon.Coin, UiTheme.GoldDeep, 68f * _k);
+            Ui.Place(icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(42f, 0f), icon.rectTransform.sizeDelta);
+            Text t = Ui.Fit(Ui.Label(row, "", Px(62f), UiTheme.Ink, TextAnchor.MiddleLeft, true), 24);
+            Ui.Stretch(t.rectTransform, 98f, 2f, 0f, 2f);
             var count = t.gameObject.AddComponent<UiCount>();
             count.Label = t;
             count.Prefix = "+";
@@ -472,44 +526,43 @@ namespace PawAI.Battle.View
         }
 
         /// <summary>Hàng Elo của trận xếp hạng: số chạy từ Elo cũ tới Elo mới, thẻ tăng (xanh) / giảm (đỏ), bậc hiện tại — lên bậc thì chữ vàng nảy to.</summary>
-        private static void EloCell(RectTransform cell, float w, DuelReward reward)
+        private void EloCell(RectTransform cell, float w, DuelReward reward)
         {
             int delta = reward.EloAfter - reward.EloBefore;
             var left = new Vector2(0f, 0.5f);
-            Image icon = Ui.Art(cell, UiIcon.Trophy, UiTheme.GoldDeep, 56f);
-            Ui.Place(icon.rectTransform, left, new Vector2(50f, 0f), icon.rectTransform.sizeDelta);
-            Text cap = Ui.Label(cell, "ELO", 23, UiTheme.InkSoft, TextAnchor.MiddleLeft, true);
-            Ui.Place(cap.rectTransform, left, new Vector2(88f + 70f, 32f), new Vector2(140f, 30f));
-            Text num = Ui.Fit(Ui.Label(cell, "", 54, UiTheme.Ink, TextAnchor.MiddleLeft, true), 30);
-            Ui.Place(num.rectTransform, left, new Vector2(88f + 80f, -12f), new Vector2(160f, 62f));
+            Image icon = Ui.Art(cell, UiIcon.Trophy, UiTheme.GoldDeep, 66f * _k);
+            Ui.Place(icon.rectTransform, left, new Vector2(56f, 0f), icon.rectTransform.sizeDelta);
+            Text cap = Ui.Label(cell, "Elo", Px(32f), UiTheme.Ink, TextAnchor.MiddleLeft, true);
+            Ui.Place(cap.rectTransform, left, new Vector2(108f + 80f, 38f * _k), new Vector2(160f, 40f * _k));
+            Text num = Ui.Fit(Ui.Label(cell, "", Px(66f), UiTheme.Ink, TextAnchor.MiddleLeft, true), 30);
+            Ui.Place(num.rectTransform, left, new Vector2(108f + 86f, -16f * _k), new Vector2(172f, 78f * _k));
             var count = num.gameObject.AddComponent<UiCount>();
             count.Label = num;
             count.Set(reward.EloBefore, true);
             count.Set(reward.EloAfter);
-            Image pill = Ui.Rounded(cell, delta > 0 ? UiTheme.LeafDeep : delta < 0 ? UiTheme.InkBad : UiTheme.InkSoft, 28f, "Delta");
-            Ui.Place(pill.rectTransform, left, new Vector2(330f, 0f), new Vector2(136f, 56f));
-            Ui.Stretch(Ui.Label(pill.rectTransform, (delta > 0 ? "+" : "") + delta, 36, UiTheme.OnWood, TextAnchor.MiddleCenter, true).rectTransform);
+            Image pill = Ui.Rounded(cell, delta > 0 ? UiTheme.LeafDeep : delta < 0 ? UiTheme.InkBad : UiTheme.InkSoft, 34f * _k, "Delta");
+            Ui.Place(pill.rectTransform, left, new Vector2(362f, 0f), new Vector2(148f, 70f * _k));
+            Ui.Stretch(Ui.Label(pill.rectTransform, (delta > 0 ? "+" : "") + delta, Px(46f), UiTheme.OnWood, TextAnchor.MiddleCenter, true).rectTransform);
             PopIn(pill.gameObject, SheetIn + 0.35f, 0.24f, 2f);
             bool up = reward.Promoted, down = reward.Demoted;
-            Text tier = Ui.Fit(Ui.Label(cell, up ? "Lên bậc " + reward.Tier + "!" : down ? "Xuống bậc " + reward.Tier : "Bậc " + reward.Tier, up ? 36 : 30, up ? UiTheme.InkAccent : UiTheme.Ink, TextAnchor.MiddleRight, true), 18);
-            Ui.Place(tier.rectTransform, new Vector2(1f, 0.5f), new Vector2(-26f - (w - 440f) * 0.5f, 0f), new Vector2(w - 440f, 56f));
+            float tw = w - 448f - 24f;
+            Text tier = Ui.Fit(Ui.Label(cell, up ? "Lên bậc " + reward.Tier + "!" : down ? "Xuống bậc " + reward.Tier : "Bậc " + reward.Tier, Px(up ? 46f : 42f), up ? UiTheme.InkAccent : UiTheme.Ink, TextAnchor.MiddleRight, true), 24);
+            tier.lineSpacing = 0.86f;
+            Ui.Place(tier.rectTransform, new Vector2(1f, 0.5f), new Vector2(-24f - tw * 0.5f, 0f), new Vector2(tw, 112f * _k));
             if (up) PopIn(tier.gameObject, SheetIn + 0.6f, 0.3f, 1.8f);
         }
 
-        /// <summary>1 hàng thẻ nhỏ dưới tên kết quả: mục tiêu nào được (vàng, dấu tích), mục tiêu nào hụt (xám, dấu chéo) — nhìn là biết lần sau cần gì để đủ sao.</summary>
-        private void GoalChips(IList<KeyValuePair<string, bool>> goals, float pad, float inner, float y)
+        /// <summary>Mục tiêu sao, mỗi mục 1 hàng dưới tên kết quả: được = nền lá + dấu tích, hụt = nền giấy + dấu chéo — nhìn là biết lần sau cần gì để đủ sao.</summary>
+        private void GoalRows(IList<KeyValuePair<string, bool>> goals, float x, float w, float top, float h)
         {
-            const float gap = 10f, h = 50f;
-            float w = Mathf.Min(320f, (inner - gap * (goals.Count - 1)) / goals.Count), x = pad + (inner - w * goals.Count - gap * (goals.Count - 1)) * 0.5f;
-            for (int i = 0; i < goals.Count; i++, x += w + gap)
+            for (int i = 0; i < goals.Count; i++)
             {
                 bool ok = goals[i].Value;
-                Image box = Ui.Rounded(_sheet, ok ? new Color(UiTheme.Leaf.r, UiTheme.Leaf.g, UiTheme.Leaf.b, 0.3f) : UiTheme.PaperCell, 25f, "Goal" + i);
-                Ui.Place(box.rectTransform, new Vector2(0f, 1f), new Vector2(x + w * 0.5f, y), new Vector2(w, h));
-                Image ic = Ui.Icon(box.rectTransform, ok ? UiIcon.Check : UiIcon.Close, ok ? UiTheme.LeafDeep : UiTheme.InkBad, 26f);
-                Ui.Place(ic.rectTransform, new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(26f, 26f));
-                Text t = Ui.Fit(Ui.Label(box.rectTransform, goals[i].Key, 25, ok ? UiTheme.Ink : UiTheme.InkSoft, TextAnchor.MiddleLeft, ok), 14);
-                Ui.Stretch(t.rectTransform, 50f, 2f, 12f, 2f);
+                RectTransform box = SheetCell(x, top + i * h, w, h - 6f * _k, ok ? new Color(UiTheme.Leaf.r, UiTheme.Leaf.g, UiTheme.Leaf.b, 0.3f) : UiTheme.PaperCell, "Goal" + i);
+                Image ic = Ui.Icon(box, ok ? UiIcon.Check : UiIcon.Close, ok ? UiTheme.LeafDeep : UiTheme.InkBad, 36f * _k);
+                Ui.Place(ic.rectTransform, new Vector2(0f, 0.5f), new Vector2(38f, 0f), new Vector2(36f * _k, 36f * _k));
+                Text t = Ui.Fit(Ui.Label(box, goals[i].Key, Px(36f), UiTheme.Ink, TextAnchor.MiddleLeft, true), 20);
+                Ui.Stretch(t.rectTransform, 68f, 2f, 16f, 2f);
                 PopIn(box.gameObject, SheetIn + 0.05f + 0.24f * Mathf.Min(i, 3), 0.24f, 0.6f);
             }
         }

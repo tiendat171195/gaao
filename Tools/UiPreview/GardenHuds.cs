@@ -100,14 +100,13 @@ namespace UiPreview
             const string stonePrice = "1.500 Coin hoặc 50 Ngọc";
             Func<AdultForm, int> two = f => f == AdultForm.Fire || f == AdultForm.Shadow ? 1 : 0;
             Action<GardenHud> ready = h => { h.SetPet("Mochi", "Teen · chạm bé để lớn!"); h.SetGrowth(1f); };
-            Garden("vuon_da_hoi", h => { ready(h); StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), f => 0, 0, stonePrice, i => { }); });
-            Garden("vuon_da_cosan", h => { ready(h); StoneCards.Ask("Mochi", AdultForm.Water, form(AdultForm.Water), two, 0, stonePrice, i => { }); });
+            Garden("vuon_da_hoi", h => { ready(h); StoneCards.Ask("Mochi", i => { }); });
             Garden("vuon_da_mua", h => { ready(h); StoneCards.Buy(AdultForm.Fire, form(AdultForm.Fire), 1250, 0, 0, 1500, 50, "Thiếu 250 Coin", null, false, i => { }); });
             Garden("vuon_da_muaxong", h => StoneCards.Buy(AdultForm.Light, form(AdultForm.Light), 2650, 60, 1, 1500, 50, null, null, true, i => { }));
             var packs = new[] { new GemPack { Gems = 50, Price = "49.000 ₫" }, new GemPack { Gems = 110, Price = "99.000 ₫" }, new GemPack { Gems = 240, Price = "199.000 ₫" } };
             Garden("vuon_ngoc", h => { ready(h); GemCards.Packs(0, packs, null, false, i => { }); });
             Garden("vuon_ngoc_khoa", h => GemCards.Packs(60, packs, "Cần nối máy chủ", true, i => { }));
-            Garden("vuon_da_chon", h => { ready(h); StoneCards.Pick("Mochi", two, 0, form, stonePrice, f => { }); });
+            Garden("vuon_da_chon", h => { ready(h); StoneCards.Pick("Mochi", two, 0, form, f => { }); });
             Garden("vuon_da_qua", h => StoneCards.Gift(two, f => { }));
             Garden("vuon_da_ke", h => StoneCards.Shelf(1250, 60, two, stonePrice, false, f => { }));
             Garden("vuon_da_xacnhan", h => { ready(h); StoneCards.Confirm("Mochi", AdultForm.Fire, form(AdultForm.Fire), ok => { }); });
