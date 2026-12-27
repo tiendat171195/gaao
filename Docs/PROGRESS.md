@@ -1336,6 +1336,10 @@
   - **Sửa kèm:** hỏi bật thông báo và bảng điểm danh không còn bật cùng lúc với quà chào mừng.
   - **Công cụ:** `Tools/UiPreview` thêm cảnh `vuon_hd_an_nhac`, `vuon_hd_an_cho`, `vuon_hd_an_xong`, `vuon_hd_lau`, `vuon_hd_tiep`, `vuon_hd_ngu`.
   - Test: 1939 logic (18 test mới trong `TutorialPaceTests`, có bé thật tắm đủ 4 kiểu làm khô) + 59 `UiTapTests` + 19 `GardenTapTests` qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android + iOS + bản phát hành) 0 lỗi. Chưa chạy trong Unity thật: bữa ăn (`PetController.Meal`) và camera chỉ biên dịch thử, chưa nhìn thấy chạy.
+- **27/12/2026 — Tranh riêng cho 10 map trên bản đồ săn quái** (Dat: "Bản đồ pve oke rồi nhưng làm đẹp hơn. Giữ dạng bản đồ vậy"; GDD G96, ảnh `Docs/art/63_tranh_10_map.jpg`, `64_ban_do_truoc_sau.jpg`):
+  - **Trước:** nền 1 màu, vài lùm cây 3 chấm tròn. **Giờ:** mỗi map một sa bàn 3D dựng bằng Blender (model của game + khối dựng bằng code), đường mòn vẽ liền trong tranh; nút khoanh gỗ, dấu chân mèo, mây che map chưa mở. Chỗ 10 nút, thẻ dưới, hàng số đổi map giữ nguyên.
+  - **Công cụ:** `Tools/Icons/hunt_maps.py` (+ `hunt_maps_scenes.py`, `hunt_maps_ink.py`), `HuntMapPostprocessor` tự đặt kiểu nhập ảnh. Cả 10 tranh dựng mất khoảng 13 phút. Chỉ giữ tranh của map đang xem trong bộ nhớ.
+  - Cảnh trong trận chưa đổi. Test: 1939 logic + 67 `UiTapTests` (8 test mới `HuntMapTapTests`) + 19 `GardenTapTests` qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android + iOS) 0 lỗi. Chưa xem trong Unity thật và trên máy.
 - **27/12/2026 — Săn quái 10 map × 10 màn, 20 chiêu học dần, chọn 6 chiêu đi đấu** (Dat; GDD G96, ảnh `Docs/art/58_ban_do_10_map.jpg`, `59_chon_6_chieu.jpg`, `60_la_bua_san_quai.jpg`, `61_canh_10_map.jpg`):
   - **Vì sao khó:** màn 1-1 cũ có 86 quái cho bé vừa nở, tay mới thua nửa số trận. Nay 9 con, đông dần tới 75 con ở map 10.
   - **Bỏ màn nhặt quả sáng** cùng mọi thứ đi kèm (quả, mẹo, máy chơi).

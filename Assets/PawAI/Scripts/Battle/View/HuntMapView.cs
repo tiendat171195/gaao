@@ -8,10 +8,10 @@ using UnityEngine.UI;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// Bản đồ Săn quái (G96, màn DỌC): 10 map, mỗi map 1 tờ bản đồ giấy có đường mòn uốn qua 10 màn.
+    /// Bản đồ Săn quái (G96, màn DỌC): 10 map, mỗi map 1 bức tranh sa bàn (Resources/UI/Maps, Tools/Icons/hunt_maps.py dựng) có đường mòn uốn qua 10 màn.
     ///  * Tờ bản đồ: mũi tên 2 bên + hàng số 1..10 để đổi map; màn đã qua hiện sao, màn đang tới lượt nhấp nháy, màn khóa mờ. Màn dạy chiêu có hình nét ở góc.
     ///  * Thẻ dưới: màn đang chọn (tên, mục tiêu, chiêu sẽ học, thưởng) + nút "Đi săn!".
-    ///  * Map 4 trở đi khi bé chưa có hệ: tờ bản đồ phủ sương + "Chờ bé tiến hóa", không nói gì về hệ sắp tới.
+    ///  * Map 4 trở đi khi bé chưa có hệ: tranh bị mây phủ + "Chờ bé tiến hóa", không nói gì về hệ sắp tới.
     /// Chỉ đọc AdventureService + gọi lại; không có hộp thoại chặn màn.
     /// </summary>
     public sealed class HuntMapView : MonoBehaviour
@@ -19,8 +19,14 @@ namespace PawAI.Battle.View
         private const float SheetH = 540f;
         private static readonly Color Back = new Color(0.137f, 0.079f, 0.045f, 0.86f);
 
-        /// <summary>Chỗ của 10 màn trên tờ bản đồ (0..1, gốc dưới trái): đường mòn đi qua đi lại từ dưới lên, trùm ở trên cùng.</summary>
-        private static readonly Vector2[] Spots =
+        /// <summary>Cỡ khung tranh trên máy 1080 × 2340; tranh dựng đúng tỉ lệ này.</summary>
+        internal const float PicW = 956f, PicH = 1232f;
+
+        /// <summary>
+        /// Chỗ của 10 màn trên tranh (0..1, gốc dưới trái): đường mòn đi qua đi lại từ dưới lên, trùm ở trên cùng.
+        /// ĐỔI Ở ĐÂY PHẢI ĐỔI SPOTS trong Tools/Icons/hunt_maps.py rồi dựng lại tranh (đường mòn vẽ liền trong tranh).
+        /// </summary>
+        internal static readonly Vector2[] Spots =
         {
             new Vector2(0.15f, 0.10f), new Vector2(0.48f, 0.13f), new Vector2(0.83f, 0.10f),
             new Vector2(0.85f, 0.36f), new Vector2(0.52f, 0.375f), new Vector2(0.17f, 0.35f),
@@ -104,6 +110,7 @@ namespace PawAI.Battle.View
         private void BuildMap()
         {
             if (_mapPage != null) Destroy(_mapPage.gameObject);
+            DropPictures("map" + (_map + 1));
             AdventureRegion r = _adv.Regions[_map];
             HuntMap look = HuntMaps.Get(_map);
             RectTransform card = _mapPage = Ui.Node(_safe, "Map");
@@ -117,21 +124,66 @@ namespace PawAI.Battle.View
             Arrow(card, UiIcon.Back, 0f, 74f, _map > 0, -1);
             Arrow(card, UiIcon.Next, 1f, -74f, _map < _adv.Regions.Count - 1, 1);
 
-            // mặt đất của map: màu lấy đúng màu bãi săn
+            // tranh của map: sa bàn dựng sẵn, đường mòn trong tranh chạy đúng qua Spots
             RectTransform land = Ui.Node(card, "Land");
             Ui.Stretch(land, 26f, 118f, 26f, 172f);
-            Color ground = Prim.Hex(look.Ground ?? BaseGround[look.Arena]), leaf = Prim.Hex(look.Leaf ?? BaseLeaf[look.Arena]);
-            Image soil = Ui.Rounded(land, Color.Lerp(ground, UiTheme.Paper, 0.38f), 34f, "Soil");
-            Ui.Stretch(soil.rectTransform);
-            Decorate(land, leaf, ground);
-            bool sealed_ = _adv.NeedsElement(r.FirstStage);
-            Trail(land, r);
-            for (int i = 0; i < r.StageCount; i++) Node(land, r.FirstStage + i, Spots[i], look);
-            if (sealed_) Mist(land);
+            land.gameObject.AddComponent<RectMask2D>();
+            Sprite art = Picture("map" + (_map + 1));
+            Color soil = Color.Lerp(Prim.Hex(look.Ground ?? BaseGround[look.Arena]), UiTheme.Paper, 0.38f);
+            Image back = Ui.Img(land, art, art != null ? new Color(0.46f, 0.38f, 0.34f) : soil, "Around");   // máy ngắn: tranh thu nhỏ, 2 bên là chính tranh đó phóng to và tối đi
+            Ui.Stretch(back.rectTransform);
+            back.raycastTarget = false;
+            RectTransform view = Ui.Node(land, "Picture");
+            Image edge = Ui.Img(view, null, UiTheme.Paper, "Edge");   // viền giấy, chỉ thấy khi tranh phải thu nhỏ
+            Ui.Stretch(edge.rectTransform, -7f, -7f, -7f, -7f);
+            edge.raycastTarget = false;
+            Image pic = Ui.Img(view, art, art != null ? Color.white : soil, "Art");
+            Ui.Stretch(pic.rectTransform);
+            pic.raycastTarget = false;
+            var fit = land.gameObject.AddComponent<HuntMapFit>();
+            Trail(view, r);
+            for (int i = 0; i < r.StageCount; i++) fit.Keep.Add(Node(view, r.FirstStage + i, Spots[i]));
+            if (_adv.NeedsElement(r.FirstStage)) Mist(land);
+            fit.Set(view, back.rectTransform);
+
+            Image mat = Ui.Rounded(card, UiTheme.Paper, 34f, "Mat");
+            mat.sprite = UiSprites.Mat();
+            Ui.Stretch(mat.rectTransform, 25f, 117f, 25f, 171f);
+            mat.raycastTarget = false;
+            Image rim = Ui.Rounded(card, Color.white, 34f, "Rim");
+            rim.sprite = UiSprites.Frame();
+            Ui.Stretch(rim.rectTransform, 23f, 115f, 23f, 169f);
+            rim.raycastTarget = false;
             Tabs(card);
         }
 
-        private static readonly string[] BaseGround = { "#9CC862", "#86AE72", "#93BDB6" }, BaseLeaf = { "#5E9A3C", "#4F8757", "#5C958D" };
+        private static readonly string[] BaseGround = { "#9CC862", "#86AE72", "#93BDB6" };
+
+        /// <summary>Tranh đang dùng (1 map + lớp mây): đổi map thì bỏ tranh cũ, không giữ cả 10 trong bộ nhớ.</summary>
+        private readonly Dictionary<string, Sprite> _pictures = new Dictionary<string, Sprite>();
+
+        private Sprite Picture(string name)
+        {
+            if (_pictures.TryGetValue(name, out Sprite s) && s != null) return s;
+            Texture2D t = Resources.Load<Texture2D>("UI/Maps/" + name);
+            return _pictures[name] = t == null ? null : Sprite.Create(t, new Rect(0f, 0f, t.width, t.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, Vector4.zero);
+        }
+
+        private void DropPictures(string keep)
+        {
+            foreach (string k in new List<string>(_pictures.Keys))
+            {
+                if (k == keep || k == "mist" && keep != null) continue;
+                Sprite s = _pictures[k];
+                _pictures.Remove(k);
+                if (s == null) continue;
+                Texture2D t = s.texture;
+                Destroy(s);
+                Resources.UnloadAsset(t);
+            }
+        }
+
+        private void OnDestroy() => DropPictures(null);
 
         private void Arrow(RectTransform card, UiIcon icon, float anchor, float x, bool on, int step)
         {
@@ -141,81 +193,106 @@ namespace PawAI.Battle.View
             if (on) b.onClick.AddListener(() => ShowMap(_map + step));
         }
 
-        /// <summary>Vài lùm cây + mô đất vẽ bằng chấm tròn cho tờ bản đồ đỡ trống (vị trí cố định theo map).</summary>
-        private void Decorate(RectTransform land, Color leaf, Color ground)
-        {
-            var rng = new PawAI.Core.SeededRandom((ulong)(_map * 97 + 5), 3UL);
-            for (int i = 0; i < 16; i++)
-            {
-                float u = 0.09f + 0.82f * (float)rng.NextDouble(), v = 0.04f + 0.92f * (float)rng.NextDouble();
-                bool near = false;
-                foreach (Vector2 s in Spots) near |= Mathf.Abs(s.x - u) < 0.13f && Mathf.Abs(s.y - v) < 0.11f;
-                if (near) continue;
-                float size = 46f + 34f * (float)rng.NextDouble();
-                for (int k = 0; k < 3; k++)
-                {
-                    Image d = Ui.Img(land, UiSprites.Dot(), Color.Lerp(k == 2 ? Color.Lerp(leaf, Color.white, 0.22f) : leaf, ground, 0.25f), "Bush");
-                    d.raycastTarget = false;
-                    float w = k == 2 ? size * 0.72f : size;
-                    Ui.Place(d.rectTransform, new Vector2(u, v), new Vector2(k == 0 ? -size * 0.34f : k == 1 ? size * 0.34f : 0f, k == 2 ? size * 0.3f : 0f), new Vector2(w, w));
-                }
-            }
-        }
-
-        /// <summary>Đường mòn chấm chấm nối 10 màn; đoạn đã đi qua đậm màu.</summary>
+        /// <summary>Dấu trên đường mòn: đoạn đã đi qua in dấu chân mèo, đoạn chưa tới là chấm sáng nhỏ.</summary>
         private void Trail(RectTransform land, AdventureRegion r)
         {
             for (int i = 0; i + 1 < r.StageCount; i++)
             {
                 Vector2 a = Spots[Mathf.Max(0, i - 1)], b = Spots[i], c = Spots[i + 1], d = Spots[Mathf.Min(Spots.Length - 1, i + 2)];
                 bool walked = _adv.StarsOf(r.FirstStage + i) > 0;
-                for (int k = 1; k < 9; k++)
+                const int Steps = 7;
+                for (int k = 2; k < Steps - 1; k++)
                 {
-                    float t = k / 9f, t2 = t * t, t3 = t2 * t;
+                    float t = k / (float)Steps, t2 = t * t, t3 = t2 * t;
                     Vector2 p = 0.5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * t2 + (3f * b - a - 3f * c + d) * t3);
-                    Image dot = Ui.Img(land, UiSprites.Dot(), walked ? new Color(0.55f, 0.32f, 0.14f, 0.9f) : new Color(0.55f, 0.37f, 0.2f, 0.32f), "Step");
-                    dot.raycastTarget = false;
-                    Ui.Place(dot.rectTransform, p, Vector2.zero, new Vector2(walked ? 17f : 14f, walked ? 17f : 14f));
+                    Vector2 to = 0.5f * ((c - a) + 2f * (2f * a - 5f * b + 4f * c - d) * t + 3f * (3f * b - a - 3f * c + d) * t2);
+                    to = new Vector2(to.x * PicW, to.y * PicH).normalized;
+                    if (!walked)
+                    {
+                        Dot(land, p, 20f, new Color(0.2f, 0.11f, 0.05f, 0.42f));
+                        Dot(land, p, 13f, new Color(1f, 0.96f, 0.86f, 0.95f));
+                        continue;
+                    }
+                    Vector2 side = new Vector2(-to.y, to.x) * (k % 2 == 0 ? 11f : -11f);   // chân trái, chân phải
+                    Image paw = Ui.Icon(land, UiIcon.Paw, new Color(0.3f, 0.16f, 0.07f, 0.92f), 40f, "Step");
+                    paw.raycastTarget = false;
+                    Ui.Place(paw.rectTransform, p, side, new Vector2(40f, 40f));
+                    paw.rectTransform.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(to.y, to.x) * Mathf.Rad2Deg - 90f);
                 }
             }
         }
 
-        private void Node(RectTransform land, int stage, Vector2 at, HuntMap look)
+        private static Image Dot(RectTransform land, Vector2 at, float size, Color color)
+        {
+            Image d = Ui.Img(land, UiSprites.Dot(), color, "Step");
+            d.raycastTarget = false;
+            Ui.Place(d.rectTransform, at, Vector2.zero, new Vector2(size, size));
+            return d;
+        }
+
+        /// <summary>1 màn: khoanh gỗ có số. Đã mở = mặt vàng, chưa mở = mặt xám giấy; màn tới lượt có quầng sáng và nhịp nhẹ. Trả khung ngoài (HuntMapFit co giãn).</summary>
+        private RectTransform Node(RectTransform land, int stage, Vector2 at)
         {
             AdventureStage s = _adv.Stages[stage];
             bool open = _adv.IsUnlocked(stage), picked = stage == _stage, next = open && _adv.StarsOf(stage) == 0;
-            float size = s.Boss ? 156f : 122f;
-            RectTransform n = Ui.Node(land, "Stage" + s.Code);
-            Ui.Place(n, at, Vector2.zero, new Vector2(size, size));
+            float size = s.Boss ? 168f : 130f;
+            RectTransform spot = Ui.Node(land, "Stage" + s.Code), n = Ui.Node(spot, "Medal");
+            Ui.Place(spot, at, Vector2.zero, new Vector2(size, size));
+            Ui.Stretch(n);
+            if (next)
+            {
+                Image glow = Ui.Img(n, UiSprites.SoftGlow(), new Color(1f, 0.93f, 0.55f, 0.95f), "Glow");
+                Ui.Stretch(glow.rectTransform, -74f, -74f, -74f, -74f);
+                glow.raycastTarget = false;
+            }
+            Image drop = Ui.Img(n, UiSprites.SoftGlow(), new Color(0.12f, 0.06f, 0.03f, 0.95f), "Drop");
+            Ui.Stretch(drop.rectTransform, -26f, -44f, -26f, -14f);
+            drop.raycastTarget = false;
             if (picked)
             {
-                Image halo = Ui.Img(n, UiSprites.Dot(), UiTheme.OnWood, "Pick");
-                Ui.Stretch(halo.rectTransform, -13f, -13f, -13f, -13f);
-                halo.raycastTarget = false;
+                Image edge = Ui.Img(n, UiSprites.Dot(), UiTheme.WoodDark, "PickEdge"), halo = Ui.Img(n, UiSprites.Dot(), UiTheme.OnWood, "Pick");
+                Ui.Stretch(edge.rectTransform, -15f, -15f, -15f, -15f);
+                Ui.Stretch(halo.rectTransform, -11f, -11f, -11f, -11f);
+                edge.raycastTarget = halo.raycastTarget = false;
             }
-            Image rim = Ui.Img(n, UiSprites.Dot(), open ? UiTheme.WoodDark : new Color(0.5f, 0.42f, 0.33f, 0.75f), "Rim");
+            Image face = Ui.Img(n, UiSprites.Dot(), open ? UiTheme.Honey : new Color(0.86f, 0.81f, 0.73f), "Face");
+            Ui.Stretch(face.rectTransform, 4f, 4f, 4f, 4f);
+            face.raycastTarget = true;
+            if (open)
+            {
+                Image shine = Ui.Img(n, UiSprites.SoftGlow(), new Color(1f, 1f, 0.9f, 0.85f), "Shine");
+                Ui.Stretch(shine.rectTransform, size * 0.08f, size * 0.2f, size * 0.08f, -size * 0.04f);
+                shine.raycastTarget = false;
+            }
+            Image rim = Ui.Img(n, UiSprites.Hoop(), open ? Color.white : new Color(0.8f, 0.77f, 0.76f), "Rim");
             Ui.Stretch(rim.rectTransform);
-            rim.raycastTarget = true;
-            Image face = Ui.Img(n, UiSprites.Dot(), open ? UiTheme.Honey : UiTheme.PaperOff, "Face");
-            Ui.Stretch(face.rectTransform, 8f, 8f, 8f, 8f);
-            face.raycastTarget = false;
+            rim.raycastTarget = false;
             if (s.Boss)
             {
-                Image icon = Ui.Icon(n, UiIcon.Crown, open ? UiTheme.InkAccent : UiTheme.InkOff, 66f);
-                Ui.Place(icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(66f, 66f));
+                Image crown = Ui.Art(n, UiIcon.Crown, open ? UiTheme.InkAccent : UiTheme.InkOff, 84f, open ? 1f : 0.8f);
+                Ui.Place(crown.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 4f), new Vector2(104f, 104f));
+                crown.raycastTarget = false;
             }
-            Text num = Ui.Fit(Ui.Label(n, s.Number.ToString(), s.Boss ? 40 : 52, open ? UiTheme.InkDark : UiTheme.InkOff, TextAnchor.MiddleCenter, true), 24);
-            Ui.Place(num.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, s.Boss ? -36f : 2f), new Vector2(90f, 62f));
-            if (_adv.StarsOf(stage) > 0)
+            Text num = Ui.Fit(Ui.Label(n, s.Number.ToString(), s.Boss ? 62 : 56, open ? UiTheme.InkDark : UiTheme.InkSoft, TextAnchor.MiddleCenter, true), 24);
+            Ui.Place(num.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, s.Boss ? -4f : 2f), new Vector2(100f, 76f));
+            int stars = _adv.StarsOf(stage);
+            if (stars > 0)
             {
-                Text st = BattleUi.Outlined(n, Stars(_adv.StarsOf(stage)), 34, UiTheme.Gold, TextAnchor.MiddleCenter, 2.5f);
-                Ui.Place(st.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -14f), new Vector2(170f, 44f));
+                Image plaque = Ui.Rounded(n, UiTheme.WoodDark, 21f, "Stars");
+                Ui.Place(plaque.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(116f, 42f));
+                plaque.raycastTarget = false;
+                for (int i = 0; i < 3; i++)
+                {
+                    Image st = Ui.Icon(plaque.rectTransform, UiIcon.Star, i < stars ? UiTheme.Gold : new Color(1f, 0.9f, 0.72f, 0.26f), 33f, "Star");
+                    Ui.Place(st.rectTransform, new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 34f, 0f), new Vector2(33f, 33f));
+                    st.raycastTarget = false;
+                }
             }
             SkillInfo teach = s.Lesson;
             if (teach != null && !_adv.NeedsElement(stage))   // màn dạy chiêu: hình nét ở góc
             {
-                Image b = Ui.Img(n, ShapeLook.Badge(teach.Shape), open ? Color.white : new Color(1f, 1f, 1f, 0.55f), "Teach");
-                Ui.Place(b.rectTransform, new Vector2(1f, 1f), new Vector2(-4f, -4f), new Vector2(66f, 66f));
+                Image b = Ui.Img(n, ShapeLook.Badge(teach.Shape), open ? Color.white : new Color(0.86f, 0.84f, 0.82f), "Teach");
+                Ui.Place(b.rectTransform, new Vector2(1f, 1f), new Vector2(s.Boss ? 0f : -2f, s.Boss ? -26f : -2f), new Vector2(72f, 72f));
                 b.raycastTarget = false;
             }
             if (next)
@@ -225,29 +302,34 @@ namespace PawAI.Battle.View
                 bob.Scale = 0.05f;
                 bob.Speed = 4f;
             }
-            if (_adv.NeedsElement(stage)) return;   // dưới sương: không bấm được
-            var btn = n.gameObject.AddComponent<Button>();
-            btn.targetGraphic = rim;
+            if (_adv.NeedsElement(stage)) return spot;   // dưới mây: không bấm được
+            var btn = spot.gameObject.AddComponent<Button>();
+            btn.targetGraphic = face;
             btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() =>
             {
                 Sfx.Play(SoundId.UiTap, 0.3f);
                 ShowMap(_map, stage);
             });
+            return spot;
         }
 
-        /// <summary>Bé chưa có hệ: sương phủ tờ bản đồ, chỉ nói phải chờ gì.</summary>
-        private static void Mist(RectTransform land)
+        /// <summary>Bé chưa có hệ: mây phủ tranh, tấm giấy ở giữa chỉ nói phải chờ gì.</summary>
+        private void Mist(RectTransform land)
         {
-            Image fog = Ui.Rounded(land, new Color(0.96f, 0.94f, 0.9f, 0.82f), 34f, "Mist");
-            Ui.Stretch(fog.rectTransform);
+            Sprite cloud = Picture("mist");
+            Image fog = Ui.Img(land, cloud, cloud != null ? Color.white : new Color(0.96f, 0.94f, 0.9f, 0.82f), "Mist");
+            Ui.Stretch(fog.rectTransform, -8f, -8f, -8f, -8f);
             fog.raycastTarget = true;
-            Image icon = Ui.Icon(fog.rectTransform, UiIcon.Lock, UiTheme.InkSoft, 110f);
-            Ui.Place(icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 110f), new Vector2(110f, 110f));
-            Text t = Ui.Fit(Ui.Label(fog.rectTransform, "Chờ bé tiến hóa", 50, UiTheme.Ink, TextAnchor.MiddleCenter, true), 26);
-            Ui.Place(t.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(860f, 70f));
-            Text d = Ui.Fit(Ui.Label(fog.rectTransform, "Khi bé lớn và có hệ của mình, sương sẽ tan.\nTừ đây bé học những chiêu mang hệ.", 31, UiTheme.InkSoft, TextAnchor.MiddleCenter), 20);
-            Ui.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -80f), new Vector2(860f, 110f));
+            RectTransform note = Ui.Node(land, "Note");
+            Ui.Place(note, new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(760f, 330f));
+            Ui.Sheet(note, 40f);
+            Image icon = Ui.Art(note, UiIcon.Lock, UiTheme.InkSoft, 92f);
+            Ui.Place(icon.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -72f), new Vector2(104f, 104f));
+            Text t = Ui.Fit(Ui.Label(note, "Chờ bé tiến hóa", 50, UiTheme.Ink, TextAnchor.MiddleCenter, true), 26);
+            Ui.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -160f), new Vector2(680f, 66f));
+            Text d = Ui.Fit(Ui.Label(note, "Khi bé lớn và có hệ của mình, mây sẽ tan.\nTừ đây bé học những chiêu mang hệ.", 31, UiTheme.InkSoft, TextAnchor.MiddleCenter), 20);
+            Ui.Place(d.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -246f), new Vector2(690f, 100f));
         }
 
         /// <summary>Hàng 10 số để nhảy thẳng tới map bất kỳ.</summary>
@@ -290,7 +372,7 @@ namespace PawAI.Battle.View
             Ui.Sheet(card, 44f);
             AdventureStage s = _adv.Stages[_stage];
             bool hidden = _adv.NeedsElement(_stage);
-            Line(card, hidden ? "Map " + (s.Region + 1) + " đang ngủ trong sương" : s.Code + " · " + s.Creature, 44, UiTheme.Ink, -58f, 58f, true);
+            Line(card, hidden ? "Map " + (s.Region + 1) + " đang ngủ trong mây" : s.Code + " · " + s.Creature, 44, UiTheme.Ink, -58f, 58f, true);
             if (!hidden)
             {
                 HuntPlan plan = _adv.PlanFor(_stage);
@@ -348,5 +430,50 @@ namespace PawAI.Battle.View
         }
 
         private static string Stars(int n) => new string('★', Mathf.Clamp(n, 0, 3)) + new string('☆', 3 - Mathf.Clamp(n, 0, 3));
+    }
+
+    /// <summary>
+    /// Đặt tranh vào khung: tranh được ép / kéo tối đa 14% cho kín khung; máy ngắn hơn nữa thì thu cả tranh lại giữa khung (cây cối, đường mòn không bẹp).
+    /// Nút màn đi theo tranh, tranh hẹp thì nút nhỏ lại theo.
+    /// </summary>
+    public sealed class HuntMapFit : MonoBehaviour
+    {
+        public const float Squash = 0.86f, Stretch = 1.16f;
+
+        public readonly List<RectTransform> Keep = new List<RectTransform>();
+        private RectTransform _view, _around;
+        private Vector2 _size;
+
+        public void Set(RectTransform view, RectTransform around)
+        {
+            _view = view;
+            _around = around;
+            _size = Vector2.zero;
+            Refresh();
+        }
+
+        /// <summary>Cỡ tranh trong khung w × h.</summary>
+        public static Vector2 Size(float w, float h)
+        {
+            float tall = HuntMapView.PicH / HuntMapView.PicW;
+            return new Vector2(Mathf.Min(w, h / (tall * Squash)), Mathf.Min(h, w * tall * Stretch));
+        }
+
+        private void LateUpdate() => Refresh();
+
+        private void Refresh()
+        {
+            if (_view == null) return;
+            Vector2 room = ((RectTransform)transform).rect.size;
+            if (room.x < 1f || room.y < 1f || (room - _size).sqrMagnitude < 0.25f) return;
+            _size = room;
+            Vector2 s = Size(room.x, room.y);
+            Ui.Place(_view, new Vector2(0.5f, 0.5f), Vector2.zero, s);
+            float grow = Mathf.Max(1f, room.x / s.x, room.y / s.y);
+            Ui.Place(_around, new Vector2(0.5f, 0.5f), Vector2.zero, s * (grow > 1f ? grow * 1.05f : 1f));
+            float k = Mathf.Clamp(s.x / HuntMapView.PicW, 0.72f, 1.5f);
+            foreach (RectTransform n in Keep)
+                if (n != null) n.localScale = new Vector3(k, k, 1f);
+        }
     }
 }

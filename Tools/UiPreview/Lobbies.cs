@@ -43,7 +43,7 @@ namespace UiPreview
         }
 
         /// <summary>Bé đúng tuổi đã qua `done` màn đầu.</summary>
-        private static AdventureService HuntAt(int done)
+        internal static AdventureService HuntAt(int done)
         {
             Tower(1, out PawAI.Pet.EvolutionService evo);
             PawAI.Pet.EvolutionStage age = done >= 30 && done < 40 && System.Environment.GetEnvironmentVariable("HUNT_TEEN") == "1" ? PawAI.Pet.EvolutionStage.Teen : AdventureConfig.StageFor(System.Math.Min(99, done));

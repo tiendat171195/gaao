@@ -545,9 +545,10 @@ Thử trên điện thoại:
 1. File lưu đang chơi: mở **Săn quái**, sao cũ còn nguyên (chương 1 → map 1, chương 2 → map 2 và 3, chương 3 → map 4). Bé đã có hệ vẫn còn Khiên hệ, Chiêu hệ, Tuyệt chiêu.
 2. Bảng DEV ▸ xóa hết, chơi bé mới: màn 1-1 có 9 quái, chỉ 1 lá bùa chữ V. Sang 1-2 có thêm lá "MỚI" chữ Z; thắng xong thẻ kết quả ghi học được Tia Sét.
 3. Vẽ từng hình bằng ngón tay thật ở 1-5 (Λ), 1-8 (vòng tròn), 2-8 (trái tim), 3-8 (hình vuông): hình nào hay bị đọc nhầm thì chụp lại. Hình vuông vẽ bo góc dễ bị đọc thành vòng tròn.
-4. Bé Teen mở map 4: sương phủ, "Chờ bé tiến hóa", không vào được. Bé có hệ: sương tan.
+4. Bé Teen mở map 4: mây phủ, "Chờ bé tiến hóa", không vào được. Bé có hệ: mây tan.
 5. Map 8 trở lên với đủ 20 lá bùa: 3 hàng lá bùa có che mất quái phía dưới không, chạm và kéo từng lá có trúng không, fps lúc đông quái.
 6. Xem màu 10 map: map 4 đất nâu đỏ, 6 vàng, 7 xanh đêm, 8 hồ băng trắng, 10 tím có cổng đá.
+   Màn **bản đồ** (tranh mới): lật đủ 10 map, tranh nét, nút nằm đúng trên đường mòn, số và sao đọc rõ, đổi map không khựng; bảng DEV mở được map nào thì bấm thử nút 1 và nút 10 ở map đó.
 7. Sảnh 1vs1 ▸ **Đổi chiêu**, bản đồ tháp ▸ **6 chiêu**: đổi 1 chiêu, đánh 1 trận, đúng 6 lá đó hiện ra. Vồ giờ vẽ chữ V.
 8. 1vs1 giữa 2 máy: mỗi bên mang bộ khác nhau, đặt bẫy, hồi máu; 2 máy thấy cùng máu, cùng kết quả.
 

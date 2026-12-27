@@ -209,16 +209,31 @@ namespace UiPreview
         /// <summary>Ảnh có sẵn trong Resources (icon màu): chép nguyên file, khỏi giải nén.</summary>
         public static UnityEngine.Object LoadImage(string path, Type type)
         {
-            return type != typeof(Texture2D) ? null : LoadFile(Path.Combine(AppContext.BaseDirectory, "../../../../../Assets/PawAI/Resources", path + ".png"));
+            if (type != typeof(Texture2D)) return null;
+            string file = Path.Combine(AppContext.BaseDirectory, "../../../../../Assets/PawAI/Resources", path);
+            return LoadFile(file + ".png") ?? LoadFile(file + ".jpg");
         }
 
-        /// <summary>1 file PNG bất kỳ (ảnh mẫu cho album).</summary>
+        /// <summary>1 file PNG / JPG bất kỳ (ảnh mẫu cho album, tranh bản đồ).</summary>
         public static Texture2D LoadFile(string file)
         {
             if (!File.Exists(file)) return null;
             byte[] b = File.ReadAllBytes(file);
             int Int(int at) => b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3];
-            var t = new Texture2D(Int(16), Int(20), TextureFormat.RGBA32, false);
+            int w, h;
+            if (b[0] == 0xFF && b[1] == 0xD8)   // JPG: cỡ ảnh nằm ở khối SOF
+            {
+                int at = 2;
+                while (b[at + 1] < 0xC0 || b[at + 1] > 0xC2) at += 2 + (b[at + 2] << 8 | b[at + 3]);
+                h = b[at + 5] << 8 | b[at + 6];
+                w = b[at + 7] << 8 | b[at + 8];
+            }
+            else
+            {
+                w = Int(16);
+                h = Int(20);
+            }
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, false);
             Ready[t] = file;
             return t;
         }

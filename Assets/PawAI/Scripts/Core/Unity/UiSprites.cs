@@ -23,7 +23,7 @@ namespace PawAI.Core.Unity
         /// <summary>Lề 9 mảnh của tấm biển gỗ (điểm ảnh gốc).</summary>
         public const int BoardBorder = 36;
 
-        private static Sprite _dot, _round, _shadow, _hole, _softGlow, _frame, _outline, _paper, _bevel, _board, _sprig;
+        private static Sprite _dot, _round, _shadow, _hole, _softGlow, _frame, _mat, _outline, _paper, _bevel, _board, _sprig;
         private static readonly Dictionary<int, Sprite> Rings = new Dictionary<int, Sprite>();
 
         /// <summary>Chấm tròn trắng 64 × 64, mép mịn 1 điểm ảnh (tô màu bằng Image.color).</summary>
@@ -128,6 +128,15 @@ namespace PawAI.Core.Unity
                 return c;
             }, new Vector4(r + 2, r + 2, r + 2, r + 2));
             return _frame;
+        }
+
+        /// <summary>Bìa khung tranh (9 mảnh, trắng): đặc ở 4 góc ngoài đường bo, rỗng bên trong. Đè lên ảnh chữ nhật, tô màu nền xung quanh → ảnh thành bo góc mà không cần Mask.</summary>
+        public static Sprite Mat()
+        {
+            if (_mat != null) return _mat;
+            const int r = RoundBase, n = r * 2 + 4;
+            _mat = Make(n, n, (x, y) => Mathf.Clamp01(0.5f + RoundBox(x, y, n * 0.5f - 1f, n * 0.5f - 1f, r)), new Vector4(r + 2, r + 2, r + 2, r + 2));
+            return _mat;
         }
 
         /// <summary>Viền mảnh rỗng ruột (9 mảnh, trắng): nét gỗ sáng quanh nền gỗ sẫm trong suốt.</summary>

@@ -1418,7 +1418,12 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Đuổi đuôi:** 11,5 giây: ngoái nhìn, xoay nhanh dần, chậm lại khều hụt, quay sang chiều kia, lơi dần, lảo đảo. Nhanh nhất 165°/giây (Baby) tới 240°/giây (Adult, Ultimate). Bàn chân bước thật theo vòng, đuôi hạ ngang tầm mắt.
 - **G96 — Săn quái 10 map × 10 màn, 20 chiêu học dần, chọn 6 chiêu đi đấu** (27/12/2026, `Battle/{SkillBook,HuntMaps,HuntScripts,RuneReader,HuntSimulation.Skills}.cs`, `Battle/Duel/{DuelMoves,DuelSimulation.Moves}.cs`, `Battle/View/{HuntMapView,SkillPickView}.cs`, ảnh `Docs/art/58`–`61`; thay bản đồ 3 chương × 6 màn ở G21c, G75 và bộ 4 ấn ở G69; Dat: "hơi khó cho bé ở những level đầu… Làm 10 map pve, mỗi map có 10 cảnh. Bỏ màn nhặt hạt sáng đi… khoảng 20 skill tăng độ khó dần… Đánh pve thì dùng được mọi skill đã unlock… pvp hoặc leo tháp chỉ được chọn 6 skill", "teen chỉ được đi hết chương 3 và 3 chương đầu chỉ unlock chiêu không theo hệ. Sau khi tiến hóa lên hệ mới mở chương 4 và unlock chiêu hệ").
   - **Học chiêu:** bé mới nở chỉ biết chữ V. Màn nào có ấn hình mới thì thắng màn đó là học được chiêu của hình đó. Trong màn đó lá bùa mới đã hiện sẵn (chữ "MỚI") để vẽ phá ấn, chỉ phá ấn chứ chưa ra đòn. Ấn trên đầu quái chỉ lấy từ hình đã học + hình đang dạy.
-  - **Cổng map 4:** cần bé đã có hệ. Chưa có thì tờ bản đồ phủ sương "Chờ bé tiến hóa", không nói sắp ra hệ nào.
+  - **Cổng map 4:** cần bé đã có hệ. Chưa có thì tranh bản đồ bị mây phủ, "Chờ bé tiến hóa", không nói sắp ra hệ nào.
+  - **Tranh bản đồ** (Dat: "Giữ dạng bản đồ vậy nhưng làm đồ họa đẹp hơn", ảnh `Docs/art/63_tranh_10_map.jpg`, `64_ban_do_truoc_sau.jpg`): mỗi map một sa bàn 3D chụp chéo từ trên xuống, có nét mực và hạt giấy, đường mòn vẽ liền trong tranh đi đúng qua 10 nút.
+    - 1 cối xay gió, ao sen · 2 nấm đỏ khổng lồ · 3 đảo nối cầu ván · 4 núi lửa, sông dung nham · 5 hang tinh thể · 6 ruộng lúa, đụn rơm, cây lá đỏ · 7 rừng nấm phát sáng, đèn lồng · 8 hồ băng, thông tuyết · 9 đảo bay trên mây, cầu treo · 10 cổng sao, chòm sao.
+    - Nút màn là khoanh gỗ (mở = vàng, chưa mở = xám), màn tới lượt có quầng sáng; đoạn đã qua in dấu chân mèo, chưa tới là chấm sáng; sao nằm trên bảng gỗ nhỏ.
+    - File `Resources/UI/Maps/map1..10.jpg` + `mist.png` (tổng 2,9 MB), dựng bằng `Tools/Icons/hunt_maps.py` rồi `hunt_maps_ink.py`. Đổi chỗ nút (`HuntMapView.Spots`) thì phải đổi `SPOTS` và dựng lại tranh; `HuntMapTapTests` báo nếu lệch.
+    - Máy ngắn hoặc máy tính bảng: tranh thu nhỏ giữa khung chứ không bị ép bẹp (`HuntMapFit`, lệch tối đa khoảng 15%).
 
     | Chiêu | Chữ trên lá bùa | Loại | Tác dụng | Hồi khi săn | Hồi khi đấu (hệ Lửa) | Học ở màn | Nhóm |
     |---|---|---|---|---|---|---|---|

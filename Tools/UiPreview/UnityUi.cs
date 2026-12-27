@@ -677,6 +677,7 @@ namespace UnityEngine
     {
         internal Texture2D Tex;
         internal Vector4 Border;
+        public Texture2D texture => Tex;
 
         public static Sprite Create(Texture2D t, Rect rect, Vector2 pivot, float ppu, uint extrude, SpriteMeshType type, Vector4 border) =>
             new Sprite { Tex = t, Border = border };
@@ -691,6 +692,7 @@ namespace UnityEngine
         internal static Func<string, Type, Object> Loader;
         public static T Load<T>(string path) where T : Object => typeof(T) == typeof(Font) ? (T)(object)new Font { name = path } : (T)Loader?.Invoke(path, typeof(T));
         public static T GetBuiltinResource<T>(string path) where T : Object => null;
+        public static void UnloadAsset(Object o) { }
     }
 
     public class Collider : Component

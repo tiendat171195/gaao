@@ -72,6 +72,7 @@ namespace UnityEngine
 
     public sealed class Sprite : Object
     {
+        public Texture2D texture => null;
         public static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot) => null;
         public static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot, float pixelsPerUnit, uint extrude, SpriteMeshType meshType, Vector4 border) => null;
     }
@@ -459,6 +460,7 @@ namespace UnityEngine
         public static ResourceRequest LoadAsync<T>(string path) where T : Object => null;
         public static T GetBuiltinResource<T>(string path) where T : Object => null;
         public static AsyncOperation UnloadUnusedAssets() => null;
+        public static void UnloadAsset(Object assetToUnload) { }
     }
 
     public sealed class Font : Object { public Material material => null; }
@@ -1433,8 +1435,11 @@ namespace UnityEditor
         public TextureImporterFormat format { get; set; }
     }
 
+    public enum TextureImporterNPOTScale { None, ToNearest, ToLarger, ToSmaller }
+
     public sealed class TextureImporter : AssetImporter
     {
+        public TextureImporterNPOTScale npotScale { get; set; }
         public bool sRGBTexture { get; set; }
         public TextureImporterAlphaSource alphaSource { get; set; }
         public bool mipmapEnabled { get; set; }
