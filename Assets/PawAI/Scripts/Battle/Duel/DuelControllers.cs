@@ -75,12 +75,12 @@ namespace PawAI.Battle
             DuelFighter f = sim.Fighters[side];
             switch (a)
             {
-                case DuelAction.Pounce: return sim.PounceReady(side);
+                case DuelAction.Pounce: return !f.HasPounce || sim.PounceReady(side);
                 case DuelAction.Dodge: return sim.RollReady(side);
                 case DuelAction.Skill: return f.SkillDef == null || sim.SkillReady(side);
                 case DuelAction.Defend: return f.DefenseDef == null || sim.DefendReady(side);
                 case DuelAction.Ultimate: return f.UltimateDef == null || sim.UltimateReady(side);
-                default: return true;
+                default: return sim.Extra(side, a) == null || sim.ExtraReady(side, a);
             }
         }
     }
@@ -159,8 +159,43 @@ namespace PawAI.Battle
             if (sim.DefendReady(side) && WantsGuard(sim, me, them, edge)) return DuelAction.Defend;
             if (sim.SkillReady(side) && InRange(me.SkillDef, reach) && !them.Body.Invisible &&
                 _rng.NextDouble() < (_style == BotStyle.Technical ? 0.95 : 0.75) * (0.55 + 0.45 * _skill)) return DuelAction.Skill;
+            if (me.Extras.Length > 0)
+            {
+                DuelAction extra = ChooseExtra(sim, me, them, side, edge, reach);
+                if (extra != DuelAction.None) return extra;
+            }
             if (sim.PounceReady(side) && (sim.IsOpen(them) || _rng.NextDouble() < 0.3 + 0.5 * Aggression(me, them))) return DuelAction.Pounce;
             return DuelAction.None;
+        }
+
+        /// <summary>Chiêu thêm (G96): xét từ 1 chiêu ngẫu nhiên trong bộ, cái nào đang hợp thì dùng.</summary>
+        private DuelAction ChooseExtra(DuelSimulation sim, DuelFighter me, DuelFighter them, int side, float edge, float reach)
+        {
+            int n = me.Extras.Length, from = _rng.Next(n);
+            for (int i = 0; i < n; i++)
+            {
+                DuelMove m = me.Extras[(from + i) % n];
+                DuelAction a = DuelMoves.ActionOf(m.Info.Id);
+                if (!sim.ExtraReady(side, a) || !Fits(m, me, them, edge, reach)) continue;
+                if (_rng.NextDouble() < 0.75 * (0.55 + 0.45 * _skill)) return a;
+            }
+            return DuelAction.None;
+        }
+
+        private static bool Fits(DuelMove m, DuelFighter me, DuelFighter them, float edge, float reach)
+        {
+            bool themCasting = them.Body.Action == HunterAction.Cast && them.Body.ActionT < 0.3f;
+            switch (m.Info.Id)
+            {
+                case SkillId.Leaf: return themCasting || me.Hp01 < 0.5f && edge < 1.5f;
+                case SkillId.Mend: return me.Hp01 < 0.75f;
+                case SkillId.Oasis: return me.Hp01 < 0.7f;
+                case SkillId.Might: return edge < 2.5f;
+                case SkillId.Spirit: return true;
+                default:
+                    if (them.Body.Invisible) return false;
+                    return DuelMoves.IsTrap(m.Info.Id) ? edge < 1.6f : InRange(m.Def, reach);
+            }
         }
 
         /// <summary>Vẽ xong 1 hình: nét đẹp hay xấu theo tay nghề, rồi mất 1 lúc mới vẽ được hình kế.</summary>

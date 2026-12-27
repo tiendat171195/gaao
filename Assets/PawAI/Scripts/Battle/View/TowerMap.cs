@@ -38,7 +38,7 @@ namespace PawAI.Battle.View
         private BattleElement _mine;
         private bool _allSpecies;
         private Action<int> _onFight;
-        private Action _onClose;
+        private Action _onClose, _onSkills;
         private int _selected, _seenBlock = -1;
 
         // vị trí cuộn tính bằng tầng (12,5 = giữa tầng 12 và 13)
@@ -60,7 +60,7 @@ namespace PawAI.Battle.View
         private static int _lastNext;
 
         /// <summary>Mở bản đồ. onFight(tầng) = bấm Đánh, onClose = đóng (X). focus = tầng chọn sẵn. cast = cách dựng bé + đối thủ đứng trên tháp.</summary>
-        public static TowerMap Open(TowerService tower, float myPower, BattleElement mine, bool allSpecies, int focus, Action<int> onFight, Action onClose, TowerMapCast cast = null)
+        public static TowerMap Open(TowerService tower, float myPower, BattleElement mine, bool allSpecies, int focus, Action<int> onFight, Action onClose, TowerMapCast cast = null, Action onSkills = null)
         {
             var go = new GameObject("PawAI_TowerMap");
             var map = go.AddComponent<TowerMap>();
@@ -70,6 +70,7 @@ namespace PawAI.Battle.View
             map._allSpecies = allSpecies;
             map._onFight = onFight;
             map._onClose = onClose;
+            map._onSkills = onSkills;
             map._safe = Ui.Canvas("TowerCanvas", 47, out map._canvas, go.transform);
             int next = tower.NextFloor;
             int climbFrom = _lastNext > 0 && next == _lastNext + 1 ? _lastNext : 0;   // vừa thắng tầng mới: bé leo từ tầng cũ lên
@@ -117,6 +118,12 @@ namespace PawAI.Battle.View
             BuildHead();
             BuildRail();
             BuildSheet();
+            if (_onSkills != null)   // đổi 6 chiêu mang vào tháp (G96)
+            {
+                Button b = Ui.Button(_safe, "6 chiêu", UiStyle.Light, new Vector2(236f, 84f), UiIcon.Paw, 34, -1f, "Skills");
+                Ui.Place((RectTransform)b.transform, new Vector2(0.5f, 0f), new Vector2(-PanelW * 0.5f + 118f, Edge + SheetH + 56f), new Vector2(236f, 84f));
+                b.onClick.AddListener(() => _onSkills?.Invoke());
+            }
             _flash = Ui.Img(_canvas.transform, null, new Color(1f, 0.93f, 0.72f, 0f), "Flash");
             Ui.Stretch(_flash.rectTransform);
             SeeBlock(TowerSpireMath.BlockOf(Mathf.RoundToInt(_at)), true);

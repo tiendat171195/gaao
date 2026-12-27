@@ -122,7 +122,7 @@ namespace UiPreview
                     PlayCast("raquai_" + k, hand, CastScript(k, () => hud.ChipCenter(s), s, () => GuideOf(scene), new Vector2(540f, 1000f)), () => "ra chiêu " + (sim.ShapesDrawn - before));
                 });
             }
-            foreach (string kind in new[] { "cham", "keo", "tuve", "hoi", "ne" }) CastDuel(kind);
+            foreach (string kind in new[] { "cham", "keo", "tuve", "hoi", "ne", "sau" }) CastDuel(kind);   // sau = mang đủ 6 chiêu (G96), chạm lá Lốc
             UiDump.Glows = false;
         }
 
@@ -137,7 +137,11 @@ namespace UiPreview
             GameConfig cfg = GameConfig.CreateDefault();
             Tower(1, out EvolutionService evo);
             HunterStats Stats(BattleElement e) => HunterStats.From(StatsRules.Compute(EvolutionStage.Adult, (AdultForm)(int)e, 1f, cfg.Stats));
-            BattleKit Kit(BattleElement e) => new BattleKit(e, (int)EvolutionStage.Adult, (int)Species.Cat, 0);
+            BattleKit Kit(BattleElement e)
+            {
+                var k = new BattleKit(e, (int)EvolutionStage.Adult, (int)Species.Cat, 0);
+                return kind == "sau" ? k.WithMoves(SkillBook.Loadout(0, SkillBook.Everything, k)) : k;
+            }
             var sim = new DuelSimulation(Stats(BattleElement.Fire), Stats(BattleElement.Water), Kit(BattleElement.Fire), Kit(BattleElement.Water), 11UL, new DuelConfig { DurationSeconds = 90f });
             PawAI.Pet.View.SpeciesAvatar.MineDna = _pets.Current.Dna;
             PawAI.Pet.View.SpeciesAvatar.MineLook = Look(EvolutionStage.Adult, AdultForm.Fire);
@@ -156,23 +160,24 @@ namespace UiPreview
             var coach = Field<RuneCoach>(scene, "_coach");
             foreach (Shape known in Field<Shape[]>(scene, "_runes")) coach.Know(known);
             int slot = kind == "tuve" ? 0 : kind == "hoi" ? 3 : 1;
-            DuelAction act = slot == 0 ? DuelAction.Pounce : slot == 1 ? DuelAction.Skill : DuelAction.Ultimate;
+            if (kind == "sau") slot = Array.IndexOf(Field<Shape[]>(scene, "_runes"), Shape.Spiral);
+            DuelAction act = kind == "sau" ? DuelMoves.ActionOf(SkillId.Twister) : slot == 0 ? DuelAction.Pounce : slot == 1 ? DuelAction.Skill : DuelAction.Ultimate;
             for (float t = 0f; t < 30f && !(sim.Time > 2.5f && (kind == "hoi" || sim.ReadyIn(0, act) <= 0f)); t += 1f / 60f) UiDump.Run(1f / 60f, 1f / 60f);
             var hud = Field<DuelHud>(scene, "_hud");
-            PlayCast(name, hand, CastScript(kind, () => hud.ChipCenter(slot), Field<Shape[]>(scene, "_runes")[slot == 3 ? 2 : slot], () => GuideOf(scene), new Vector2(540f, 900f)),
+            PlayCast(name, hand, CastScript(kind == "sau" ? "cham" : kind, () => hud.ChipCenter(slot), Field<Shape[]>(scene, "_runes")[slot == 3 ? 2 : slot], () => GuideOf(scene), new Vector2(540f, 900f)),
                      () => "chiêu còn hồi " + sim.ReadyIn(0, act).ToString("0.0") + " giây");
         }
 
-        /// <summary>Vào màn săn 1-6, để bot đánh 9 giây cho quái ra đông rồi trao tay.</summary>
+        /// <summary>Vào màn săn 4-3, để bot đánh 9 giây cho quái ra đông rồi trao tay.</summary>
         private static void CastIn(string name, Action<HuntScene> play)
         {
             if (!Want(name)) return;
             HuntScene got = null;
-            HuntPath("*" + name, 5, BattleElement.Fire, new[] { HWhen("sansang", 0f, (s, f) =>
+            HuntPath("*" + name, 32, BattleElement.Fire, new[] { HWhen("sansang", 0f, (s, f) =>
             {
                 got = s;
                 HuntSimulation m = f.Sim;
-                return m.Time > 6f && !m.Storming && !m.StormReady && !f.Down && !m.Hunter.OnPath && m.QueuedStrokes == 0 && m.Monsters.Count(x => x.IsAlive && x.Entered) >= 4 && ShapeLook.All.All(m.ShapeReady);
+                return m.Time > 6f && !m.Storming && !m.StormReady && !f.Down && !m.Hunter.OnPath && m.QueuedStrokes == 0 && m.Monsters.Count(x => x.IsAlive && x.Entered) >= 4 && m.ShapeReady(Shape.V) && m.ShapeReady(Shape.Z) && m.ShapeReady(Shape.Spiral);
             }) }, 60f, 1.3f);
             if (got != null) play(got);
         }

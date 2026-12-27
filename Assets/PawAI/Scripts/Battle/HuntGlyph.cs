@@ -30,6 +30,13 @@ namespace PawAI.Battle
             return Closed(p) ? Shape.Circle : Shape.None;
         }
 
+        /// <summary>Nét đã là phẳng, bỏ móc 2 đầu, chia đều <see cref="RuneReader.N"/> điểm.</summary>
+        internal static GPoint[] Clean(IReadOnlyList<GPoint> raw)
+        {
+            GPoint[] p = Unhook(Smooth(Resample(raw, 0f, Length(raw), Fine)));
+            return Resample(p, 0f, Length(p), RuneReader.N - 1);
+        }
+
         // ------------------------------------------------------------------ hình tròn: vòng tròn, xoắn ốc
 
         /// <summary>Nét quay đều 1 chiều gần đủ vòng trở lên. Xoắn ốc = quay từ 2 vòng, hoặc hơn 1 vòng mà bán kính thu / nở rõ.</summary>
@@ -244,7 +251,7 @@ namespace PawAI.Battle
         }
 
         /// <summary>Chia đoạn from..to (theo chiều dài) thành n khúc bằng nhau.</summary>
-        private static GPoint[] Resample(IReadOnlyList<GPoint> p, float from, float to, int n)
+        internal static GPoint[] Resample(IReadOnlyList<GPoint> p, float from, float to, int n)
         {
             var o = new GPoint[n + 1];
             float at = 0f;

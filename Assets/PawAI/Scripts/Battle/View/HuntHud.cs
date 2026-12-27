@@ -8,7 +8,7 @@ namespace PawAI.Battle.View
 {
     /// <summary>
     /// Giao diện màn Săn quái (màn DỌC; từ G75 chỉ còn cách chơi vẽ): thẻ kính trên cùng (huy hiệu hệ của bé, tên, máu có vệt hụt, đợt quái),
-    /// nút Bỏ cuộc + Tự đánh, dòng mục tiêu màn (hái quả x/N, máu tổ chim...), thanh máu + thế đứng của trùm / đầu đàn, số chuỗi đòn,
+    /// nút Bỏ cuộc + Tự đánh, dòng mục tiêu màn (đầu đàn, máu tổ chim...), thanh máu + thế đứng của trùm / đầu đàn, số chuỗi đòn,
     /// chữ lớn / gợi ý giữa màn, thẻ kết quả tới 3 nút. Đáy màn (thẻ hình, Bão nét, mực) ở HuntHudPath + HuntHudSeals. Chỉ hiển thị, không có luật.
     /// </summary>
     public sealed partial class HuntHud : MonoBehaviour
@@ -53,14 +53,18 @@ namespace PawAI.Battle.View
         private Text _tip;
         private float _tipPop;
 
-        /// <summary>line = màu nét vẽ của bé; onAuto: bấm nút Tự đánh.</summary>
-        public static HuntHud Create(Transform parent, string petName, Color line, Action onQuit, Action onAuto)
+        /// <summary>line = màu nét vẽ của bé; onAuto: bấm nút Tự đánh; cards = các lá bùa ở đáy màn; fresh = hình mới của màn dạy chiêu.</summary>
+        public static HuntHud Create(Transform parent, string petName, Color line, Action onQuit, Action onAuto, IReadOnlyList<Shape> cards = null, Shape fresh = Shape.None)
         {
             var go = new GameObject("HuntUI");
             go.transform.SetParent(parent, false);
             var hud = go.AddComponent<HuntHud>();
+            if (cards != null) hud._cards = cards;
+            hud._fresh = fresh;
             hud.Build(petName, onQuit);
             hud.BuildPath(line);
+            hud._hintBox.rectTransform.anchoredPosition = new Vector2(0f, 432f + hud._lift);
+            hud._tipRoot.anchoredPosition = new Vector2(0f, 480f + hud._lift);
             hud.BuildAuto(onAuto);
             return hud;
         }

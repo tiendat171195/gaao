@@ -254,26 +254,15 @@ namespace PawAI.Tests
         {
             PetStats st = StatsRules.Compute(EvolutionStage.Child, AdultForm.None, 1f, new StatsConfig());
             Assert.AreEqual(HuntGoal.Clear, HuntPlan.Create(0, 1, false, st).Goal);
-            Assert.AreEqual(HuntGoal.Collect, HuntPlan.Create(0, 3, false, st).Goal);
+            Assert.AreEqual(HuntGoal.Clear, HuntPlan.Create(0, 3, false, st).Goal, "không còn màn nhặt quả sáng");
             HuntPlan elite = HuntPlan.Create(0, 4, false, st);
             Assert.AreEqual(HuntGoal.Elite, elite.Goal);
             Assert.IsTrue(elite.Waves.Exists(w => w.Spawns.Exists(s => s.Elite)), "màn đầu đàn có quái đầu đàn");
-            HuntPlan protect = HuntPlan.Create(0, 5, false, st);
+            HuntPlan protect = HuntPlan.Create(0, 7, false, st);
             Assert.AreEqual(HuntGoal.Protect, protect.Goal);
             Assert.IsTrue(protect.Waves.Exists(w => w.Spawns.Exists(s => s.Raider)), "màn giữ tổ có quái phá tổ");
-            Assert.AreEqual(HuntGoal.Boss, HuntPlan.Create(0, 6, true, st).Goal);
+            Assert.AreEqual(HuntGoal.Boss, HuntPlan.Create(0, 10, true, st).Goal);
             foreach (HuntPlan p in new[] { elite, protect }) Assert.IsFalse(string.IsNullOrEmpty(p.GoalText));
-        }
-
-        [Test]
-        public void Collect_PickingBerries_Wins()
-        {
-            PetStats st = StatsRules.Compute(EvolutionStage.Baby, AdultForm.None, 1f, new StatsConfig());
-            HuntPlan plan = HuntPlan.Create(0, 3, false, st);
-            var sim = new HuntSimulation(plan, HunterStats.From(st), 21, null, CatBaby);
-            HuntOutcome o = HuntPathBot.Play(sim, new HuntPathBot(0.8f, 4), out _);
-            Assert.AreEqual(HuntOutcome.Won, o);
-            Assert.GreaterOrEqual(sim.Collected, plan.GoalCount, "thắng = hái đủ quả");
         }
 
         [Test]

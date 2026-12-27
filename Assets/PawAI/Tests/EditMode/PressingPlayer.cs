@@ -57,6 +57,11 @@ namespace PawAI.Tests
             if (sim.UltimateReady(side)) return Draw(DuelAction.Ultimate);
             if (!NoGuard && sim.DefendReady(side) && me.Hp01 < 0.75f) return Draw(DuelAction.Defend);
             if (sim.SkillReady(side) && !foe.Body.Invisible) return Draw(DuelAction.Skill);
+            foreach (DuelMove m in me.Extras)   // G96: chiêu thêm cứ hồi xong là vẽ (hồi máu đợi mất máu đã)
+            {
+                DuelAction a = DuelMoves.ActionOf(m.Info.Id);
+                if (sim.ExtraReady(side, a) && (m.Info.Type != SkillType.Heal || me.Hp01 < 0.7f)) return Draw(a);
+            }
             if (sim.PounceReady(side)) return Draw(DuelAction.Pounce);
             _nextAct = now + 0.15f;
             return default;

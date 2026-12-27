@@ -38,7 +38,7 @@ namespace PawAI.Battle.View
     /// Màn Săn quái (màn DỌC, Phase 11.4; từ G75 chỉ còn 1 cách chơi là "Vẽ đường săn"): bãi rừng tròn nhìn chéo từ trên xuống, quái kéo vào
     /// từ mép theo đợt. Vẽ đường / vẽ hình / khoanh / vuốt / chạm đọc ở HuntScene.Path; ấn + Bão nét ở HuntScene.Shapes; cận mặt ở HuntScene.Cine.
     /// Luật ở HuntSession / HuntSimulation (C# thuần); đây chỉ chạy hoạt cảnh + tiếng theo sự kiện, camera đi theo bé và đàn quái.
-    /// Phase 24: né đẹp thì chậm lại 1 nhịp, khựng hình khi chí mạng / phá thế, chuỗi đòn, mục tiêu màn (hái quả, giữ tổ chim, hạ đầu đàn),
+    /// Phase 24: né đẹp thì chậm lại 1 nhịp, khựng hình khi chí mạng / phá thế, chuỗi đòn, mục tiêu màn (giữ tổ chim, hạ đầu đàn),
     /// trùm sang giai đoạn 2. Nút Tự đánh: bé vẽ theo cách bạn dạy, chạm vào bãi là lấy lại tay.
     /// </summary>
     public sealed partial class HuntScene : MonoBehaviour
@@ -97,8 +97,8 @@ namespace PawAI.Battle.View
             _session = adv.StartHunt(o.Stage, o.Seed != 0UL ? o.Seed : (ulong)DateTime.UtcNow.Ticks);
             _session.Events = s.TryGet(out EventBus bus) ? bus : null;   // hết trận báo BattleEnded (nhiệm vụ ngày)
             transform.position = ArenaPos;
-            foreach (MonsterKind k in _session.Plan.Kinds) MonsterSculpt.Warm(k, _session.Plan.Region);
-            _scenic = ArenaBuilder.BuildClearing(transform, _session.Plan.Region, _session.Sim.Config.ArenaRadius);
+            foreach (MonsterKind k in _session.Plan.Kinds) MonsterSculpt.Warm(k, _session.Plan.Map.Kin);
+            _scenic = ArenaBuilder.BuildClearing(transform, _session.Plan.Map, _session.Sim.Config.ArenaRadius);
             ArenaSolids.Set(ArenaPos, _session.Sim.Arena.Obstacles);   // hình bé không đâm đầu / đuôi xuyên cây, đá
             _hunter = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
             _hunter.Snap(_session.Sim.Hunter);
@@ -115,21 +115,24 @@ namespace PawAI.Battle.View
                 _camRot = _cam.transform.rotation;
                 _camFov = _cam.fieldOfView;
                 _cam.fieldOfView = CamFov;
+                DayNightView.FightHour(_session.Plan.Map.Hour);
                 ApplyFog();
             }
             Color line = _session.Sim.Kit.Element == BattleElement.None ? KittenColor : DuelScene.TrailColor(_session.Sim.Kit.Element);
-            _hud = HuntHud.Create(transform, _pets.Current.Name, line, OnQuit, OnAuto);
+            _hud = HuntHud.Create(transform, _pets.Current.Name, line, OnQuit, OnAuto, Cards(out Shape fresh), fresh);
             _hud.SetElement(_session.Sim.Kit.Element);
             // lần đầu đi săn: vài bong bóng Mẹo ngắn, KHÔNG chặn màn (thay thẻ cách chơi cũ). Xong hết mới đánh dấu đã xem — bỏ giữa chừng thì lần sau hiện lại.
             if (s.TryGet(out _settings) && !_settings.HasSeenHowTo(HowToKey))
-                _tut = new HuntTutorial(LoopName(1));
+                _tut = new HuntTutorial();
             _input = new LegacyPointerInput();
             _layer = GestureLayer.Create(transform);
             _layer.SetColor(line);
             _layer.ShortTail();
             _hud.Big(o.Code + " · " + o.Title, TitleSeconds);
             _count = new FightCountdown(TitleSeconds);
-            if (_tut == null || (_session.Plan.Goal != HuntGoal.Clear && _session.Plan.Goal != HuntGoal.Boss))
+            SkillInfo lesson = fresh != Shape.None ? _session.Plan.Lesson : null;
+            if (lesson != null) _hud.Hint("Ấn mới: " + ShapeLook.Say(lesson.Shape) + ". Thắng màn này là bé học được " + lesson.Name + "!", 6f);
+            else if (_tut == null || (_session.Plan.Goal != HuntGoal.Clear && _session.Plan.Goal != HuntGoal.Boss))
                 _hud.Hint(_session.Plan.Goal == HuntGoal.Clear || _session.Plan.Goal == HuntGoal.Boss
                     ? "Vẽ xuyên qua đàn để chém · vẽ hình trên đầu quái để phá ấn"
                     : "Mục tiêu: " + _session.Plan.GoalText, 5f);
@@ -137,6 +140,23 @@ namespace PawAI.Battle.View
             Sfx.Music(MusicId.Hunt, 0.36f);
             _log.Info("[PawAI] Đi săn: " + o.Code + " " + o.Title + " · " + _session.Plan.TotalMonsters + " quái · " +
                       HuntSkills.Describe(_session.Sim.Kit));
+        }
+
+        /// <summary>Tên con quái: trùm mang tên riêng của map.</summary>
+        private string NameOf(HuntMonster m) => m.Def.Boss && m.Kind == _session.Plan.BossKind ? _session.Plan.Map.BossName : m.Def.Name;
+
+        /// <summary>Lá bùa ở đáy màn: mọi chiêu bé đã học + hình mới của màn dạy chiêu (nếu bé chưa biết).</summary>
+        private List<Shape> Cards(out Shape fresh)
+        {
+            HuntSimulation sim = _session.Sim;
+            fresh = Shape.None;
+            var cards = new List<Shape>();
+            foreach (Shape s in ShapeLook.All)
+            {
+                if (sim.Knows(s)) cards.Add(s);
+                else if (_session.Plan.Lesson != null && _session.Plan.Lesson.Shape == s) cards.Add(fresh = s);
+            }
+            return cards;
         }
 
         private void OnQuit()
@@ -313,7 +333,7 @@ namespace PawAI.Battle.View
                 {
                     HuntMonster st = sim.Find(e.Monster);
                     _hud.Big("PHÁ THẾ!", 1.1f);
-                    _hud.Hint((st != null ? st.Def.Name : "Quái") + " choáng váng — " + "vẽ xuyên qua nó ngay!", 2f);
+                    _hud.Hint((st != null ? NameOf(st) : "Quái") + " choáng váng — " + "vẽ xuyên qua nó ngay!", 2f);
                     Sfx.Play(SoundId.Anvil, 0.5f, 0.8f);
                     _freeze = Mathf.Max(_freeze, 0.1f);
                     Shake(0.1f);
@@ -322,7 +342,7 @@ namespace PawAI.Battle.View
                 case HuntEventKind.BossPhase:
                 {
                     HuntMonster bp = sim.Find(e.Monster);
-                    _hud.Big((bp != null ? bp.Def.Name : "Trùm") + " gầm lên!", 1.5f);
+                    _hud.Big((bp != null ? NameOf(bp) : "Trùm") + " gầm lên!", 1.5f);
                     if (bp != null && bp.Def.Special != null)
                         _hud.Hint(bp.Def.Special.Move == MonsterMove.Leap ? "Coi chừng cú nhảy đè — chạy khỏi vòng đỏ!" : "Coi chừng mưa đòn — nhiều vòng đỏ cùng lúc!", 2.4f);
                     Sfx.Play(SoundId.MonsterRoar, 0.7f, 0.85f);
@@ -332,13 +352,6 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Slam:
                     Sfx.PlayVaried(SoundId.Boom, 0.45f, 0.1f);
                     Shake(e.Value == (int)MonsterMove.Leap ? 0.12f : 0.05f);
-                    break;
-                case HuntEventKind.Collected:
-                    Sfx.Note(SoundId.Star, e.Value - 1, 0.45f);
-                    FxBurst.Popup(transform, ArenaPos + new Vector3(e.X, 0.9f, e.Y), "+1 quả (" + e.Value + "/" + Mathf.RoundToInt(e.Amount) + ")", new Color(1f, 0.9f, 0.4f), 0.18f);
-                    break;
-                case HuntEventKind.PickupSpawn:
-                    Sfx.Play(SoundId.PlantPop, 0.3f);
                     break;
                 case HuntEventKind.WardHurt:
                     Sfx.PlayVaried(SoundId.HitLight, 0.35f, 0.1f);
@@ -404,7 +417,7 @@ namespace PawAI.Battle.View
                     PlayCast((HuntLook)e.Value);
                     break;
                 case HuntEventKind.Defend:
-                    if (sim.DefenseDef != null) FxBurst.Popup(transform, _hunter.Center + Vector3.up * 1.3f, sim.DefenseDef.Name + "!", new Color(0.7f, 0.95f, 1f), 0.2f);
+                    if (sim.Hunter.Buff != null) FxBurst.Popup(transform, _hunter.Center + Vector3.up * 1.3f, sim.Hunter.Buff.Name + "!", new Color(0.7f, 0.95f, 1f), 0.2f);
                     Sfx.Play(SoundId.Guard, 0.5f);
                     break;
                 case HuntEventKind.Ultimate:
@@ -414,16 +427,16 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.Summon:
                     HuntMonster boss = sim.Find(e.Monster);
-                    if (boss != null) _hud.Hint(boss.Def.Name + " gọi thêm quái!", 1.6f);
+                    if (boss != null) _hud.Hint(NameOf(boss) + " gọi thêm quái!", 1.6f);
                     Sfx.Play(SoundId.Boing, 0.45f, 0.9f);
                     break;
                 case HuntEventKind.Enrage:
                     HuntMonster angry = sim.Find(e.Monster);
-                    if (angry != null) _hud.Big(angry.Def.Name + " nổi giận!", 1.4f);
+                    if (angry != null) _hud.Big(NameOf(angry) + " nổi giận!", 1.4f);
                     Sfx.Play(SoundId.MonsterRoar, 0.6f, 0.95f);
                     break;
                 case HuntEventKind.RageFull:
-                    if (sim.UltimateDef != null) _hud.Hint("Đầy Nộ! Khoanh tròn quanh đàn quái để tung " + sim.UltimateDef.Name, 2.2f);
+                    if (sim.UltimateDef != null) _hud.Hint("Đầy Nộ! Vẽ ngôi sao để tung " + sim.UltimateDef.Name, 2.2f);
                     Sfx.Play(SoundId.RageFull, 0.4f);
                     break;
                 case HuntEventKind.Won:
@@ -484,7 +497,7 @@ namespace PawAI.Battle.View
         {
             if (m == null) return null;
             if (_monsters.TryGetValue(m.Id, out MonsterView v) && v != null) return v;
-            v = MonsterView.Create(transform, m, _session.Plan.Region);
+            v = MonsterView.Create(transform, m, _session.Plan.Map.Kin);
             _monsters[m.Id] = v;
             return v;
         }
@@ -541,7 +554,7 @@ namespace PawAI.Battle.View
             HuntMonster boss = null;
             foreach (HuntMonster m in sim.Monsters)
                 if (m.IsAlive && (m.Def.Boss || (m.Elite && (boss == null || !boss.Def.Boss)))) boss = m;   // trùm trước, không có thì quái đầu đàn
-            string bossName = boss == null ? null : boss.Def.Boss ? boss.Def.Name + (boss.BossPhase > 0 ? " · giai đoạn 2" : "") : boss.Def.Name + " đầu đàn";
+            string bossName = boss == null ? null : boss.Def.Boss ? NameOf(boss) + (boss.BossPhase > 0 ? " · giai đoạn 2" : "") : boss.Def.Name + " đầu đàn";
             _hud.SetBoss(bossName, boss != null ? boss.Hp01 : 0f, boss != null ? boss.Poise / Mathf.Max(1f, sim.Config.PoiseMax) : 0f, boss != null && boss.StaggerLeft > 0f);
             PathHud();
             AutoHud();
@@ -565,9 +578,6 @@ namespace PawAI.Battle.View
             HuntSimulation sim = _session.Sim;
             switch (_session.Plan.Goal)
             {
-                case HuntGoal.Collect:
-                    _hud.SetGoal("Quả sáng " + sim.Collected + "/" + _session.Plan.GoalCount);
-                    break;
                 case HuntGoal.Protect:
                     _hud.SetGoal("Tổ chim", sim.WardHp01);
                     break;
@@ -695,10 +705,8 @@ namespace PawAI.Battle.View
             else if (_session.TaughtThisFight && !_session.CanAuto)
                 lines.Add("Bé học thêm 1 trận cách bạn đánh (" + _session.Taught + "/" + _session.FightsToLearn + ")");
             if (_session.Sim.Hunter.MaxCombo >= 5) lines.Add("Chuỗi dài nhất: " + _session.Sim.Hunter.MaxCombo + " nhát");
-            if (_session.Plan.Goal == HuntGoal.Collect) lines.Add("Hái " + _session.Sim.Collected + "/" + _session.Plan.GoalCount + " quả sáng");
             if (_session.Plan.Goal == HuntGoal.Protect) lines.Add("Tổ chim còn " + Mathf.RoundToInt(_session.Sim.WardHp01 * 100f) + "%");
-            lines.Add(_session.Plan.Goal == HuntGoal.Collect ? "Hạ " + _session.Sim.Kills + " quái"   // màn hái quả: quái ra liên tục
-                                                             : "Hạ " + _session.Sim.Kills + "/" + _session.Plan.TotalMonsters + " quái");
+            lines.Add("Hạ " + _session.Sim.Kills + "/" + _session.Plan.TotalMonsters + " quái");
             var buttons = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Về vườn", Exit) };
             Action again = _opt.Again;
             if (again != null) buttons.Add(new KeyValuePair<string, Action>("Đánh lại", () =>

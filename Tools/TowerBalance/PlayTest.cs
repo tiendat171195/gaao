@@ -219,25 +219,35 @@ static class PlayTest
         System.Threading.Tasks.Parallel.For(0, TowerConfig.Floors, k =>
         {
             TowerFloor f = TowerBook.Get(k + 1);
-            float lo = MathF.Log(0.4f), hi = MathF.Log(3.2f), was = f.AtkFactor, want = cfg.TargetWin(f), miss = 9f;
+            float was = f.AtkFactor;
+            Seek(cfg.TargetWin(f), TowerReference.Skill, false);
+            if (cfg.EasyWin(f) > 0f) Seek(cfg.EasyWin(f), TowerConfig.EasySkill, true);   // tầng đầu: người còn vụng cũng phải qua được, lấy số nào nhẹ hơn
+            f.AtkFactor = was;
+            void Seek(float want, float skill, bool cap)
+            {
+            float lo = MathF.Log(0.3f), hi = MathF.Log(5f), miss = 9f, pick = 1f, hit = 0f;
             for (int r = 0; r < rounds; r++)
             {
                 float mid = (lo + hi) * 0.5f;
                 f.AtkFactor = was * MathF.Exp(mid);
                 int w = 0;
                 for (int i = 0; i < n; i++)
-                    if (TowerReference.Play(k + 1, i + 40).Outcome == BattleOutcome.Win0) w++;
+                    if (TowerReference.Play(k + 1, i + 40, skill).Outcome == BattleOutcome.Win0) w++;
                 float rate = (float)w / n;
                 if (MathF.Abs(rate - want) < miss)
                 {
                     miss = MathF.Abs(rate - want);
-                    best[k] = MathF.Exp(mid);
-                    got[k] = rate;
+                    pick = MathF.Exp(mid);
+                    hit = rate;
                 }
                 if (rate > want) lo = mid;
                 else hi = mid;
             }
-            f.AtkFactor = was;
+            if (cap && pick >= best[k]) return;
+            if (cap && hit < want - 0.08f) Console.WriteLine($"  tầng {k + 1}: người vụng muốn {want * 100f:0}%, được {hit * 100f:0}%");
+            best[k] = pick;
+            if (!cap) got[k] = hit;
+            }
         });
         for (int b = 0; b < 10; b++) Console.WriteLine("            " + string.Join(", ", best.Skip(b * 10).Take(10).Select(x => x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "f")) + ",");
         for (int k = 0; k < TowerConfig.Floors; k++)

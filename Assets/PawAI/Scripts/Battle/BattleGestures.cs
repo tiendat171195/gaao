@@ -8,6 +8,9 @@ namespace PawAI.Battle
     {
         None = 0, Caret = 1, V = 2, U = 3, W = 4, Z = 5, M = 6, Check = 7, Wave = 8, Circle = 9, Spiral = 10, Triangle = 11, Square = 12,
         Star = 13, Infinity = 14,
+
+        // G96 (săn quái 10 map, 20 chiêu): nét từ đơn giản tới phức tạp
+        Heart = 15, Fish = 16, Hourglass = 17, Spring = 18, Crown = 19, Clover = 20, Gem = 21, CatFace = 22,
     }
 
     /// <summary>Tên, ký hiệu và mẫu nét (điểm trong khung 0..1, y hướng lên) của từng hình vẽ.</summary>
@@ -31,6 +34,14 @@ namespace PawAI.Battle
                 case Shape.Square: return "hình vuông";
                 case Shape.Star: return "ngôi sao";
                 case Shape.Infinity: return "số 8 nằm ∞";
+                case Shape.Heart: return "trái tim";
+                case Shape.Fish: return "con cá";
+                case Shape.Hourglass: return "đồng hồ cát";
+                case Shape.Spring: return "lò xo";
+                case Shape.Crown: return "vương miện";
+                case Shape.Clover: return "cỏ bốn lá";
+                case Shape.Gem: return "viên ngọc";
+                case Shape.CatFace: return "đầu mèo";
                 default: return "";
             }
         }
@@ -54,6 +65,14 @@ namespace PawAI.Battle
                 case Shape.Square: return "□";
                 case Shape.Star: return "☆";
                 case Shape.Infinity: return "∞";
+                case Shape.Heart: return "♡";
+                case Shape.Fish: return "cá";
+                case Shape.Hourglass: return "đồng hồ cát";
+                case Shape.Spring: return "lò xo";
+                case Shape.Crown: return "vương miện";
+                case Shape.Clover: return "cỏ 4 lá";
+                case Shape.Gem: return "ngọc";
+                case Shape.CatFace: return "đầu mèo";
                 default: return "";
             }
         }
@@ -116,6 +135,47 @@ namespace PawAI.Battle
                     {
                         double t = 2.0 * Math.PI * i / 48.0;
                         p.Add(new GPoint(0.5f + 0.5f * (float)Math.Sin(t), 0.5f + 0.25f * (float)Math.Sin(2.0 * t)));
+                    }
+                    break;
+                case Shape.Heart:   // từ chỗ lõm trên cùng, vòng sang phải, xuống mũi, lên lại bên trái
+                    for (int i = 0; i <= 48; i++)
+                    {
+                        double t = 2.0 * Math.PI * i / 48.0, sn = Math.Sin(t);
+                        p.Add(new GPoint(0.5f + (float)(sn * sn * sn) * 0.5f, 0.5625f + (float)(13.0 * Math.Cos(t) - 5.0 * Math.Cos(2.0 * t) - 2.0 * Math.Cos(3.0 * t) - Math.Cos(4.0 * t)) / 30f));
+                    }
+                    break;
+                case Shape.Fish:   // từ đuôi trên, vòng quanh thân, ra đuôi dưới
+                    Add(p, 1f, 0.98f, 0.74f, 0.5f);
+                    for (int i = 0; i <= 28; i++)
+                    {
+                        double a = -(40.0 + 280.0 * i / 28.0) * Math.PI / 180.0;
+                        p.Add(new GPoint(0.36f + 0.36f * (float)Math.Cos(a), 0.5f + 0.36f * (float)Math.Sin(a)));
+                    }
+                    Add(p, 0.74f, 0.5f, 1f, 0.02f);
+                    break;
+                case Shape.Hourglass: Add(p, 0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f, 0f, 1f); break;
+                case Shape.Spring:   // 3 vòng nối nhau đi sang phải
+                    for (int i = 0; i <= 72; i++)
+                    {
+                        double t = i / 72.0, a = 2.0 * Math.PI * 3.0 * t;
+                        p.Add(new GPoint(0.14f + 0.72f * (float)t - 0.14f * (float)Math.Sin(a), 0.5f - 0.3f * (float)Math.Cos(a)));
+                    }
+                    break;
+                case Shape.Crown: Add(p, 0f, 0.05f, 0f, 0.86f, 0.27f, 0.42f, 0.5f, 0.95f, 0.73f, 0.42f, 1f, 0.86f, 1f, 0.05f, 0f, 0.05f); break;
+                case Shape.Clover:   // 4 cánh 1 nét, cánh nào cũng qua giữa
+                    for (int i = 0; i <= 72; i++)
+                    {
+                        double a = 2.0 * Math.PI * i / 72.0, r = Math.Cos(2.0 * a);
+                        p.Add(new GPoint(0.5f + 0.5f * (float)(r * Math.Cos(a)), 0.5f + 0.5f * (float)(r * Math.Sin(a))));
+                    }
+                    break;
+                case Shape.Gem: Add(p, 0f, 0.62f, 0.25f, 1f, 0.75f, 1f, 1f, 0.62f, 0.5f, 0f, 0f, 0.62f, 1f, 0.62f); break;
+                case Shape.CatFace:   // tai trái, trán, tai phải, vòng cằm
+                    Add(p, 0.04f, 0.46f, 0.1f, 1f, 0.36f, 0.76f, 0.64f, 0.76f, 0.9f, 1f, 0.96f, 0.46f);
+                    for (int i = 1; i <= 16; i++)
+                    {
+                        double a = -Math.PI * i / 16.0;
+                        p.Add(new GPoint(0.5f + 0.46f * (float)Math.Cos(a), 0.46f + 0.46f * (float)Math.Sin(a)));
                     }
                     break;
             }
@@ -213,7 +273,8 @@ namespace PawAI.Battle
 
         /// <summary>Hình kín (điểm đầu = điểm cuối): người vẽ bắt đầu ở đâu cũng được.</summary>
         public static bool Closed(Shape s) =>
-            s == Shape.Circle || s == Shape.Triangle || s == Shape.Square || s == Shape.Star || s == Shape.Infinity;
+            s == Shape.Circle || s == Shape.Triangle || s == Shape.Square || s == Shape.Star || s == Shape.Infinity ||
+            s == Shape.Heart || s == Shape.Hourglass || s == Shape.Crown || s == Shape.Clover || s == Shape.CatFace;
 
         /// <summary>Hình giống nhất trong `candidates` + điểm giống (0..1).</summary>
         public static Shape Best(IList<GPoint> stroke, IEnumerable<Shape> candidates, out float score)
@@ -245,7 +306,7 @@ namespace PawAI.Battle
                 if (Cache.TryGetValue(s, out GPoint[][] all)) return all;
                 List<GPoint> raw = ShapeBook.Template(s);
                 var bases = new List<GPoint[]> { Normalize(raw) };
-                if (s == Shape.Spiral || s == Shape.Infinity) bases.Add(Normalize(Mirror(raw, true)));   // xoay ngược chiều
+                if (s == Shape.Spiral || s == Shape.Infinity || s == Shape.Fish || s == Shape.Spring || s == Shape.Clover) bases.Add(Normalize(Mirror(raw, true)));   // xoay ngược chiều
                 if (s == Shape.Wave) bases.Add(Normalize(Mirror(raw, false)));   // xuống trước rồi lên
                 var list = new List<GPoint[]>();
                 foreach (GPoint[] b in bases)

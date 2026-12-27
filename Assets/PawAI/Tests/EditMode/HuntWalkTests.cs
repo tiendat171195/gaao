@@ -229,7 +229,7 @@ namespace PawAI.Tests
             HuntSimulation s = Field(1, out _);
             Assert.IsTrue(s.ShapeReady(Shape.V));
             s.Stroke(V(0f, 0f), 0.6f);
-            Assert.AreEqual(s.Config.Path.SlamCooldown, s.ShapeCooldown(Shape.V), 0.01f);
+            Assert.AreEqual(s.Config.Path.CooldownOf(Shape.V), s.ShapeCooldown(Shape.V), 0.01f);
             Assert.AreEqual(1f, s.ShapeCooldown01(Shape.V), 0.01f);
             Assert.IsTrue(s.ShapeReady(Shape.Z), "hình khác không bị hồi theo");
             Assert.AreEqual(1, Steps(s, 1.2f).Count(x => x.Kind == HuntEventKind.ShapeHit));
@@ -243,7 +243,7 @@ namespace PawAI.Tests
             Assert.AreEqual(0, e.Count(x => x.Kind == HuntEventKind.ShapeHit));
             Assert.AreEqual(1, e.Count(x => x.Kind == HuntEventKind.PathRun), "bé vẫn lao theo nét");
 
-            Steps(s, s.Config.Path.SlamCooldown);
+            Steps(s, s.Config.Path.CooldownOf(Shape.V));
             Assert.IsTrue(s.ShapeReady(Shape.V));
             s.Stroke(V(0f, 0f), 0.6f);
             Assert.AreEqual(1, Steps(s, 1.2f).Count(x => x.Kind == HuntEventKind.ShapeHit));
@@ -262,20 +262,13 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void ElementSkill_TakesLongerToRecharge_ThanItsBookValue()
+        public void StrongerSkills_TakeLongerToRecharge()
         {
-            HuntSimulation s = Field(3, out List<HuntMonster> m, null, 1, BattleElement.Fire);
-            for (int i = 0; i < 3; i++)
-            {
-                m[i].X = 0.5f * (i - 1);
-                m[i].Y = 0f;
-            }
-            var ring = new HuntStroke();
-            for (int i = 0; i <= 40; i++) ring.Add((float)Math.Cos(i * Math.PI / 20) * 1.5f, (float)Math.Sin(i * Math.PI / 20) * 1.5f);
-            s.Stroke(ring, 0.8f);
-            Assert.AreEqual(1, Steps(s, 1.6f).Count(x => x.Kind == HuntEventKind.Skill));
-            Assert.Greater(s.Hunter.SkillCd, s.SkillDef.Cooldown);
-            Assert.That(s.SkillCooldown01, Is.InRange(0.5f, 1f));
+            HuntSimulation s = Field(3, out List<HuntMonster> m, null, 3, BattleElement.Fire);
+            Assert.IsTrue(s.Use(SkillId.Element, m[0].X, m[0].Y));
+            Assert.AreEqual(SkillBook.Get(SkillId.Element).HuntCooldown, s.ShapeCooldown(Shape.Fish), 0.01f);
+            Assert.Greater(s.Config.Path.CooldownOf(Shape.Fish), s.Config.Path.CooldownOf(Shape.V));
+            Assert.IsFalse(s.Use(SkillId.Element, m[0].X, m[0].Y), "đang hồi");
         }
 
         // ------------------------------------------------------------------ chạm hay vẽ

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using PawAI.Battle;
 using PawAI.Battle.View;
 using PawAI.Garden;
 using PawAI.Garden.Scenery;
@@ -12,7 +13,7 @@ namespace GardenShot
 {
     /// <summary>
     /// Chụp bãi Săn quái + sân 1vs1 (23/12): đúng ArenaBuilder của game, nắng của vườn (DayNightView), sương + máy quay như HuntScene / DuelScene.
-    /// Tên cảnh: h&lt;vùng&gt;@&lt;giờ&gt; (săn), d&lt;vùng&gt;[_&lt;độ xoay&gt;]@&lt;giờ&gt; (1vs1). Gọi: tham số -arena.
+    /// Tên cảnh: h&lt;map 0..9&gt; (săn, giờ riêng của map), d&lt;vùng&gt;[_&lt;độ xoay&gt;]@&lt;giờ&gt; (1vs1). Gọi: tham số -arena.
     /// </summary>
     internal static class ArenaPreview
     {
@@ -53,11 +54,17 @@ namespace GardenShot
                     Time.time += Time.deltaTime;
                     day.Tick();
                 }
+                HuntMap map = duel ? null : HuntMaps.Get(region);
+                if (map != null)   // như HuntScene: giờ riêng của map
+                {
+                    day.Paused = true;
+                    DayNightView.FightHour(map.Hour);
+                }
                 garden.SetActive(false);
                 var root = new GameObject("Arena").transform;
                 root.position = At;
                 float radius = duel ? 5.2f : 6f;
-                ArenaScene s = ArenaBuilder.BuildClearing(root, region, radius);
+                ArenaScene s = map != null ? ArenaBuilder.BuildClearing(root, map, radius) : ArenaBuilder.BuildClearing(root, region, radius);
                 if (s != null)
                 {
                     RenderSettings.fogStartDistance = s.FogStart;
@@ -83,7 +90,17 @@ namespace GardenShot
                 Shader.SetGlobalVector("_PawAISee", new Vector4(0f, -100f, 0f, 0f));
                 Shader.SetGlobalVector("_PawAIRipple", Vector4.zero);
                 GardenProgram.Saturation = color.saturation.value;
-                GardenDump.Write(args[1], a, focus, 14f, 0.35f);
+                if (args.Contains("-cpu"))   // không có trình duyệt: tô bằng Raster (thêm -tex=<thư mục raster_tex.py> -size=rộngxcao)
+                {
+                    Raster.TexDir = args.First(x => x.StartsWith("-tex=")).Substring(5);
+                    int[] wh = (args.FirstOrDefault(x => x.StartsWith("-size="))?.Substring(6) ?? "540x1170").Split('x').Select(int.Parse).ToArray();
+                    var r = new Raster(wh[0], wh[1]);
+                    r.Draw(cam);
+                    using var f = System.IO.File.Create(System.IO.Path.Combine(args[1], a + ".ppm"));
+                    f.Write(System.Text.Encoding.ASCII.GetBytes("P6\n" + wh[0] + " " + wh[1] + "\n255\n"));
+                    f.Write(r.Finish(0.35f, color.saturation.value));
+                }
+                else GardenDump.Write(args[1], a, focus, 14f, 0.35f);
                 root.gameObject.SetActive(false);
             }
             return 0;

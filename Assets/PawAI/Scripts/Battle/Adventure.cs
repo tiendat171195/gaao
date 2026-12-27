@@ -5,7 +5,7 @@ using PawAI.Pet;
 
 namespace PawAI.Battle
 {
-    /// <summary>1 vùng trên bản đồ Thám hiểm (GDD G15). Quái trong vùng có chỉ số theo giai đoạn tiến hóa <see cref="Stage"/>.</summary>
+    /// <summary>1 map trên bản đồ Săn quái (GDD G96). Stage = tuổi bé hợp với map.</summary>
     public sealed class AdventureRegion
     {
         public int Index;
@@ -34,8 +34,11 @@ namespace PawAI.Battle
 
         public EvolutionStage Stage;
 
-        /// <summary>Chỉ số quái = chỉ số thú chuẩn của giai đoạn × hệ số này (trừ Crit).</summary>
-        public float StatFactor;
+        /// <summary>Quái khỏe ngang bé cỡ nào: 0 = Baby, 1 = Child, 2 = Teen, 3 = Adult, 4 = Ultimate, số lẻ = giữa 2 giai đoạn.</summary>
+        public float Level;
+
+        /// <summary>Thắng lần đầu thì học được chiêu này. null = màn này không dạy chiêu mới.</summary>
+        public SkillInfo Lesson => SkillBook.TaughtAt(Index);
 
         /// <summary>Coin thưởng khi thắng lần đầu (1 sao).</summary>
         public int Coins;
@@ -48,31 +51,44 @@ namespace PawAI.Battle
     public sealed class AdventureConfig
     {
         /// <summary>
-        /// Hệ số chỉ số quái của 6 màn trong 1 chương (màn 6 = trùm), so với thú chuẩn của giai đoạn màn đó (Phase 24: 3 chương × 6 màn).
-        /// Màn 3 hái quả (quái kéo tới mãi) / màn 5 giữ tổ (phải chia sức giữ tổ) đã khó vì luật màn, nên hệ số không tăng đều.
-        /// Đo bằng bot Săn quái (GDD G21, Tools/HuntBalance): ở đúng giai đoạn, người chơi khá thắng chắc màn đầu, trùm khó hơn.
+        /// Sức quái ở đầu mỗi map + cuối map 10 (0 = Baby ... 4 = Ultimate, xem <see cref="AdventureStage.Level"/>), trong map tăng đều từng màn (G96: 10 map × 10 màn).
+        /// Đo bằng máy chơi (GDD G96, Tools/HuntBalance): ở đúng tuổi, người mới vẫn qua được mấy map đầu, tới map 8–10 phải vẽ khéo.
         /// </summary>
-        public float[] StageFactors = { 0.8f, 0.9f, 0.95f, 1.1f, 1.08f, 1.38f };
+        public float[] MapLevels = { 0f, 0.6f, 1.3f, 2f, 2.7f, 3f, 3.25f, 3.5f, 3.8f, 4.1f, 4.4f };
 
-        /// <summary>
-        /// Giai đoạn tiến hóa chuẩn của từng màn trong từng chương (chỉ số quái theo giai đoạn này). Phase 1 phát hành: 3 chương —
-        /// Đồi Cỏ Gió (màn 1–3 cho Baby, 4–6 cho Child), Rừng Nấm (Teen), Hồ Sương (Adult). Thêm chương = thêm 1 dòng.
-        /// </summary>
-        public EvolutionStage[][] ChapterStages =
+        /// <summary>Quái cắn mạnh gấp mấy, ở đầu mỗi map + cuối map 10: map 1 hiền, tăng dần.</summary>
+        public float[] MapAtk = { 0.35f, 0.6f, 0.7f, 0.73f, 0.78f, 0.84f, 0.92f, 1f, 1.06f, 1.12f, 1.25f };
+
+        /// <summary>Tuổi bé thường đi tới màn này (ghi trên thẻ map, đo cân bằng): map 1 Baby rồi Child, map 2 Child, map 3 Teen, map 4–6 Adult, map 7 trở lên Ultimate.</summary>
+        public static EvolutionStage StageFor(int index) =>
+            index < 5 ? EvolutionStage.Baby : index < 20 ? EvolutionStage.Child : index < 30 ? EvolutionStage.Teen : index < 60 ? EvolutionStage.Adult : EvolutionStage.Ultimate;
+
+        /// <summary>Màn giữ tổ (vừa đánh vừa giữ) và màn trùm: quái cắn nhẹ lại bấy nhiêu.</summary>
+        public float ProtectAtk = 0.55f, BossAtk = 0.85f;
+
+        private static float Along(float[] a, int index)
         {
-            new[] { EvolutionStage.Baby, EvolutionStage.Baby, EvolutionStage.Baby, EvolutionStage.Child, EvolutionStage.Child, EvolutionStage.Child },
-            new[] { EvolutionStage.Teen, EvolutionStage.Teen, EvolutionStage.Teen, EvolutionStage.Teen, EvolutionStage.Teen, EvolutionStage.Teen },
-            new[] { EvolutionStage.Adult, EvolutionStage.Adult, EvolutionStage.Adult, EvolutionStage.Adult, EvolutionStage.Adult, EvolutionStage.Adult },
-        };
+            float x = index / (float)SkillBook.StagesPerMap;
+            int i = Math.Max(0, Math.Min(a.Length - 2, (int)x));
+            return a[i] + (a[i + 1] - a[i]) * (x - i);
+        }
+
+        public float LevelAt(int index) => Along(MapLevels, index);
+
+        public float AtkAt(int index, HuntGoal goal) =>
+            Along(MapAtk, index) * (goal == HuntGoal.Protect ? ProtectAtk : goal == HuntGoal.Boss ? BossAtk : 1f);
 
         /// <summary>Thắng còn ≥ bấy nhiêu %HP thì được 2 / 3 sao (thắng = 1 sao).</summary>
         public float TwoStarHp = 0.4f;
         public float ThreeStarHp = 0.7f;
 
         /// <summary>Coin thắng lần đầu = CoinsBase + CoinsPerStage × số thứ tự màn; trùm ×BossCoinFactor.</summary>
-        public int CoinsBase = 3;
-        public int CoinsPerStage = 1;
+        public float CoinsBase = 2f;
+        public float CoinsPerStage = 0.03f;   // 27/12: 100 màn ngắn thay 18 màn dài, tổng Coin cả bản đồ vẫn vừa (Docs/ECONOMY.md)
         public float BossCoinFactor = 2f;
+
+        public int CoinsAt(int index) =>
+            (int)Math.Round((CoinsBase + CoinsPerStage * index) * (index % SkillBook.StagesPerMap == SkillBook.StagesPerMap - 1 ? BossCoinFactor : 1f));
 
         /// <summary>Mỗi sao mới sau sao đầu được thêm bấy nhiêu phần Coin lần đầu; thắng lại (không thêm sao) được bấy nhiêu phần.</summary>
         public float NewStarCoinFactor = 0.5f;
@@ -125,14 +141,20 @@ namespace PawAI.Battle
         public int Coins;
         public bool FirstClear;
 
-        /// <summary>Vừa thắng trùm lần đầu: mở vùng này (-1 = không mở vùng mới).</summary>
+        /// <summary>Vừa thắng trùm lần đầu: mở map này (-1 = không mở map mới).</summary>
         public int UnlockedRegion = -1;
+
+        /// <summary>Vừa thắng trùm map 3 mà bé chưa có hệ: map sau chờ bé tiến hóa.</summary>
+        public bool WaitsForElement;
+
+        /// <summary>Chiêu vừa học được nhờ thắng màn này lần đầu (null = không có).</summary>
+        public SkillInfo Learned;
     }
 
     /// <summary>
-    /// Thám hiểm (Phase 7.2, C# thuần): bản đồ 3 chương × 6 màn (Phase 24; trước đó 5 vùng × 5 màn — file lưu cũ tự đổi chỗ sao). Từ Phase 9.2 mỗi màn là 1 lần Săn quái rừng (đánh theo đợt,
-    /// khác trận 1-1 PvP — HuntSession / HuntSimulation), màn cuối vùng có trùm.
-    /// Độ khó bám theo giai đoạn tiến hóa (chương 1 cho Baby + Child, chương 2 Teen, chương 3 Adult): bé lớn lên mới đi xa được.
+    /// Thám hiểm (Phase 7.2, C# thuần): bản đồ 10 map × 10 màn (G96; trước đó 3 chương × 6 màn, 5 vùng × 5 màn — file lưu cũ tự đổi chỗ sao). Mỗi màn là 1 lần Săn quái rừng
+    /// (HuntSession / HuntSimulation), màn cuối map có trùm. Thắng màn đầu tiên có ấn mới thì bé học được chiêu của ấn đó (<see cref="SkillBook"/>).
+    /// Map 1–3 ai cũng đi được, từ map 4 cần bé đã tiến hóa vào hệ (<see cref="HasElement"/>).
     /// Thắng = 1 sao, còn ≥ 40% / 70% HP = 2 / 3 sao. Coin khi thắng lần đầu, mỗi sao mới, ít hơn khi thắng lại.
     /// Màn sau mở khi màn trước có sao; thắng trùm thì mở chương sau. Mỗi trận tốn năng lượng + no như đấu Bot.
     /// </summary>
@@ -171,8 +193,8 @@ namespace PawAI.Battle
         public IReadOnlyList<AdventureStage> Stages => _stages;
         public int MaxStars => _stages.Count * 3;
 
-        /// <summary>Kiểu bản đồ đang dùng (ghi vào file lưu để đổi chỗ sao khi bản đồ đổi): 0 = 5 vùng × 5 màn cũ, 1 = 3 chương × 6 màn.</summary>
-        public const int MapLayout = 1;
+        /// <summary>Kiểu bản đồ đang dùng (ghi vào file lưu để đổi chỗ sao khi bản đồ đổi): 0 = 5 vùng × 5 màn cũ, 1 = 3 chương × 6 màn, 2 = 10 map × 10 màn.</summary>
+        public const int MapLayout = 2;
 
         private AdventureData Data
         {
@@ -185,26 +207,77 @@ namespace PawAI.Battle
         }
 
         /// <summary>
-        /// File lưu từ bản đồ cũ 5 vùng × 5 màn: giữ sao màn 1–4 của 3 vùng đầu đúng chỗ, sao trùm cũ (màn 5) sang màn trùm mới (màn 6).
-        /// Màn 5 mới (giữ tổ) chưa có sao — chơi bù. Vùng 4–5 cũ chưa có trong bản Phase 1 nên bỏ.
+        /// File lưu từ bản đồ cũ. 5 vùng × 5 màn → 3 chương × 6 màn (sao trùm cũ sang màn trùm mới) → 10 map × 10 màn: chương 1 cũ thành map 1, chương 2 thành map 2–3,
+        /// chương 3 thành map 4; đã đi được mấy phần chương thì mở sẵn bấy nhiêu phần map, sao giữ như cũ, không trả Coin lại. Bé đã có hệ thì giữ khiên hệ,
+        /// chiêu hệ, Tuyệt chiêu đang có dù chưa tới map dạy chúng (<see cref="AdventureData.KeptSkills"/>).
         /// </summary>
         private void MigrateLayout(AdventureData d)
         {
-            if (d.Layout == 0 && d.Stars.Count > 0)
+            var old = new List<int>(d.Stars);
+            int from = d.Layout;
+            d.Layout = MapLayout;
+            if (old.Count > 0)
             {
-                var old = new List<int>(d.Stars);
-                d.Stars.Clear();
-                int At(int i) => i < old.Count ? old[i] : 0;
-                foreach (AdventureRegion r in _regions)
+                int At(int i) => i >= 0 && i < old.Count ? old[i] : 0;
+                if (from == 0)
                 {
-                    while (d.Stars.Count < r.FirstStage + r.StageCount) d.Stars.Add(0);
-                    for (int n = 1; n <= 4 && n <= r.StageCount; n++) d.Stars[r.FirstStage + n - 1] = At(r.Index * 5 + n - 1);
-                    d.Stars[r.FirstStage + r.StageCount - 1] = At(r.Index * 5 + 4);
+                    var six = new int[18];
+                    for (int r = 0; r < 3; r++)
+                    {
+                        for (int n = 0; n < 4; n++) six[r * 6 + n] = At(r * 5 + n);
+                        six[r * 6 + 4] = At(r * 5 + 4) > 0 ? 1 : 0;   // màn giữ tổ chưa có ở bản đồ đầu: đã hạ trùm thì coi như qua
+                        six[r * 6 + 5] = At(r * 5 + 4);
+                    }
+                    old = new List<int>(six);
+                }
+                d.Stars.Clear();
+                for (int i = 0; i < 40; i++)   // map 1 ← chương 1, map 2–3 ← chương 2, map 4 ← chương 3
+                {
+                    int chapter = i < 10 ? 0 : i < 30 ? 1 : 2, first = chapter == 0 ? 0 : chapter == 1 ? 10 : 30, count = chapter == 1 ? 20 : 10;
+                    d.Stars.Add(Math.Max(0, Math.Min(3, At(chapter * 6 + (int)((i - first + 0.5f) * 6f / count)))));
                 }
                 while (d.Stars.Count > 0 && d.Stars[d.Stars.Count - 1] == 0) d.Stars.RemoveAt(d.Stars.Count - 1);
             }
-            d.Layout = MapLayout;
+            if (HasElement && (from == 1 || old.Count > 0)) d.KeptSkills = SkillBook.Bit(SkillId.Guard) | SkillBook.Bit(SkillId.Element) | SkillBook.Bit(SkillId.Ultimate);
         }
+
+        // ------------------------------------------------------------------ chiêu đã học, bộ mang đi đấu (G96)
+
+        private BattleKit Bare => BattleSession.KitOf(_evo);
+
+        /// <summary>Bé đã tiến hóa vào hệ: đi được map 4 trở lên, dùng được chiêu hệ.</summary>
+        public bool HasElement => _pets.HasPet && Bare.HasElement;
+
+        /// <summary>Mọi chiêu bé đã học (bit theo <see cref="SkillId"/>): chữ V + chiêu của các màn dạy chiêu đã thắng.</summary>
+        public int Learned
+        {
+            get
+            {
+                AdventureData d = Data;
+                return SkillBook.Learned(i => StarsOf(i) > 0) | ((d?.KeptSkills ?? 0) & SkillBook.Everything);
+            }
+        }
+
+        /// <summary>Chiêu dùng được ngay lúc này (chiêu hệ cần bé có hệ).</summary>
+        public int Usable => SkillBook.Allowed(Learned, Bare);
+
+        /// <summary>6 chiêu người chơi tự tay chọn (0 = chưa chọn lần nào), chưa bù chỗ trống.</summary>
+        public int Chosen => (Data?.Loadout ?? 0) & Usable;
+
+        /// <summary>Bộ mang vào 1vs1 / Leo tháp: chiêu đã chọn, còn chỗ thì tự thêm chiêu nên mang.</summary>
+        public int Loadout => SkillBook.Loadout(Data?.Loadout ?? 0, Learned, Bare);
+
+        public void SetLoadout(int moves)
+        {
+            AdventureData d = Data;
+            if (d == null) return;
+            d.Loadout = SkillBook.Trim(moves & Usable);
+            _pets.Save();
+        }
+
+        /// <summary>Bộ chiêu của bé khi đi săn (mọi chiêu đã học) / khi đấu 1vs1, Leo tháp (6 chiêu đã chọn).</summary>
+        public BattleKit HuntKit => Bare.WithMoves(Usable);
+        public BattleKit DuelKit => Bare.WithMoves(Loadout);
 
         public int StarsOf(int stage)
         {
@@ -231,8 +304,11 @@ namespace PawAI.Battle
             return n;
         }
 
-        /// <summary>Màn đầu luôn mở; màn sau mở khi màn trước đã thắng (có sao).</summary>
-        public bool IsUnlocked(int stage) => stage >= 0 && stage < _stages.Count && (stage == 0 || StarsOf(stage - 1) > 0);
+        /// <summary>Màn đầu luôn mở; màn sau mở khi màn trước đã thắng (có sao). Từ map 4 còn cần bé đã tiến hóa vào hệ.</summary>
+        public bool IsUnlocked(int stage) => stage >= 0 && stage < _stages.Count && (stage == 0 || StarsOf(stage - 1) > 0) && !NeedsElement(stage);
+
+        /// <summary>Màn này đang khóa vì bé chưa có hệ (map 4 trở lên).</summary>
+        public bool NeedsElement(int stage) => stage >= (SkillBook.ElementMap - 1) * SkillBook.StagesPerMap && !HasElement;
 
         public bool IsRegionUnlocked(int region) => region >= 0 && region < _regions.Count && IsUnlocked(_regions[region].FirstStage);
 
@@ -244,21 +320,26 @@ namespace PawAI.Battle
                 for (int i = 0; i < _stages.Count; i++)
                     if (IsUnlocked(i) && StarsOf(i) == 0) return i;
                 for (int i = 0; i < _stages.Count; i++)
-                    if (StarsOf(i) < 3) return i;
+                    if (IsUnlocked(i) && StarsOf(i) < 3) return i;
                 return -1;
             }
         }
 
-        /// <summary>Chỉ số quái chuẩn của màn (đúng công thức chỉ số thú G8 của giai đoạn đó × hệ số màn).</summary>
+        /// <summary>Chỉ số quái chuẩn của màn (công thức chỉ số thú G8 ở mức <see cref="AdventureStage.Level"/>).</summary>
         public PetStats CreatureStats(int stage)
         {
             AdventureStage s = _stages[stage];
             StatsConfig c = _pets.Config.Stats;
-            PetStats p = StatsRules.Compute(s.Stage, AdultForm.None, 1f, c);
-            p.Hp *= s.StatFactor;
-            p.Atk *= s.StatFactor;
-            p.Def *= s.StatFactor;
-            p.Spd *= s.StatFactor;
+            return StatsAt(s.Level, c);
+        }
+
+        /// <summary>Chỉ số của thú chuẩn ở mức `level` (0 = Baby ... 4 = Ultimate, giữa 2 mức thì lấy ở giữa, quá 4 thì tăng tiếp cùng nhịp).</summary>
+        public static PetStats StatsAt(float level, StatsConfig c)
+        {
+            float[] m = c.StageMultiplier;
+            int i = Math.Max(0, Math.Min(m.Length - 2, (int)level));
+            float k = m[i] + (m[i + 1] - m[i]) * (level - i);
+            var p = new PetStats { Hp = c.BaseHp * k, Atk = c.BaseAtk * k, Def = c.BaseDef * k, Spd = c.BaseSpd * k, Crit = c.BaseCrit };
             p.Power = StatsRules.Power(p, c);
             return p;
         }
@@ -280,6 +361,7 @@ namespace PawAI.Battle
         {
             reason = null;
             if (stage < 0 || stage >= _stages.Count) reason = "không có màn này";
+            else if (NeedsElement(stage)) reason = "chờ bé tiến hóa vào hệ mới đi được từ map " + SkillBook.ElementMap;
             else if (!IsUnlocked(stage)) reason = "chưa mở: thắng màn trước đã";
             else if (!BattleSession.CanStart(_pets, _health, out string why)) reason = _pets.HasPet ? "thú " + why : "chưa có bé";
             else if (_pets.Current.Needs.Energy < _cfg.MinEnergy)
@@ -291,7 +373,9 @@ namespace PawAI.Battle
         public HuntPlan PlanFor(int stage)
         {
             AdventureStage s = _stages[stage];
-            return HuntPlan.Create(s.Region, s.Number, s.Boss, CreatureStats(stage));
+            HuntPlan p = HuntPlan.Create(s.Region, s.Number, s.Boss, CreatureStats(stage));
+            p.PathAtk = _cfg.AtkAt(stage, p.Goal);
+            return p;
         }
 
         /// <summary>Đi săn màn này. Gọi <see cref="CanStart"/> trước.</summary>
@@ -400,17 +484,26 @@ namespace PawAI.Battle
             d.Stars[stage] = r.BestStars;
             r.NewStars = Math.Max(0, stars - before);
             r.FirstClear = before == 0;
+            int known = r.FirstClear ? LearnedBefore(stage) : 0;
+            if (r.FirstClear && s.Lesson != null && (known & s.Lesson.Bit) == 0) r.Learned = s.Lesson;
             float coins = 0f;
             for (int k = before + 1; k <= stars; k++) coins += k == 1 ? s.Coins : s.Coins * _cfg.NewStarCoinFactor;
             if (r.NewStars == 0) coins = s.Coins * _cfg.RepeatCoinFactor;
             r.Coins = Math.Max(1, (int)Math.Round(coins));
             if (_wallet != null) _wallet.Add(r.Coins, "thám hiểm " + s.Code);
             else r.Coins = 0;
-            if (s.Boss && r.FirstClear && s.Region + 1 < _regions.Count) r.UnlockedRegion = s.Region + 1;
+            if (s.Boss && r.FirstClear && s.Region + 1 < _regions.Count)
+            {
+                if (IsRegionUnlocked(s.Region + 1)) r.UnlockedRegion = s.Region + 1;
+                else r.WaitsForElement = NeedsElement(_regions[s.Region + 1].FirstStage);
+            }
             _pets.Save();
             _bus?.Publish(new AdventureWon(stage, stars, r.NewStars, r.FirstClear));
             return r;
         }
+
+        /// <summary>Chiêu đã có trước khi tính màn `stage` (bản lưu cũ giữ sẵn vài chiêu hệ).</summary>
+        private int LearnedBefore(int stage) => SkillBook.Learned(i => i != stage && StarsOf(i) > 0) | (Data?.KeptSkills ?? 0);
 
         /// <summary>Công cụ test (bảng DEV): mở hết bản đồ (mỗi màn 1 sao) hoặc xóa tiến độ.</summary>
         public void SetAllForDebug(int stars)
@@ -424,39 +517,25 @@ namespace PawAI.Battle
 
         private void BuildMap()
         {
-            AddRegion("Đồi Cỏ Gió", "Đồi cỏ sau vườn: chất nhờn lúc nhúc, dơi bay vù vù. Hợp với bé mới nở; nửa sau chương cho bé Child.");
-            AddRegion("Rừng Nấm", "Rừng rậm đầy nấm phát sáng. Nấm độc phun bào tử dọc vệt đỏ: bước ngang là né được.");
-            AddRegion("Hồ Sương", "Hồ nước phủ sương mờ. Đá rêu đập đất cả vòng đỏ to: thấy là chạy xa ra.");
-        }
-
-        /// <summary>1 chương: 6 màn, màn 6 trùm; giai đoạn chuẩn từng màn theo <see cref="AdventureConfig.ChapterStages"/>.</summary>
-        private void AddRegion(string name, string blurb)
-        {
-            int ri = _regions.Count;
-            if (ri >= _cfg.ChapterStages.Length) return;
-            EvolutionStage[] stages = _cfg.ChapterStages[ri];
-            var region = new AdventureRegion
+            for (int m = 0; m < HuntMaps.Count; m++)
             {
-                Index = ri, Name = name, Blurb = blurb, Stage = stages[0], FirstStage = _stages.Count,
-                StageCount = Math.Min(stages.Length, _cfg.StageFactors.Length),
-            };
-            _regions.Add(region);
-            for (int n = 1; n <= region.StageCount; n++)
-            {
-                bool boss = n == region.StageCount;
-                int index = _stages.Count;
-                int coins = _cfg.CoinsBase + _cfg.CoinsPerStage * index;
-                _stages.Add(new AdventureStage
+                HuntMap map = HuntMaps.Get(m);
+                int first = _stages.Count;
+                _regions.Add(new AdventureRegion
                 {
-                    Index = index,
-                    Region = ri,
-                    Number = n,
-                    Boss = boss,
-                    Creature = HuntPlan.TitleFor(ri, n, boss),
-                    Stage = stages[n - 1],
-                    StatFactor = _cfg.StageFactors[n - 1],
-                    Coins = boss ? (int)Math.Round(coins * _cfg.BossCoinFactor) : coins,
+                    Index = m, Name = map.Name, Blurb = map.Blurb, FirstStage = first, StageCount = SkillBook.StagesPerMap,
+                    Stage = AdventureConfig.StageFor(first + SkillBook.StagesPerMap - 1),
                 });
+                for (int n = 1; n <= SkillBook.StagesPerMap; n++)
+                {
+                    bool boss = n == SkillBook.StagesPerMap;
+                    int index = _stages.Count;
+                    _stages.Add(new AdventureStage
+                    {
+                        Index = index, Region = m, Number = n, Boss = boss, Creature = HuntPlan.TitleFor(m, n, boss), Level = _cfg.LevelAt(index),
+                        Stage = AdventureConfig.StageFor(index), Coins = _cfg.CoinsAt(index),
+                    });
+                }
             }
         }
     }

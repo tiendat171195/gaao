@@ -26,12 +26,16 @@ namespace PawAI.Battle
         /// <summary>Loài (−1 = không theo loài) + biến thể của loài.</summary>
         public readonly int Species, Variant;
 
+        /// <summary>G96: các chiêu bé mang vào trận (bit theo <see cref="SkillId"/>). 0 = không nói: dùng trọn bộ theo tuổi (bé nhiễm bóng ở tháp, test).</summary>
+        public readonly int Moves;
+
         public BattleKit(BattleElement element, int stage) : this(element, stage, -1, 0)
         {
         }
 
-        public BattleKit(BattleElement element, int stage, int species, int variant)
+        public BattleKit(BattleElement element, int stage, int species, int variant, int moves = 0)
         {
+            Moves = moves & SkillBook.Everything;
             Element = element;
             Stage = stage < 0 ? 0 : stage > 4 ? 4 : stage;
             Species = SpeciesCatalog.IsKnown(species) ? species : -1;
@@ -55,9 +59,22 @@ namespace PawAI.Battle
             return !string.IsNullOrEmpty(dnaCode) && DnaCodec.TryDecode(dnaCode, out PetDna dna) ? k.WithSpecies(dna.Species, dna.Variant) : k;
         }
 
-        public BattleKit WithSpecies(int species, int variant) => new BattleKit(Element, Stage, species, variant);
+        /// <summary>G96: bộ 1vs1 đủ cả 6 chiêu mang theo (2 máy + máy chủ cùng dựng bằng hàm này nên luôn giống nhau).</summary>
+        public static BattleKit For(int stage, int form, string dnaCode, int moves)
+        {
+            BattleKit k = For(stage, form, dnaCode);
+            return k.WithMoves(SkillBook.Safe(moves, k));
+        }
 
-        public BattleKit WithElement(BattleElement element) => new BattleKit(element, Stage, Species, Variant);
+        public BattleKit WithSpecies(int species, int variant) => new BattleKit(Element, Stage, species, variant, Moves);
+
+        public BattleKit WithElement(BattleElement element) => new BattleKit(element, Stage, Species, Variant, Moves);
+
+        /// <summary>Cùng bé này, mang đúng các chiêu `moves`.</summary>
+        public BattleKit WithMoves(int moves) => new BattleKit(Element, Stage, Species, Variant, moves);
+
+        /// <summary>Đã tiến hóa vào hệ (dùng được chiêu hệ).</summary>
+        public bool HasElement => Stage >= ElementStage && Element != BattleElement.None;
 
         /// <summary>Không hệ, mở hết (luật cũ trước Phase 11 — test, hình nộm đời cũ).</summary>
         public static readonly BattleKit Classic = new BattleKit(BattleElement.None, 4);
@@ -77,9 +94,9 @@ namespace PawAI.Battle
         public bool HasUltimate => Stage >= 3;
         public int UltimateLevel => Stage >= 4 ? 2 : Stage >= 3 ? 1 : 0;
 
-        public bool Equals(BattleKit o) => o.Element == Element && o.Stage == Stage && o.Species == Species && o.Variant == Variant;
+        public bool Equals(BattleKit o) => o.Element == Element && o.Stage == Stage && o.Species == Species && o.Variant == Variant && o.Moves == Moves;
         public override bool Equals(object obj) => obj is BattleKit k && Equals(k);
-        public override int GetHashCode() => (((int)Element * 8 + Stage) * 64 + Species + 1) * 16 + Variant;
+        public override int GetHashCode() => ((((int)Element * 8 + Stage) * 64 + Species + 1) * 16 + Variant) ^ (Moves * 486187739);
         public override string ToString() => Element + "/" + Stage + (HasSpecies ? "/" + (PawAI.Pet.Species)Species + ":" + Variant : "");
     }
 

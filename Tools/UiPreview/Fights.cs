@@ -68,7 +68,7 @@ namespace UiPreview
         private static void Draw(DuelScene scene, DuelFighter me, HuntEventKind kind)
         {
             var g = Field<DuelGestures>(scene, "_gestures");
-            Shape rune = kind == HuntEventKind.Ultimate ? g.UltimateRune : kind == HuntEventKind.Skill ? g.SkillRune : kind == HuntEventKind.Defend ? g.GuardRune : g.PounceRune;
+            Shape rune = g.ShapeOf(kind == HuntEventKind.Ultimate ? DuelAction.Ultimate : kind == HuntEventKind.Skill ? DuelAction.Skill : kind == HuntEventKind.Defend ? DuelAction.Defend : DuelAction.Pounce);
             string name = kind == HuntEventKind.Ultimate ? me.UltimateDef?.Name : kind == HuntEventKind.Skill ? me.SkillDef?.Name : kind == HuntEventKind.Defend ? me.DefenseDef?.Name : me.PounceDef.Name;
             Field<GestureLayer>(scene, "_layer").RuneHit(new Vector2(Screen.width * 0.5f, Screen.height * 0.36f), Screen.height * 0.14f, rune, 2, name ?? "", true);
             Field<RuneCoach>(scene, "_coach").Learn(rune);

@@ -37,7 +37,7 @@ namespace PawAI.Battle
     /// <summary>
     /// Người chơi máy của Săn quái (G70, C# thuần): test, đo cân bằng, và là bàn tay của bé lúc Tự đánh (G75). Tay nghề 0..1 quyết định để ý vùng đỏ, phản xạ, tay vẽ nhanh /
     /// chuẩn, biết nối nhiều con vào 1 nét và khoanh đàn. Vẽ mất thời gian thật như ngón tay người (≈ 6–12 m bãi mỗi giây).
-    /// G74: cạn mực thì chạm để chạy (ra khỏi vùng đỏ, tới gần đàn kế, nhặt quả).
+    /// G74: cạn mực thì chạm để chạy (ra khỏi vùng đỏ, tới gần đàn kế).
     /// </summary>
     public sealed class HuntPathBot
     {
@@ -245,7 +245,7 @@ namespace PawAI.Battle
         /// <summary>Chỉ chạm để chạy, không vẽ nét nào (đo: chạy vòng vòng thì không qua được màn).</summary>
         public bool TapOnly;
 
-        /// <summary>Chạm để chạy: đang trong vùng đỏ mà hết mực thì chạy ra; hết mực / vắng quái thì tới gần đàn kế hoặc quả gần nhất.</summary>
+        /// <summary>Chạm để chạy: đang trong vùng đỏ mà hết mực thì chạy ra; hết mực / vắng quái thì tới gần đàn kế.</summary>
         public bool Tap(HuntSimulation sim, float dt, out PathPoint to)
         {
             to = default;
@@ -263,17 +263,15 @@ namespace PawAI.Battle
             {
                 if (!TapOnly && !_roam && sim.Ink >= 2.5f + 2f * _skill) return false;
                 float best = float.MaxValue;
-                foreach (HuntPickup p in sim.Pickups) Near(p.X, p.Y, 0f);
-                if (best == float.MaxValue)
-                    foreach (HuntMonster m in sim.Monsters)
-                        if (m.IsAlive && m.Entered) Near(m.X, m.Y, 1.8f);
+                foreach (HuntMonster m in sim.Monsters)
+                    if (m.IsAlive && m.Entered) Near(m.X, m.Y, 1.8f);
                 if (best == float.MaxValue || best < 2.6f) return false;
 
                 void Near(float px, float py, float keep)
                 {
                     float d = HuntMath.Dist(px, py, h.X, h.Y);
                     if (d >= best || d < 0.4f) return;
-                    best = keep > 0f ? d : Math.Max(2.6f, d);
+                    best = d;
                     float k = Math.Max(0f, d - keep) / d;
                     x = h.X + (px - h.X) * k;
                     y = h.Y + (py - h.Y) * k;
@@ -295,10 +293,11 @@ namespace PawAI.Battle
             foreach (HuntMonster m in sim.Monsters)
                 if (m.IsAlive && m.Entered) alive.Add(m);
 
+            if (Care(sim, alive, jitter)) return true;
             if (Seals(sim, alive, jitter)) return true;
             if (_thrifty && !sim.ShapeReady(Shape.Circle)) return false;
 
-            // khoanh: chỗ đông nhất (tay giỏi hay thấy hơn); có trùm thì khoanh trùm khi sẵn chiêu
+            // khoanh: chỗ đông nhất (tay giỏi hay thấy hơn)
             float hx = 0f, hy = 0f, hub = -1f;   // hub = bán kính con ở tâm (-1 = chưa có chỗ đáng khoanh)
             int most = 0;
             foreach (HuntMonster b in alive)   // bị vây: khoanh ngay quanh mình
@@ -314,7 +313,6 @@ namespace PawAI.Battle
                 int n = 0;
                 foreach (HuntMonster b in alive)
                     if (HuntMath.Dist(a.X, a.Y, b.X, b.Y) <= Ring) n++;
-                if (a.Def.Boss && sim.LoopMove > 0) n += 3;
                 if (n > most)
                 {
                     most = n;
@@ -346,19 +344,6 @@ namespace PawAI.Battle
 
             if (_thrifty) return false;
 
-            // dãy quả: vẽ từ đầu gần nhất
-            if (sim.Pickups.Count > 0 && Rnd < 0.55f + 0.3f * _skill)
-            {
-                HuntPickup first = sim.Pickups[0], last = sim.Pickups[sim.Pickups.Count - 1];
-                bool flip = HuntMath.Dist(last.X, last.Y, h.X, h.Y) < HuntMath.Dist(first.X, first.Y, h.X, h.Y);
-                for (int i = 0; i < sim.Pickups.Count; i++)
-                {
-                    HuntPickup p = sim.Pickups[flip ? sim.Pickups.Count - 1 - i : i];
-                    _plan.Add(new PathPoint(p.X + (Rnd - 0.5f) * jitter, p.Y + (Rnd - 0.5f) * jitter));
-                }
-                if (_plan.Count == 1) _plan.Insert(0, new PathPoint(h.X, h.Y));
-                return true;
-            }
             if (alive.Count == 0) return false;
 
             // nối quái: con cướp tổ trước, rồi con gần nhất kế tiếp, tới khi hết mực (tay yếu nối ít con)
@@ -436,11 +421,11 @@ namespace PawAI.Battle
             }
             Shape s;
             if (lead != null && Rnd < Hand.Seal) s = lead.Seal;
-            else if (lead == null && alive.Count >= 4 && Rnd < Hand.Free)
+            else if (alive.Count >= 3 && Rnd < Hand.Free)
             {
                 lead = alive[(int)(Rnd * 0.999f * alive.Count)];
-                s = Pick();
-                if (!sim.ShapeReady(s)) return false;
+                s = Pick(sim);
+                if (s == Shape.None) return false;
             }
             else return false;
             float cx = 0f, cy = 0f;
@@ -457,16 +442,54 @@ namespace PawAI.Battle
         }
 
         private static readonly Shape[] FreeShapes = { Shape.V, Shape.Caret, Shape.Z, Shape.Spiral };
+        private readonly List<Shape> _pick = new List<Shape>();
+        private readonly List<float> _odds = new List<float>();
 
-        /// <summary>Tự chọn hình theo thói quen.</summary>
-        private Shape Pick()
+        /// <summary>Tự chọn 1 chiêu đang sẵn: 4 hình đời đầu theo thói quen, chiêu học thêm từ G96 thì đều nhau (chiêu hồi, khiên có lúc riêng: <see cref="Care"/>). None = không có gì sẵn.</summary>
+        private Shape Pick(HuntSimulation sim)
         {
-            float sum = 0f;
-            foreach (float w in Hand.Shapes) sum += w;
+            _pick.Clear();
+            _odds.Clear();
+            float sum = 0f, common = 0f;
+            foreach (float w in Hand.Shapes) common += w;
+            common = Math.Max(0.12f, common / Hand.Shapes.Length);
+            foreach (SkillInfo k in SkillBook.All)
+            {
+                if (k.Type == SkillType.Heal || k.Type == SkillType.Guard || k.Shape == Shape.Circle || !sim.ShapeReady(k.Shape)) continue;
+                int i = Array.IndexOf(FreeShapes, k.Shape);
+                float w = i >= 0 ? Hand.Shapes[i] : common;
+                _pick.Add(k.Shape);
+                _odds.Add(w);
+                sum += w;
+            }
             float r = Rnd * sum;
-            for (int i = 0; i < FreeShapes.Length; i++)
-                if ((r -= Hand.Shapes[i]) < 0f) return FreeShapes[i];
-            return Shape.V;
+            for (int i = 0; i < _pick.Count; i++)
+                if ((r -= _odds[i]) < 0f) return _pick[i];
+            return _pick.Count > 0 ? _pick[_pick.Count - 1] : Shape.None;
+        }
+
+        /// <summary>Lo thân trước: yếu máu thì vẽ hình hồi, bị vây thì bật khiên, đầy Nộ thì Tuyệt chiêu. Tay yếu hay quên.</summary>
+        private bool Care(HuntSimulation sim, List<HuntMonster> alive, float jitter)
+        {
+            if (alive.Count == 0 || Rnd > 0.25f + 0.65f * _skill) return false;
+            Hunter h = sim.Hunter;
+            Shape s = Shape.None;
+            float x = h.X, y = h.Y;
+            int near = 0;
+            foreach (HuntMonster m in alive)
+                if (HuntMath.Dist(m.X, m.Y, x, y) <= 2.6f) near++;
+            if (h.Hp01 < 0.6f) s = sim.ShapeReady(Shape.Heart) ? Shape.Heart : sim.ShapeReady(Shape.Spring) ? Shape.Spring : Shape.None;
+            if (s == Shape.None && h.BuffLeft <= 0f && near >= 3) s = sim.ShapeReady(Shape.Infinity) ? Shape.Infinity : sim.ShapeReady(Shape.U) ? Shape.U : Shape.None;
+            if (s == Shape.None && sim.ShapeReady(Shape.Star) && alive.Count >= 4)
+            {
+                s = Shape.Star;
+                HuntMonster to = alive[(int)(Rnd * 0.999f * alive.Count)];
+                x = to.X;
+                y = to.Y;
+            }
+            if (s == Shape.None) return false;
+            Draw(s, x, y, 1.15f, sim.Config.Path.ViewSquash, jitter * 0.55f);
+            return true;
         }
 
         /// <summary>Hình `s` cỡ `r` (nửa bề ngang, m) quanh (cx, cy): kéo giãn bề dọc cho đúng dáng khi nhìn từ máy.</summary>

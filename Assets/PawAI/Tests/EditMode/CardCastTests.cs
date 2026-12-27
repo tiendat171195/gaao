@@ -169,18 +169,19 @@ namespace PawAI.Tests
         public void Duel_SlowTrace_StillCasts_FreeDrawingUnchanged()
         {
             var g = new DuelGestures();
-            g.SetRunes(BattleElement.Fire);
-            Assert.AreNotEqual(DuelGesture.Rune, Draw(g, g.SkillRune, 4f), "vẽ tự do quá chậm: như cũ, không ra đòn");
-            g.Picked = g.SkillRune;
-            Assert.AreEqual(DuelGesture.Rune, Draw(g, g.SkillRune, 4f), "đang theo nét sáng: vẽ chậm vẫn ra");
+            g.SetMoves(SkillBook.Loadout(0, SkillBook.Everything, new BattleKit(BattleElement.Fire, 3)));
+            Shape skill = g.ShapeOf(DuelAction.Skill), guard = g.ShapeOf(DuelAction.Defend), pounce = g.ShapeOf(DuelAction.Pounce);
+            Assert.AreNotEqual(DuelGesture.Rune, Draw(g, skill, 4f), "vẽ tự do quá chậm: như cũ, không ra đòn");
+            g.Picked = skill;
+            Assert.AreEqual(DuelGesture.Rune, Draw(g, skill, 4f), "đang theo nét sáng: vẽ chậm vẫn ra");
             Assert.AreEqual(DuelAction.Skill, g.ActionOf(DuelGesture.Rune));
             Assert.GreaterOrEqual(HandPlay.RuneGrade(g.LastScore, new HuntConfig()), 1);
 
-            Assert.AreEqual(DuelGesture.Rune, Draw(g, g.GuardRune, 0.8f), "chọn lá này mà vẽ rõ hình khác thì ra hình khác");
+            Assert.AreEqual(DuelGesture.Rune, Draw(g, guard, 0.8f), "chọn lá này mà vẽ rõ hình khác thì ra hình khác");
             Assert.AreEqual(DuelAction.Defend, g.ActionOf(DuelGesture.Rune));
 
             g.Picked = Shape.None;
-            Assert.AreEqual(DuelGesture.Rune, Draw(g, g.PounceRune, 0.8f), "không chọn lá nào vẫn vẽ được ngay");
+            Assert.AreEqual(DuelGesture.Rune, Draw(g, pounce, 0.8f), "không chọn lá nào vẫn vẽ được ngay");
             Assert.AreEqual(DuelAction.Pounce, g.ActionOf(DuelGesture.Rune));
         }
 
@@ -189,8 +190,8 @@ namespace PawAI.Tests
         {
             var g = new DuelGestures();
             g.SetView(0f, 1f);
-            g.SetRunes(BattleElement.Water);
-            g.Picked = g.SkillRune;
+            g.SetMoves(SkillBook.Everything);
+            g.Picked = g.ShapeOf(DuelAction.Skill);
             g.Begin(0.3f, 0.5f, 0f);
             for (int i = 1; i < 6; i++) g.Move(0.3f + 0.02f * i, 0.5f, 0.02f * i);
             Assert.AreEqual(DuelGesture.Flick, g.End(0.42f, 0.5f, 0.12f));

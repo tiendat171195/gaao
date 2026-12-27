@@ -673,6 +673,8 @@ namespace PawAI.Pet
                 a.Stars?.Clear();
                 a.Kills?.Clear();
                 a.BookLevel?.Clear();
+                a.Loadout = 0;     // bé mới học lại từ chữ V (G96)
+                a.KeptSkills = 0;
                 a.Wins = 0;
                 a.Losses = 0;
             }

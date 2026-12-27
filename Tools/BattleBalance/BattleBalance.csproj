@@ -9,13 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/BattleSimulation.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/ElementSkills.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/FormSkills.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/SkillLook.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/BattleBot.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/SwipeRecognizer.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/BattleGestures.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Battle/View/**" />
     <!-- Phase 19: bộ chiêu theo loài đọc SpeciesCatalog / DNA (Pet) => biên dịch kèm Core + Pet (không phần Unity) -->
     <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />
     <Compile Include="../../Assets/PawAI/Scripts/Pet/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Pet/View/**" />

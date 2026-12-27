@@ -5,8 +5,7 @@ namespace PawAI.Battle
 {
     /// <summary>
     /// "Vẽ đường săn" (G70, từ G75 là cách chơi duy nhất của Săn quái): vẽ 1 đường trên bãi, bé lao theo và chém mọi con trên đường;
-    /// chạy xong thì nhát kết nổ cùng lúc trên cả đám vừa chém. Khoanh kín = gom đàn vào giữa rồi tung chiêu (đầy Nộ: Tuyệt chiêu,
-    /// chưa có / đang hồi chiêu: xoáy cào). Vuốt nhanh vào chỗ trống = lướt né. Đang vẽ thì quái chậm lại. Vẽ tốn mực, mực tự đầy.
+    /// chạy xong thì nhát kết nổ cùng lúc trên cả đám vừa chém. Khoanh kín = gom đàn vào giữa rồi xoáy cào; hình khác ra chiêu khác (G96). Vuốt nhanh vào chỗ trống = lướt né. Đang vẽ thì quái chậm lại. Vẽ tốn mực, mực tự đầy.
     /// Không vẽ: bé tự cào con gần nhất.
     /// </summary>
     public sealed partial class HuntSimulation
@@ -42,13 +41,6 @@ namespace PawAI.Battle
         private HuntRoute _pullRoute;
         private readonly List<int> _pulled = new List<int>();
         private float _drawT;
-        private readonly HashSet<int> _trail = new HashSet<int>();
-        private int _trailSize, _trailThisRun, _trailKills;
-        private float _trailWait;
-
-        /// <summary>Màn hái quả: hạ thêm mấy con nữa thì dãy quả kế mới mọc (0 = đang có quả).</summary>
-        public int TrailNeeds => _plan.Goal == HuntGoal.Collect && _pickups.Count == 0 ? Math.Max(0, _trailKills - Kills) : 0;
-
         /// <summary>Mực còn (m vẽ được).</summary>
         public float Ink { get; private set; }
 
@@ -84,9 +76,6 @@ namespace PawAI.Battle
         public int ExtraKills { get; private set; }
         public int CountedKills => Kills - ExtraKills;
 
-        /// <summary>Khoanh lúc này thì ra gì: 0 xoáy cào, 1 chiêu hệ, 2 Tuyệt chiêu.</summary>
-        public int LoopMove => UltimateDef != null && RageFull ? 2 : SkillDef != null && Hunter.SkillCd <= 0f ? 1 : 0;
-
         private void StartPath()
         {
             _path = _cfg.Path ?? new HuntPathConfig();
@@ -95,7 +84,6 @@ namespace PawAI.Battle
             _matchAtk = 1f + _path.MatchAtk * Math.Max(0f, tank - 1f);
             Ink = _path.InkMax;
             _waveTimer = _path.StartDelay;
-            _pickupTimer = _path.StartDelay + 0.6f;
         }
 
         // ------------------------------------------------------------------ lệnh của người chơi
@@ -178,7 +166,7 @@ namespace PawAI.Battle
 
         private bool Quick(HuntStroke s, float seconds) => seconds <= _path.FlickSeconds && s.Straight01 >= _path.FlickStraight;
 
-        private Shape ShapeOf(HuntStroke s, float seconds) => !s.Traced && Quick(s, seconds) ? Shape.None : s.Read(_path, Wanted);
+        private Shape ShapeOf(HuntStroke s, float seconds) => !s.Traced && Quick(s, seconds) ? Shape.None : s.Read(_path, Wanted, KnownShapes);
 
         /// <summary>Bé đang đứng trong vùng đỏ của con nào đó sắp ra đòn.</summary>
         private bool Threatened()
@@ -195,7 +183,7 @@ namespace PawAI.Battle
             if (!Threatened())
             {
                 Hits(r, _scratch);
-                if (_scratch.Count > 0 || Fruits(r) > 0) return r;
+                if (_scratch.Count > 0) return r;
             }
             return HuntRoute.Build(s, x, y, Arena, _cfg.HunterSize, _path, true);
         }
@@ -218,23 +206,6 @@ namespace PawAI.Battle
                 if (m.IsAlive && m.Entered && r.Inside(m.X, m.Y, m.Size)) into.Add(m);
         }
 
-        /// <summary>Đường này hái được mấy quả sáng.</summary>
-        public int Fruits(HuntRoute r)
-        {
-            int n = 0;
-            foreach (HuntPickup p in _pickups)
-            {
-                if (!p.Alive) continue;
-                foreach (PathPoint q in r.Points)
-                    if (Dist(p.X, p.Y, q.X, q.Y) <= _cfg.PickupReach)
-                    {
-                        n++;
-                        break;
-                    }
-            }
-            return n;
-        }
-
         private float SlashRange(HuntMonster m) => m.Size + _cfg.HunterSize + _path.SlashReach;
 
         // ------------------------------------------------------------------ mỗi bước
@@ -246,6 +217,7 @@ namespace PawAI.Battle
             TickSeals(dt);
             TickFlow(dt);
             TickTwisters(dt);
+            TickSkills(dt);
             if (Storming)
             {
                 TickStorm(dt);
@@ -318,7 +290,6 @@ namespace PawAI.Battle
             _runPerfect = false;
             _cutAt.Clear();
             _marked.Clear();
-            _trailThisRun = 0;
             _tipDone = !_strike || r.Shape != Shape.V && r.Shape != Shape.Caret;
             h.BiteT = -1f;
             h.LungeLeft = 0f;
@@ -358,12 +329,11 @@ namespace PawAI.Battle
                 _routeDone += step;
                 if (d - step <= 1e-3f) _routeAt++;
                 for (int i = 0; i < _monsters.Count; i++) TrySlash(_monsters[i]);
-                PickFruits();
                 if (Outcome != HuntOutcome.None) return;
                 if (!_tipDone && Dist(h.X, h.Y, _route.Tip.X, _route.Tip.Y) <= 0.4f)   // tới mũi nhọn của V / ∧: nện / hất ngay tại đó
                 {
                     _tipDone = true;
-                    ShapeStrike(_route);
+                    SkillStrike(_route);
                 }
             }
             if (_routeAt >= p.Count) EndRun();
@@ -398,7 +368,7 @@ namespace PawAI.Battle
             h.InvulnLeft = Math.Max(h.InvulnLeft, _path.SafeAfter);
             h.AttackCd = Math.Max(h.AttackCd, 0.12f);
             SetAction(HunterAction.Idle);
-            if (!_tipDone || _strike && (r.Shape == Shape.Z || r.Shape == Shape.Spiral)) ShapeStrike(r);
+            if (!_tipDone || _strike && r.Shape != Shape.V && r.Shape != Shape.Caret && r.Shape != Shape.Circle) SkillStrike(r);
             _tipDone = true;
             if (_marked.Count >= _path.FinishFrom)
             {
@@ -415,11 +385,6 @@ namespace PawAI.Battle
                     HuntMonster m = Find(id);
                     if (m != null) m.CutLeft = Math.Min(m.CutLeft, 0.25f);
                 }
-            if (_trailSize > 1 && _trailThisRun >= _trailSize)
-            {
-                Ink = _path.InkMax;
-                Emit(HuntEventKind.Trail, -1, 0f, false, h.X, h.Y, _trailThisRun);
-            }
             int roped = _strike && r.Shape == Shape.Circle ? Rope(r) : 0;
             if (_strike && r.Shape == Shape.Circle && roped == 0) _shapeCd[(int)Shape.Circle] = 0f;   // khoanh hụt: không phải hồi
             if (_marked.Count + roped > 0)
@@ -472,7 +437,8 @@ namespace PawAI.Battle
             _pullT = _path.PullSeconds;
             LastRoped = _pulled.Count;
             if (_pulled.Count >= _path.LoopInkFrom) Ink = Math.Min(_path.InkMax, Ink + _path.InkPerRoped * _pulled.Count);
-            Emit(HuntEventKind.Loop, -1, r.Radius, false, r.CenterX, r.CenterY, LoopMove);
+            CastCount[(int)SkillId.Gather]++;
+            Emit(HuntEventKind.Loop, -1, r.Radius, false, r.CenterX, r.CenterY, 0);
             return _pulled.Count;
         }
 
@@ -482,9 +448,6 @@ namespace PawAI.Battle
             _pullT = -1f;
             _pullRoute = null;
             Hunter h = Hunter;
-            int move = LoopMove;
-            if (move == 2 && Ultimate(r.CenterX, r.CenterY)) return;
-            if (move >= 1 && Skill(r.CenterX, r.CenterY)) return;
             // xoáy cào: bé cuộn vào giữa, cào cả đàn vừa gom
             float k = Math.Min(_path.WhirlMax, 1f + _path.WhirlStep * (_pulled.Count - 1));
             HuntSkillDef s = PathCut(_path.WhirlPower * Melee.PowerMul * k);
@@ -564,73 +527,7 @@ namespace PawAI.Battle
             int n = 0;
             foreach (HuntMonster m in _monsters)
                 if (m != me && m.IsAlive && !m.Def.Boss && m.Raider == me.Raider && m.Phase == MonsterPhase.Windup) n++;
-            return n < _path.MaxWindups;
-        }
-
-        // ------------------------------------------------------------------ dãy quả sáng
-
-        private void PickFruits()
-        {
-            if (_plan.Goal != HuntGoal.Collect) return;
-            Hunter h = Hunter;
-            foreach (HuntPickup p in _pickups)
-            {
-                if (!p.Alive || Dist(p.X, p.Y, h.X, h.Y) > _cfg.PickupReach) continue;
-                p.Alive = false;
-                Collected++;
-                if (_trail.Contains(p.Id)) _trailThisRun++;
-                Heal(_path.FruitHeal * h.MaxHp);
-                Emit(HuntEventKind.Collected, p.Id, _plan.GoalCount, false, p.X, p.Y, Collected);
-                if (Collected < _plan.GoalCount) continue;
-                Win();
-                return;
-            }
-        }
-
-        private void UpdateTrail(float dt)
-        {
-            if (_route == null) PickFruits();   // đang chạy theo đường thì đã nhặt từng bước nhỏ
-            if (Outcome != HuntOutcome.None) return;
-            _pickups.RemoveAll(p => !p.Alive);
-            if (_pickups.Count > 0 || Collected >= _plan.GoalCount || _route != null) return;
-            _pickupTimer -= dt;
-            _trailWait -= dt;
-            if (_pickupTimer > 0f || Kills < _trailKills && _trailWait > 0f) return;
-            _pickupTimer = _path.TrailEvery;
-            _trailKills = Kills + _path.TrailKills;
-            _trailWait = _path.TrailWait;
-            int n = Math.Min(_path.TrailCount, _plan.GoalCount - Collected);
-            _trail.Clear();
-            _trailSize = n;
-            Hunter h = Hunter;
-            // cung quả cong nhẹ, đầu gần nhất cách bé vài bước; thử vài chỗ tới khi cả dãy nằm gọn trong bãi, không vướng đá
-            var x = new float[n];
-            var y = new float[n];
-            for (int tries = 0; tries < 24; tries++)
-            {
-                float a = (float)(_rng.NextDouble() * Math.PI * 2.0), rad = 1.2f + (float)_rng.NextDouble() * (Arena.MinEdge - 2.2f);
-                float cx = (float)Math.Cos(a) * rad, cy = (float)Math.Sin(a) * rad;
-                float dir = (float)(_rng.NextDouble() * Math.PI * 2.0), bend = ((float)_rng.NextDouble() - 0.5f) * 0.9f;
-                bool ok = true;
-                for (int i = 0; i < n; i++)
-                {
-                    x[i] = cx;
-                    y[i] = cy;
-                    ok &= Arena.Inside(cx, cy, 0.7f) && !Arena.HitsObstacle(cx, cy, 0.5f) && Dist(cx, cy, h.X, h.Y) >= 1.6f;
-                    cx += (float)Math.Cos(dir) * _path.TrailGap;
-                    cy += (float)Math.Sin(dir) * _path.TrailGap;
-                    dir += bend;
-                }
-                if (ok) break;
-            }
-            for (int i = 0; i < n; i++)
-            {
-                ClampToArena(ref x[i], ref y[i], 0.45f);
-                var pk = new HuntPickup { Id = _nextId++, X = x[i], Y = y[i] };
-                _pickups.Add(pk);
-                _trail.Add(pk.Id);
-                Emit(HuntEventKind.PickupSpawn, -1, 0f, false, pk.X, pk.Y, pk.Id);
-            }
+            return n < Math.Min(_path.MaxWindups, _plan.MaxWindups);
         }
     }
 }

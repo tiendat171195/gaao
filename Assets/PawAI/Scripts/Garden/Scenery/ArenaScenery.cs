@@ -26,6 +26,9 @@ namespace PawAI.Garden.Scenery
         public float FogStart, FogEnd, FogMix;
         public Vector4 FogTint;
 
+        /// <summary>G96: màu của map khoác lên bãi (10 map dùng chung 3 bãi). null = màu gốc.</summary>
+        public HuntMap Look;
+
         public float HeightAt(float x, float z) => ArenaScenery.Height(Region, Radius, x, z);
     }
 
@@ -153,9 +156,9 @@ namespace PawAI.Garden.Scenery
             }
         }
 
-        public static ArenaScene Build(int region, float radius)
+        public static ArenaScene Build(int region, float radius, HuntMap look = null)
         {
-            var s = new ArenaScene { Region = region, Radius = radius, Structures = new MeshData("ArenaStructures") };
+            var s = new ArenaScene { Region = region, Radius = radius, Look = look, Structures = new MeshData("ArenaStructures") };
             if (region == 2)
             {
                 s.Shallow = true;
@@ -179,7 +182,25 @@ namespace PawAI.Garden.Scenery
                 case 1: s.FogStart = 26f; s.FogEnd = 78f; s.FogMix = 0.5f; s.FogTint = Pal.Srgb("#8E86A8"); break;
                 default: s.FogStart = 26f; s.FogEnd = 85f; s.FogMix = 0.45f; s.FogTint = Pal.Srgb("#E4ECEF"); break;
             }
+            if (look?.Fog != null)
+            {
+                s.FogTint = Pal.Srgb(look.Fog);
+                s.FogMix = look.FogMix;
+                s.FogEnd = Math.Min(s.FogEnd, 110f);
+            }
+            if (look?.Leaf != null)   // tán lá ngả màu map (bản dựng bằng code; model ngoài thì View nhuộm)
+                foreach (SceneryItem it in s.Items)
+                    if (it.Kind == PropKind.Tree || it.Kind == PropKind.Bush) it.Tint = LeafTint(look);
             return s;
+        }
+
+        /// <summary>Hệ số nhân màu tán lá của map (1 = giữ nguyên).</summary>
+        public static Vector4 LeafTint(HuntMap look)
+        {
+            Vector4 c = Pal.Srgb(look.Leaf) * 1.7f;
+            c = Vector4.Lerp(Vector4.One, c, look.Tint);
+            c.W = 1f;
+            return c;
         }
 
         // ------------------------------------------------------------------ mặt đất
@@ -238,6 +259,14 @@ namespace PawAI.Garden.Scenery
                     rock = 0f;
                     break;
                 }
+            }
+            if (s.Look?.Ground != null)   // màu của map: đất nứt đỏ, tuyết, cỏ cháy...; mảng đất lộ bớt đi cho màu mới hiện rõ
+            {
+                float k = s.Look.Tint;
+                col = Pal.Lerp(col, Pal.Hex(s.Look.Ground), k);
+                dirt *= 1f - 0.75f * k;
+                pebble *= 1f - 0.5f * k;
+                dark *= 1f - 0.6f * k;
             }
             col = Pal.Mul(col, 0.9f + 0.2f * n);
             dirt *= 1f - rock;

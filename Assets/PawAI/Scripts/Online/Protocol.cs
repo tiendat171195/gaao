@@ -21,7 +21,7 @@ namespace PawAI.Online
         /// Đổi luật trận / tin nhắn thì tăng số này: máy chủ từ chối bản game cũ (báo cập nhật).
         /// 2 = Phase 7.1: bộ đệm vuốt, nhịp nhanh hơn, combo, thanh Nộ cho Tuyệt chiêu.
         /// </summary>
-        public const int Version = 8;   // 3 = Phase 11: chiêu theo hệ; 4 = Phase 16: nhảy / né / bổ xuống / vẽ hình, 7 đòn, máu ×2,65; 5 = Phase 19–20: đánh theo loài + bộ chiêu riêng từng dạng Loài × Hệ; 6 = đấu 1vs1 bằng bộ đòn Săn quái (DuelMatch, lệnh "cmd"); 7 = cân lại 5 hệ 1vs1 (22/12/2026: DuelConfig đổi số); 8 = đánh nhanh G69 (24/12/2026: bé tự di chuyển, lệnh chỉ còn vuốt né + hình vẽ)
+        public const int Version = 9;   // 3 = Phase 11: chiêu theo hệ; 4 = Phase 16: nhảy / né / bổ xuống / vẽ hình, 7 đòn, máu ×2,65; 5 = Phase 19–20: đánh theo loài + bộ chiêu riêng từng dạng Loài × Hệ; 6 = đấu 1vs1 bằng bộ đòn Săn quái (DuelMatch, lệnh "cmd"); 7 = cân lại 5 hệ 1vs1 (22/12/2026: DuelConfig đổi số); 8 = đánh nhanh G69 (24/12/2026: bé tự di chuyển, lệnh chỉ còn vuốt né + hình vẽ); 9 = mỗi bé mang 6 chiêu tự chọn (27/12/2026, G96: vé + tin ghép trận có Moves, mã thao tác 16 + SkillId)
 
         /// <summary>Tin nhắn WebSocket dài nhất (byte). Dài hơn = hỏng / phá, cắt kết nối.</summary>
         public const int MaxMessageBytes = 16 * 1024;
@@ -331,6 +331,9 @@ namespace PawAI.Online
         public NetStats Stats;
         public int LearnedMask;
 
+        /// <summary>G96: các chiêu mang vào trận (bit theo SkillId, tối đa 6). 0 = chưa chọn.</summary>
+        public int Moves;
+
         public static NetTicket From(MatchTicket t) => new NetTicket
         {
             PetName = t.PetName,
@@ -340,6 +343,7 @@ namespace PawAI.Online
             Accessory = (int)t.Accessory,
             Stats = NetStats.From(t.Stats),
             LearnedMask = t.LearnedMask,
+            Moves = t.Moves,
         };
     }
 
@@ -367,6 +371,9 @@ namespace PawAI.Online
         public int Accessory;
         public NetStats Stats;
         public int LearnedMask;
+
+        /// <summary>G96: các chiêu mang vào trận (bit theo SkillId, tối đa 6). 0 = chưa chọn.</summary>
+        public int Moves;
     }
 
     /// <summary>Ghép được trận. Players[0] / [1] = bên 0 / 1 ở máy chủ; Side = mình là bên nào.</summary>

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// G71: ấn trên đầu quái (huy hiệu hình cần vẽ, lớp sau xếp nhỏ bên cạnh), 5 thẻ hình ở đáy màn (thẻ sáng + số con khi có quái chờ hình đó),
+    /// G71: ấn trên đầu quái (huy hiệu hình cần vẽ, lớp sau xếp nhỏ bên cạnh), lá bùa của mọi chiêu đã học ở đáy màn (thẻ sáng + số con khi có quái chờ hình đó),
     /// thanh Bão nét và chữ NHỊP. Chỉ hiển thị.
     /// </summary>
     public sealed partial class HuntHud
@@ -35,9 +35,9 @@ namespace PawAI.Battle.View
             public Image Glow, Cooldown;
             public CardMotion Move;
             public Text Name, Count, Left;
-            public UiBar Bar;
+            public bool New;   // hình mới của màn dạy chiêu: vẽ để phá ấn, thắng màn mới học được
             public float Flash;
-            public int Waiting = -1, Seconds, State = -9;
+            public int Waiting = -1, Seconds;
         }
 
         private RectTransform _sealLayer;
@@ -53,43 +53,52 @@ namespace PawAI.Battle.View
         private float _flowPop;
         private int _flow;
 
+        /// <summary>Các lá bùa ở đáy màn, theo thứ tự học. _fresh = hình mới của màn dạy chiêu (chưa học). _lift = cụm phía trên hàng bùa nhích lên bao nhiêu.</summary>
+        private IReadOnlyList<Shape> _cards = ShapeLook.All;
+        private Shape _fresh;
+        private float _lift;
+
+        public IReadOnlyList<Shape> Cards => _cards;
+
         private void BuildShapes()
         {
             _sealLayer = Ui.Node(_canvas.transform, "Seals");
             Ui.Stretch(_sealLayer);
             _sealLayer.SetAsFirstSibling();   // dưới mọi thanh / chữ của HUD
 
-            float Wide = 190f, Gap = 6f, High = 222f;
-            for (int i = 0; i < ShapeLook.All.Length; i++)
+            // ít chiêu: 1 hàng bùa to; học nhiều thì xếp 2 hàng × 5, rồi 3 hàng × 7 bùa nhỏ (G96: tới 20 chiêu), mọi thứ phía trên nhích lên theo
+            int n = _cards.Count, cols = n <= 5 ? 5 : n <= 10 ? 5 : 7, rows = (n + cols - 1) / cols;
+            float wide = 190f, high = n <= 5 ? 222f : 166f, size = cols == 7 ? 0.765f : 1f, gap = 6f, stepX = wide * size + gap, stepY = high * size + 8f;
+            _lift = n <= 5 ? 0f : rows * stepY - 8f - 222f;
+            float bottom = 218f - 111f + high * size * 0.5f;
+            for (int i = 0; i < n; i++)
             {
-                Shape s = ShapeLook.All[i];
+                Shape s = _cards[i];
                 Color tone = ShapeLook.Of(s);
+                int row = i / cols, inRow = Mathf.Min(cols, n - row * cols);
+                float at = i % cols - (inRow - 1) * 0.5f;
                 var c = new Chip { Root = Ui.Node(_safe, "Shape" + s) };
-                Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((i - 2f) * (Wide + Gap), 218f - (i - 2) * (i - 2) * (3.5f)), new Vector2(Wide, High));
-                c.Face = new SkillFace(c.Root, new Vector2(Wide, High), tone, 29);
+                Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2(at * stepX, bottom + (rows - 1 - row) * stepY - (rows == 1 ? at * at * 3.5f : 0f)), new Vector2(wide, high));
+                c.Face = new SkillFace(c.Root, new Vector2(wide, high), tone, 29);
                 c.Face.SetShape(s);
                 c.Glow = c.Face.Glow;
                 c.Cooldown = c.Face.Cooldown;
                 c.Left = c.Face.Left;
                 c.Name = c.Face.Name;
-                c.Name.text = ShapeLook.Word(s);
+                c.New = s == _fresh;
+                c.Name.text = c.New ? "MỚI" : ShapeLook.Word(s);
                 c.Badge = Ui.Node(c.Root, "Count");
                 Ui.Place(c.Badge, new Vector2(1f, 1f), new Vector2(-20f, -14f), new Vector2(64f, 48f));
                 Ui.Stretch(Ui.Rounded(c.Badge, tone, 23f, "Dot").rectTransform);
                 c.Count = Ui.Label(c.Badge, "", 28, new Color(0.21f, 0.122f, 0.069f), TextAnchor.MiddleCenter, true);
                 Ui.Stretch(c.Count.rectTransform);
                 c.Badge.gameObject.SetActive(false);
-                if (s == Shape.Circle)   // khoanh thì ra chiêu: thanh hồi chiêu / Nộ
-                {
-                    c.Bar = Ui.Bar(c.Root, new Vector2(Wide - 44f, 8f), tone, new Color(0f, 0f, 0f, 0.4f), false, "LoopBar");
-                    Ui.Place((RectTransform)c.Bar.transform, new Vector2(0.5f, 0f), new Vector2(0f, 11f), new Vector2(Wide - 44f, 8f));
-                }
-                c.Move = new CardMotion(c.Root, (2f - i) * 2.4f, tone);   // xòe nhẹ như xấp bùa cầm tay
+                c.Move = new CardMotion(c.Root, rows == 1 ? -at * 2.4f : 0f, tone, size);   // xòe nhẹ như xấp bùa cầm tay
                 _chips[s] = c;
             }
 
             _stormRoot = Ui.Node(_safe, "Storm");
-            Ui.Place(_stormRoot, new Vector2(0.5f, 0f), new Vector2(0f, 364f), new Vector2(980f, 46f));
+            Ui.Place(_stormRoot, new Vector2(0.5f, 0f), new Vector2(0f, 364f + _lift), new Vector2(980f, 46f));
             _stormText = BattleUi.Outlined(_stormRoot, "BÃO NÉT", 28, UiTheme.OnWood, TextAnchor.MiddleLeft, 2f);
             Ui.Place(_stormText.rectTransform, new Vector2(0f, 0.5f), new Vector2(85f, 0f), new Vector2(160f, 44f));
             _stormBar = Ui.Bar(_stormRoot, new Vector2(600f, 30f), UiTheme.Gold, new Color(0f, 0f, 0f, 0.45f), true, "StormBar");
@@ -97,7 +106,7 @@ namespace PawAI.Battle.View
             _stormBar.Set(0f, true);
             // đầy thanh: thanh đổi thành nút to, chạm đúng nút mới bung (G74: chạm bãi là để chạy, vẽ dở cũng không bị bão cướp nét)
             _stormButton = Ui.Node(_safe, "StormButton");
-            Ui.Place(_stormButton, new Vector2(0.5f, 0f), new Vector2(0f, 386f), new Vector2(560f, 100f));
+            Ui.Place(_stormButton, new Vector2(0.5f, 0f), new Vector2(0f, 386f + _lift), new Vector2(560f, 100f));
             _stormGlow = Ui.Img(_stormButton, UiSprites.SoftGlow(), new Color(1f, 0.75f, 0.25f, 0.8f), "Glow");
             Ui.Stretch(_stormGlow.rectTransform, -90f, -60f, -90f, -60f);
             Ui.Stretch(Ui.Rounded(_stormButton, UiTheme.Gold, 50f, "Rim").rectTransform);
@@ -209,8 +218,7 @@ namespace PawAI.Battle.View
         /// <summary>Mấy con đang chờ hình này (0 = thẻ tắt).</summary>
         public void SetWaiting(Shape s, int n)
         {
-            Chip c = _chips[s];
-            if (c.Waiting == n) return;
+            if (!_chips.TryGetValue(s, out Chip c) || c.Waiting == n) return;
             if (n > 0 && c.Waiting <= 0) c.Flash = 0.35f;
             c.Waiting = n;
             c.Badge.gameObject.SetActive(n > 0);
@@ -248,13 +256,25 @@ namespace PawAI.Battle.View
         /// <summary>Hình này còn hồi mấy giây (0 = sẵn sàng) + phần còn lại 0..1.</summary>
         public void SetCooldown(Shape s, float left, float left01)
         {
-            Chip c = _chips[s];
+            if (!_chips.TryGetValue(s, out Chip c)) return;
             int n = left > 0.02f ? Mathf.CeilToInt(left) : 0;
             c.Cooldown.fillAmount = n > 0 ? Mathf.Clamp01(left01) : 0f;
             if (c.Seconds == n) return;
             if (n == 0) c.Flash = 0.3f;   // vừa hồi xong: thẻ nảy
             c.Seconds = n;
             c.Left.text = n > 0 ? n.ToString() : "";
+        }
+
+        /// <summary>Tuyệt chiêu không hồi theo giây: lá bùa sáng dần theo thanh Nộ, đầy thì dùng được.</summary>
+        public void SetRage(float rage01)
+        {
+            if (!_chips.TryGetValue(Shape.Star, out Chip c) || c.New) return;
+            int pct = rage01 >= 0.999f ? 0 : 1 + Mathf.FloorToInt(rage01 * 99f);
+            c.Cooldown.fillAmount = pct > 0 ? 1f - Mathf.Clamp01(rage01) : 0f;
+            if (c.Seconds == pct) return;
+            if (pct == 0) c.Flash = 0.4f;
+            c.Seconds = pct;
+            c.Left.text = pct > 0 ? pct + "%" : "";
         }
 
         /// <summary>Vẽ ra hình đang hồi: thẻ lắc.</summary>
@@ -279,7 +299,7 @@ namespace PawAI.Battle.View
             if (_stormReady != ready)
             {
                 _stormButton.gameObject.SetActive(ready);
-                _hintBox.rectTransform.anchoredPosition = new Vector2(0f, ready ? 490f : 432f);   // nhường chỗ cho nút
+                _hintBox.rectTransform.anchoredPosition = new Vector2(0f, (ready ? 490f : 432f) + _lift);   // nhường chỗ cho nút
                 _stormBar.gameObject.SetActive(!ready);
                 _stormText.gameObject.SetActive(!ready);
             }
@@ -306,13 +326,13 @@ namespace PawAI.Battle.View
             {
                 Chip c = kv.Value;
                 c.Flash = Mathf.Max(0f, c.Flash - dt);
-                float hot = kv.Key == Shape.Circle && _loopUlt ? 1f : c.Waiting > 0 ? 0.75f : 0f;
+                float hot = kv.Key == Shape.Star && !c.New && c.Seconds == 0 ? 1f : c.Waiting > 0 ? 0.75f : 0f;
                 c.Move.Tick(dt, 1f + 0.05f * hot * beat + (c.Move.Cheer01 > 0f ? 0f : 0.4f * c.Flash));
                 if (c.Move.Picked) hot = 1f;
                 float cheer = c.Move.Cheer01;
                 c.Face.Show(cheer > 0f);
                 c.Face.Flash.color = new Color(1f, 0.97f, 0.8f, 0.75f * Mathf.Clamp01((cheer - 0.72f) / 0.28f));
-                Color g = kv.Key == Shape.Circle && _loopUlt ? RageColor : ShapeLook.Of(kv.Key);
+                Color g = kv.Key == Shape.Star ? RageColor : ShapeLook.Of(kv.Key);
                 c.Glow.color = new Color(g.r, g.g, g.b, Mathf.Clamp01(c.Flash * 2.2f + cheer + hot * (0.45f + 0.4f * beat)));
                 float on = cheer > 0f ? 1f : _storming ? 0.4f : hot > 0f || c.Flash > 0f || cheer > 0f ? 1f : 0.9f;   // không con nào chờ hình này: nét nhạt bớt
                 c.Face.Light(on, hot > 0f ? 0.6f + 0.4f * beat : 0.25f);

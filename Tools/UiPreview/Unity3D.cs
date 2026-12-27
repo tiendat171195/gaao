@@ -543,6 +543,7 @@ namespace UnityEngine
         {
             if (shader.name == "Universal Render Pipeline/Lit" && (n == "_BaseMap" || n == "_Smoothness" || n == "_Metallic" || n == "_Cull" || n == "_Cutoff")) return true;
             if (shader.name == "PawAI/Gen1Eye") return n == "_IrisColor";
+            if (shader.name == "PawAI/Water") return n == "_ShallowColor" || n == "_DeepColor" || n == "_FoamColor" || n == "_NoiseTex";
             if (shader.name == "PawAI/Model" && (n == "_BaseMap" || n == "_Glow" || n == "_Gloss" || n == "_Cutoff" || n == "_Cull" || n == "_AlphaClip")) return true;
             return n == "_BaseColor" || (shader.name == "PawAI/CreatureSkin" && (n == "_Flash" || n == "_GlowScale" || n == "_FuzzScale" || n == "_GlowPulse"));
         }
@@ -560,7 +561,12 @@ namespace UnityEngine
             Props[n] = new[] { l.r, l.g, l.b, l.a };
         }
         public Color GetColor(int n) => Base;
-        public Color GetColor(string n) => Base;
+        public Color GetColor(string n)
+        {
+            if (n == "_BaseColor" || !Props.TryGetValue(n, out float[] v) || v.Length < 4) return Base;
+            float G(float x) => Mathf.Pow(Mathf.Max(0f, x), 1f / 2.2f);
+            return new Color(G(v[0]), G(v[1]), G(v[2]), v[3]);
+        }
         internal readonly HashSet<string> Keywords = new HashSet<string>();
         public void EnableKeyword(string n) => Keywords.Add(n);
         public void DisableKeyword(string n) => Keywords.Remove(n);

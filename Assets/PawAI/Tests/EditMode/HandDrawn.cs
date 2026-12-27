@@ -76,11 +76,46 @@ namespace PawAI.Tests
                     }
                     break;
                 }
+                default:
+                    Freehand(c, s, k);
+                    break;
             }
-            bool angular = s == Shape.V || s == Shape.Caret || s == Shape.Z;
+            bool angular = s == Shape.V || s == Shape.Caret || s == Shape.Z || ShapeBook.Template(s).Count <= 8;
             float len = Length(c), speed = U(2.2f, 5.5f);   // khung hình mỗi giây (tay nhanh / chậm)
             Seconds = Math.Max(0.2f, len / speed * U(0.8f, 1.2f));
-            return Finger(c, size, N(7f * k), angular ? U(0f, 0.16f * k) : 0f, angular ? N(0.05f * k) : 0f, k, Seconds);
+            return Finger(c, size, N(7f * k), angular ? U(0f, 0.16f * k) * Math.Min(1f, 2.2f / (c.Count - 1)) : 0f, angular ? N(0.05f * k) : 0f, k, Seconds);
+        }
+
+        /// <summary>
+        /// Hình bất kỳ vẽ theo trí nhớ (G96): đỉnh lệch chỗ, bề ngang bề dọc không đều, xiên, hình kín thì bắt đầu ở đâu đó và khép hụt / lố, có khi vẽ ngược chiều.
+        /// </summary>
+        private void Freehand(List<GPoint> c, Shape s, float k)
+        {
+            List<GPoint> t = ShapeBook.Template(s);
+            bool corners = t.Count <= 8, back = P(0.35f);
+            if (corners) for (int i = 0; i < t.Count; i++) t[i] = new GPoint(t[i].X + N(0.045f * k), t[i].Y + N(0.045f * k));
+            if (GestureMatcher.Closed(s))
+            {
+                int n = t.Count - 1;
+                t[n] = t[0];
+                int from = corners && P(0.75f) ? 0 : _r.Next(n);
+                var o = new List<GPoint>();
+                for (int i = 0; i < n; i++) o.Add(t[(from + i) % n]);
+                GPoint a = o[n - 1], b = o[0], z = o[1 % n];
+                float end = U(-0.35f * k, 0.3f * k);   // âm = hở, dương = lố qua điểm đầu
+                float seg = Math.Max(1e-3f, Gap(a, b)), reach = corners ? 0.3f : 0.12f / seg;
+                o.Add(end < 0f ? new GPoint(b.X + (a.X - b.X) * -end * Math.Min(1f, reach * 2f), b.Y + (a.Y - b.Y) * -end * Math.Min(1f, reach * 2f)) : b);
+                if (end > 0f) o.Add(new GPoint(b.X + (z.X - b.X) * end * 0.6f, b.Y + (z.Y - b.Y) * end * 0.6f));
+                t = o;
+            }
+            if (back) t.Reverse();
+            float wide = U(1f - 0.25f * k, 1f + 0.3f * k), slant = N(0.1f * k), w1 = U(0f, 6.28f), w2 = U(0f, 6.28f), warp = corners ? 0f : 0.05f * k;
+            foreach (GPoint q in t)
+            {
+                float x = q.X - 0.5f, y = q.Y - 0.5f;
+                float dx = warp * (float)Math.Sin(4f * y + w1), dy = warp * (float)Math.Sin(4f * x + w2);
+                c.Add(new GPoint((x + dx + slant * y) * wide, y + dy));
+            }
         }
 
         /// <summary>1 nét thường (không phải hình).</summary>

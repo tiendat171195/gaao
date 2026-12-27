@@ -14,7 +14,7 @@ namespace PawAI.Battle.View
 
         private readonly RectTransform _root;
         private readonly Vector2 _home;
-        private readonly float _tilt, _edge;   // _edge = mép ngang lá bùa được phép tới khi phóng to
+        private readonly float _tilt, _size, _edge;   // _edge = mép ngang lá bùa được phép tới khi phóng to
         private readonly Image _ring;
         private Vector2 _pull;
         private float _cheer = -1f, _pick, _shake;
@@ -29,8 +29,10 @@ namespace PawAI.Battle.View
         /// <summary>0..1: vừa đúng chiêu này (sáng nhất lúc đầu).</summary>
         public float Cheer01 => _cheer < 0f ? 0f : 1f - _cheer;
 
-        public CardMotion(RectTransform root, float tilt, Color tone)
+        /// <summary>size = lá bùa nhỏ lại bấy nhiêu (nhiều chiêu thì xếp bùa nhỏ); lúc vẽ đúng vẫn phóng to như bùa cỡ thường.</summary>
+        public CardMotion(RectTransform root, float tilt, Color tone, float size = 1f)
         {
+            _size = size;
             _root = root;
             _home = root.anchoredPosition;
             _tilt = tilt;
@@ -40,7 +42,7 @@ namespace PawAI.Battle.View
             Slot.anchorMax = root.anchorMax;
             Slot.pivot = root.pivot;
             Slot.anchoredPosition = _home;
-            Slot.sizeDelta = root.sizeDelta;
+            Slot.sizeDelta = root.sizeDelta * size;
             _edge = 532f - root.sizeDelta.x * 0.5f * (1f + Grow);
             _ring = Ui.Img(root, UiSprites.Ring(4), Color.clear, "Cheer");
             Ui.Place(_ring.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(root.sizeDelta.x * 1.3f, root.sizeDelta.x * 1.3f));
@@ -89,7 +91,7 @@ namespace PawAI.Battle.View
             float up = Mathf.Max(k, 0f), hold = _held ? 1f : 0f;
             float x = Mathf.Lerp(_home.x, Mathf.Clamp(_home.x, -_edge, _edge), up);
             _root.anchoredPosition = new Vector2(x, _home.y + 26f * Smooth(_pick) + 118f * up) + _pull;
-            _root.localScale = Vector3.one * (scale * (1f + 0.07f * _pick + 0.05f * hold + Grow * up));
+            _root.localScale = Vector3.one * (Mathf.Lerp(_size, 1f, up) * scale * (1f + 0.07f * _pick + 0.05f * hold + Grow * up));
             _root.localRotation = Quaternion.Euler(0f, 0f, _tilt * (1f - Mathf.Max(up, Mathf.Max(_pick, hold))) + Mathf.Sin(_shake * 60f) * 9f * _shake / 0.35f);
             float r = _cheer >= 0f ? Mathf.Clamp01(_cheer / 0.5f) : 1f;
             _ring.rectTransform.localScale = Vector3.one * (0.7f + 1.1f * Out(r));

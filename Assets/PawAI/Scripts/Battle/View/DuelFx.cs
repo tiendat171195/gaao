@@ -118,7 +118,12 @@ namespace PawAI.Battle.View
             DrawHazards(dt);
             DrawStrikes(dt);
             DrawShots(dt);
-            for (int i = 0; i < 2; i++) DrawFighter(i, dt);
+            DrawTraps();
+            for (int i = 0; i < 2; i++)
+            {
+                DrawFighter(i, dt);
+                DrawSkills(i, dt);
+            }
             CombatTick(dt);
         }
 
@@ -307,6 +312,7 @@ namespace PawAI.Battle.View
             if (e.Kind == HuntEventKind.Kill && e.Target >= 0 && _sides[e.Target == 1 ? 1 : 0].Thorns != null) _sides[e.Target == 1 ? 1 : 0].Thorns.Gone = true;   // bóng tối rời bé: gai rụng
             if (BossEvent(e, s, f)) return;
             if (f.IsMonster && MonsterEvent(e, s, f)) return;
+            SkillEvent(e, s, f);   // chiêu thêm (DuelFxSkills.cs)
             switch (e.Kind)
             {
                 case HuntEventKind.Hit:
@@ -332,7 +338,7 @@ namespace PawAI.Battle.View
                     _g.Flash(CenterOf(s), GlowFx.Hdr(s.Pal.Core, 0.7f), ult ? 1.6f : 0.8f, 0.15f);
                     _g.Ring(CenterOf(s), s.Pal.Main, 0.3f, ult ? 2.4f : 1.4f, 0.3f);
                     CastCircle(s, f, ult);
-                    HuntSkillDef def = ult ? f.UltimateDef : f.SkillDef;
+                    HuntSkillDef def = ult ? f.UltimateDef : DuelMoves.IsExtra(DuelMoves.ActionOf(f.LastMove)) ? null : f.SkillDef;
                     MoveStyle st = StyleOf(def);
                     if (st != MoveStyle.None) s.Moves.Cast(st, CenterOf(s), FeetOf(s), ForwardOf(s), ult && f.Kit.UltimateLevel >= 2);
                     if (ult) Shake?.Invoke(0.08f);

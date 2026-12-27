@@ -160,15 +160,11 @@ namespace PawAI.Tests
             var adv = new AdventureConfig();
             for (int region = 0; region < 3; region++)
             {
-                PetStats reference = StatsRules.Compute((EvolutionStage)region, AdultForm.None, 1f, cfg);
-                int number = 3;
-                float f = adv.StageFactors[number - 1];
-                reference.Hp *= f;
-                reference.Atk *= f;
-                reference.Def *= f;
-                reference.Spd *= f;
-                var hs = HunterStats.From(StatsRules.Compute((EvolutionStage)region, AdultForm.None, 1f, cfg));
-                var kit = new BattleKit(region == 0 ? BattleElement.None : BattleElement.Fire, region);
+                int at = region * 10 + 4;
+                int number = 5;
+                HuntRig.Stage(at, BattleElement.Fire, out HunterStats hs, out BattleKit kit);
+                PetStats reference = AdventureService.StatsAt(adv.LevelAt(at), cfg);
+                reference.Atk *= adv.AtkAt(at, HuntGoal.Clear);
                 int shaped = 0, round = 0;
                 for (int i = 0; i < 8; i++)
                 {

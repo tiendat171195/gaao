@@ -35,6 +35,10 @@ namespace PawAI.Battle.View
         public string PetLine;
         public int Power;
 
+        /// <summary>Bộ chiêu bé mang vào trận (6 chiêu) + mở màn chọn chiêu (null = không hiện hàng chiêu).</summary>
+        public BattleKit Kit;
+        public Action PickSkills;
+
         /// <summary>Đấu được không (thú khỏe, thức, đủ sức) + lý do nếu không.</summary>
         public bool CanFight;
         public string Cant;
@@ -213,12 +217,13 @@ namespace PawAI.Battle.View
             StatChip(new Vector2(300f, -50f), UiIcon.Coin, "Thắng +" + d.WinCoins);
 
             // thẻ bé mình
-            PetCard(_page, new Vector2(0f, -235f), d.PetName, d.Element, d.PetLine, "Lực chiến " + d.Power, true);
+            PetCard(_page, new Vector2(0f, -222f), d.PetName, d.Element, d.PetLine, "Lực chiến " + d.Power, true);
+            SkillRow(d);
 
             // nút
             Button find = Ui.Button(_page, d.CanFight ? "Tìm trận" : "Chưa đấu được", d.CanFight ? UiStyle.Gold : UiStyle.Stone,
                                     new Vector2(760f, 150f), UiIcon.Sword, 56);
-            Ui.Place((RectTransform)find.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -490f), new Vector2(760f, 150f));
+            Ui.Place((RectTransform)find.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -560f), new Vector2(760f, 150f));
             Ui.Restyle(find, UiStyle.Gold, d.CanFight);
             if (d.CanFight)
             {
@@ -228,22 +233,39 @@ namespace PawAI.Battle.View
                 bob.Speed = 4f;
                 find.onClick.AddListener(() => _onFind?.Invoke());
             }
-            else
-            {
-                Text why = Ui.Fit(Ui.Label(_page, "Thú " + (d.Cant ?? "chưa đấu được lúc này"), 30, Prim.Hex("#FFC2A8"), TextAnchor.MiddleCenter, true), 18);
-                Ui.Place(why.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -395f), new Vector2(900f, 44f));
-            }
             Button practice = Ui.Button(_page, "Đấu tập với bot", UiStyle.Gold, new Vector2(760f, 112f), UiIcon.Paw, 40);
-            Ui.Place((RectTransform)practice.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -650f), new Vector2(760f, 112f));
+            Ui.Place((RectTransform)practice.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -710f), new Vector2(760f, 112f));
             Ui.Restyle(practice, UiStyle.Gold, d.CanFight);
             if (d.CanFight) practice.onClick.AddListener(() => _onPractice?.Invoke());
-            Text sub = Ui.Fit(Ui.Label(_page, "Đấu tập: đối thủ ngẫu nhiên mọi hệ, không tính Elo", 26, Soft, TextAnchor.MiddleCenter), 16);
-            Ui.Place(sub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -735f), new Vector2(900f, 36f));
+            Text sub = Ui.Fit(Ui.Label(_page, d.CanFight ? "Đấu tập: đối thủ ngẫu nhiên mọi hệ, không tính Elo" : "Thú " + (d.Cant ?? "chưa đấu được lúc này"), d.CanFight ? 26 : 30,
+                                       d.CanFight ? Soft : Prim.Hex("#FFC2A8"), TextAnchor.MiddleCenter, !d.CanFight), 16);
+            Ui.Place(sub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -792f), new Vector2(900f, 40f));
             if (!string.IsNullOrEmpty(d.Server))
             {
                 Text srv = Ui.Fit(Ui.Label(_page, d.Server, 24, new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleCenter), 14);
                 Ui.Place(srv.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(900f, 34f));
             }
+        }
+
+        /// <summary>Hàng 6 chiêu đang mang + nút đổi (G96); chạm cả hàng cũng mở màn chọn.</summary>
+        private void SkillRow(ArenaLobbyInfo d)
+        {
+            if (d.PickSkills == null) return;
+            RectTransform row = Ui.Node(_page, "Skills");
+            Ui.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0f, -404f), new Vector2(920f, 126f));
+            Ui.Sheet(row, 34f);
+            int i = 0;
+            foreach (SkillInfo k in SkillBook.All)
+            {
+                if (!SkillBook.Has(d.Kit.Moves, k.Id) || i >= SkillBook.LoadoutSize) continue;
+                Image b = Ui.Img(row, ShapeLook.Badge(k.Shape), Color.white, k.Id.ToString());
+                Ui.Place(b.rectTransform, new Vector2(0f, 0.5f), new Vector2(74f + i * 104f, 0f), new Vector2(98f, 98f));
+                b.raycastTarget = false;
+                i++;
+            }
+            Button go = Ui.Button(row, "Đổi chiêu", UiStyle.Gold, new Vector2(230f, 88f), null, 32, -1f, "PickSkills");
+            Ui.Place((RectTransform)go.transform, new Vector2(1f, 0.5f), new Vector2(-136f, 0f), new Vector2(230f, 88f));
+            go.onClick.AddListener(() => _info.PickSkills?.Invoke());
         }
 
         // ------------------------------------------------------------------ đang tìm

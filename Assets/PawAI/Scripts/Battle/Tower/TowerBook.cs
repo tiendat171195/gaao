@@ -162,21 +162,37 @@ namespace PawAI.Battle
         /// </summary>
         public float[] FloorAtk =
         {
-            1.09f, 1.33f, 1.04f, 1.32f, 1.74f, 1.15f, 1.15f, 0.97f, 1.13f, 1.68f,
-            1.30f, 0.97f, 1.25f, 0.71f, 1.25f, 1.23f, 1.23f, 0.97f, 1.20f, 1.43f,
-            1.16f, 0.87f, 1.15f, 0.83f, 1.03f, 1.12f, 1.14f, 0.80f, 1.13f, 1.30f,
-            1.20f, 0.95f, 1.21f, 0.90f, 1.17f, 1.17f, 1.18f, 0.95f, 1.10f, 1.42f,
-            1.25f, 1.12f, 1.21f, 0.93f, 1.64f, 0.96f, 1.19f, 1.25f, 0.96f, 1.89f,
-            0.99f, 0.99f, 1.08f, 0.96f, 1.05f, 0.99f, 0.93f, 1.01f, 0.99f, 1.13f,
-            1.20f, 1.33f, 1.15f, 1.35f, 1.83f, 1.05f, 1.15f, 1.34f, 1.02f, 1.04f,
-            1.19f, 1.44f, 1.26f, 1.53f, 1.25f, 1.08f, 1.20f, 1.34f, 1.03f, 1.12f,
-            1.06f, 1.22f, 1.04f, 1.37f, 2.03f, 1.01f, 1.02f, 1.36f, 0.98f, 1.15f,
-            0.97f, 1.62f, 1.25f, 1.25f, 1.25f, 1.02f, 1.16f, 1.66f, 1.00f, 1.10f,
+            1.22f, 1.43f, 1.17f, 1.40f, 1.56f, 1.43f, 1.43f, 1.15f, 1.40f, 1.56f,
+            1.59f, 0.98f, 1.46f, 0.71f, 1.46f, 1.37f, 1.37f, 0.86f, 1.28f, 1.25f,
+            1.56f, 1.12f, 1.40f, 1.05f, 1.15f, 1.31f, 1.34f, 1.05f, 1.31f, 1.82f,
+            1.49f, 1.31f, 1.43f, 1.22f, 1.40f, 1.40f, 1.40f, 1.37f, 1.34f, 2.17f,
+            1.53f, 1.40f, 1.43f, 1.28f, 2.37f, 1.10f, 1.31f, 1.59f, 1.03f, 2.27f,
+            1.12f, 1.34f, 1.20f, 1.20f, 1.17f, 1.12f, 1.00f, 1.07f, 1.10f, 1.28f,
+            1.31f, 1.59f, 1.28f, 1.53f, 2.27f, 1.10f, 1.28f, 1.70f, 1.15f, 1.10f,
+            1.34f, 1.56f, 1.40f, 1.86f, 1.37f, 1.17f, 1.28f, 1.53f, 1.10f, 1.28f,
+            1.17f, 1.46f, 1.15f, 1.46f, 2.27f, 1.12f, 1.07f, 1.63f, 1.07f, 1.34f,
+            1.07f, 1.86f, 1.34f, 1.56f, 1.37f, 1.17f, 1.34f, 2.17f, 1.12f, 1.22f,
         };
 
         /// <summary>Cửa thắng mong muốn của bé chuẩn (bot tay nghề 0,6) ở đầu / cuối từng giai đoạn; quái thường dễ thở hơn, tinh anh / trùm là bậc nhảy.</summary>
         public float[] WinFrom = { 0.97f, 0.92f, 0.9f, 0.88f, 0.86f }, WinTo = { 0.88f, 0.66f, 0.58f, 0.56f, 0.52f };
         public float MonsterEase = 0.1f, EliteStep = 0.06f, BossStep = 0.12f, LastBossWin = 0.3f;
+
+        /// <summary>
+        /// Tầng đầu cho người mới (Dat 27/12: "cân đối lại mức khó để người chơi làm quen ở những level đầu và tăng dần"): tới tầng EasyUntil người CÒN VỤNG
+        /// (bot tay nghề EasySkill) cũng phải thắng được ít nhất <see cref="EasyWin"/>, máu đối thủ bớt đi còn EarlyHp ở tầng 1 rồi đầy dần tới tầng EarlyHpUntil.
+        /// </summary>
+        public const int EasyUntil = 31, EarlyHpUntil = 25;
+        public const float EasySkill = 0.15f;
+        public float EarlyHp = 0.7f;
+
+        /// <summary>Cửa thắng ít nhất của người còn vụng ở tầng `n` (0 = không đòi).</summary>
+        public float EasyWin(TowerFloor f)
+        {
+            if (f.Number > EasyUntil) return 0f;
+            float w = 1.02f - 0.032f * f.Number;
+            return Math.Max(0f, f.Boss ? w - 0.14f : f.Elite ? w - 0.07f : w);
+        }
 
         /// <summary>Trận tinh anh / trùm: máu CẢ 2 bên × bấy nhiêu (đánh lâu hơn cho ra trận lớn, không đổi cửa thắng).</summary>
         public float EliteLong = 1.1f, BossLong = 1.3f;
@@ -356,6 +372,7 @@ namespace PawAI.Battle
                                       : VillainName(f.Species, rng) + (kind == TowerFloorKind.Elite ? " Tinh Anh" : "");
                 f.FoeTitle = kind == TowerFloorKind.Elite ? "Tinh anh " + t.Name : kind == TowerFloorKind.Trial ? "Thử thách" : t.Name;
             }
+            if (n < TowerConfig.EarlyHpUntil) f.HpFactor *= c.EarlyHp + (1f - c.EarlyHp) * (n - 1) / (TowerConfig.EarlyHpUntil - 1f);
             if (n <= c.FloorAtk.Length) f.AtkFactor *= c.FloorAtk[n - 1];
             if (f.Stage < EvolutionStage.Child && !f.Monster) f.Element = BattleElement.None;   // Baby chưa có hệ
             if (f.Monster)

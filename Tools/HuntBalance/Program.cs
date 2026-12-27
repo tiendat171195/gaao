@@ -1,6 +1,6 @@
-// Đo cân bằng Săn quái (vẽ đường săn, 3 chương × 6 màn): máy chơi từng màn ở mấy mức tay nghề, in thắng / máu / giây / số nét / khoanh / chiêu...
+// Đo cân bằng Săn quái (10 map × 10 màn): máy chơi từng màn ở mấy mức tay nghề, in thắng / máu / giây / số nét / khoanh / chiêu...
 //   cd Tools/HuntBalance && dotnet run -c Release -- [số lần mỗi màn, 60] [hệ từ Child trở lên, Fire] [bé lệch giai đoạn màn: 1 / -1] [Số=giá trị ...]
-// `Số=giá trị` thử số của HuntPathConfig khỏi sửa code; `Chương=2` chỉ đo 1 chương. "bỏ tay" = không làm gì, "chỉ chạm" = chạm để chạy mà không vẽ.
+// `Số=giá trị` thử số của HuntPathConfig khỏi sửa code; `Map=1,2` chỉ đo mấy map, `Màn=1,10` chỉ đo mấy màn của mỗi map, `gọn` = in ngắn 3 mức tay nghề. "bỏ tay" = không làm gì, "chỉ chạm" = chạm để chạy mà không vẽ.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,7 +21,7 @@ static class Program
             foreach (string kv in a.Skip(3))
             {
                 string[] p = kv.Split('=');
-                if (p[0] == "Chương") continue;
+                if (p[0] == "Map" || p[0] == "Màn" || p.Length < 2) continue;
                 System.Reflection.FieldInfo fi = typeof(HuntPathConfig).GetField(p[0]);
                 fi.SetValue(c.Path, fi.FieldType == typeof(int) ? (object)int.Parse(p[1]) : float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture));
             }
@@ -29,21 +29,25 @@ static class Program
         }
         var cfg = GameConfig.CreateDefault();
         var adv = new AdventureConfig();
-        string only = a.Skip(3).FirstOrDefault(x => x.StartsWith("Chương="));
-        for (int k = 0; k < 18; k++)
+        string only = a.Skip(3).FirstOrDefault(x => x.StartsWith("Map="));
+        string pick = a.Skip(3).FirstOrDefault(x => x.StartsWith("Màn="));   // "Màn=1,2,5": chỉ đo mấy màn đó của mỗi map
+        var numbers = pick == null ? null : pick.Substring(4).Split(',').Select(int.Parse).ToHashSet();
+        bool brief = a.Contains("gọn");
+        var skills = brief ? new[] { 0.1f, 0.5f, 0.9f } : new[] { -1f, -2f, 0.1f, 0.5f, 0.9f };
+        var stages = Enumerable.Range(0, 100).Where(k => (only == null || only.Substring(4).Split(',').Contains((k / 10 + 1).ToString())) && (numbers == null || numbers.Contains(k % 10 + 1))).ToList();
+        var lines = new string[stages.Count];
+        System.Threading.Tasks.Parallel.For(0, stages.Count, at =>
         {
-            int r = k / 6, n = k % 6 + 1;
-            if (only != null && only != "Chương=" + (r + 1)) continue;
-            EvolutionStage stage = adv.ChapterStages[r][n - 1];
+            int k = stages[at], r = k / 10, n = k % 10 + 1;
+            var text = new System.Text.StringBuilder();
+            EvolutionStage stage = AdventureConfig.StageFor(k);
             int ps = Math.Max(0, Math.Min(4, (int)stage + shift));
             PetStats pet = StatsRules.Compute((EvolutionStage)ps, ps >= 3 ? (AdultForm)(int)element : AdultForm.None, 1f, cfg.Stats);
-            var kit = new BattleKit(ps == 0 ? BattleElement.None : element, ps, (int)Species.Cat, 0);
-            PetStats m = StatsRules.Compute(stage, AdultForm.None, 1f, cfg.Stats);
-            float f = adv.StageFactors[n - 1];
-            m.Hp *= f; m.Atk *= f; m.Def *= f; m.Spd *= f;
-            HuntPlan plan = HuntPlan.Create(r, n, n == 6, m);
-            Console.WriteLine($"{r + 1}-{n} {plan.Goal} [{(EvolutionStage)ps}] {plan.TotalMonsters} con");
-            foreach (float sk in new[] { -1f, -2f, 0.1f, 0.5f, 0.9f })
+            var kit = new BattleKit(ps < 3 ? BattleElement.None : element, ps, (int)Species.Cat, 0, SkillBook.Learned(i => i < k));
+            HuntPlan plan = HuntPlan.Create(r, n, n == 10, AdventureService.StatsAt(adv.LevelAt(k), cfg.Stats));
+            plan.PathAtk = adv.AtkAt(k, plan.Goal);
+            text.AppendLine($"{r + 1}-{n} {plan.Goal} [{(EvolutionStage)ps}] {plan.TotalMonsters} con, ấn {string.Concat(plan.SealShapes.Select(ShapeBook.Glyph))}{(plan.Lesson != null ? " · dạy " + plan.Lesson.Name : "")}");
+            foreach (float sk in skills)
             {
                 int wins = 0;
                 double strikes = 0, moves = 0, shapes = 0, seals = 0, flow = 0, storms = 0, cuts = 0, hp = 0, time = 0, strokes = 0, sweeps = 0, swept = 0, loops = 0, hurts = 0, perfect = 0, hits = 0, quiet = 0, one = 0, slash = 0, monsters = 0, ults = 0, skills = 0;
@@ -76,8 +80,11 @@ static class Program
                     moves += sim.Moves; time += sim.Time; strokes += sim.Strokes; loops += sim.Loops; hurts += sim.Hurts; perfect += sim.PerfectDodges; one += sim.BestSweep; shapes += sim.ShapesDrawn; seals += sim.SealsBroken; flow += sim.BestFlow; storms += sim.Storms;
                     if (sim.Outcome == HuntOutcome.Won) { wins++; hp += sim.ScoreHp01; }
                 }
-                Console.WriteLine($"  {(sk == -1f ? "bỏ tay" : sk < 0 ? "chỉ chạm" : "tay " + sk.ToString("0.0"))}: thắng {100 * wins / runs,3}% máu {(wins > 0 ? hp / wins * 100 : 0),3:0}% {time / runs,4:0}s | nét/10s {strokes / time * 10:0.0} · quét {(sweeps > 0 ? swept / sweeps : 0):0.0} con/nét, dài nhất {one / runs:0.0} · khoanh {loops / runs:0.0} (chiêu {skills / runs:0.0}, tuyệt {ults / runs:0.0}) · đòn/s {hits / time:0.0} · trống {quiet / time * 100:0}% · trúng đòn {hurts / runs:0.0} · né chuẩn {perfect / runs:0.0} · quái trên bãi {monsters / time:0.0} · hình {shapes / runs:0.0} · ấn {seals / runs:0.0} · nhịp {flow / runs:0.0} · bão {storms / runs:0.0} ({cuts / runs:0} nhát) · đòn hình {strikes / runs:0.0} · chạm {moves / runs:0.0}");
+                if (brief) text.AppendLine($"  tay {sk:0.0}: thắng {100 * wins / runs,3}% máu {(wins > 0 ? hp / wins * 100 : 0),3:0}% {time / runs,4:0}s · trúng đòn {hurts / runs:0.0} · ấn {seals / runs:0.0} · chiêu {strikes / runs:0.0} · bão {storms / runs:0.0}");
+                else text.AppendLine($"  {(sk == -1f ? "bỏ tay" : sk < 0 ? "chỉ chạm" : "tay " + sk.ToString("0.0"))}: thắng {100 * wins / runs,3}% máu {(wins > 0 ? hp / wins * 100 : 0),3:0}% {time / runs,4:0}s | nét/10s {strokes / time * 10:0.0} · quét {(sweeps > 0 ? swept / sweeps : 0):0.0} con/nét, dài nhất {one / runs:0.0} · khoanh {loops / runs:0.0} (chiêu {skills / runs:0.0}, tuyệt {ults / runs:0.0}) · đòn/s {hits / time:0.0} · trống {quiet / time * 100:0}% · trúng đòn {hurts / runs:0.0} · né chuẩn {perfect / runs:0.0} · quái trên bãi {monsters / time:0.0} · hình {shapes / runs:0.0} · ấn {seals / runs:0.0} · nhịp {flow / runs:0.0} · bão {storms / runs:0.0} ({cuts / runs:0} nhát) · đòn hình {strikes / runs:0.0} · chạm {moves / runs:0.0}");
             }
-        }
+            lines[at] = text.ToString();
+        });
+        foreach (string l in lines) Console.Write(l);
     }
 }

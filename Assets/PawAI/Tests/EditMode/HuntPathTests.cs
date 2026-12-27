@@ -331,7 +331,6 @@ namespace PawAI.Tests
             HuntSimulation s = Roped(0, BattleElement.None, false, out List<HuntEvent> e, out List<HuntMonster> m);
             Assert.AreEqual(1, Count(e, HuntEventKind.Loop));
             Assert.AreEqual(3, s.LastRoped);
-            Assert.AreEqual(0, s.LoopMove);
             Assert.AreEqual(0, Count(e, HuntEventKind.Skill), "Baby chưa có chiêu");
             Assert.Greater(Count(e, HuntEventKind.Strike), 0, "xoáy cào");
             foreach (HuntMonster x in m)
@@ -342,59 +341,30 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Circle_CastsTheSkill_AndTheUltimateWhenRageIsFull()
-        {
-            Roped(1, BattleElement.Fire, false, out List<HuntEvent> child, out _);
-            Assert.AreEqual(1, Count(child, HuntEventKind.Skill));
-            Roped(3, BattleElement.Fire, true, out List<HuntEvent> adult, out _);
-            Assert.AreEqual(1, Count(adult, HuntEventKind.Ultimate));
-        }
-
-        [Test]
         public void Circle_AroundNothing_KeepsTheSkill()
         {
             HuntSimulation s = Field(1, Cat(1, BattleElement.Fire), out _);
             s.Stroke(Circle(0f, 0f, 1.3f), 0.8f);
             List<HuntEvent> e = Steps(s, 1.5f);
             Assert.AreEqual(0, Count(e, HuntEventKind.Loop) + Count(e, HuntEventKind.Skill));
-            Assert.AreEqual(1, s.LoopMove, "chiêu còn nguyên");
-        }
-
-        // ------------------------------------------------------------------ hái quả
-
-        [Test]
-        public void OneStrokeThroughTheWholeRow_PicksAll_AndRefillsInk()
-        {
-            HuntPlan plan = HuntRig.Stage(2, BattleElement.None, out HunterStats pet, out _);
-            var s = new HuntSimulation(plan, pet, 5, null, Cat(0));
-            for (int i = 0; i < 400 && s.Pickups.Count < 3; i++) s.Step();
-            Assert.GreaterOrEqual(s.Pickups.Count, 3, "quả mọc theo dãy");
-            foreach (HuntMonster m in s.Monsters) m.StunLeft = 9f;
-            var line = new HuntStroke();
-            foreach (HuntPickup p in s.Pickups) line.Add(p.X, p.Y);
-            int row = s.Pickups.Count;
-            Assert.AreEqual(row, s.Fruits(s.Plot(line, 0.6f)));
-            s.Stroke(line, 0.6f);
-            List<HuntEvent> e = Steps(s, 1.2f);
-            Assert.GreaterOrEqual(Count(e, HuntEventKind.Collected), row);
-            Assert.AreEqual(1, Count(e, HuntEventKind.Trail));
-            Assert.AreEqual(s.Config.Path.InkMax, s.Ink, 1e-3f);
+            Assert.IsTrue(s.ShapeReady(Shape.Circle), "chiêu còn nguyên");
         }
 
         // ------------------------------------------------------------------ kịch bản + phần thưởng
 
         [Test]
-        public void Plans_AreCrowded_ButOnlyAFewMonstersCountForRewards()
+        public void Plans_GrowSlowly_ButOnlyAFewMonstersCountForRewards()
         {
-            for (int k = 0; k < 18; k++)
+            for (int k = 0; k < 100; k++)
             {
                 HuntPlan p = HuntRig.Stage(k, BattleElement.Fire, out _, out _);
-                Assert.AreEqual(HuntPlan.GoalFor(k % 6 + 1, k % 6 == 5), p.Goal, HuntRig.Code(k));
+                Assert.AreEqual(HuntPlan.GoalFor(k % 10 + 1, k % 10 == 9), p.Goal, HuntRig.Code(k));
                 int counted = p.Waves.SelectMany(w => w.Spawns).Count(x => !x.Extra);
-                Assert.That(counted, Is.InRange(6, 20), HuntRig.Code(k) + ": thưởng không phình theo đàn quái");
-                Assert.Greater(p.TotalMonsters, counted * 2, HuntRig.Code(k) + ": đông mới có đàn mà vẽ");
+                Assert.That(counted, Is.InRange(5, HuntPlan.CountedKills + 1), HuntRig.Code(k) + ": thưởng không phình theo đàn quái");
                 Assert.IsTrue(p.Waves.SelectMany(w => w.Spawns).Any(x => x.Seals != null && x.Seals.Length > 0), HuntRig.Code(k) + ": màn nào cũng có ấn phải vẽ");
             }
+            Assert.LessOrEqual(HuntRig.Stage(0, BattleElement.None, out _, out _).TotalMonsters, 12, "màn đầu cho bé làm quen: ít quái");
+            Assert.Greater(HuntRig.Stage(98, BattleElement.Fire, out _, out _).TotalMonsters, 30, "map cuối: cả đàn");
         }
 
         [Test]
@@ -411,7 +381,7 @@ namespace PawAI.Tests
             int hunted = 0;
             bus.Subscribe<MonstersHunted>(e => hunted += e.Count);
 
-            HuntSession s = adv.StartHunt(0, 7);
+            HuntSession s = adv.StartHunt(9, 7);   // 1-10: vua chất nhờn gọi thêm con
             s.Events = bus;
             SessionPlayer.Play(s, 0.7f, 5);
             Assert.IsTrue(s.Finished && s.Won);
@@ -420,8 +390,8 @@ namespace PawAI.Tests
             Assert.Greater(s.StrengthGained, 0f);
             Assert.Greater(s.Sim.ExtraKills, 0);
             Assert.AreEqual(s.Sim.Kills - s.Sim.ExtraKills, hunted, "quái phụ không tính nhiệm vụ");
-            Assert.LessOrEqual(hunted, adv.PlanFor(0).TotalMonsters);
-            Assert.Greater(adv.StarsOf(0), 0);
+            Assert.LessOrEqual(hunted, adv.PlanFor(9).TotalMonsters);
+            Assert.Greater(adv.StarsOf(9), 0);
         }
 
         // ------------------------------------------------------------------ độ khó
@@ -477,10 +447,10 @@ namespace PawAI.Tests
         // ------------------------------------------------------------------ mẹo lần đầu
 
         [Test]
-        public void Tutorial_TeachesTapDrawSealEscapeCircle()
+        public void Tutorial_TeachesTapDrawSealEscape()
         {
-            HuntTutorial t = new HuntTutorial("xoáy cào");
-            var order = new[] { (HuntTutorial.Step.Go, HuntEventKind.MoveTo), (HuntTutorial.Step.Cut, HuntEventKind.Sweep), (HuntTutorial.Step.Seal, HuntEventKind.SealBreak), (HuntTutorial.Step.Escape, HuntEventKind.PerfectDodge), (HuntTutorial.Step.Rope, HuntEventKind.Loop) };
+            HuntTutorial t = new HuntTutorial();
+            var order = new[] { (HuntTutorial.Step.Go, HuntEventKind.MoveTo), (HuntTutorial.Step.Cut, HuntEventKind.Sweep), (HuntTutorial.Step.Seal, HuntEventKind.SealBreak), (HuntTutorial.Step.Escape, HuntEventKind.PerfectDodge) };
             foreach ((HuntTutorial.Step step, HuntEventKind done) in order)
             {
                 Assert.AreEqual(step, t.Current);

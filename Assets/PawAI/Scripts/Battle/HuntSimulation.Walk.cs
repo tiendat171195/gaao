@@ -12,7 +12,7 @@ namespace PawAI.Battle
         private int _walkAt, _chase = -1;
         private bool _go;
         private float _goX, _goY, _walkV, _stay;
-        private readonly float[] _shapeCd = new float[16];   // theo Shape
+        private readonly float[] _shapeCd = new float[32];   // theo Shape
 
         /// <summary>Bé đang (hoặc sắp) chạy tới chỗ vừa chạm + chỗ đó ở đâu.</summary>
         public bool Walking => _go;
@@ -145,8 +145,8 @@ namespace PawAI.Battle
             return full > 0f ? Math.Min(1f, ShapeCooldown(s) / full) : 0f;
         }
 
-        /// <summary>Vẽ hình này lúc này có ra đòn không (vòng tròn: đầy Nộ thì lúc nào cũng ra Tuyệt chiêu).</summary>
-        public bool ShapeReady(Shape s) => s != Shape.None && (ShapeCooldown(s) <= 0f || s == Shape.Circle && LoopMove == 2);
+        /// <summary>Vẽ hình này lúc này có ra đòn không: đã học, đã hồi (ngôi sao: đầy Nộ).</summary>
+        public bool ShapeReady(Shape s) => Knows(s) && ShapeCooldown(s) <= 0f && (s != Shape.Star || RageFull);
 
         /// <summary>Các hình đang chờ trên đầu quái (bit = <see cref="HuntGlyph.Bit"/>): đọc nét tay thì nghiêng về chúng.</summary>
         public int Wanted

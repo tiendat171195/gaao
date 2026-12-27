@@ -193,14 +193,14 @@ namespace PawAI.Tests
             for (int b = 0; b < 10; b++)
             {
                 float p = _tower.RecommendedPower(b * 10 + 10);
-                Assert.Greater(p, prev, "boss khối " + b);
+                Assert.GreaterOrEqual(p, prev, "boss khối " + b);
                 prev = p;
             }
             PetStats baby = StatsRules.Compute(EvolutionStage.Baby, AdultForm.None, 1f, _cfg.Stats);
             PetStats f1 = _tower.FoeStats(1);
             Assert.AreEqual(baby.Atk * TowerBook.Get(1).StatFactor, f1.Atk, 1e-3f);
-            Assert.Less(_tower.RecommendedPower(1), _tower.RecommendedPower(3));   // 1 và 5 (nấm đầu đàn) đều dễ như nhau với bé Baby
-            Assert.Less(_tower.RecommendedPower(5), _tower.RecommendedPower(10));
+            Assert.Less(_tower.RecommendedPower(1), _tower.RecommendedPower(20));   // mấy tầng đầu đều dễ như nhau (G96)
+            Assert.Less(_tower.RecommendedPower(20), _tower.RecommendedPower(50));
         }
 
         [Test]

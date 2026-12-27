@@ -79,6 +79,22 @@ namespace PawAI.Garden.View
         /// <summary>Giờ trong ngày 0..24 (sen nở / khép theo giờ). Màn đấu: 12 giờ trưa.</summary>
         public float Hour => _paused || _goal == null ? 12f : _goal.Hour;
 
+        private static DayNightView _live;
+
+        /// <summary>
+        /// G96: map săn quái có giờ riêng (hoàng hôn, nửa đêm...). Chỉ khi vườn đang nghỉ (<see cref="Paused"/>); mượn 6 phần ánh sáng của giờ đó, còn lại giữ
+        /// sáng trưa để vẫn nhìn rõ quái. hour &lt; 0 = sáng trưa như cũ. Về vườn thì tự trả lại đúng giờ.
+        /// </summary>
+        public static void FightHour(float hour)
+        {
+            DayNightView v = _live;
+            if (v == null || !v._paused || v._cycle == null) return;
+            v._goal = DayCycle.Sample(v._cycle.Config.FixedHour, v._cycle.Config);
+            if (hour >= 0f) v._goal.MoveToward(DayCycle.Sample(hour, v._cycle.Config), 0.6f);
+            v._shown = v._goal.Clone();
+            v.Apply(v._shown);
+        }
+
         /// <summary>Vào màn đấu / săn quái: ánh sáng trưa (dễ nhìn), tắt đom đóm / đèn; ra lại thì về đúng giờ ngay, không chuyển dần.</summary>
         public bool Paused
         {
@@ -98,6 +114,7 @@ namespace PawAI.Garden.View
                          Func<PetController> pet)
         {
             _cycle = cycle ?? throw new ArgumentNullException(nameof(cycle));
+            _live = this;
             _sun = sun;
             _cam = cam;
             _color = color;

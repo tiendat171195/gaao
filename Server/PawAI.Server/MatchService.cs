@@ -239,6 +239,7 @@ namespace PawAI.Server
                 Accessory = (AccessoryKind)FeedSides.Clamp(t.Accessory, 0, (int)AccessoryKind.Crown),
                 Stats = stats,
                 LearnedMask = t.LearnedMask & FeedSides.LearnedBits,
+                Moves = SkillBook.Safe(t.Moves, BattleKit.For(t.Stage, FeedSides.Clamp(t.Form, 0, (int)AdultForm.Shadow))),
                 QueuedUtc = utc,
             };
             _humans.Enqueue(s.Ticket);
@@ -334,10 +335,10 @@ namespace PawAI.Server
                 players[side] = new NetPlayer
                 {
                     PlayerId = t.PlayerId, Name = t.Name, PetName = t.PetName, DnaCode = t.DnaCode, Elo = t.Elo, Power = t.Power,
-                    Stage = (int)t.Stage, Form = (int)t.Form, Accessory = (int)t.Accessory, Stats = NetStats.From(t.Stats), LearnedMask = t.LearnedMask,
+                    Stage = (int)t.Stage, Form = (int)t.Form, Accessory = (int)t.Accessory, Stats = NetStats.From(t.Stats), LearnedMask = t.LearnedMask, Moves = t.Moves,
                 };
                 stats[side] = FeedSides.Hunter(t.Stats);
-                kits[side] = BattleKit.For(players[side].Stage, players[side].Form, players[side].DnaCode);
+                kits[side] = BattleKit.For(players[side].Stage, players[side].Form, players[side].DnaCode, players[side].Moves);
                 room.Seats[side] = seat;
                 room.Ids[side] = t.PlayerId;
                 room.EloBefore[side] = t.Elo;
@@ -355,10 +356,10 @@ namespace PawAI.Server
                 {
                     PlayerId = Disguise(ghost.PlayerId), Name = ghost.Name, PetName = ghost.PetName, DnaCode = ghost.DnaCode, Elo = ghost.Elo,
                     Power = ghost.Power, Stage = (int)ghost.Stage, Form = (int)ghost.Form, Accessory = (int)ghost.Accessory,
-                    Stats = NetStats.From(ghost.Stats), LearnedMask = ghost.LearnedMask,
+                    Stats = NetStats.From(ghost.Stats), LearnedMask = ghost.LearnedMask, Moves = ghost.Moves,
                 };
                 stats[other] = FeedSides.Hunter(ghost.Stats);
-                kits[other] = BattleKit.For(players[other].Stage, players[other].Form, players[other].DnaCode);
+                kits[other] = BattleKit.For(players[other].Stage, players[other].Form, players[other].DnaCode, players[other].Moves);
                 bots[other] = BotPlayers.DuelBotFor(ghost, seed * 7 + 3);
                 room.Ids[other] = ghost.PlayerId;
                 room.EloBefore[other] = ghost.Elo;

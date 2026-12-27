@@ -11,7 +11,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="Rhythm.cs" />
-    <Compile Include="Sources.cs" />
+    <Compile Include="Sources.cs;Skills.cs" />
     <Compile Include="../../Assets/PawAI/Tests/EditMode/TowerReference.cs" />
     <Compile Include="../../Assets/PawAI/Tests/EditMode/PressingPlayer.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />

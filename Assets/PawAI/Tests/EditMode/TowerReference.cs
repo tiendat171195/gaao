@@ -22,12 +22,19 @@ namespace PawAI.Tests
 
         public static BattleElement ElementFor(TowerFloor f, int i) => f.Stage >= EvolutionStage.Adult ? (BattleElement)(i % 5 + 1) : BattleElement.None;
 
+        /// <summary>G96: bé chuẩn mang 6 chiêu cỡ thường học được ở tuổi đó.</summary>
+        public static BattleKit Kit(BattleElement e, int stage)
+        {
+            var k = new BattleKit(e, stage, (int)Species.Cat, 0);
+            return k.WithMoves(SkillBook.Safe(0, k));
+        }
+
         /// <summary>Trận thứ `i` của bé chuẩn ở tầng này.</summary>
         public static TowerFight Build(TowerFloor f, int i, ulong seed, TowerConfig tc = null)
         {
             BattleElement e = ElementFor(f, i);
             HunterStats me = HunterStats.From(StatsRules.Compute(f.Stage, (AdultForm)(int)e, 1f, Stats));
-            return TowerFights.Build(f, me, new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0), TowerService.FoeStatsFor(f, Stats), seed, null, tc);
+            return TowerFights.Build(f, me, Kit(e, (int)f.Stage), TowerService.FoeStatsFor(f, Stats), seed, null, tc);
         }
 
         /// <summary>Hạt giống trận thứ `i` ở tầng `floor` (test và Tools dùng chung nên ra cùng con số).</summary>

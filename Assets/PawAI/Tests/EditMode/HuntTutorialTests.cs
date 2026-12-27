@@ -12,7 +12,7 @@ namespace PawAI.Tests
         [Test]
         public void Tutorial_WaitsForTheRightThing_AndKeepsEachTipLongEnough()
         {
-            var t = new HuntTutorial("Cầu lửa");
+            var t = new HuntTutorial();
             Assert.AreEqual(HuntTutorial.Step.Go, t.Current);
             Assert.IsTrue(t.Changed);
             StringAssert.Contains("Chạm", t.Text);
@@ -34,7 +34,7 @@ namespace PawAI.Tests
         [Test]
         public void Tutorial_NeverGetsStuck()
         {
-            var t = new HuntTutorial(null);
+            var t = new HuntTutorial();
             int changes = 0;
             for (int i = 0; i < 2000 && !t.Done; i++)
             {
@@ -42,13 +42,13 @@ namespace PawAI.Tests
                 t.Tick(0.05f);
             }
             Assert.IsTrue(t.Done, "không làm gì vẫn tự qua hết");
-            Assert.AreEqual(5, changes, "5 mẹo, mỗi mẹo hiện 1 lần");
+            Assert.AreEqual(4, changes, "4 mẹo, mỗi mẹo hiện 1 lần");
         }
 
         [Test]
         public void Tutorial_TextsAreShort()
         {
-            var t = new HuntTutorial("Phun Lửa Rồng");
+            var t = new HuntTutorial();
             while (!t.Done)
             {
                 Assert.LessOrEqual(t.Text.Length, 60, t.Text);
@@ -61,7 +61,7 @@ namespace PawAI.Tests
         /// trong khi hệ khác 50–75%. Sau khi chỉnh, máu còn lại của Nước không được vượt hệ mạnh nhất còn lại quá nhiều.
         /// </summary>
         [Test]
-        public void Water_NotFarAboveOtherElements_InChapters2And3()
+        public void Water_NotFarAboveOtherElements_AcrossMaps4To7()
         {
             float water = HpLeft(BattleElement.Water);
             float best = 0f;
@@ -71,30 +71,19 @@ namespace PawAI.Tests
             Assert.LessOrEqual(water, best + 0.05f);   // trước khi chỉnh: Nước 0,82 · hệ khác cao nhất 0,74
         }
 
-        /// <summary>Máu còn lại trung bình (0..1, thua = 0) ở 2-6, 3-4, 3-6 với bot tay nghề khá, đúng như Tools/HuntBalance.</summary>
+        /// <summary>Máu còn lại trung bình (0..1, thua = 0) ở vài màn map 4 đến 7 với bot tay nghề khá, đúng như Tools/HuntBalance.</summary>
         private static float HpLeft(BattleElement element)
         {
-            var cfg = GameConfig.CreateDefault();
-            var adv = new AdventureConfig();
-            int[][] stages = { new[] { 1, 6 }, new[] { 2, 4 }, new[] { 2, 6 } };
-            const int runs = 8;
+            int[] stages = { 39, 46, 52, 59, 62 };   // 4-10, 5-7, 6-3, 6-10, 7-3: có map sợ nước (heo, đá) lẫn map kháng nước (chất nhờn)
+            const int runs = 10;
             float sum = 0f;
             int n = 0;
-            foreach (int[] rs in stages)
+            foreach (int at in stages)
             {
-                int r = rs[0], num = rs[1];
-                EvolutionStage stage = adv.ChapterStages[r][num - 1];
-                int ps = (int)stage;
-                AdultForm form = ps >= 3 ? (AdultForm)(int)element : AdultForm.None;
-                PetStats pet = StatsRules.Compute(stage, form, 1f, cfg.Stats);
-                var kit = new BattleKit(element, ps, (int)Species.Cat, 0);
-                PetStats m = StatsRules.Compute(stage, AdultForm.None, 1f, cfg.Stats);
-                float f = adv.StageFactors[num - 1];
-                m.Hp *= f; m.Atk *= f; m.Def *= f; m.Spd *= f;
-                HuntPlan plan = HuntPlan.Create(r, num, num == 6, m);
+                HuntPlan plan = HuntRig.Stage(at, element, out HunterStats pet, out BattleKit kit);
                 for (int i = 0; i < runs; i++)
                 {
-                    var sim = new HuntSimulation(plan, HunterStats.From(pet), (ulong)(1000 + i * 7919 + num * 31 + r * 101), null, kit);
+                    var sim = new HuntSimulation(plan, pet, (ulong)(1000 + i * 7919 + at * 31), null, kit);
                     if (HuntPathBot.Play(sim, new HuntPathBot(0.5f, (ulong)(77 + i)), out _) == HuntOutcome.Won) sum += sim.ScoreHp01;
                     n++;
                 }

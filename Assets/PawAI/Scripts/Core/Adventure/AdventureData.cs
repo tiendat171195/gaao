@@ -19,8 +19,14 @@ namespace PawAI.Core
         /// <summary>Sổ tay: mỗi loại quái đã nhận thưởng tới mốc thứ mấy (0 = chưa mốc nào).</summary>
         public List<int> BookLevel = new List<int>();
 
-        /// <summary>Kiểu bản đồ lúc ghi sao (Phase 24): 0 = 5 vùng × 5 màn cũ, 1 = 3 chương × 6 màn. AdventureService tự đổi chỗ sao khi cũ hơn.</summary>
+        /// <summary>Kiểu bản đồ lúc ghi sao (Phase 24): 0 = 5 vùng × 5 màn cũ, 1 = 3 chương × 6 màn, 2 = 10 map × 10 màn. AdventureService tự đổi chỗ sao khi cũ hơn.</summary>
         public int Layout;
+
+        /// <summary>G96: 6 chiêu người chơi chọn mang vào 1vs1 / Leo tháp (bit theo SkillId; 0 = chưa chọn, game tự chọn). Chiêu đã học không ghi riêng: tính từ sao.</summary>
+        public int Loadout;
+
+        /// <summary>Bản lưu trước 27/12: bé đã có hệ giữ lại các chiêu hệ đang dùng (bit theo SkillId).</summary>
+        public int KeptSkills;
     }
 
     /// <summary>Vừa đi săn xong: hạ được `Count` quái (nhiệm vụ ngày "hạ N quái rừng" nghe sự kiện này).</summary>

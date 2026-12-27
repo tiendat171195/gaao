@@ -39,7 +39,7 @@ namespace PawAI.Tests
         private static DuelMatch Server(FoundMsg m, IDuelController botB = null)
         {
             HunterStats Stats(NetPlayer p) => FeedSides.Hunter(p.Stats.ToStats());
-            BattleKit Kit(NetPlayer p) => BattleKit.For(p.Stage, p.Form, p.DnaCode);
+            BattleKit Kit(NetPlayer p) => BattleKit.For(p.Stage, p.Form, p.DnaCode, p.Moves);
             return new DuelMatch(Stats(m.Players[0]), Stats(m.Players[1]), Kit(m.Players[0]), Kit(m.Players[1]), m.Seed,
                                  new DuelConfig { DurationSeconds = m.DurationMs / 1000f }, null, botB);
         }

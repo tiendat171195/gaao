@@ -135,21 +135,18 @@ namespace PawAI.Tests
             var adv = new AdventureConfig();
             for (int r = 0; r < 2; r++)
             {
-                EvolutionStage stage = adv.ChapterStages[r][5];
-                PetStats pet = StatsRules.Compute(stage, AdultForm.None, 1f, cfg.Stats);
-                PetStats m = StatsRules.Compute(stage, AdultForm.None, 1f, cfg.Stats);
-                float f = adv.StageFactors[5];
-                m.Hp *= f; m.Atk *= f; m.Def *= f; m.Spd *= f;
-                HuntPlan plan = HuntPlan.Create(r, 6, true, m);
+                int at = r * 10 + 9;
+                EvolutionStage stage = AdventureConfig.StageFor(at);
+                HuntPlan plan = HuntRig.Stage(at, BattleElement.Light, out HunterStats pet, out BattleKit kit);
                 int wins = 0;
                 const int runs = 20;
                 for (int i = 0; i < runs; i++)
                 {
-                    var sim = new HuntSimulation(plan, HunterStats.From(pet), (ulong)(1000 + i * 7919 + 6 * 31 + r * 101), null, Cat(BattleElement.Light, stage));
+                    var sim = new HuntSimulation(plan, pet, (ulong)(1000 + i * 7919 + 6 * 31 + r * 101), null, kit);
                     if (HuntPathBot.Play(sim, new HuntPathBot(0.5f, (ulong)(77 + i)), out _) == HuntOutcome.Won) wins++;
                 }
-                TestContext.WriteLine("Mèo Sáng trùm " + (r + 1) + "-6: thắng " + wins + "/" + runs);
-                Assert.GreaterOrEqual(wins, runs * 3 / 4, "trùm " + (r + 1) + "-6");
+                TestContext.WriteLine("Mèo Sáng trùm " + (r + 1) + "-10: thắng " + wins + "/" + runs);
+                Assert.GreaterOrEqual(wins, runs * 3 / 4, "trùm " + (r + 1) + "-10");
             }
         }
 

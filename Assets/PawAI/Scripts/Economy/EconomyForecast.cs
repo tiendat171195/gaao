@@ -27,7 +27,7 @@ namespace PawAI.Economy
         public int DigSpots, Ads, HuntRepeats, Fights;
         public float Wishes;
 
-        /// <summary>Màn thám hiểm mới qua mỗi ngày (thưởng lần đầu), tới khi hết 18 màn.</summary>
+        /// <summary>Màn thám hiểm mới qua mỗi ngày (thưởng lần đầu), tới khi hết 100 màn.</summary>
         public float NewStagesPerDay;
 
         /// <summary>Tầng tháp mới qua mỗi ngày (chặn theo giai đoạn của bé), số sao trung bình mỗi tầng, trận 1vs1 thắng mỗi ngày (từ Teen).</summary>
@@ -57,14 +57,14 @@ namespace PawAI.Economy
         public static PlayerProfile Casual => new PlayerProfile
         {
             Name = "Chơi ít (1 lần/ngày)", PresentHours = 0.15f, QuestRate = 0.5f, AllDoneRate = 0.1f, WeeklyRate = 0.4f, DigSpots = 1, Ads = 0,
-            HuntRepeats = 1, Fights = 1, Wishes = 0.3f, NewStagesPerDay = 0.25f, FoodMix = new[] { 0.8f, 0f, 0.1f, 0.1f, 0f },
+            HuntRepeats = 1, Fights = 1, Wishes = 0.3f, NewStagesPerDay = 0.8f, FoodMix = new[] { 0.8f, 0f, 0.1f, 0.1f, 0f },
             SeedPacksPerDay = 0f, FarmCare = 0.5f, ExtraMeals = 0.2f, TowerFloorsPerDay = 0.4f, TowerStars = 1.7f, EvolveDays = new[] { 1, 3, 7, 15 },
         };
 
         public static PlayerProfile Normal => new PlayerProfile
         {
             Name = "Người chơi thường (3 lần/ngày)", PresentHours = 0.4f, QuestRate = 0.9f, AllDoneRate = 0.7f, WeeklyRate = 0.9f, DigSpots = 2, Ads = 2,
-            HuntRepeats = 3, Fights = 5, Wishes = 2f, NewStagesPerDay = 0.6f, FoodMix = new[] { 0.5f, 0.15f, 0.1f, 0.15f, 0.1f },
+            HuntRepeats = 3, Fights = 5, Wishes = 2f, NewStagesPerDay = 2f, FoodMix = new[] { 0.5f, 0.15f, 0.1f, 0.15f, 0.1f },
             SeedPacksPerDay = 0.5f, ExtraMeals = 1f, TowerFloorsPerDay = 1.2f, PvpWins = 1f, VitaminsPerDay = 0.5f, DrinksPerDay = 0.3f, SmallFireworksPerDay = 0.3f, LanternsPerDay = 0.25f,
             BigFireworksPerDay = 0.05f, EvolveDays = new[] { 1, 2, 5, 12 },
         };
@@ -72,7 +72,7 @@ namespace PawAI.Economy
         public static PlayerProfile Hardcore => new PlayerProfile
         {
             Name = "Cày (6 lần/ngày)", PresentHours = 1.2f, QuestRate = 1f, AllDoneRate = 1f, WeeklyRate = 1f, DigSpots = 2, Ads = 5,
-            HuntRepeats = 8, Fights = 12, Wishes = 3f, NewStagesPerDay = 1.2f, FoodMix = new[] { 0.3f, 0.2f, 0.1f, 0.1f, 0.3f },
+            HuntRepeats = 8, Fights = 12, Wishes = 3f, NewStagesPerDay = 4f, FoodMix = new[] { 0.3f, 0.2f, 0.1f, 0.1f, 0.3f },
             SeedPacksPerDay = 1f, ExtraMeals = 2f, TowerFloorsPerDay = 2.5f, TowerStars = 2.5f, PvpWins = 3f, VitaminsPerDay = 1f, DrinksPerDay = 1f, SmallFireworksPerDay = 0.5f, LanternsPerDay = 0.5f,
             BigFireworksPerDay = 0.2f, EvolveDays = new[] { 1, 2, 5, 11 }, Reserve = 150,
         };
@@ -157,7 +157,7 @@ namespace PawAI.Economy
     /// </summary>
     public static class EconomyForecast
     {
-        private const int Stages = 18;
+        private const int Stages = SkillBook.StagesPerMap * SkillBook.Maps;
 
         /// <summary>Ví dư trên mức này (và không còn đồ lâu dài để sắm) thì mỗi ngày tiêu thêm 1 phần khoản dư cho pháo hoa / đèn trời, món ngon.</summary>
         private const float SplurgeAbove = 500f, SplurgeRate = 0.1f;
@@ -235,7 +235,7 @@ namespace PawAI.Economy
                         bondLevel = i;
                     }
                 float before = stageDone, hunts = p.HuntRepeats;
-                stageDone = Math.Min(Stages, stageDone + p.NewStagesPerDay);
+                stageDone = Math.Min(TopStage(stage), stageDone + p.NewStagesPerDay);
                 for (int s = (int)Math.Ceiling(before); s < stageDone; s++) d.NewStages += FirstClearCoins(adv, s);
                 hunts += stageDone - before;
                 float killsBefore = kills;
@@ -301,6 +301,9 @@ namespace PawAI.Economy
             return (EvolutionStage)s;
         }
 
+        /// <summary>Đi săn được tới màn mấy: bé chưa có hệ thì dừng ở cuối map 3 (G96).</summary>
+        public static int TopStage(EvolutionStage stage) => stage >= EvolutionStage.Adult ? Stages : SkillBook.StagesPerMap * (SkillBook.ElementMap - 1);
+
         /// <summary>Tầng tháp cao nhất hợp với giai đoạn của bé (đối thủ mạnh theo giai đoạn, bé chưa lớn thì kẹt lại).</summary>
         public static int TopFloor(EvolutionStage stage)
         {
@@ -324,8 +327,8 @@ namespace PawAI.Economy
             return coins;
         }
 
-        /// <summary>Quái hạ được mỗi lần săn (trung bình 1 màn) và số loài thường / trùm có trong 3 chương Phase 1.</summary>
-        private const float KillsPerHunt = 9.5f;   // đo 26/12 trên các màn thật: 7 đến 18 con, chương 3 ít hơn
+        /// <summary>Quái hạ được mỗi lần săn (trung bình 1 màn) và số loài thường / trùm có trong 10 map.</summary>
+        private const float KillsPerHunt = 30f;   // 27/12: 9 con ở màn 1-1, hơn 60 con ở map 10, đa số lần săn ở khoảng giữa
         private const int CommonKinds = 4, BossKinds = 3;
 
         /// <summary>Thưởng sổ tay quái rừng khi tổng số quái hạ được đi từ `from` tới `to` (chia đều các loài, trùm ~1 / 12 số con).</summary>
@@ -346,11 +349,11 @@ namespace PawAI.Economy
             return coinChance * (c.DigCoinsMin + c.DigCoinsMax) * 0.5f + (1f - coinChance) * c.DigSideCoins;
         }
 
-        /// <summary>Thưởng lần đầu qua màn thứ `index` (0..17): sao 1 đủ, 2 sao sau thêm NewStarCoinFactor mỗi sao; màn 6 mỗi chương là trùm.</summary>
+        /// <summary>Thưởng lần đầu qua màn thứ `index` (0..99): sao 1 đủ, 2 sao sau thêm NewStarCoinFactor mỗi sao; màn 10 mỗi map là trùm.</summary>
         public static float FirstClearCoins(AdventureConfig a, int index)
         {
             float c = a.CoinsBase + a.CoinsPerStage * index;
-            if (index % 6 == 5) c *= a.BossCoinFactor;
+            if (index % SkillBook.StagesPerMap == SkillBook.StagesPerMap - 1) c *= a.BossCoinFactor;
             return c * (1f + 2f * a.NewStarCoinFactor);
         }
 
@@ -373,7 +376,7 @@ namespace PawAI.Economy
             return coin <= 0f ? 0f : sat / coin;
         }
 
-        /// <summary>Hạt nhặt được mỗi lần săn, trung bình: từng con quái thường quay 1 lần tới khi đủ MaxDrops, cộng trùm (1 trong 6 màn).</summary>
+        /// <summary>Hạt nhặt được mỗi lần săn, trung bình: từng con quái thường quay 1 lần tới khi đủ MaxDrops, cộng trùm (1 trong 10 màn).</summary>
         public static float SeedsPerHunt(HuntLootConfig c)
         {
             int n = (int)Math.Round(KillsPerHunt);
@@ -392,7 +395,7 @@ namespace PawAI.Economy
                 q = next;
             }
             for (int k = 1; k <= c.MaxDrops; k++) sum += k * q[k];
-            return (float)sum + c.BossDropChance * c.BossSeeds / 6f;
+            return (float)sum + c.BossDropChance * c.BossSeeds / 10f;
         }
 
         /// <summary>Số hạt 3 luống gieo hết mỗi ngày (chăm đều, trồng đủ 4 loại 1 / 3 / 5 / 7 ngày).</summary>

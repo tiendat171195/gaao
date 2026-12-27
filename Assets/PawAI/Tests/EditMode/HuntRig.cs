@@ -11,31 +11,33 @@ namespace PawAI.Tests
         /// <summary>Chạm bãi cách bé (dx, dy) mét: bé chạy tới đó.</summary>
         public static void Go(this HuntSimulation s, float dx, float dy) => s.MoveTo(s.Hunter.X + dx, s.Hunter.Y + dy);
 
-        public static bool SkillAt(this HuntSimulation s, HuntMonster m) => s.Skill(m.X, m.Y);
-        public static bool UltimateAt(this HuntSimulation s, HuntMonster m) => s.Ultimate(m.X, m.Y);
+        public static bool SkillAt(this HuntSimulation s, HuntMonster m) => s.Use(SkillId.Element, m.X, m.Y);
+        public static bool UltimateAt(this HuntSimulation s, HuntMonster m) => s.Use(SkillId.Ultimate, m.X, m.Y);
+
+        /// <summary>Bật khiên: khiên hệ nếu bé có, không thì khiên lá.</summary>
+        public static bool Defend(this HuntSimulation s) => s.Use(SkillBook.Has(s.Skills, SkillId.Guard) ? SkillId.Guard : SkillId.Leaf, s.Hunter.X, s.Hunter.Y);
 
         public static BattleKit Cat(int stage, BattleElement e = BattleElement.None) => new BattleKit(stage == 0 ? BattleElement.None : e, stage, (int)Species.Cat, 0);
 
-        /// <summary>Màn thật thứ `stage` (0..17 = 1-1..3-6). `grown` = bé lớn hơn (+) / nhỏ hơn (-) giai đoạn của màn mấy bậc.</summary>
+        /// <summary>
+        /// Màn thật thứ `stage` (0..99 = 1-1..10-10). `grown` = bé lớn hơn (+) / nhỏ hơn (-) tuổi của màn mấy bậc. Bé biết đúng những chiêu học được trước màn đó
+        /// (bé chưa có hệ thì chỉ chiêu chung).
+        /// </summary>
         public static HuntPlan Stage(int stage, BattleElement e, out HunterStats pet, out BattleKit kit, int grown = 0)
         {
             StatsConfig cfg = GameConfig.CreateDefault().Stats;
             var adv = new AdventureConfig();
-            int r = stage / 6, n = stage % 6 + 1;
-            EvolutionStage of = adv.ChapterStages[r][n - 1];
-            int ps = Math.Max(0, Math.Min(4, (int)of + grown));
+            int r = stage / SkillBook.StagesPerMap, n = stage % SkillBook.StagesPerMap + 1;
+            int ps = Math.Max(0, Math.Min(4, (int)AdventureConfig.StageFor(stage) + grown));
             pet = HunterStats.From(StatsRules.Compute((EvolutionStage)ps, ps >= 3 ? (AdultForm)(int)e : AdultForm.None, 1f, cfg));
-            kit = Cat(ps, e);
-            PetStats m = StatsRules.Compute(of, AdultForm.None, 1f, cfg);
-            float f = adv.StageFactors[n - 1];
-            m.Hp *= f;
-            m.Atk *= f;
-            m.Def *= f;
-            m.Spd *= f;
-            return HuntPlan.Create(r, n, n == 6, m);
+            kit = Cat(ps, ps >= 3 ? e : BattleElement.None);
+            kit = kit.WithMoves(SkillBook.Allowed(SkillBook.Learned(i => i < stage), kit));
+            PetStats m = AdventureService.StatsAt(adv.LevelAt(stage), cfg);
+            m.Atk *= adv.AtkAt(stage, HuntPlan.GoalFor(n, n == 10));
+            return HuntPlan.Create(r, n, n == 10, m);
         }
 
-        public static string Code(int stage) => (stage / 6 + 1) + "-" + (stage % 6 + 1);
+        public static string Code(int stage) => (stage / 10 + 1) + "-" + (stage % 10 + 1);
     }
 
     /// <summary>Chủ (máy) chơi qua HuntSession như ngón tay thật: vẽ, chạm, bão nét đều đi qua phiên săn nên bé ngồi xem mà học.</summary>

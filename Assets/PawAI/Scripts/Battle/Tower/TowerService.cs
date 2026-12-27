@@ -191,9 +191,12 @@ namespace PawAI.Battle
             return p;
         }
 
+        /// <summary>Bộ chiêu bé mang vào tháp: 6 chiêu đã chọn (App nối AdventureService.DuelKit). null = bộ gốc theo tuổi.</summary>
+        public Func<BattleKit> MyKit { get; set; }
+
         /// <summary>Dựng trận tầng `floor` với bé hiện tại (chỉ số + bộ chiêu theo hệ / giai đoạn / loài).</summary>
         public TowerFight BuildFight(int floor, ulong seed, DuelConfig cfg = null) =>
-            TowerFights.Build(TowerBook.Get(floor), HunterStats.From(_evo.Stats), BattleSession.KitOf(_evo), FoeStats(floor), seed, cfg,
+            TowerFights.Build(TowerBook.Get(floor), HunterStats.From(_evo.Stats), MyKit?.Invoke() ?? BattleSession.KitOf(_evo), FoeStats(floor), seed, cfg,
                               TowerBook.Config, Features.AllSpecies);
 
         /// <summary>Lực chiến của bé khỏe mạnh đúng giai đoạn của tầng, cùng dạng hệ với bé hiện tại (dạng hệ không làm nhãn nhảy).</summary>

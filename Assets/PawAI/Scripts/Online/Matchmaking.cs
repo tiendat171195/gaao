@@ -25,6 +25,9 @@ namespace PawAI.Online
         public FighterStats Stats;
         public int LearnedMask;
 
+        /// <summary>G96: các chiêu mang vào trận (bit theo SkillId, tối đa 6). 0 = chưa chọn.</summary>
+        public int Moves;
+
         /// <summary>Thú mình trông thế nào (đối thủ dựng hình): dạng (Teen = dạng đang nghiêng) + phụ kiện đang đeo.</summary>
         public AdultForm Form;
         public AccessoryKind Accessory;

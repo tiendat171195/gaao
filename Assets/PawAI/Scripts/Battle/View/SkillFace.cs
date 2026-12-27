@@ -40,8 +40,8 @@ namespace PawAI.Battle.View
             Ui.Stretch(Flash.rectTransform);
             Left = BattleUi.Outlined(root, "", 74, UiTheme.OnWood, TextAnchor.MiddleCenter, 4f);
             Ui.Place(Left.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 27f), new Vector2(160f, 100f));
-            Name = Ui.Shadowed(Ui.Fit(Ui.Label(root, "", nameSize, Color.white, TextAnchor.MiddleCenter, true), 14), new Color(0.2f, 0.1f, 0.03f, 0.75f), -2f);
-            Ui.Place(Name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(size.x - 14f, 42f));
+            Name = Ui.Shadowed(Ui.Fit(Ui.Label(root, "", nameSize, Color.white, TextAnchor.MiddleCenter, true), 12), new Color(0.2f, 0.1f, 0.03f, 0.75f), -2f);
+            Ui.Place(Name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(size.x - 30f, 42f));
             Cooldown.fillAmount = 0f;
             SetTone(tone);
         }

@@ -10,6 +10,12 @@ using UnityEngine;
 // Thay các lớp Unity nặng (nhân vật, vật liệu vườn) bằng bản chỉ giữ thông tin để ghi cảnh: model FBX nạp lúc tô ảnh.
 namespace PawAI.Garden.View
 {
+    /// <summary>Giờ của vườn: bản xem thử không có trời, chỉ cần gọi được.</summary>
+    public static class DayNightView
+    {
+        public static void FightHour(float hour) { }
+    }
+
     /// <summary>Hình nộm tập đánh: bản xem thử không nạp model nên dùng khối dự phòng.</summary>
     public static class GardenBuilder
     {

@@ -61,6 +61,7 @@ namespace PawAI.Battle
             Place(_f[0], -half, -half);
             Place(_f[1], half, half);
             float long01 = _cfg.StageHp[Math.Max(0, Math.Min(_cfg.StageHp.Length - 1, Math.Max(_f[0].Kit.Stage, _f[1].Kit.Stage)))];
+            if (_f[0].Extras.Length + _f[1].Extras.Length > 0) long01 *= _cfg.LoadoutHp;
             foreach (DuelFighter f in _f) f.Body.Hp = f.Body.MaxHp *= long01;
             for (int side = 0; side < 2; side++)
             {
@@ -109,7 +110,7 @@ namespace PawAI.Battle
         public bool PounceReady(int side)
         {
             DuelFighter f = _f[Side(side)], o = _f[1 - Side(side)];
-            return f.Body.PounceCd <= 0f && Free(f) && f.Body.Action != HunterAction.Pounce && o.Alive && !o.Body.Invisible &&
+            return f.HasPounce && f.Body.PounceCd <= 0f && Free(f) && f.Body.Action != HunterAction.Pounce && o.Alive && !o.Body.Invisible &&
                    Edge(f, o) <= _h.PounceRange + f.PounceDef.ExtraRange;
         }
 
@@ -122,11 +123,16 @@ namespace PawAI.Battle
             float busy = Math.Max(f.StunLeft, Math.Max(f.CastLeft, h.Action == HunterAction.Roll ? h.RollLeft : 0f));
             switch (a)
             {
-                case DuelAction.Pounce: return o.Body.Invisible ? float.MaxValue : Math.Max(busy, h.PounceCd);
+                case DuelAction.Pounce: return !f.HasPounce || o.Body.Invisible ? float.MaxValue : Math.Max(busy, h.PounceCd);
                 case DuelAction.Skill: return f.SkillDef == null ? float.MaxValue : Math.Max(busy, h.SkillCd);
                 case DuelAction.Defend: return f.DefenseDef == null ? float.MaxValue : Math.Max(f.StunLeft, Math.Max(h.DefendCd, h.BuffLeft));
                 case DuelAction.Ultimate: return f.UltimateDef == null || !RageFull(f.Side) ? float.MaxValue : busy;
-                default: return RollReady(f.Side) ? 0f : float.MaxValue;
+                case DuelAction.Dodge: return RollReady(f.Side) ? 0f : float.MaxValue;
+                default:
+                {
+                    DuelMove m = Extra(f.Side, a);
+                    return m == null ? float.MaxValue : Math.Max(busy, Math.Max(m.Cd, m.Info.Id == SkillId.Leaf ? h.BuffLeft : 0f));
+                }
             }
         }
 
@@ -159,8 +165,9 @@ namespace PawAI.Battle
                 case DuelAction.Skill: done = Skill(f, cmd.RuneGrade, chain); break;
                 case DuelAction.Defend: done = Defend(f, cmd.RuneGrade, chain); break;
                 case DuelAction.Ultimate: done = Ultimate(f, cmd.RuneGrade, chain); break;
-                default: return true;
+                default: done = ExtraMove(f, cmd.Action, cmd.RuneGrade, chain); break;
             }
+            if (done && !DuelMoves.IsExtra(cmd.Action)) f.LastMove = DuelMoves.SkillOf(cmd.Action);
             if (done) Link(f, cmd.Action, cmd.RuneGrade);
             return done;
         }
@@ -276,6 +283,7 @@ namespace PawAI.Battle
 
         private bool Pounce(DuelFighter f, int rune, float chain)
         {
+            if (!f.HasPounce) return Locked(f, 3);
             if (!PounceReady(f.Side)) return false;
             DuelFighter o = _f[1 - f.Side];
             Hunter h = f.Body;
@@ -338,6 +346,7 @@ namespace PawAI.Battle
             UpdateMinions(dt);
             UpdateHazards(dt);
             UpdateStrikes(dt);
+            UpdateTraps(dt);
             UpdateShots(dt);
             Separate();
             if (_pillars.Count > 0) foreach (DuelFighter f in _f) PushOutOfPillars(f);   // tách nhau xong đừng lấn vào cột
@@ -394,6 +403,7 @@ namespace PawAI.Battle
             if (f.SlowLeft > 0f) f.SlowLeft -= dt;
             if (f.ExposedLeft > 0f) f.ExposedLeft -= dt;
             HandPlay.Recharge(h, dt, _h);
+            TickMoves(f, o, dt);
             UpdateDot(f, dt);
             if (!f.Alive) return;
             TickCorner(f, o, dt);
@@ -837,7 +847,7 @@ namespace PawAI.Battle
             float def = t.Def * (1f - HuntMath.Clamp(s.ArmorPierce, 0f, 1f));
             float element = o.IsMonster ? (match > 0 ? _cfg.MonsterWeak : match < 0 ? _cfg.MonsterResist : 1f) : DuelElements.Factor(s.Element, o.Kit.Element, _cfg);
             float mul = (crit ? _h.CritMultiplier : 1f) * element * (counter ? HandPlay.CounterMul(a, _h) : 1f) *
-                        (1f + Math.Min(_h.ComboMax, a.Combo * _h.ComboStep)) * (staggered ? _h.StaggerBonus : 1f) * LightBonus(f);
+                        (1f + Math.Min(_h.ComboMax, a.Combo * _h.ComboStep)) * (staggered ? _h.StaggerBonus : 1f) * LightBonus(f) * MightMul(f);
             float dmg = HuntMath.Damage(power, a.Atk, def) * mul * HuntMath.Vary(_rng.NextDouble());
 
             // bên chịu: thế thủ / giáp giảm đòn, khiên nước đỡ trước
@@ -1123,6 +1133,7 @@ namespace PawAI.Battle
             if (f.SkillDef != null) f.SkillDef.Element = kit.Element;
             if (f.UltimateDef != null) f.UltimateDef.Element = kit.Element;
             Tune(f);
+            Equip(f);
             return f;
         }
 

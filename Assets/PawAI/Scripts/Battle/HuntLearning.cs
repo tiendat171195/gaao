@@ -5,8 +5,8 @@ using PawAI.Pet;
 
 namespace PawAI.Battle
 {
-    /// <summary>Loại nét chủ vẽ ở Săn quái. Số khớp <see cref="HuntStyle.Strokes"/>.</summary>
-    public enum HuntGesture { Slash = 0, V = 1, Caret = 2, Z = 3, Spiral = 4, Circle = 5, Flick = 6, Tap = 7 }
+    /// <summary>Loại nét chủ vẽ ở Săn quái. Số khớp <see cref="HuntStyle.Strokes"/>; Other = các hình học thêm từ G96 (không vào bảng thói quen).</summary>
+    public enum HuntGesture { Other = -1, Slash = 0, V = 1, Caret = 2, Z = 3, Spiral = 4, Circle = 5, Flick = 6, Tap = 7 }
 
     /// <summary>
     /// Bé nhìn chủ đánh (Phase 27 mốc 3, G75 học theo nét vẽ): mỗi nét ghi loại nét, xuyên mấy con, bắt đầu từ con nào, nghỉ tay bao lâu;
@@ -66,7 +66,7 @@ namespace PawAI.Battle
                 _h.SealAsked += 1f;
                 if (r.Shape != Shape.None && sim.Waiting(r.Shape) > 0) _h.SealDrawn += 1f;
             }
-            if (r.Shape == Shape.None || sim.Waiting(r.Shape) == 0) HuntLearn.Count(_h, (int)g);   // hình vẽ để phá ấn là đề bài, không phải thói quen
+            if (g != HuntGesture.Other && (r.Shape == Shape.None || sim.Waiting(r.Shape) == 0)) HuntLearn.Count(_h, (int)g);   // hình vẽ để phá ấn là đề bài, không phải thói quen
             if (g != HuntGesture.Slash || _hits.Count == 0) return;
             HuntLearn.NoteChain(_h, _hits.Count);
             HuntLearn.CountTarget(_h, TargetOf(sim, _hits[0]));
@@ -97,7 +97,8 @@ namespace PawAI.Battle
                 case Shape.Z: return HuntGesture.Z;
                 case Shape.Spiral: return HuntGesture.Spiral;
                 case Shape.Circle: return HuntGesture.Circle;
-                default: return HuntGesture.Slash;
+                case Shape.None: return HuntGesture.Slash;
+                default: return HuntGesture.Other;
             }
         }
 

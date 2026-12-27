@@ -228,6 +228,7 @@ namespace GardenShot
             var vs = new V[m.Verts.Count];
             Color waterC = Color.black;
             if (water) { float[] s = Shader.Globals["_PawAISkyColor"]; waterC = new Color(s[0] * 0.8f, s[1] * 0.85f, s[2] * 0.85f); }
+            if (water && o.mat.Props.TryGetValue("_ShallowColor", out float[] wc)) waterC = Color.Lerp(waterC, new Color(wc[0], wc[1], wc[2]), 0.6f);   // hồ có màu riêng (map băng)
             bool any = false;
             for (int i = 0; i < vs.Length; i++)
             {

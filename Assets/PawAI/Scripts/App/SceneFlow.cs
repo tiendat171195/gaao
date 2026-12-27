@@ -184,104 +184,43 @@ namespace PawAI.App
             }, UiIcon.Outing);
         }
 
-        /// <summary>Bản đồ Săn quái: tổng sao, nút "Đánh tiếp" màn kế, 3 chương của Phase 1 (chương chưa mở xám).</summary>
-        public static void OpenHuntMap()
+        private static HuntMapView _huntMap;
+
+        /// <summary>Bản đồ Săn quái (G96): 10 map × 10 màn, mở ngay map có màn đang tới lượt (stage &gt;= 0: chọn sẵn màn đó).</summary>
+        public static void OpenHuntMap() => OpenHuntMap(-1);
+
+        private static void OpenHuntMap(int stage)
         {
             if (Garden == null || InFight || !_services.TryGet(out AdventureService adv)) return;
             var pets = _services.Get<PetService>();
-            var labels = new List<string>();
-            var enabled = new List<bool>();
-            var actions = new List<Action>();
-            int next = adv.NextStage;
-            if (next >= 0)
+            GardenUi.Close();
+            CloseHuntMap();
+            _huntMap = HuntMapView.Open(adv, pets.HasPet ? pets.Current.Needs.Energy : 0f, stage, EnterAdventure, () =>
             {
-                AdventureStage ns = adv.Stages[next];
-                labels.Add("Đánh tiếp: " + ns.Code + " " + ns.Creature + " · " + DifficultyNames[(int)adv.DifficultyOf(next)]);
-                enabled.Add(true);
-                actions.Add(() => OpenStage(next));
-            }
-            foreach (AdventureRegion r in adv.Regions)
-            {
-                bool open = adv.IsRegionUnlocked(r.Index);
-                int ri = r.Index;
-                labels.Add((ri + 1) + ". " + r.Name + " · ★ " + adv.RegionStars(ri) + "/" + r.StageCount * 3 + (open ? "" : " (khóa)"));
-                enabled.Add(open);
-                actions.Add(() => OpenRegion(ri));
-            }
-            labels.Add("Sổ tay quái rừng · đã gặp " + adv.MetCount + " loài");   // Phase 10.3
-            enabled.Add(true);
-            actions.Add(OpenBestiary);
-            labels.Add("Thôi");
-            enabled.Add(true);
-            actions.Add(null);
-            float energy = pets.HasPet ? pets.Current.Needs.Energy : 0f;
-            string body = "Săn quái rừng theo từng đợt · tổng ★ " + adv.TotalStars + "/" + adv.MaxStars + " · năng lượng bé " + energy.ToString("0") + "/100" +
-                          " (mỗi lần săn tốn " + new BattleSessionConfig().FightEnergyCost.ToString("0") + ")\n" +
-                          "Thắng = 1 sao · còn ≥ 40% máu = 2 sao · ≥ 70% = 3 sao. Hạ trùm để mở chương sau.";
-            var icons = new UiIcon[labels.Count];
-            for (int i = 0; i < icons.Length; i++) icons[i] = UiIcon.Pin;   // chương: ghim trên bản đồ
-            if (next >= 0) icons[0] = UiIcon.Sword;
-            icons[icons.Length - 2] = UiIcon.Book;
-            GardenUi.ShowChoice("Thám hiểm", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray(), icons);
+                CloseHuntMap();
+                OpenBestiary();
+            }, CloseHuntMap);
         }
 
-        /// <summary>1 vùng: 5 màn với sao + độ khó so với bé (màn chưa mở xám), Quay lại.</summary>
-        private static void OpenRegion(int region)
+        private static void CloseHuntMap()
         {
-            var adv = _services.Get<AdventureService>();
-            AdventureRegion r = adv.Regions[region];
-            var labels = new List<string>();
-            var enabled = new List<bool>();
-            for (int k = 0; k < r.StageCount; k++)
-            {
-                int i = r.FirstStage + k;
-                AdventureStage s = adv.Stages[i];
-                bool open = adv.IsUnlocked(i);
-                labels.Add(s.Code + " " + (s.Boss ? "TRÙM " : "") + s.Creature + " · " + StarText(adv.StarsOf(i)) +
-                           (open ? " · " + DifficultyNames[(int)adv.DifficultyOf(i)] : " (khóa)"));
-                enabled.Add(open);
-            }
-            labels.Add("Quay lại");
-            enabled.Add(true);
-            EvolutionStage last = adv.Stages[r.FirstStage + r.StageCount - 1].Stage;
-            string body = r.Blurb + "\nSinh vật mạnh ngang bé giai đoạn " + r.Stage + (last != r.Stage ? " → " + last : "") + ".";
-            GardenUi.ShowChoice(r.Name, body, labels.ToArray(), i =>
-            {
-                if (i < r.StageCount) OpenStage(r.FirstStage + i);
-                else OpenHuntMap();
-            }, enabled.ToArray());
+            if (_huntMap != null) _huntMap.Close();
+            _huntMap = null;
         }
 
-        /// <summary>1 màn: quái sẽ gặp, độ khó, thưởng, cách đánh; Đi săn! (xám kèm lý do nếu bé chưa đi được).</summary>
-        private static void OpenStage(int stage)
+        private static SkillPickView _pick;
+
+        /// <summary>Chọn 6 chiêu mang đi 1vs1 và Leo tháp. onDone = xong thì về đâu.</summary>
+        private static void OpenSkillPick(Action onDone)
         {
-            var adv = _services.Get<AdventureService>();
-            AdventureStage s = adv.Stages[stage];
-            AdventureConfig c = adv.Config;
-            int stars = adv.StarsOf(stage);
-            string reward = stars == 0 ? "Thắng lần đầu: +" + s.Coins + " Coin" + (s.Boss && s.Region + 1 < adv.Regions.Count ? " + mở chương sau" : "")
-                          : stars < 3 ? "Mỗi sao mới: +" + Mathf.RoundToInt(s.Coins * c.NewStarCoinFactor) + " Coin"
-                          : "Đủ 3 sao · thắng lại: +" + Mathf.Max(1, Mathf.RoundToInt(s.Coins * c.RepeatCoinFactor)) + " Coin";
-            HuntPlan plan = adv.PlanFor(stage);
-            var names = new List<string>();
-            foreach (MonsterKind k in plan.Kinds) names.Add(MonsterBook.Get(k).Name);
-            var seeds = new List<string>();
-            FarmService farm = _services.TryGet(out FarmService f) ? f : null;
-            if (farm != null)
-                foreach (CropKind k in HuntLoot.SeedsOf(s.Region)) seeds.Add(farm.Def(k).Name);
-            string drops = farm == null ? "" : "\nQuái thỉnh thoảng rơi hạt " + string.Join(", ", seeds) +
-                           (s.Boss ? " · trùm dễ rơi hạt " + farm.Def(HuntLoot.BossSeed(s.Region)).Name : "");
-            string body = "Mục tiêu: " + plan.GoalText + "\n" + (s.Boss ? "TRÙM vùng · " : "") + "Độ khó với bé: " + DifficultyNames[(int)adv.DifficultyOf(stage)] +
-                          " · " + StarText(stars) + "\n" + reward + "\nGặp: " + string.Join(", ", names) + " · " + plan.Waves.Count + " đợt" +
-                          (plan.Goal == HuntGoal.Collect ? " (quái ra liên tục)" : ", " + plan.TotalMonsters + " con") + drops +
-                          "\nVẽ xuyên qua đàn để chém, vẽ đúng hình trên đầu quái để phá ấn, khoanh tròn để gom, vuốt nhanh để né, chạm để chạy";
-            bool ok = adv.CanStart(stage, out string reason);
-            if (!ok) body += "\nChưa đi được: " + reason + ".";
-            GardenUi.ShowChoice(s.Code + " · " + s.Creature, body, new[] { "Đi săn!", "Quay lại" }, i =>
+            if (Garden == null || InFight || !_services.TryGet(out AdventureService adv)) return;
+            if (_pick != null) _pick.Close();
+            _pick = SkillPickView.Open(adv.Usable, adv.Loadout, adv.DuelKit, adv.SetLoadout, () =>
             {
-                if (i == 0) EnterAdventure(stage);
-                else OpenRegion(s.Region);
-            }, new[] { ok, true });
+                if (_pick != null) _pick.Close();
+                _pick = null;
+                onDone?.Invoke();
+            });
         }
 
         /// <summary>
@@ -315,6 +254,7 @@ namespace PawAI.App
                 },
             };
             GardenUi.Close();
+            CloseHuntMap();
             GardenUi.ClearNotices();
             PawAI.Walk.View.WalkPostcardView.HideNow();
             Garden.SetPaused(true);
@@ -331,12 +271,16 @@ namespace PawAI.App
             if (!r.Won)
             {
                 lines.Insert(0, "Chưa qua được " + s.Creature);
-                lines.Add("Mẹo: vẽ một đường qua càng nhiều quái càng đau, thấy vùng đỏ dưới chân thì vuốt nhanh hoặc chạm chỗ khác");
+                lines.Add(h.Sim.Skills != 0 && SkillBook.Has(h.Sim.Skills, SkillId.Mend) ? "Mẹo: máu thấp thì vẽ trái tim để hồi, vùng đỏ dưới chân thì vuốt nhanh ra chỗ khác"
+                                                                                        : "Mẹo: vẽ một đường qua càng nhiều quái càng đau, thấy vùng đỏ dưới chân thì vuốt nhanh ra chỗ khác");
                 return lines;
             }
             lines.Add(StarText(r.Stars) + (r.NewStars > 0 ? "  (+" + r.NewStars + " sao mới)" : ""));
             if (r.Coins > 0) lines.Add("+" + r.Coins + " Coin");
-            if (r.UnlockedRegion >= 0) lines.Add("Mở vùng mới: " + adv.Regions[r.UnlockedRegion].Name + "!");
+            if (r.Learned != null)
+                lines.Insert(0, "Học được chiêu mới: " + SkillBook.NameOf(r.Learned.Id, adv.HuntKit) + "! Vẽ " + ShapeLook.Say(r.Learned.Shape) + " để " + r.Learned.Deed);
+            if (r.WaitsForElement) lines.Add("Xong 3 map đầu rồi! Bé tiến hóa vào hệ thì map " + SkillBook.ElementMap + " mở ra");
+            else if (r.UnlockedRegion >= 0) lines.Add("Mở map mới: " + adv.Regions[r.UnlockedRegion].Name + "!");
             else if (r.FirstClear && r.Stage + 1 < adv.Stages.Count && adv.Stages[r.Stage + 1].Region == s.Region)
                 lines.Add("Mở màn " + adv.Stages[r.Stage + 1].Code);
             int next = adv.NextAfter(r.Stage);
@@ -437,6 +381,8 @@ namespace PawAI.App
             _lobby = null;
         }
 
+        private static BattleKit DuelKit() => _services.TryGet(out AdventureService adv) ? adv.DuelKit : BattleSession.KitOf(_services.Get<EvolutionService>());
+
         private static ArenaLobbyInfo LobbyInfo()
         {
             var rank = _services.Get<RankService>();
@@ -451,9 +397,14 @@ namespace PawAI.App
                 server = online.State == OnlineState.Online ? "Máy chủ: đã nối · " + online.Name
                        : online.State == OnlineState.Connecting ? "Máy chủ: đang nối..." : "Máy chủ: chưa nối được";
             bool can = RankService.CanPlayRanked(pets, _services.Get<HealthService>(), out string reason);
-            BattleKit kit = BattleSession.KitOf(evo);
+            BattleKit kit = DuelKit();
             return new ArenaLobbyInfo
             {
+                Kit = kit,
+                PickSkills = () => OpenSkillPick(() =>
+                {
+                    if (_lobby != null) _lobby.ShowHome(LobbyInfo());
+                }),
                 Tier = TierName(tier),
                 TierIndex = Math.Max(0, (int)tier - 1),
                 Elo = rank.Elo,
@@ -522,6 +473,7 @@ namespace PawAI.App
                 Stage = pets.Current.Growth.Stage,
                 Stats = new FighterStats(ps.Hp, ps.Atk, ps.Def, ps.Spd, ps.Crit),
                 LearnedMask = mask,
+                Moves = DuelKit().Moves,
                 // đối thủ dựng đúng dáng thú mình; máy chủ dựng bộ chiêu từ Stage + Form (Baby chưa có hệ, như BattleSession.KitOf)
                 Form = evo.Stage == EvolutionStage.Baby ? AdultForm.None : evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm,
                 Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None,
@@ -692,7 +644,7 @@ namespace PawAI.App
             ulong seed = (ulong)DateTime.UtcNow.Ticks;
             var rng = new SeededRandom(seed, 11UL);
             float power = evo.Power * (float)(0.92 + 0.16 * rng.NextDouble());
-            OpponentInfo o = BotPlayers.Create(rng.Next(BotPlayers.IdentityCount), _services.Get<RankService>().Elo, power, evo.Stage, cfg);
+            OpponentInfo o = BotPlayers.Create(rng.Next(BotPlayers.IdentityCount), _services.Get<RankService>().Elo, power, evo.Stage, cfg, DuelKit().Moves);
             StartDuel(o, seed, null, true);
         }
 
@@ -708,8 +660,8 @@ namespace PawAI.App
             if (feed != null) session = new DuelSession(feed, local);
             else
             {
-                var sim = new DuelSimulation(HunterStats.From(evo.Stats), FeedSides.Hunter(o.Stats), BattleSession.KitOf(evo),
-                                             BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode), seed);
+                var sim = new DuelSimulation(HunterStats.From(evo.Stats), FeedSides.Hunter(o.Stats), DuelKit(),
+                                             BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode, o.Moves), seed);
                 session = new DuelSession(sim, local, BotPlayers.DuelBotFor(o, seed * 7 + 3));
             }
             var opt = new DuelOptions
@@ -781,7 +733,7 @@ namespace PawAI.App
                 CloseTower();
                 if (Garden != null) Garden.SetPaused(false);
                 if (back) OpenArena();
-            }, cast);
+            }, cast, () => OpenSkillPick(null));
         }
 
         /// <summary>Ngoại hình bé nhiễm bóng cố định theo số tầng: con đứng trên bệ ở bản đồ đúng là con gặp trong trận.</summary>

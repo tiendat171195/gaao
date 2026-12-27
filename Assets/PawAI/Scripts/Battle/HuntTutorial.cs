@@ -9,7 +9,7 @@ namespace PawAI.Battle
     /// </summary>
     public sealed class HuntTutorial
     {
-        public enum Step { Go = 0, Cut = 1, Seal = 2, Escape = 3, Rope = 4, Done = 5 }
+        public enum Step { Go = 0, Cut = 1, Seal = 2, Escape = 3, Done = 4 }
 
         /// <summary>Mỗi bong bóng hiện ít nhất bấy nhiêu giây (đọc kịp) dù bạn đã làm xong.</summary>
         public const float MinSeconds = 1.6f;
@@ -17,17 +17,10 @@ namespace PawAI.Battle
         /// <summary>Quá bấy nhiêu giây mà chưa làm thì tự sang bước sau.</summary>
         public const float MaxSeconds = 9f;
 
-        private static readonly Step[] Steps = { Step.Go, Step.Cut, Step.Seal, Step.Escape, Step.Rope };
-        private readonly string _loopName;
+        private static readonly Step[] Steps = { Step.Go, Step.Cut, Step.Seal, Step.Escape };
         private int _index;
         private float _t;
         private bool _met;
-
-        /// <param name="loopName">Khoanh đàn thì ra gì (vd "xoáy cào", tên chiêu hệ).</param>
-        public HuntTutorial(string loopName)
-        {
-            _loopName = string.IsNullOrEmpty(loopName) ? "xoáy cào" : loopName;
-        }
 
         public Step Current => _index < Steps.Length ? Steps[_index] : Step.Done;
         public bool Done => Current == Step.Done;
@@ -48,7 +41,6 @@ namespace PawAI.Battle
                     case Step.Cut: return "Vẽ một đường xuyên qua đàn quái rồi nhấc tay!";
                     case Step.Seal: return "Quái đội hình trên đầu: vẽ đúng hình đó để phá ấn!";
                     case Step.Escape: return "Vùng đỏ dưới chân: vuốt nhanh để né, hoặc chạm chỗ khác";
-                    case Step.Rope: return "Khoanh tròn quanh đàn: gom hết rồi " + _loopName + "!";
                     default: return null;
                 }
             }
@@ -63,7 +55,6 @@ namespace PawAI.Battle
                 case Step.Cut: _met |= kind == HuntEventKind.Sweep; break;
                 case Step.Seal: _met |= kind == HuntEventKind.SealBreak; break;
                 case Step.Escape: _met |= kind == HuntEventKind.PerfectDodge || kind == HuntEventKind.Dodged; break;
-                case Step.Rope: _met |= kind == HuntEventKind.Loop; break;
             }
         }
 

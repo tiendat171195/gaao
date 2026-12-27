@@ -40,7 +40,8 @@ namespace PawAI.Tests
         {
             DuelGestures g = new DuelGestures();
             g.SetView(D, D);
-            g.SetRunes(e);
+            var kit = new BattleKit(e, 3);
+            g.SetMoves(SkillBook.Loadout(0, SkillBook.Everything, kit));
             return g;
         }
 
@@ -99,35 +100,42 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Duel_FourShapes_AreDistinct_AndReadEvenWhenDrawnFastAndShaky()
+        public void Duel_SixShapes_AreDistinct_AndReadEvenWhenDrawnFastAndShaky()
         {
             foreach (BattleElement e in Kits)
             {
                 DuelGestures g = Duel(e);
-                Shape[] shapes = { g.PounceRune, g.SkillRune, g.GuardRune, g.UltimateRune };
-                DuelAction[] acts = { DuelAction.Pounce, DuelAction.Skill, DuelAction.Defend, DuelAction.Ultimate };
-                for (int i = 0; i < 4; i++)
+                int seen = 0;
+                foreach (SkillInfo k in SkillBook.All)
                 {
-                    for (int j = i + 1; j < 4; j++) Assert.AreNotEqual(shapes[i], shapes[j], e + ": 4 ấn phải khác nhau");
-                    foreach (float seconds in new[] { 0.3f, 0.6f, 1.1f })
-                        foreach (float wobble in new[] { 0f, 0.02f })
+                    DuelAction act = DuelMoves.ActionOf(k.Id);
+                    if (g.ShapeOf(act) == Shape.None) continue;
+                    seen++;
+                    foreach (float seconds in new[] { 0.35f, 0.7f, 1.1f })
+                        foreach (float wobble in new[] { 0f, 0.012f })
                         {
-                            Assert.AreEqual(DuelGesture.Rune, Draw(g, shapes[i], 0.5f, 0.45f, 0.25f, seconds, wobble), e + " " + shapes[i] + " vẽ " + seconds + "s");
-                            Assert.AreEqual(acts[i], g.ActionOf(DuelGesture.Rune), e + " " + shapes[i] + " rung " + wobble);
+                            Assert.AreEqual(DuelGesture.Rune, Draw(g, k.Shape, 0.5f, 0.45f, 0.25f, seconds, wobble), e + " " + k.Shape + " vẽ " + seconds + "s");
+                            Assert.AreEqual(act, g.ActionOf(DuelGesture.Rune), e + " " + k.Shape + " rung " + wobble);
                         }
                 }
+                Assert.AreEqual(SkillBook.LoadoutSize, seen, e + ": mang đủ 6 chiêu");
             }
         }
 
         [Test]
-        public void Duel_LockedMove_IsNotRecognised()
+        public void Duel_MoveNotCarried_IsNotRecognised()
         {
-            DuelGestures g = Duel(BattleElement.Fire);
-            Shape skill = g.SkillRune;
-            g.Lock(true, true, true);   // Baby: chỉ có Vồ
-            Draw(g, skill, 0.5f, 0.5f, 0.25f, 0.5f);
-            Assert.AreNotEqual(DuelAction.Skill, g.ActionOf(skill), "chưa mở thì vẽ không ra chiêu");
-            Assert.AreEqual(DuelGesture.Rune, Draw(g, g.PounceRune, 0.5f, 0.5f, 0.25f, 0.5f));
+            DuelGestures g = new DuelGestures();
+            g.SetView(D, D);
+            g.SetMoves(SkillBook.Bit(SkillId.Slam));   // bé mới nở: chỉ có Vồ
+            foreach (SkillInfo k in SkillBook.All)
+            {
+                if (k.Id == SkillId.Slam) continue;
+                DuelGesture got = Draw(g, k.Shape, 0.5f, 0.5f, 0.25f, 0.6f);
+                Assert.AreEqual(DuelAction.None, g.ActionOf(k.Shape), k.Name);
+                if (got == DuelGesture.Rune) Assert.AreEqual(Shape.V, g.LastRune);
+            }
+            Assert.AreEqual(DuelGesture.Rune, Draw(g, Shape.V, 0.5f, 0.5f, 0.25f, 0.5f));
             Assert.AreEqual(DuelAction.Pounce, g.ActionOf(DuelGesture.Rune));
         }
 

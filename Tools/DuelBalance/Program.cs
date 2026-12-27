@@ -14,6 +14,16 @@ if (args.Length > 0 && args[0] == "nhip")   // nhịp trận: dài bao lâu, dà
     Rhythm.Run(args[1..]);
     return;
 }
+if (args.Length > 0 && args[0] == "bo")   // 5 hệ đấu nhau với bộ 6 chiêu (Skills.cs)
+{
+    Skills.Sets(args[1..]);
+    return;
+}
+if (args.Length > 0 && args[0] == "chieu")   // sức từng chiêu mang đi đấu (Skills.cs)
+{
+    Skills.Run(args[1..]);
+    return;
+}
 bool tune = args.Length > 0 && args[0] == "tune";   // tune [trận/cặp = 40] [vòng = 12]: tự dò lực cào + chiêu từng hệ cho mọi hệ gần 50% ở mọi kiểu chơi, in sẵn mảng C#
 if (tune) args = args[1..];
 int n = args.Length > 0 && args[0] != "nguon" ? int.Parse(args[0]) : tune ? 40 : 60;

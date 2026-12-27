@@ -6,7 +6,7 @@ namespace PawAI.Battle
     /// <summary>
     /// G71 "Vẽ đường săn" bản dồn dập (theo góp ý: quái chết nhanh quá, muốn vẽ nhiều hơn):
     ///  * quái mang ẤN trên đầu: vẽ đúng hình ở đâu cũng được, mọi con mang hình đó vỡ ấn cùng lúc, nổ lây ra xung quanh;
-    ///  * hình nào cũng có đòn riêng: V nện, ∧ hất choáng, Z sét nhảy, xoắn ốc gọi lốc, khoanh thì gom như cũ;
+    ///  * hình nào cũng có đòn riêng: xem <see cref="SkillBook"/>, ra đòn ở HuntSimulation.Skills;
     ///  * NHỊP: vẽ liền tay (nhất là đổi hình) thì đòn mạnh dần; * BÃO NÉT: đầy thanh thì vài giây ngón tay thành lưỡi dao, vẽ loạn thoải mái.
     /// </summary>
     public sealed partial class HuntSimulation
@@ -51,7 +51,8 @@ namespace PawAI.Battle
         private void BossSeal(HuntMonster m)
         {
             if (m.SealStage >= _path.BossSealAt.Length || m.Seals.Count > 0 || m.Hp01 > _path.BossSealAt[m.SealStage] || m.StaggerLeft > 0f) return;
-            Shape[][] sets = HuntPathConfig.BossSealsOf(m.Kind);
+            Shape[][] sets = _plan.BossSeals;
+            if (sets == null || sets.Length == 0) return;
             GiveSeals(m, sets[m.SealStage % sets.Length]);
             m.SealStage++;
         }
@@ -121,30 +122,6 @@ namespace PawAI.Battle
         private readonly List<Twister> _twisters = new List<Twister>();
         public IReadOnlyList<Twister> Twisters => _twisters;
 
-        private void ShapeStrike(HuntRoute r)
-        {
-            switch (r.Shape)
-            {
-                case Shape.V:   // nện xuống mũi nhọn: đau
-                    Blast(r.Tip, Shape.V, _path.SlamRadius, _path.SlamPower, _path.SlamStun);
-                    break;
-                case Shape.Caret:   // hất tung: nhẹ tay nhưng choáng lâu, cả đám đứng im cho nét sau
-                    Blast(r.Tip, Shape.Caret, _path.TossRadius, _path.TossPower, _path.TossStun);
-                    break;
-                case Shape.Z:
-                    Lightning();
-                    break;
-                case Shape.Spiral:
-                {
-                    PathPoint c = r.Loop ? new PathPoint(r.CenterX, r.CenterY) : r.Middle;
-                    if (_twisters.Count >= 2) _twisters.RemoveAt(0);
-                    _twisters.Add(new Twister { X = c.X, Y = c.Y, Left = _path.TwisterSeconds, Radius = _path.TwisterRadius });
-                    Emit(HuntEventKind.ShapeHit, -1, _path.TwisterRadius, false, c.X, c.Y, (int)Shape.Spiral);
-                    break;
-                }
-            }
-        }
-
         private void Blast(PathPoint at, Shape look, float radius, float power, float stun)
         {
             Emit(HuntEventKind.ShapeHit, -1, radius, false, at.X, at.Y, (int)look);
@@ -193,7 +170,7 @@ namespace PawAI.Battle
                 Twister t = _twisters[i];
                 bool bite = (t.Tick -= dt) <= 0f;
                 if (bite) t.Tick += _path.TwisterEvery;
-                HuntSkillDef s = bite ? PathCut(_path.TwisterPower * Melee.PowerMul) : null;
+                HuntSkillDef s = bite ? Infused(Melee.Look, HuntSkillForm.AroundSelf, _path.TwisterPower * Melee.PowerMul, t.Radius) : null;
                 foreach (HuntMonster m in _monsters)
                 {
                     if (!m.IsAlive || !m.Entered || m.RoarLeft > 0f) continue;
@@ -312,7 +289,6 @@ namespace PawAI.Battle
             Face(Hunter, dx, dy);
             _stormX = x;
             _stormY = y;
-            PickFruits();
         }
 
         private void StormCut(HuntMonster m)

@@ -5,7 +5,7 @@ using PawAI.Pet;
 namespace PawAI.Battle
 {
     /// <summary>Số liệu riêng của trận 1vs1. Luật đòn (tầm cào, Vồ, Nộ, chuỗi đòn, phản đòn...) đọc từ <see cref="Hunt"/> như Săn quái.</summary>
-    public sealed class DuelConfig
+    public sealed partial class DuelConfig
     {
         /// <summary>Luật đòn chung với Săn quái (tầm cào, Vồ, Nộ...), chỉnh nhanh hơn cho 1vs1 + Leo tháp. Săn quái giữ số của nó.</summary>
         public HuntConfig Hunt = Fast();
@@ -258,7 +258,7 @@ namespace PawAI.Battle
         Lightning = 10,
     }
 
-    /// <summary>Thao tác 1 bên gửi trong 1 bước: 4 hình vẽ (Vồ / chiêu hệ / khiên / Tuyệt chiêu) hoặc vuốt = lướt né.</summary>
+    /// <summary>Thao tác 1 bên gửi trong 1 bước: 4 đòn gốc (Vồ / chiêu hệ / khiên / Tuyệt chiêu), vuốt = lướt né, hoặc chiêu thêm (16 + SkillId, <see cref="DuelMoves"/>).</summary>
     public enum DuelAction : byte { None = 0, Pounce = 1, Skill = 2, Defend = 3, Ultimate = 4, Dodge = 5 }
 
     /// <summary>
@@ -307,7 +307,7 @@ namespace PawAI.Battle
         public static DuelCommand Unpack(int v)
         {
             int x = (v & 0xFF) - 128, y = ((v >> 8) & 0xFF) - 128, a = (v >> 16) & 0xFF, g = (v >> 24) & 0x7F;
-            DuelAction act = a <= (int)DuelAction.Dodge ? (DuelAction)a : DuelAction.None;
+            DuelAction act = DuelMoves.Valid(a) ? (DuelAction)a : DuelAction.None;
             if (act != DuelAction.Dodge) x = y = 0;
             return new DuelCommand
             {
@@ -494,6 +494,16 @@ namespace PawAI.Battle
         public HuntSkillDef SkillDef;
         public HuntDefenseDef DefenseDef;
         public HuntSkillDef UltimateDef;
+
+        /// <summary>G96: có mang Vồ (chữ V) không; các chiêu thêm; chiêu vừa ra (View nói tên).</summary>
+        public bool HasPounce = true;
+        public DuelMove[] Extras = Array.Empty<DuelMove>();
+        public SkillId LastMove;
+
+        /// <summary>Chiêu đang chạy: Bốn Lá, vòng suối (chỗ đặt), mèo thần còn bao giây.</summary>
+        public float MightLeft, OasisLeft, OasisX, OasisY, SpiritLeft;
+        internal float OasisT, SpiritT;
+        internal readonly float[] TrapPower = new float[SkillBook.Count + 1];
 
         /// <summary>Hồi đòn thường × bấy nhiêu (SPD so với đối thủ), tốc độ chạy × bấy nhiêu.</summary>
         public float Cadence = 1f, Speed = 1f;

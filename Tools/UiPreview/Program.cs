@@ -70,6 +70,7 @@ namespace UiPreview
             WalkHuds();
             GardenHuds();
             Lobbies();
+            HuntMaps();
             CatPicks();
             PassHuds();
             foreach (string f in UiDump.Faults) Console.WriteLine("NÚT KHÔNG ĂN: " + f);
@@ -77,7 +78,7 @@ namespace UiPreview
             return UiDump.Faults.Count == 0 ? 0 : 1;
         }
 
-        private static bool Want(string name) => _only.Length == 0 || _only.Any(o => name.StartsWith(o)) || name.StartsWith("*");   // * = cảnh dựng làm nền cho cảnh khác
+        private static bool Want(string name) => _only.Length == 0 || _only.Any(o => o.EndsWith("=") ? name == o.TrimEnd('=') : name.StartsWith(o)) || name.StartsWith("*");   // * = cảnh dựng làm nền cho cảnh khác
 
         private sealed class Wallet : ICoinWallet
         {

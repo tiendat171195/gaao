@@ -160,16 +160,16 @@ namespace PawAI.Battle
         /// Nét này là hình gì theo mắt người chơi nhìn màn hình (<see cref="HuntGlyph"/>): ○ khoanh, @ xoắn ốc, V, ∧, Z (Z ngược và chữ N cũng tính).
         /// None = đường bình thường. want = các hình đang chờ trên đầu quái (dễ tính hơn với chúng).
         /// </summary>
-        public Shape Read(HuntPathConfig c, int want = 0)
+        public Shape Read(HuntPathConfig c, int want = 0, int known = 0)
         {
             if (Traced) return Picked;
             if (Picked != Shape.None) want = HuntGlyph.Bit(Picked);
-            if (_seen.Count >= 3) return HuntGlyph.Read(_seen, c.GlyphMin, want);
+            if (_seen.Count >= 3) return RuneReader.Read(_seen, c.GlyphMin, known == 0 ? RuneReader.Classic : known, want);
             if (_p.Count < 8) return Shape.None;
             // máy nhìn xiên nên trên màn hình bề dọc của bãi ngắn lại: đo theo hình người chơi thấy
             var seen = new List<GPoint>(_p.Count);
             foreach (PathPoint p in _p) seen.Add(new GPoint(p.X, p.Y * c.ViewSquash));
-            return HuntGlyph.Read(seen, c.ShapeMinLength, want);
+            return RuneReader.Read(seen, c.ShapeMinLength, known == 0 ? RuneReader.Classic : known, want);
         }
 
         /// <summary>Mũi nhọn của chữ V / ∧: điểm cách xa đường nối 2 đầu nét nhất.</summary>

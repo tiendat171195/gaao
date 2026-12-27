@@ -12,7 +12,7 @@ namespace PawAI.Battle.View
     ///    giậm đất nứt vòng + đá văng, lao móng từ trên xuống, quạt cánh lông vũ, siết vòng xoắn;
     ///  * mỗi đòn nhuộm màu HỆ của bé (Baby chưa có hệ: trắng kem) + hạt riêng của hệ (lửa tàn bay lên, giọt nước rơi, sao sáng, tia thép, khói tím);
     ///  * độc (xanh, bọt nổi) / chảy máu (đỏ, nhỏ giọt) / cháy theo loài; mưa đòn nhiều vòng đỏ; bóng trùm nhảy đè;
-    ///  * quả sáng (màn hái quả), tổ chim + vòng máu (màn giữ tổ), dấu vàng dưới quái bị phá thế, dấu đỏ trên quái phá tổ,
+    ///  * tổ chim + vòng máu (màn giữ tổ), dấu vàng dưới quái bị phá thế, dấu đỏ trên quái phá tổ,
     ///    vầng phản đòn sau né đẹp, lửa chuỗi đòn dưới chân.
     /// Tất cả vẽ bằng GlowFx (1 lưới, không tạo vật thể mỗi đòn) cho nhẹ trên điện thoại; tổ chim là vật thể duy nhất, dựng 1 lần.
     /// </summary>
@@ -22,7 +22,6 @@ namespace PawAI.Battle.View
         private static readonly ElementPalette Poison = new ElementPalette(new Color(1.6f, 2.8f, 0.8f), new Color(0.55f, 1.6f, 0.2f), new Color(0.3f, 0.7f, 0.1f), 0.5f);
         private static readonly ElementPalette Blood = new ElementPalette(new Color(2.6f, 0.9f, 0.8f), new Color(1.4f, 0.12f, 0.1f), new Color(0.6f, 0.03f, 0.03f), 0.6f);
         private static readonly ElementPalette Frost = new ElementPalette(new Color(2.4f, 2.8f, 3f), new Color(0.9f, 1.8f, 2.6f), new Color(0.4f, 0.9f, 1.6f), 0.35f);
-        private static readonly ElementPalette Berry = new ElementPalette(new Color(3f, 2.6f, 1.2f), new Color(2.6f, 1.2f, 0.6f), new Color(1.4f, 0.4f, 0.3f), 0.3f);
         private static readonly Color Dust = new Color(0.78f, 0.66f, 0.5f);
         private static readonly Color CounterCol = new Color(1.6f, 2.6f, 3f);
 
@@ -49,7 +48,6 @@ namespace PawAI.Battle.View
 
         private void DrawPhase24(float dt)
         {
-            DrawPickups(dt);
             DrawWard(dt);
             DrawMarkers();
             DrawHunterAura(dt);
@@ -62,22 +60,6 @@ namespace PawAI.Battle.View
             _g.Draw(new Glow { Pos = c, Size = z.Radius * 2f, Color = GlowFx.Hdr(Danger, 0.35f), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.35f });
             _g.Draw(new Glow { Pos = c, Size = z.Radius * 2f * Mathf.Max(0.05f, p), Color = GlowFx.Hdr(Danger, 0.55f * pulse), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.4f });
             _g.Draw(new Glow { Pos = c, Size = z.Radius * 2f / 0.74f, Color = GlowFx.Hdr(DangerEdge, 0.6f * pulse), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.25f });
-        }
-
-        /// <summary>Quả sáng: quả vàng hồng lơ lửng nhún nhảy + vòng dưới đất + tia sáng mảnh chỉ chỗ.</summary>
-        private void DrawPickups(float dt)
-        {
-            foreach (HuntPickup p in Sim.Pickups)
-            {
-                if (!p.Alive) continue;
-                float bob = Mathf.Sin(_clock * 3f + p.Id) * 0.08f;
-                Vector3 at = W(p.X, p.Y, 0.38f + bob);
-                Orb(at, 0.13f, Berry, 0.1f);
-                _g.Draw(new Glow { Pos = at + new Vector3(0.05f, 0.18f, 0f), Size = 0.12f, Color = GlowFx.Hdr(ElementPalette.Heal.Main, 0.9f), Shape = GlowShape.Star, Angle = 30f });   // lá non
-                _g.Draw(new Glow { Pos = Ground(p.X, p.Y), Size = 0.8f, Color = GlowFx.Hdr(Berry.Main, 0.6f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Angle = _clock * 40f, Opacity = 0.2f });
-                _g.Draw(new Glow { Pos = W(p.X, p.Y, 1.2f), Axis = Vector3.up * 1.6f, Size = 0.07f, Color = GlowFx.Hdr(Berry.Core, 0.35f), Shape = GlowShape.Streak, Facing = GlowFacing.Axis });
-                if (Random.value < dt * 4f) _g.Twinkle(at + Jitter(0.25f), Berry.Core, 0.18f, 0.4f);
-            }
         }
 
         /// <summary>Tổ chim giữa bãi (dựng 1 lần) + vòng máu dưới đất đổi xanh → đỏ, chớp đỏ khi bị đánh.</summary>
@@ -408,18 +390,6 @@ namespace PawAI.Battle.View
                     _g.Ring(c, GlowFx.Hdr(DangerEdge, 0.8f), 0.2f, e.Amount * 2.4f, 0.35f, true);
                     _g.Burst(c + Vector3.up * 0.15f, Dust, e.Value == (int)MonsterMove.Leap ? 22 : 10, 3.5f, 0.3f, 0.55f, Dust * 0.5f, -0.1f, 2.5f, opacity: 0.5f);
                     if (e.Value == (int)MonsterMove.Rain) _g.Beam(c + Vector3.up * 4f, c, GlowFx.Hdr(DangerEdge, 0.6f), 0.25f, 0.15f);
-                    break;
-                }
-                case HuntEventKind.PickupSpawn:
-                    _g.Beam(W(e.X, e.Y, 3f), Ground(e.X, e.Y), GlowFx.Hdr(Berry.Core, 0.7f), 0.3f, 0.35f);
-                    _g.Ring(Ground(e.X, e.Y), Berry.Main, 0.2f, 1.4f, 0.4f, true);
-                    break;
-                case HuntEventKind.Collected:
-                {
-                    Vector3 c = W(e.X, e.Y, 0.4f);
-                    _g.Flash(c, Berry.Core, 0.9f, 0.14f);
-                    _g.Burst(c, Berry.Core, 14, 2.5f, 0.07f, 0.5f, Berry.Main, -1.5f, 2f);
-                    _g.Ring(Ground(e.X, e.Y), Berry.Main, 0.3f, 1.8f, 0.35f, true);
                     break;
                 }
                 case HuntEventKind.WardHurt:

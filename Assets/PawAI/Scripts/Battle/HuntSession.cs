@@ -43,7 +43,7 @@ namespace PawAI.Battle
             _costs = costs ?? new BattleSessionConfig();
             Stage = stage;
             Plan = adv.PlanFor(stage);
-            Sim = new HuntSimulation(Plan, HunterStats.From(evo.Stats), seed, cfg, BattleSession.KitOf(evo));   // chiêu theo hệ + giai đoạn của bé
+            Sim = new HuntSimulation(Plan, HunterStats.From(evo.Stats), seed, cfg, adv.HuntKit);   // mọi chiêu bé đã học (G96)
             _seeds = seeds;
             _loot = loot ?? new HuntLootConfig();
             _lootRng = new SeededRandom(seed ^ 0x5EED5EEDUL, 23UL);   // quay số rơi hạt riêng: không đổi diễn biến trận

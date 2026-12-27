@@ -15,9 +15,14 @@ namespace PawAI.Battle.View
         /// viền đậm ở mép (quái đi vào từ đây), vòng cây / nấm / đá / tinh thể quanh bãi, đất ngoài bãi tối hơn.
         /// </summary>
         /// <param name="scenic">false = luôn dựng bãi tròn bằng code (Leo tháp: bãi tròn trơn khớp luật trận, 10 chủ đề 0–9).</param>
-        public static ArenaScene BuildClearing(Transform transform, int theme, float radius, bool scenic = true)
+        public static ArenaScene BuildClearing(Transform transform, int theme, float radius, bool scenic = true) => BuildClearing(transform, theme, radius, scenic, null);
+
+        /// <summary>Bãi của 1 map săn quái (G96): hình bãi dùng lại, khoác màu + sương của map.</summary>
+        public static ArenaScene BuildClearing(Transform transform, HuntMap map, float radius) => BuildClearing(transform, map.Arena, radius, true, map);
+
+        private static ArenaScene BuildClearing(Transform transform, int theme, float radius, bool scenic, HuntMap look)
         {
-            ArenaScene built = scenic ? ArenaScenic.Build(transform, theme, radius) : null;   // chương 1–3: cảnh đẹp dùng chung cây / đá / nấm của vườn
+            ArenaScene built = scenic ? ArenaScenic.Build(transform, theme, radius, look) : null;   // chương 1–3: cảnh đẹp dùng chung cây / đá / nấm của vườn
             if (built != null) return built;
             int t = Mathf.Clamp(theme, 0, ThemeColors.Length - 1);
             string[] c = ThemeColors[t];

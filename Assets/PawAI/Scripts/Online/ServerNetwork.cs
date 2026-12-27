@@ -38,7 +38,7 @@ namespace PawAI.Online
             {
                 NetPlayer p = m.Players[i];
                 _stats[i] = FeedSides.Hunter(p.Stats != null ? p.Stats.ToStats() : new FighterStats(1f, 0f, 0f, 0f, 0f));
-                _kits[i] = BattleKit.For(p.Stage, p.Form, p.DnaCode);   // máy chủ dựng bộ chiêu từ đúng các số này (Phase 19: + loài trong DNA)
+                _kits[i] = BattleKit.For(p.Stage, p.Form, p.DnaCode, p.Moves);   // máy chủ dựng bộ chiêu từ đúng các số này (Phase 19: + loài trong DNA)
             }
         }
 
@@ -399,6 +399,7 @@ namespace PawAI.Online
                 Accessory = (AccessoryKind)FeedSides.Clamp(p.Accessory, 0, (int)AccessoryKind.Crown),
                 Stats = p.Stats != null ? p.Stats.ToStats() : new FighterStats(1f, 0f, 0f, 0f, 0f),
                 LearnedMask = p.LearnedMask & FeedSides.LearnedBits,
+                Moves = p.Moves,
                 IsGhost = false,
             };
         }

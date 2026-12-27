@@ -185,13 +185,13 @@ namespace UiPreview
             HOn("bao", HuntEventKind.StormCut, 0.05f, (e, s) => e.Value >= 14),
             HOn("hetbao", HuntEventKind.StormEnd, 0.1f),
             HOn("cham", HuntEventKind.MoveTo, 0.2f, (e, s) => e.Monster < 0), HOn("chamquai", HuntEventKind.MoveTo, 0.2f, (e, s) => e.Monster >= 0),
-            HOn("nutbao", HuntEventKind.StormReady, 0.6f), HWhen("hoi", 0f, (s, f) => ShapeLook.All.Count(x => !f.Sim.ShapeReady(x)) >= 3),
+            HOn("nutbao", HuntEventKind.StormReady, 0.6f), HWhen("hoi", 0f, (s, f) => ShapeLook.All.Count(x => SkillBook.OfShape(x) != null && SkillBook.Has(f.Sim.Skills, SkillBook.OfShape(x).Id) && !f.Sim.ShapeReady(x)) >= 3),
         };
 
         private static void HuntsPath()
         {
             BattleElement el = Enum.TryParse(Environment.GetEnvironmentVariable("HUNT_EL") ?? "Fire", out BattleElement e) ? e : BattleElement.Fire;
-            for (int n = 1; n <= 18; n++)   // 1-6 = chương 1, 7-12 = chương 2, 13-18 = chương 3
+            for (int n = 1; n <= 100; n++)   // 1-10 = map 1, 11-20 = map 2...100 = màn 10-10
             {
                 HuntPath("duong" + n, n - 1, el, Hunting(), 80f, 1.3f);
                 HuntPath("soiduong" + n, n - 1, el, Enumerable.Range(0, 10).Select(i => HOn("q" + i, HuntEventKind.Sweep, i * 0.06f, (x, m) => x.Value >= 4))
@@ -235,29 +235,30 @@ namespace UiPreview
                 }
                 if (el != BattleElement.None)
                 {
-                    HuntPath("dienanh" + el, 3, el, Shots(), 60f, 1.2f, EvolutionStage.Adult);
-                    HuntPath("sieucap" + el, 3, el, Shots(), 60f, 1.2f, EvolutionStage.Ultimate);
+                    HuntPath("dienanh" + el, 33, el, Shots(), 60f, 1.2f, EvolutionStage.Adult);
+                    HuntPath("sieucap" + el, 33, el, Shots(), 60f, 1.2f, EvolutionStage.Ultimate);
                 }
-                HuntPath("baonet" + el, el == BattleElement.None ? 0 : 3, el, Shots(), 60f, 1.2f);
+                HuntPath("baonet" + el, el == BattleElement.None ? 5 : 33, el, Shots(), 60f, 1.2f);
             }
         }
 
         private static void HuntPath(string name, int stage, BattleElement mine, HuntShot[] shots, float limit, float slower, EvolutionStage? older = null)
         {
             if (!Want(name)) return;
-            if (Screen.width != 1080 || Screen.height != 1920) Screen.Set(1080, 1920);
+            FightScreen();
             foreach (GameObject g in GameObject.Roots.ToArray())
                 if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
             Tower(1, out EvolutionService evo);
             PetService pets = _pets;
-            EvolutionStage age = older ?? (stage < 3 ? EvolutionStage.Baby : stage < 6 ? EvolutionStage.Child : stage < 12 ? EvolutionStage.Teen : EvolutionStage.Adult);
+            EvolutionStage age = older ?? AdventureConfig.StageFor(stage);
             pets.Current.Growth.Stage = age;
-            pets.Current.Growth.Form = stage < 3 ? AdultForm.None : (AdultForm)(int)mine;
+            pets.Current.Growth.Form = age < EvolutionStage.Adult ? AdultForm.None : (AdultForm)(int)mine;
             Shader.SetGlobalFloat("_PawAINight", 0f);
             var s = new ServiceLocator();
             var bus = new EventBus();
             var adv = new AdventureService(pets, evo, new HealthService(pets, new ManualTimeProvider(new DateTime(2026, 12, 24, 8, 0, 0, DateTimeKind.Utc)), GameConfig.CreateDefault()), new Wallet(), bus);
-            adv.SetAllForDebug(3);
+            if (older == null) for (int i = 0; i < stage; i++) adv.Complete(i, true, 1f);   // học đúng những chiêu đã mở tới màn này
+            else adv.SetAllForDebug(3);
             s.Register(pets);
             s.Register(evo);
             s.Register(adv);
@@ -299,7 +300,7 @@ namespace UiPreview
                     session.Sim.Hunter.Rage = session.Sim.Config.RageMax;
                     HuntMonster hub = session.Sim.Monsters.Where(m => m.IsAlive && m.Entered)
                         .OrderByDescending(m => session.Sim.Monsters.Count(o => o.IsAlive && o.Entered && HuntMath.Dist(m.X, m.Y, o.X, o.Y) < 2f)).FirstOrDefault();
-                    if (hub != null && session.Sim.Monsters.Count(m => m.IsAlive && m.Entered) >= 4) fired = session.Sim.Ultimate(hub.X, hub.Y);
+                    if (hub != null && session.Sim.Monsters.Count(m => m.IsAlive && m.Entered) >= 4) fired = session.Sim.Use(SkillId.Ultimate, hub.X, hub.Y);
                 }
                 if (auto && t > 3f && !session.Auto && !session.Finished && session.SetAuto(true)) finger.Rest = true;
                 UiDump.Run(dt, dt);

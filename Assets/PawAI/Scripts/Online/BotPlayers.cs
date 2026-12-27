@@ -30,8 +30,11 @@ namespace PawAI.Online
             "Bánh Bao", "Socola", "Lu", "Tiểu Hổ", "Bắp", "Mây", "Xíu", "Tofu", "Pudding",
         };
 
-        /// <summary>Người chơi ảo số `identity`, đặt ở Elo + lực chiến cho trước, thú cùng giai đoạn `stage`.</summary>
-        public static OpponentInfo Create(int identity, int elo, float power, EvolutionStage stage, GameConfig cfg)
+        /// <summary>
+        /// Người chơi ảo số `identity`, đặt ở Elo + lực chiến cho trước, thú cùng giai đoạn `stage`. `like` = 6 chiêu người thật đang mang: người chơi ảo
+        /// chỉ biết những chiêu dạy tới cỡ đó (bé mới có hệ không gặp ngay đối thủ đủ bộ chiêu hệ); 0 = cỡ thường của giai đoạn.
+        /// </summary>
+        public static OpponentInfo Create(int identity, int elo, float power, EvolutionStage stage, GameConfig cfg, int like = 0)
         {
             if (cfg == null) throw new ArgumentNullException(nameof(cfg));
             int id = ((identity % IdentityCount) + IdentityCount) % IdentityCount;
@@ -62,6 +65,7 @@ namespace PawAI.Online
                 Power = power,
                 Stats = ScaleToPower(st, power, cfg.Stats),
                 LearnedMask = BattleSession.LessonMask(learned),
+                Moves = MovesFor(id, stage, lean, like),
                 Stage = stage,
                 Form = stage >= EvolutionStage.Child ? lean : AdultForm.None,   // từ Child đã có chiêu hệ (Phase 11)
                 Accessory = accessory,
@@ -69,6 +73,24 @@ namespace PawAI.Online
                 Skill = Clamp01((elo - 850f) / 900f + skillJitter),
                 IsGhost = true,
             };
+        }
+
+        /// <summary>6 chiêu của người chơi ảo: Vồ + 2 chiêu tủ riêng của người đó, còn lại theo thứ tự nên mang.</summary>
+        private static int MovesFor(int id, EvolutionStage stage, AdultForm lean, int like)
+        {
+            BattleKit kit = BattleKit.For((int)stage, (int)lean);
+            int until = 0;
+            foreach (SkillInfo k in SkillBook.All)
+                if (SkillBook.Has(like, k.Id)) until = Math.Max(until, k.Lesson + 1);
+            int pool = SkillBook.Allowed(like == 0 ? SkillBook.Typical((int)stage) : SkillBook.Learned(i => i < Math.Max(8, until)), kit);
+            var rng = new SeededRandom((ulong)(id * 7919 + 13), 29UL);
+            int chosen = SkillBook.Bit(SkillId.Slam);
+            for (int n = 0; n < 2; n++)
+            {
+                SkillInfo k = SkillBook.All[rng.Next(SkillBook.Count)];
+                if ((pool & k.Bit) != 0) chosen |= k.Bit;
+            }
+            return SkillBook.Loadout(chosen, pool, kit);
         }
 
         /// <summary>Người chơi ảo đấu 1vs1 (trên máy chủ hoặc trên máy): đúng tay nghề + lối đánh của họ.</summary>
@@ -198,7 +220,7 @@ namespace PawAI.Online
             _ghosts++;
             float powerK = 1f + (float)((_rng.NextDouble() * 2.0 - 1.0) * _net.GhostPowerSpread);
             int elo = Math.Max(0, Mine.Elo + _rng.Range(-_net.GhostEloSpread, _net.GhostEloSpread + 1));
-            OpponentInfo info = BotPlayers.Create(PickIdentity(), elo, Math.Max(1f, Mine.Power * powerK), Mine.Stage, _game);
+            OpponentInfo info = BotPlayers.Create(PickIdentity(), elo, Math.Max(1f, Mine.Power * powerK), Mine.Stage, _game, Mine.Moves);
             var t = new MatchTicket
             {
                 PlayerId = info.PlayerId + "#" + _ghosts,   // mỗi lần vào hàng là 1 vé riêng
@@ -210,6 +232,7 @@ namespace PawAI.Online
                 Stage = info.Stage,
                 Stats = info.Stats,
                 LearnedMask = info.LearnedMask,
+                Moves = info.Moves,
                 QueuedUtc = queuedUtc,
             };
             _info[t.PlayerId] = info;

@@ -44,8 +44,8 @@ namespace PawAI.Battle
 
     /// <summary>
     /// Gesture trận 1vs1 / Leo tháp (C# thuần, test được; G60, Dat: "phụ thuộc vào thao tác tay"). Từ G69 bé tự chạy + tự cào, tay chỉ còn
-    /// <b>vuốt = né</b> và <b>vẽ 1 trong 4 ấn = ra đòn</b> (Vồ, chiêu hệ, khiên hệ, Tuyệt chiêu); vẽ càng giống càng mạnh. Chạm không ra gì.
-    /// Săn quái có cách đọc nét riêng (<see cref="HuntStroke"/>, <see cref="HuntGlyph"/>).
+    /// <b>vuốt = né</b> và <b>vẽ hình của 1 trong các chiêu đang mang = ra đòn</b> (G96: tối đa 6 chiêu, cùng hình với Săn quái); vẽ càng giống càng mạnh. Chạm không ra gì.
+    /// Đọc hình bằng <see cref="RuneReader"/> như Săn quái, chỉ so với chiêu đang mang.
     /// Hướng trên màn đổi ra hướng trên bãi theo camera (<see cref="SetView"/>).
     /// </summary>
     public sealed class DuelGestures
@@ -59,7 +59,6 @@ namespace PawAI.Battle
         private float _sx, _sy, _hx, _hy;
         private bool _hasHeading;
         private float _fx = 0f, _fy = 1f;   // hướng trên bãi ứng với "lên" trên màn
-        private Shape _skillRune = Shape.V, _ultRune = Shape.Z, _pounceRune = Shape.None, _guardRune = Shape.None;
 
         public DuelGestures(DuelGestureConfig cfg = null)
         {
@@ -86,11 +85,10 @@ namespace PawAI.Battle
         public float X => _lx;
         public float Y => _ly;
 
-        /// <summary>Kết quả lần nhấc tay gần nhất: hướng lướt trên bãi (Flick); ấn đã vẽ, ô (0 chiêu hệ, 3 Tuyệt chiêu), điểm giống (Rune).</summary>
+        /// <summary>Kết quả lần nhấc tay gần nhất: hướng lướt trên bãi (Flick); ấn đã vẽ, điểm giống (Rune).</summary>
         public float FlickX { get; private set; }
         public float FlickY { get; private set; }
         public Shape LastRune { get; private set; }
-        public int LastSlot { get; private set; } = -1;
         public float LastScore { get; private set; }
 
         /// <summary>Nét cong đủ to mà không đủ giống ấn nào: ấn gần giống nhất (để chỉ lại cách vẽ). None = không có.</summary>
@@ -101,43 +99,53 @@ namespace PawAI.Battle
         public float RuneCenterY => (_minY + _maxY) * 0.5f;
         public float RuneSize => Math.Max(_maxX - _minX, _maxY - _minY);
 
-        /// <summary>2 ấn bé này vẽ được: chiêu hệ + Tuyệt chiêu (theo hệ, <see cref="SkillGestures.Drawn"/>).</summary>
-        public Shape SkillRune => _skillRune;
-        public Shape UltimateRune => _ultRune;
+        /// <summary>Các chiêu đang mang (G96, tối đa 6): hình nào ra thao tác nào.</summary>
+        private readonly List<(Shape Shape, DuelAction Action)> _moves = new List<(Shape, DuelAction)>();
+        private int _known;
 
-        /// <summary>Ấn Vồ + ấn khiên hệ.</summary>
-        public Shape PounceRune => _pounceRune;
-        public Shape GuardRune => _guardRune;
+        /// <summary>Các hình vẽ được lúc này.</summary>
+        public int Known => _known;
 
-        public void SetRunes(Shape skill, Shape ultimate)
+        public Shape ShapeOf(DuelAction a)
         {
-            _skillRune = skill;
-            _ultRune = ultimate;
+            foreach ((Shape s, DuelAction act) in _moves)
+                if (act == a) return s;
+            return Shape.None;
         }
 
-        public void SetRunes(BattleElement e)
+        /// <summary>Nạp bộ hình của bé trong trận: chỉ những chiêu mang theo và đã mở (hình khác không bị nhận nhầm).</summary>
+        public void SetMoves(DuelFighter f)
         {
-            SetRunes(SkillGestures.Drawn(e, 0), SkillGestures.UltimateRune(e));
-            _pounceRune = SkillGestures.PounceRune(e);
-            _guardRune = SkillGestures.GuardRune(e);
+            _moves.Clear();
+            _known = 0;
+            if (f.HasPounce) Add(DuelAction.Pounce);
+            if (f.SkillDef != null) Add(DuelAction.Skill);
+            if (f.DefenseDef != null) Add(DuelAction.Defend);
+            foreach (DuelMove m in f.Extras) Add(DuelMoves.ActionOf(m.Info.Id));
+            if (f.UltimateDef != null) Add(DuelAction.Ultimate);
         }
 
-        /// <summary>Chiêu nào chưa mở thì ấn đó bỏ khỏi bảng so (vẽ hơi giống cũng không nhận nhầm sang nó).</summary>
-        public void Lock(bool skill, bool guard, bool ultimate)
+        public void SetMoves(int moves)
         {
-            if (skill) _skillRune = Shape.None;
-            if (guard) _guardRune = Shape.None;
-            if (ultimate) _ultRune = Shape.None;
+            _moves.Clear();
+            _known = 0;
+            foreach (SkillInfo k in SkillBook.All)
+                if (SkillBook.Has(moves, k.Id)) Add(DuelMoves.ActionOf(k.Id));
+        }
+
+        private void Add(DuelAction a)
+        {
+            Shape s = SkillBook.Get(DuelMoves.SkillOf(a)).Shape;
+            _moves.Add((s, a));
+            _known |= HuntGlyph.Bit(s);
         }
 
         /// <summary>Ấn này ra thao tác nào.</summary>
         public DuelAction ActionOf(Shape s)
         {
-            if (s == Shape.None) return DuelAction.None;
-            if (s == _skillRune) return DuelAction.Skill;
-            if (s == _pounceRune) return DuelAction.Pounce;
-            if (s == _guardRune) return DuelAction.Defend;
-            return s == _ultRune ? DuelAction.Ultimate : DuelAction.None;
+            foreach ((Shape k, DuelAction act) in _moves)
+                if (k == s) return act;
+            return DuelAction.None;
         }
 
         /// <summary>Hướng "lên" trên màn ứng với hướng nào trên bãi (camera xoay theo trận).</summary>
@@ -205,7 +213,6 @@ namespace PawAI.Battle
             Move(x, y, t);
             _down = false;
             LastRune = Shape.None;
-            LastSlot = -1;
             LastScore = 0f;
             NearRune = Shape.None;
             float dt = t - _t0;
@@ -213,29 +220,29 @@ namespace PawAI.Battle
             float size = Math.Max(_maxX - _minX, _maxY - _minY);
             float straight = _path > 1e-5f ? dist / _path : 1f;
             if (dt <= _c.TapSeconds && Math.Max(dist, size) <= _c.TapDistance) return DuelGesture.Tap;   // không ra đòn (ActionOf)
+            bool curved = size >= _c.RuneSize && straight < _c.RuneStraight && _stroke.Count >= 4;
+            Shape read = curved ? RuneReader.Read(_stroke, _c.RuneSize, _known, 0) : Shape.None;
             if (Picked != Shape.None && _stroke.Count >= 4)
             {
-                GestureMatcher.Best(_stroke, new[] { Picked }, out float sure);
-                bool other = !Traced && GestureMatcher.Best(_stroke, Candidates(), out float rival) != Picked && rival >= _c.RuneMinScore;   // rõ ràng vẽ hình khác
-                if (Traced || !other && dt <= DrawSeconds && size >= _c.RuneSize && straight < _c.RuneStraight && sure >= _c.PickedMinScore)
+                float sure = Score(Picked);
+                bool other = !Traced && read != Shape.None && read != Picked && Score(read) > sure;   // rõ ràng vẽ hình khác
+                if (Traced || !other && dt <= DrawSeconds && curved && sure >= _c.PickedMinScore)
                 {
                     LastRune = Picked;
                     LastScore = Math.Max(sure, _c.RuneMinScore);
-                    LastSlot = Picked == _ultRune && Picked != _skillRune ? 3 : 0;
                     return DuelGesture.Rune;
                 }
             }
-            if (dt <= _c.RuneSeconds && size >= _c.RuneSize && straight < _c.RuneStraight && _stroke.Count >= 4)
+            if (dt <= _c.RuneSeconds && curved)
             {
-                Shape best = GestureMatcher.Best(_stroke, Candidates(), out float score);
-                if (best != Shape.None && score >= _c.RuneMinScore)
+                if (read != Shape.None)
                 {
-                    LastRune = best;
-                    LastScore = score;
-                    LastSlot = best == _ultRune && best != _skillRune ? 3 : 0;
+                    LastRune = read;
+                    LastScore = Math.Max(Score(read), _c.RuneMinScore);
                     return DuelGesture.Rune;
                 }
-                if (best != Shape.None && score >= _c.NearScore && _bend >= _c.StartDrawDegrees) NearRune = best;
+                Shape near = RuneReader.Best(_stroke, _known, out float off);
+                if (near != Shape.None && ScoreOf(off) >= _c.NearScore && _bend >= _c.StartDrawDegrees) NearRune = near;
             }
             if (dt <= _c.FlickSeconds && dist >= _c.FlickDistance && dist / Math.Max(0.016f, dt) >= _c.FlickSpeed && straight >= _c.FlickStraight)
             {
@@ -247,19 +254,20 @@ namespace PawAI.Battle
             return DuelGesture.Drag;
         }
 
+        /// <summary>Nét vừa vẽ giống hình `s` cỡ nào: 1 = khít, 0,7 = vừa đủ nhận (cùng thang với hạng nét vẽ của HandPlay).</summary>
+        private float Score(Shape s)
+        {
+            RuneReader.Best(_stroke, HuntGlyph.Bit(s), out float off);
+            return ScoreOf(off);
+        }
+
+        private float ScoreOf(float off) => Math.Max(0f, 1f - off * (1f - _c.RuneMinScore) / RuneReader.Loose);
+
         /// <summary>Hủy (ngón thứ 2, mất tiêu điểm...): không ra đòn.</summary>
         public void Cancel() => _down = false;
 
         /// <summary>Gesture ra thao tác nào trong trận (Rune: theo ấn vừa vẽ).</summary>
         public DuelAction ActionOf(DuelGesture g) =>
             g == DuelGesture.Flick ? DuelAction.Dodge : g == DuelGesture.Rune ? ActionOf(LastRune) : DuelAction.None;
-
-        private IEnumerable<Shape> Candidates()
-        {
-            if (_skillRune != Shape.None) yield return _skillRune;
-            if (_ultRune != Shape.None && _ultRune != _skillRune) yield return _ultRune;
-            if (_pounceRune != Shape.None) yield return _pounceRune;
-            if (_guardRune != Shape.None) yield return _guardRune;
-        }
     }
 }

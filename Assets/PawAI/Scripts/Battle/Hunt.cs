@@ -310,12 +310,13 @@ namespace PawAI.Battle
         /// (DuelConfig có hệ số riêng), nên cân bằng săn chỉnh ở đây để không đụng PvP.
         /// 12/2026: Nước quá mạnh ở chương 2–3 (Màn nước khiên 25% + hồi 8%, Sóng thần hồi 15–20% phủ gần hết bãi) → khiên 18% + hồi 3%,
         /// Sóng thần bán kính ~4,2 m + hồi ~6–9%, Vòi nước (chiêu cấp 2) sức ×0,93 + chậm 2 giây.
+        /// 27/12 (G96, 100 màn): khiên 14%, Vòi nước ×0,85, Sóng thần hồi ít hơn nữa; Lửa chém mạnh hơn (HuntPathConfig.ElementMul).
         /// </summary>
-        public float[] GuardShieldMul = { 1f, 1f, 0.72f, 1f, 1f, 1f };
+        public float[] GuardShieldMul = { 1f, 1f, 0.55f, 1f, 1f, 1f };
         public float[] GuardHealMul = { 1f, 1f, 0.375f, 1f, 1f, 1f };
-        public float[] UltimateHealMul = { 1f, 1f, 0.45f, 1f, 1f, 1f };
+        public float[] UltimateHealMul = { 1f, 1f, 0.3f, 1f, 1f, 1f };
         public float[] UltimateRadiusMul = { 1f, 1f, 0.76f, 1f, 1f, 1f };
-        public float[] BigSkillPowerMul = { 1f, 1f, 0.93f, 1f, 1f, 1f };
+        public float[] BigSkillPowerMul = { 1f, 1f, 0.85f, 1f, 1f, 1f };
         public float[] SkillSlowMul = { 1f, 1f, 0.67f, 1f, 1f, 1f };
 
         /// <summary>Hệ số theo hệ (mảng ngắn / null = 1).</summary>
@@ -343,12 +344,11 @@ namespace PawAI.Battle
         public float EliteAtk = 1.25f;
         public float EliteSize = 1.3f;
 
-        /// <summary>Quả sáng: chạy ngang cách ≤ PickupReach thì hái, mỗi quả hồi PickupHeal máu.</summary>
-        public float PickupReach = 0.75f;
-        public float PickupHeal = 0.05f;
-
         /// <summary>Màn giữ tổ: tổ chim ở giữa bãi, máu = máu quái chuẩn × WardHp, thủ = thủ quái chuẩn × WardDef. Quái "cướp tổ" nhắm vào tổ.</summary>
         public float WardHp = 3.2f;
+
+        /// <summary>G96: map sau đàn đông hơn nhiều nên tổ cứng cáp thêm bấy nhiêu phần mỗi map.</summary>
+        public float WardHpPerMap = 0.14f;
         public float WardDef = 0.6f;
         public float WardSize = 0.5f;
 
@@ -378,10 +378,9 @@ namespace PawAI.Battle
     }
 
     /// <summary>
-    /// Mục tiêu của màn (Phase 24) — mỗi chương 6 màn, mỗi màn chơi 1 kiểu cho đỡ nhàm:
-    /// hạ hết quái / hái đủ quả sáng giữa lúc quái kéo tới / hạ con đầu đàn / giữ tổ chim không bị phá / đánh trùm.
+    /// Mục tiêu của màn: hạ hết quái / hạ con đầu đàn / giữ tổ chim không bị phá / đánh trùm. (Số 1 là màn hái quả sáng cũ, bỏ ngày 27/12: "Bỏ màn nhặt hạt sáng đi".)
     /// </summary>
-    public enum HuntGoal { Clear = 0, Collect = 1, Elite = 2, Protect = 3, Boss = 4 }
+    public enum HuntGoal { Clear = 0, Elite = 2, Protect = 3, Boss = 4 }
 
     public sealed class HuntWave
     {
@@ -389,48 +388,36 @@ namespace PawAI.Battle
     }
 
     /// <summary>
-    /// Kịch bản 1 màn Săn quái: các đợt quái + chỉ số chuẩn của vùng + mục tiêu màn. Cố định theo màn (cùng màn = cùng đợt quái).
-    /// Phase 24 (chương 6 màn): màn 1–2 hạ hết quái, màn 3 hái quả sáng, màn 4 có quái đầu đàn, màn 5 giữ tổ chim, màn 6 đánh trùm.
+    /// Kịch bản 1 màn Săn quái: các đợt quái + chỉ số chuẩn + mục tiêu màn. Cố định theo màn (cùng màn = cùng đợt quái), dựng ở <see cref="HuntScripts"/>.
     /// </summary>
     public sealed class HuntPlan
     {
-        /// <summary>Quái cắn mạnh gấp mấy (chỉnh riêng từng màn).</summary>
+        /// <summary>Quái cắn mạnh gấp mấy (chỉnh theo màn, <see cref="AdventureConfig.AtkAt"/>).</summary>
         public float PathAtk = 1f;
 
-        private static readonly MonsterKind[][] Pools =
-        {
-            new[] { MonsterKind.Slime, MonsterKind.Bat },                                                // Đồi Cỏ Gió
-            new[] { MonsterKind.Mushroom, MonsterKind.Slime, MonsterKind.Bat },                          // Rừng Nấm
-            new[] { MonsterKind.Golem, MonsterKind.Slime, MonsterKind.Bat, MonsterKind.Mushroom },       // Hồ Sương
-            new[] { MonsterKind.Boar, MonsterKind.Bat, MonsterKind.Golem, MonsterKind.Slime },           // Núi Lửa (chương sau)
-            new[] { MonsterKind.Golem, MonsterKind.Bat, MonsterKind.Boar, MonsterKind.Mushroom },        // Hang Pha Lê (chương sau)
-        };
+        /// <summary>Trên bãi cùng lúc tối đa mấy con / còn mấy con thì đợt sau tới luôn / mấy con được lấy đà cùng lúc: map đầu thưa và thong thả.</summary>
+        public int MaxAlive = 14, NextWaveAt = 5, MaxWindups = 6;
 
-        private static readonly MonsterKind[] Bosses =
-            { MonsterKind.KingSlime, MonsterKind.MushroomKing, MonsterKind.StoneGolem, MonsterKind.BoarChief, MonsterKind.CrystalGolem };
+        /// <summary>Hình trùm tự bật ở từng mốc máu (<see cref="HuntPathConfig.BossSealAt"/>).</summary>
+        public Shape[][] BossSeals;
 
-        /// <summary>Vùng đầu tiên có loài quái này (sổ tay quái rừng chỉ chỗ gặp, Phase 10.3). -1 = không vùng nào.</summary>
+        /// <summary>Đợt đầu là đợt tập hình mới (ít con, đợt sau chờ dọn sạch mới tới).</summary>
+        public bool LessonWave;
+
+        /// <summary>Map đầu tiên có loài quái này (sổ tay quái rừng chỉ chỗ gặp, Phase 10.3). -1 = không map nào.</summary>
         public static int FirstRegionOf(MonsterKind kind)
         {
-            for (int r = 0; r < Pools.Length; r++)
+            for (int r = 0; r < HuntMaps.Count; r++)
             {
-                if (Bosses[r] == kind) return r;
-                foreach (MonsterKind k in Pools[r])
+                HuntMap m = HuntMaps.Get(r);
+                if (m.Boss == kind) return r;
+                foreach (MonsterKind k in m.Pool)
                     if (k == kind) return r;
             }
             return -1;
         }
 
-        /// <summary>Tên 5 màn thường của mỗi vùng (màn 6 = tên trùm).</summary>
-        private static readonly string[][] Titles =
-        {
-            new[] { "Chất nhờn đầu đồi", "Dơi gió", "Quả sáng trên đồi", "Đầu đàn chất nhờn", "Giữ tổ chim sẻ" },
-            new[] { "Nấm độc ven rừng", "Dơi hang nấm", "Quả sáng giữa rừng", "Đầu đàn rừng nấm", "Giữ tổ chim gõ kiến" },
-            new[] { "Đá rêu bờ hồ", "Dơi mặt hồ", "Quả sáng trong sương", "Đầu đàn hồ sương", "Giữ tổ vịt trời" },
-            new[] { "Heo rừng nham thạch", "Dơi lửa", "Quả sáng núi lửa", "Đầu đàn núi lửa", "Giữ tổ chim lửa" },
-            new[] { "Đá pha lê", "Dơi pha lê", "Quả sáng trong hang", "Đầu đàn hang sâu", "Giữ tổ chim hang" },
-        };
-
+        /// <summary>Map (0..9) / màn trong map (1..10).</summary>
         public int Region;
         public int Number;
         public bool Boss;
@@ -438,11 +425,15 @@ namespace PawAI.Battle
         public MonsterKind BossKind;
         public readonly List<HuntWave> Waves = new List<HuntWave>();
 
-        /// <summary>Mục tiêu màn; Collect: số quả sáng phải hái.</summary>
-        public HuntGoal Goal;
-        public int GoalCount;
+        public HuntMap Map => HuntMaps.Get(Region);
 
-        /// <summary>Chỉ số chuẩn của quái (thú chuẩn của giai đoạn vùng × hệ số màn).</summary>
+        /// <summary>Màn này dạy chiêu gì (thắng lần đầu thì học được). null = không dạy.</summary>
+        public SkillInfo Lesson => SkillBook.TaughtAt(Region * SkillBook.StagesPerMap + Number - 1);
+
+        /// <summary>Mục tiêu màn.</summary>
+        public HuntGoal Goal;
+
+        /// <summary>Chỉ số chuẩn của quái (thú chuẩn của màn).</summary>
         public float RefHp, RefAtk, RefDef, RefSpd;
 
         public int TotalMonsters
@@ -468,9 +459,29 @@ namespace PawAI.Battle
             }
         }
 
-        /// <summary>Mục tiêu theo số màn trong chương (1..6): màn trùm luôn là Boss.</summary>
+        /// <summary>Các hình quái mang trong màn (kể cả trùm tự bật), theo thứ tự học.</summary>
+        public List<Shape> SealShapes
+        {
+            get
+            {
+                int m = 0;
+                foreach (HuntWave w in Waves)
+                    foreach (HuntSpawn s in w.Spawns)
+                        if (s.Seals != null)
+                            foreach (Shape k in s.Seals) m |= HuntGlyph.Bit(k);
+                if (BossSeals != null)
+                    foreach (Shape[] set in BossSeals)
+                        foreach (Shape k in set) m |= HuntGlyph.Bit(k);
+                var list = new List<Shape>();
+                foreach (SkillInfo k in SkillBook.All)
+                    if ((m & HuntGlyph.Bit(k.Shape)) != 0) list.Add(k.Shape);
+                return list;
+            }
+        }
+
+        /// <summary>Mục tiêu theo số màn trong map (1..10): màn trùm luôn là Boss.</summary>
         public static HuntGoal GoalFor(int number, bool boss) =>
-            boss ? HuntGoal.Boss : number == 3 ? HuntGoal.Collect : number == 4 ? HuntGoal.Elite : number == 5 ? HuntGoal.Protect : HuntGoal.Clear;
+            boss ? HuntGoal.Boss : number == 4 || number == 9 ? HuntGoal.Elite : number == 7 ? HuntGoal.Protect : HuntGoal.Clear;
 
         /// <summary>Câu mục tiêu ngắn cho thẻ màn / HUD.</summary>
         public string GoalText
@@ -479,75 +490,48 @@ namespace PawAI.Battle
             {
                 switch (Goal)
                 {
-                    case HuntGoal.Collect: return "Hái đủ " + GoalCount + " quả sáng";
                     case HuntGoal.Elite: return "Hạ con đầu đàn";
                     case HuntGoal.Protect: return "Giữ tổ chim, đừng để quái phá";
-                    case HuntGoal.Boss: return "Hạ trùm " + MonsterBook.Get(BossKind).Name;
+                    case HuntGoal.Boss: return "Hạ trùm " + Map.BossName;
                     default: return "Hạ hết quái";
                 }
             }
         }
 
-        public static string TitleFor(int region, int number, bool boss) =>
-            boss ? MonsterBook.Get(Bosses[Math.Max(0, Math.Min(Bosses.Length - 1, region))]).Name
-                 : Titles[Math.Max(0, Math.Min(Titles.Length - 1, region))][Math.Max(0, Math.Min(4, number - 1))];
+        public static string TitleFor(int region, int number, bool boss)
+        {
+            HuntMap m = HuntMaps.Get(region);
+            return boss ? m.BossName : m.Titles[Math.Max(0, Math.Min(m.Titles.Length - 1, number - 1))];
+        }
+
+        /// <summary>Mỗi màn chỉ tính bấy nhiêu con vào sổ tay / hạt giống / nhiệm vụ: thưởng không phình theo số quái.</summary>
+        public const int CountedKills = 10;
 
         /// <summary>
-        /// Dựng kịch bản cho 1 màn (region 0..4, number 1..6, boss = màn trùm) với chỉ số chuẩn cho trước. Quái đi cả đàn nên con nào vượt
-        /// <see cref="Counted"/> là quái phụ (<see cref="HuntSpawn.Extra"/>): không tính sổ tay, hạt giống, nhiệm vụ.
+        /// Dựng kịch bản cho 1 màn (region 0..9, number 1..10, boss = màn trùm) với chỉ số chuẩn cho trước. Con nào vượt <see cref="CountedKills"/>
+        /// là quái phụ (<see cref="HuntSpawn.Extra"/>): không tính sổ tay, hạt giống, nhiệm vụ. Trùm luôn được tính.
         /// </summary>
         public static HuntPlan Create(int region, int number, bool boss, PetStats reference)
         {
-            int r = Math.Max(0, Math.Min(Pools.Length - 1, region));
+            int r = Math.Max(0, Math.Min(HuntMaps.Count - 1, region));
             var plan = new HuntPlan
             {
-                Region = r, Number = number, Boss = boss, Title = TitleFor(r, number, boss), BossKind = Bosses[r], Goal = GoalFor(number, boss),
+                Region = r, Number = number, Boss = boss, Title = TitleFor(r, number, boss), BossKind = HuntMaps.Get(r).Boss, Goal = GoalFor(number, boss),
                 RefHp = reference.Hp, RefAtk = reference.Atk, RefDef = reference.Def, RefSpd = reference.Spd,
             };
-            HuntScripts.Build(plan, Pools[r]);
-            Dictionary<MonsterKind, int> left = Counted(r, number, plan.Goal);
+            HuntScripts.Build(plan);
+            int left = CountedKills, total = Math.Max(1, plan.TotalMonsters), i = 0, given = 0;
             foreach (HuntWave w in plan.Waves)
-                for (int i = 0; i < w.Spawns.Count; i++)
+                for (int k = 0; k < w.Spawns.Count; k++, i++)
                 {
-                    HuntSpawn s = w.Spawns[i];
-                    int n = left.TryGetValue(s.Kind, out int have) ? have : 0;
-                    s.Extra = n <= 0;
-                    left[s.Kind] = n - 1;
-                    w.Spawns[i] = s;
+                    HuntSpawn s = w.Spawns[k];
+                    bool boss1 = MonsterBook.Get(s.Kind).Boss;
+                    bool count = boss1 || given * total < (i + 1) * left && given < left;   // rải đều cả màn, để loài nào cũng có con được tính
+                    s.Extra = !count;
+                    if (count && !boss1) given++;
+                    w.Spawns[k] = s;
                 }
             return plan;
-        }
-
-        /// <summary>Mỗi màn được tính sổ tay / hạt giống / nhiệm vụ bao nhiêu con mỗi loài (phần thưởng không phình theo đàn quái).</summary>
-        private static Dictionary<MonsterKind, int> Counted(int r, int number, HuntGoal goal)
-        {
-            MonsterKind[] pool = Pools[r];
-            var n = new Dictionary<MonsterKind, int>();
-            void Add(MonsterKind k) => n[k] = (n.TryGetValue(k, out int have) ? have : 0) + 1;
-            switch (goal)
-            {
-                case HuntGoal.Boss:
-                    for (int i = 0; i < 4; i++) Add(pool[i % pool.Length]);
-                    Add(Bosses[r]);
-                    Add(pool[0]);
-                    Add(pool[1 % pool.Length]);
-                    break;
-                case HuntGoal.Collect:
-                    for (int w = 0; w < 3; w++)
-                        for (int i = 0; i < 3; i++) Add(pool[(i + w) % pool.Length]);
-                    break;
-                default:
-                    for (int w = 0; w < 3; w++)
-                    {
-                        int count = 3 + Math.Min(4, number) / 2 + w;
-                        bool elite = goal == HuntGoal.Elite && w == 2;
-                        if (elite) Add(pool[0]);
-                        for (int i = 0; i < (elite ? count - 2 : count); i++)
-                            Add(w == 0 ? pool[i % Math.Min(pool.Length, number >= 2 ? 2 : 1)] : pool[(i + w + number) % pool.Length]);
-                    }
-                    break;
-            }
-            return n;
         }
     }
 

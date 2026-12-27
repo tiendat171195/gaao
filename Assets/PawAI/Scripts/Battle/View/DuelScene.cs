@@ -221,21 +221,23 @@ namespace PawAI.Battle.View
             else if (_arena == null) _hud.Hint(ControlsHint, 3.5f);   // sân 3D: nhắc lúc đếm 3 · 2 · 1, khỏi che màn giới thiệu
             _input = new LegacyPointerInput();
             _gestures = new DuelGestures();
-            _gestures.SetRunes(me.Kit.Element);
-            _gestures.Lock(me.SkillDef == null, me.DefenseDef == null, me.UltimateDef == null);
+            _gestures.SetMoves(me);
             _layer = GestureLayer.Create(transform);
             _layer.SetColor(_trailColor);
             _layer.GuideLow();
             _coach = new RuneCoach();
-            // thẻ + thứ tự học ấn: Vồ, chiêu hệ, Tuyệt chiêu, khiên
-            _runes[0] = _gestures.PounceRune;
-            _runes[1] = _gestures.SkillRune;
-            _runes[2] = _gestures.UltimateRune;
-            _runes[3] = _gestures.GuardRune;
-            _hud.SetChipRune(0, _runes[0], new Color(1f, 0.6f, 0.5f));
-            _hud.SetChipRune(1, _runes[1], me.Kit.Element == BattleElement.None ? new Color(0.6f, 1f, 0.75f) : _trailColor);
-            _hud.SetChipRune(2, _runes[3], new Color(0.5f, 0.95f, 1f));
-            _hud.SetChipRune(3, _runes[2], new Color(1f, 0.72f, 0.26f));
+            // mỗi chiêu mang theo 1 lá bùa, từ nét dễ tới khó; Tuyệt chiêu đứng cuối
+            _acts.Clear();
+            foreach (SkillInfo k in SkillBook.All)
+            {
+                DuelAction act = DuelMoves.ActionOf(k.Id);
+                if (k.Id != SkillId.Ultimate && _gestures.ShapeOf(act) != Shape.None) _acts.Add(act);
+            }
+            if (me.UltimateDef != null) _acts.Add(DuelAction.Ultimate);
+            _runes = new Shape[_acts.Count];
+            _runeReady = new bool[_acts.Count];
+            for (int i = 0; i < _runes.Length; i++) _runes[i] = _gestures.ShapeOf(_acts[i]);
+            _hud.SetCards(_runes, _acts.IndexOf(DuelAction.Ultimate));
             if (_settings != null)
                 foreach (Shape known in _runes)
                     if (known != Shape.None && _settings.HasSeenHowTo(LearnKey(known))) _coach.Know(known);
@@ -249,8 +251,10 @@ namespace PawAI.Battle.View
         public static string TowerTag(TowerFloor f) =>
             "TẦNG " + f.Number + (f.Boss ? " · TRÙM" : f.Elite ? " · TINH ANH" : f.Kind == TowerFloorKind.Trial ? " · THỬ THÁCH" : "");
 
-        private readonly Shape[] _runes = new Shape[4];
-        private readonly bool[] _runeReady = new bool[4];
+        /// <summary>Chiêu mang theo, đúng thứ tự lá bùa trên màn, và hình của từng chiêu.</summary>
+        private readonly List<DuelAction> _acts = new List<DuelAction>();
+        private Shape[] _runes = new Shape[0];
+        private bool[] _runeReady = new bool[0];
 
         private static string LearnKey(Shape s) => "an:" + s;
 
@@ -507,12 +511,12 @@ namespace PawAI.Battle.View
         /// <summary>Chạm lá bùa hoặc kéo nó lên: mở nét sáng của chiêu đó. Chưa mở / còn hồi lâu thì lá bùa lắc và nói rõ.</summary>
         private void PickCard(int slot, Vector2 at)
         {
-            DuelAction act = slot == 0 ? DuelAction.Pounce : slot == 1 ? DuelAction.Skill : slot == 2 ? DuelAction.Defend : DuelAction.Ultimate;
-            Shape s = _runes[slot == 2 ? 3 : slot == 3 ? 2 : slot];
+            DuelAction act = _acts[slot];
+            Shape s = _runes[slot];
             float wait = Sim.ReadyIn(Me, act);
-            if (_hud.ChipLocked(slot) || s == Shape.None || !RuneTrace.CanOpen(wait) && s != _trace.Shape)
+            if ( !RuneTrace.CanOpen(wait) && s != _trace.Shape)
             {
-                string why = _hud.ChipLocked(slot) ? _hud.ChipUnlock(slot) : act == DuelAction.Ultimate && wait > 999f ? "Chưa đủ Nộ" : wait > 999f ? "Chưa dùng được lúc này" : "Còn hồi " + Mathf.CeilToInt(wait) + " giây";
+                string why = act == DuelAction.Ultimate && wait > 999f ? "Chưa đủ Nộ" : wait > 999f ? "Chưa dùng được lúc này" : "Còn hồi " + Mathf.CeilToInt(wait) + " giây";
                 _hud.ShakeChip(slot);
                 _hud.Hint(why, 1.6f);
                 Sfx.Play(SoundId.Wrong, 0.25f, 1.3f);
@@ -526,7 +530,7 @@ namespace PawAI.Battle.View
             }
             _hud.PickChip(slot);
             _hud.Hint(null, 0f);
-            _layer.OpenTrace(s, slot == 1 ? _trailColor : slot == 0 ? new Color(1f, 0.6f, 0.5f) : slot == 2 ? new Color(0.5f, 0.95f, 1f) : new Color(1f, 0.72f, 0.26f), _hud.ChipCenter(slot), "Vẽ theo nét sáng: " + MoveName(act));
+            _layer.OpenTrace(s, ShapeLook.Of(s), _hud.ChipCenter(slot), "Vẽ theo nét sáng: " + MoveName(act));
         }
 
         private void ClosePick()
@@ -548,17 +552,15 @@ namespace PawAI.Battle.View
         /// <summary>Bảng ấn hướng dẫn: đòn vừa ra được mà người chơi chưa từng vẽ thì hiện ấn cần vẽ (thuộc rồi thì thôi, vẽ hụt mới nhắc lại).</summary>
         private void Coach()
         {
-            _runeReady[0] = Sim.PounceReady(Me) && Sim.Time > 1.2f;
-            _runeReady[1] = Sim.SkillReady(Me);
-            _runeReady[2] = Sim.UltimateReady(Me);
-            _runeReady[3] = Sim.DefendReady(Me) && Sim.Time > 6f;
+            for (int k = 0; k < _acts.Count; k++)
+                _runeReady[k] = Sim.ReadyIn(Me, _acts[k]) <= 0f && Sim.Time > (SkillBook.OfShape(_runes[k])?.Type == SkillType.Attack ? 1.2f : 6f);
             int i = _layer.RuneShown || _trace.On ? -1 : _coach.Want(_runes, _runeReady, Time.unscaledDeltaTime);
             if (i < 0)
             {
                 _layer.Guide(Shape.None, null, null);
                 return;
             }
-            _layer.Guide(_runes[i], "Vẽ " + ShapeBook.Name(_runes[i]), MoveName(i == 0 ? DuelAction.Pounce : i == 1 ? DuelAction.Skill : i == 2 ? DuelAction.Ultimate : DuelAction.Defend));
+            _layer.Guide(_runes[i], "Vẽ " + ShapeLook.Say(_runes[i]), MoveName(_acts[i]));
         }
 
         private string MoveName(DuelAction a)
@@ -566,17 +568,28 @@ namespace PawAI.Battle.View
             DuelFighter me = Sim.Fighters[Me];
             switch (a)
             {
-                case DuelAction.Pounce: return me.PounceDef.Name;
+                case DuelAction.Pounce: return SkillBook.Get(SkillId.Slam).Name;
                 case DuelAction.Skill: return me.SkillDef != null ? me.SkillDef.Name : "Chiêu riêng";
                 case DuelAction.Defend: return me.DefenseDef != null ? me.DefenseDef.Name : "Khiên hệ";
                 case DuelAction.Ultimate: return me.UltimateDef != null ? me.UltimateDef.Name : "Tuyệt chiêu";
-                default: return "";
+                default: return SkillBook.NameOf(DuelMoves.SkillOf(a), me.Kit);
             }
         }
 
-        /// <summary>Thẻ của thao tác (0 Vồ, 1 chiêu hệ, 2 khiên hệ, 3 Tuyệt chiêu; -1 = không có thẻ).</summary>
-        private static int SlotOf(DuelAction a) =>
-            a == DuelAction.Pounce ? 0 : a == DuelAction.Skill ? 1 : a == DuelAction.Defend ? 2 : a == DuelAction.Ultimate ? 3 : -1;
+        /// <summary>Tên chiêu bên này vừa tung.</summary>
+        private static string CastName(DuelFighter f)
+        {
+            switch (f.LastMove)
+            {
+                case SkillId.Element: return f.SkillDef != null ? f.SkillDef.Name : "Chiêu hệ";
+                case SkillId.Guard: return f.DefenseDef != null ? f.DefenseDef.Name : "Khiên hệ";
+                case SkillId.None: return f.SkillDef != null ? f.SkillDef.Name : "Chiêu";
+                default: return SkillBook.NameOf(f.LastMove, f.Kit);
+            }
+        }
+
+        /// <summary>Lá bùa của thao tác (-1 = không có).</summary>
+        private int SlotOf(DuelAction a) => _acts.IndexOf(a);
 
         /// <summary>Gesture → thao tác: đưa vào hàng chờ (vẽ sớm một chút vẫn ra ngay khi bé rảnh) + báo ngay trên màn.</summary>
         private void OnGesture(DuelGesture g, Vector2 at)
@@ -692,7 +705,7 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.Pounce:
                     v?.OnPounce();
-                    if (mine) _hud.HitChip(0);
+                    if (mine) _hud.HitChip(SlotOf(DuelAction.Pounce));
                     Sfx.PlayVaried(SoundId.Pounce, 0.55f, 0.08f);
                     if (UnityEngine.Random.value < 0.45f) FighterVoice(sideIdx, VoiceMood.Attack);
                     break;
@@ -701,14 +714,14 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.Skill:
                     v?.OnCast(true);
-                    if (mine) _hud.HitChip(1);
-                    if (f.SkillDef != null && !(mine && _arena != null))   // sân 3D: nét vẽ vừa xong đã hiện tên chiêu của mình
-                        Say(vc + Vector3.up * 0.8f, f.SkillDef.Name + "!", mine ? new Color(0.75f, 0.9f, 1f) : new Color(1f, 0.7f, 0.6f), 0.2f);
+                    if (mine) _hud.HitChip(SlotOf(DuelMoves.ActionOf(f.LastMove)));
+                    if (!(mine && _arena != null))   // sân 3D: nét vẽ vừa xong đã hiện tên chiêu của mình
+                        Say(vc + Vector3.up * 0.8f, CastName(f) + "!", mine ? new Color(0.75f, 0.9f, 1f) : new Color(1f, 0.7f, 0.6f), 0.2f);
                     DuelFx.PlayCast((HuntLook)e.Value);
                     break;
                 case HuntEventKind.Ultimate:
                     v?.OnUltimate();
-                    if (mine) _hud.HitChip(3);
+                    if (mine) _hud.HitChip(SlotOf(DuelAction.Ultimate));
                     _hud.CutIn(mine ? _pets.Current.Name : (_opt.FoeName ?? "Đối thủ") + " tung Tuyệt chiêu — VUỐT NÉ!", f.UltimateDef != null ? f.UltimateDef.Name.ToUpperInvariant() : "TUYỆT CHIÊU",
                                mine ? TrailColor(f.Kit.Element) : new Color(1f, 0.36f, 0.36f), !mine);
                     _hud.Rush(mine ? TrailColor(f.Kit.Element) : new Color(1f, 0.4f, 0.4f), 1f);
@@ -719,9 +732,27 @@ namespace PawAI.Battle.View
                     Shake(0.08f);
                     break;
                 case HuntEventKind.Defend:
-                    if (mine) _hud.HitChip(2);
-                    if (f.DefenseDef != null && !(mine && _arena != null)) Say(vc + Vector3.up * 0.8f, f.DefenseDef.Name + "!", new Color(0.7f, 0.95f, 1f), 0.2f);
+                    if (mine) _hud.HitChip(SlotOf(DuelMoves.ActionOf(f.LastMove)));
+                    if (!(mine && _arena != null)) Say(vc + Vector3.up * 0.8f, CastName(f) + "!", new Color(0.7f, 0.95f, 1f), 0.2f);
                     Sfx.Play(SoundId.Guard, 0.5f);
+                    break;
+                case HuntEventKind.ShapeHit:   // hồi sức, suối hồi, bốn lá, mèo thần
+                    v?.OnCast(true);
+                    if (mine) _hud.HitChip(SlotOf(DuelMoves.ActionOf(f.LastMove)));
+                    else Say(vc + Vector3.up * 0.8f, CastName(f) + "!", new Color(1f, 0.7f, 0.6f), 0.2f);
+                    Sfx.Play(f.LastMove == SkillId.Spirit ? SoundId.WhooshSpecial : SoundId.Sparkle, 0.5f);
+                    break;
+                case HuntEventKind.TrapSet:
+                    v?.OnCast(false);
+                    if (mine) _hud.HitChip(SlotOf(DuelMoves.ActionOf((SkillId)e.Value)));
+                    else Say(vc + Vector3.up * 0.8f, CastName(f) + "!", new Color(1f, 0.7f, 0.6f), 0.2f);
+                    Sfx.PlayVaried(SoundId.PlantPop, 0.45f, 0.1f);
+                    break;
+                case HuntEventKind.TrapGone:
+                    if (!e.Crit) break;
+                    Sfx.PlayVaried(SoundId.HitHeavy, 0.5f, 0.08f);
+                    Say(new Vector3(e.X, 0f, e.Y) + transform.position + Vector3.up * 1.1f, mine ? "SẬP BẪY!" : "Dính bẫy!", mine ? new Color(1f, 0.9f, 0.4f) : new Color(1f, 0.6f, 0.5f), 0.2f);
+                    Shake(0.04f);
                     break;
                 case HuntEventKind.Shielded:
                     Sfx.PlayVaried(SoundId.Block, 0.45f, 0.08f);
@@ -776,15 +807,13 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.RageFull:
                     if (!mine) break;
-                    if (f.UltimateDef != null && !_rageHinted) _hud.Hint("Đầy Nộ! Vẽ " + ShapeBook.Name(_gestures.UltimateRune) + " để tung " + f.UltimateDef.Name, 1.8f);
+                    if (f.UltimateDef != null && !_rageHinted) _hud.Hint("Đầy Nộ! Vẽ " + ShapeLook.Say(Shape.Star) + " để tung " + f.UltimateDef.Name, 1.8f);
                     _rageHinted = true;   // 1 lần mỗi trận: sau đó thẻ Tuyệt chiêu tự sáng vàng
                     Sfx.Play(SoundId.RageFull, 0.4f);
                     break;
                 case HuntEventKind.Locked:
                     if (!mine) break;
-                    _hud.Hint(e.Value == 0 ? "Chiêu riêng mở khi bé lên Child — chăm bé lớn nhé!"
-                            : e.Value == 1 ? "Khiên hệ mở khi bé tiến hóa vào hệ (Adult) — chăm bé lớn nhé!"
-                            : "Tuyệt chiêu mở khi bé lên Adult — chăm bé lớn nhé!", 2f);
+                    _hud.Hint("Chiêu này không mang theo trận", 1.6f);
                     break;
                 case HuntEventKind.Kill:
                 {
@@ -816,13 +845,8 @@ namespace PawAI.Battle.View
                 _hud.SetGoals(me.Hp01, Sim.Time, me.UsedGuard);
             }
             _hud.SetTime(Sim.TimeLeft);
-            Hunter h = me.Body;
-            _hud.SetChip(0, me.PounceDef.Name, false, "", h.Action == HunterAction.Pounce ? 1f : Sim.PounceCooldown01(Me), Sim.ReadyIn(Me, DuelAction.Pounce) <= 0.25f);
-            _hud.SetChip(1, me.SkillDef != null ? me.SkillDef.Name : "Chiêu riêng", me.SkillDef == null, "mở khi lên Child", Sim.SkillCooldown01(Me), Sim.ReadyIn(Me, DuelAction.Skill) <= 0.25f);
-            _hud.SetChip(2, me.DefenseDef != null ? me.DefenseDef.Name : "Khiên hệ", me.DefenseDef == null, "mở khi lên Adult",
-                         h.BuffLeft > 0f ? 1f : Sim.DefendCooldown01(Me), Sim.ReadyIn(Me, DuelAction.Defend) <= 0.25f);
-            _hud.SetChip(3, me.UltimateDef != null ? me.UltimateDef.Name : "Tuyệt chiêu", me.UltimateDef == null, "mở khi lên Adult",
-                         me.UltimateDef != null && !Sim.RageFull(Me) ? 1f - Sim.Rage01(Me) : 0f, Sim.ReadyIn(Me, DuelAction.Ultimate) <= 0.25f);
+            for (int i = 0; i < _acts.Count; i++)
+                _hud.SetChip(i, _acts[i] == DuelAction.Ultimate ? "Tuyệt chiêu" : MoveName(_acts[i]), Sim.Cooldown01(Me, _acts[i]), Sim.ReadyIn(Me, _acts[i]) <= 0.25f);
             _hud.SetRolls(Sim.RollsLeft(Me), Sim.Config.Hunt.RollCharges, Sim.RollRecharge01(Me));
             _hud.SetChain(me.ChainLeft > 0f ? me.Chain : 0, Mathf.Clamp01(me.ChainLeft / Sim.Config.ChainWindow), SlotOf(me.ChainLast));
             bool now = !_session.Finished && Sim.SwipeNow(Me);   // đúng lúc vuốt là né chuẩn

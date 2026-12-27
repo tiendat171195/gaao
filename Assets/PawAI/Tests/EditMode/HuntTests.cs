@@ -270,37 +270,31 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Moves_UnlockByEvolution()
+        public void Moves_ElementSkillsNeedAnElement_CommonOnesDoNot()
         {
-            HuntSimulation baby = Sim(Plan(MonsterKind.Slime));
-            HuntMonster m = Place(baby, (3f, -0.5f))[0];
-            Assert.IsNull(baby.SkillDef);
-            Assert.IsFalse(baby.SkillAt(m));
-            Assert.IsFalse(baby.Defend());
-            Assert.IsFalse(baby.UltimateAt(m));
-
-            HuntSimulation child = Sim(Plan(MonsterKind.Slime), new BattleKit(BattleElement.Water, 1));
-            m = Place(child, (3f, -0.5f))[0];
-            Assert.AreEqual("Bóng nước", child.SkillDef.Name);
-            Assert.IsTrue(child.SkillAt(m), "Child: có chiêu hệ");
-            Assert.IsFalse(child.SkillAt(m), "đang hồi chiêu");
-            Assert.IsFalse(child.Defend(), "thủ hệ chờ tới Teen");
-
             HuntSimulation teen = Sim(Plan(MonsterKind.Slime), new BattleKit(BattleElement.Water, 2));
-            m = Place(teen, (3f, -0.5f))[0];
-            Assert.AreEqual("Màn nước", teen.DefenseDef.Name);
-            Assert.IsTrue(teen.Defend());
-            Assert.IsFalse(teen.UltimateAt(m), "Tuyệt chiêu chờ tới Adult");
+            HuntMonster m = Place(teen, (3f, -0.5f))[0];
+            Assert.IsFalse(teen.SkillAt(m), "Teen chưa có hệ: không có chiêu hệ");
+            Assert.IsFalse(teen.Knows(Shape.Fish));
+            Assert.IsTrue(teen.Knows(Shape.Z));
+            Assert.IsTrue(teen.Defend(), "khiên lá là chiêu chung");
+            Assert.Less(teen.Hunter.Buff.DamageTaken, 1f);
 
             HuntSimulation adult = Sim(Plan(MonsterKind.Slime), new BattleKit(BattleElement.Water, 3));
             m = Place(adult, (3f, -0.5f))[0];
-            Assert.AreEqual("Vòi rồng nước", adult.SkillDef.Name, "Adult: chiêu hệ cấp 2");
+            Assert.IsTrue(adult.SkillAt(m));
+            Assert.IsFalse(adult.SkillAt(m), "đang hồi chiêu");
+            Assert.AreEqual("Vòi rồng nước", adult.SkillDef.Name);
             Assert.AreEqual("Sóng thần", adult.UltimateDef.Name);
             Assert.IsFalse(adult.UltimateAt(m), "chưa đầy Nộ");
             adult.Hunter.Rage = adult.Config.RageMax;
             Assert.IsTrue(adult.UltimateAt(m));
-            Assert.AreEqual(0f, adult.Hunter.Rage, "dùng hết Nộ");
-            Assert.AreEqual("Đại hồng thủy", Sim(Plan(MonsterKind.Slime), new BattleKit(BattleElement.Water, 4)).UltimateDef.Name, "Ultimate: cấp 2");
+            Assert.AreEqual(0f, adult.Hunter.Rage, 1e-4f);
+
+            HuntSimulation few = Sim(Plan(MonsterKind.Slime), new BattleKit(BattleElement.Water, 3).WithMoves(SkillBook.Bit(SkillId.Slam) | SkillBook.Bit(SkillId.Bolt)));
+            Place(few, (3f, -0.5f));
+            Assert.IsFalse(few.Defend(), "chưa học thì chưa dùng được");
+            Assert.IsTrue(few.Use(SkillId.Bolt, 3f, -0.5f));
         }
 
         [Test]
@@ -316,19 +310,17 @@ namespace PawAI.Tests
             Assert.Greater(adult.Hunter.Rage, 0f);
         }
 
+        /// <summary>G96: săn quái thì chưa tới tuổi có hệ là không dùng được chiêu hệ, dù bộ chiêu có ghi.</summary>
         [Test]
-        public void Fireball_ExplodesOverAnArea_AndBurns()
+        public void YoungPet_HasNoElementSkills_InTheHunt()
         {
-            HuntSimulation s = Sim(Plan(MonsterKind.Golem, MonsterKind.Golem), new BattleKit(BattleElement.Fire, 1));
-            List<HuntMonster> ms = Place(s, (3f, -0.5f), (3.6f, 0.4f));
-            Assert.IsTrue(s.SkillAt(s.Monsters[0]));
-            List<HuntEvent> ev = Steps(s, 0.8f);
-            var hit = new HashSet<int>();
-            foreach (HuntEvent e in ev)
-                if (e.Kind == HuntEventKind.Hit && e.Value == (int)HuntLook.Fireball) hit.Add(e.Monster);
-            Assert.AreEqual(2, hit.Count, "nổ trúng cả 2 con đứng gần nhau");
-            Assert.IsTrue(Has(ev, HuntEventKind.Strike));
-            Assert.Greater(ms[1].BurnLeft, 0f);
+            foreach (BattleElement e in new[] { BattleElement.Fire, BattleElement.Steel, BattleElement.Shadow })
+            {
+                HuntSimulation s = Sim(Plan(MonsterKind.Golem), new BattleKit(e, 2).WithMoves(SkillBook.Everything));
+                Place(s, (3f, -0.5f));
+                Assert.IsFalse(s.SkillAt(s.Monsters[0]), e.ToString());
+                Assert.AreEqual(0, s.Skills & ~SkillBook.Common);
+            }
         }
 
         [Test]
@@ -355,32 +347,14 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void SteelSpikes_ThreeShots_Hammer_Stuns()
+        public void SteelHammer_Stuns()
         {
-            HuntSimulation spikes = Sim(Plan(MonsterKind.Golem), new BattleKit(BattleElement.Steel, 1));
-            Place(spikes, (3f, -0.5f));
-            Assert.IsTrue(spikes.SkillAt(spikes.Monsters[0]));
-            Assert.AreEqual(3, spikes.Projectiles.Count, "3 mũi đinh thép tỏa ra");
             HuntSimulation hammer = Sim(Plan(MonsterKind.Golem), new BattleKit(BattleElement.Steel, 3));
             HuntMonster g = Place(hammer, (3f, -0.5f))[0];
             Assert.IsTrue(hammer.SkillAt(hammer.Monsters[0]));
             List<HuntEvent> ev = Steps(hammer, 0.6f);
             Assert.IsTrue(ev.Exists(e => e.Kind == HuntEventKind.Strike && e.Value == (int)HuntLook.Hammer));
             Assert.AreEqual(MonsterPhase.Stunned, g.Phase);
-        }
-
-        [Test]
-        public void ShadowClaw_DashIsUntouchable_SlashesAlongThePath()
-        {
-            HuntSimulation s = Sim(Plan(MonsterKind.Golem), new BattleKit(BattleElement.Shadow, 1));
-            HuntMonster m = Place(s, (2f, -0.5f))[0];
-            Assert.IsTrue(s.SkillAt(s.Monsters[0]));
-            s.Step();
-            Assert.AreEqual(HunterAction.Dash, s.Hunter.Action);
-            Assert.IsTrue(s.Hunter.Invulnerable, "đang lướt: không bị đánh trúng");
-            List<HuntEvent> ev = Steps(s, 0.5f);
-            Assert.AreEqual(1, HitsBy(ev, HuntLook.Claw), "chém trúng 1 lần khi lướt qua");
-            Assert.Greater(s.Hunter.X, m.X - 0.5f, "lướt xuyên qua / tới sát quái");
         }
 
         [Test]
@@ -412,12 +386,12 @@ namespace PawAI.Tests
         [Test]
         public void SteelArmor_TakesAFifth_WaterVeil_Absorbs()
         {
-            float bare = SmashDamage(new BattleKit(BattleElement.Steel, 1), false, out _);   // Child chưa có thủ hệ
-            float steel = SmashDamage(new BattleKit(BattleElement.Steel, 2), true, out List<HuntEvent> ev);
+            float bare = SmashDamage(new BattleKit(BattleElement.Steel, 3), false, out _);
+            float steel = SmashDamage(new BattleKit(BattleElement.Steel, 3), true, out List<HuntEvent> ev);
             Assert.Greater(bare, 0f);
             Assert.Less(steel, bare * 0.3f, "giáp thép: nhận 1/5 đòn");
             Assert.IsTrue(Has(ev, HuntEventKind.Shielded));
-            float water = SmashDamage(new BattleKit(BattleElement.Water, 2), true, out ev);
+            float water = SmashDamage(new BattleKit(BattleElement.Water, 3), true, out ev);
             Assert.Less(water, bare, "màn nước đỡ trước");
             Assert.IsTrue(Has(ev, HuntEventKind.Shielded));
         }
@@ -426,7 +400,7 @@ namespace PawAI.Tests
         public void ShadowStealth_MonstersLoseTrack_NextHitCrits()
         {
             var cfg = new HuntConfig { InterruptBefore = 2f };
-            HuntSimulation s = Sim(Plan(MonsterKind.Slime), new BattleKit(BattleElement.Shadow, 2), 7, cfg);
+            HuntSimulation s = Sim(Plan(MonsterKind.Slime), new BattleKit(BattleElement.Shadow, 3), 7, cfg);
             HuntMonster m = Place(s, (0.92f, -0.5f))[0];
             m.Cooldown = 0f;
             Run(s, x => m.HasTelegraph);
@@ -441,7 +415,7 @@ namespace PawAI.Tests
         [Test]
         public void LightShield_BlocksShots()
         {
-            HuntSimulation s = Sim(Plan(MonsterKind.Mushroom), new BattleKit(BattleElement.Light, 2));
+            HuntSimulation s = Sim(Plan(MonsterKind.Mushroom), new BattleKit(BattleElement.Light, 3));
             HuntMonster m = Place(s, (5f, -0.5f))[0];
             m.Cooldown = 0f;
             s.Hunter.AttackCd = 99f;   // bé đứng yên cho nấm bắn
@@ -455,7 +429,7 @@ namespace PawAI.Tests
         [Test]
         public void FireRing_BurnsMonstersAround()
         {
-            HuntSimulation s = Sim(Plan(MonsterKind.Golem), new BattleKit(BattleElement.Fire, 2));
+            HuntSimulation s = Sim(Plan(MonsterKind.Golem), new BattleKit(BattleElement.Fire, 3));
             HuntMonster m = Place(s, (1.3f, -0.5f))[0];
             Assert.IsTrue(s.Defend());
             Steps(s, 1f);
@@ -556,10 +530,11 @@ namespace PawAI.Tests
                     if (HuntPathBot.Play(new HuntSimulation(plan, pet, (ulong)(100 + i), null, kit), new HuntPathBot(skill, (ulong)i), out _) == HuntOutcome.Won) w++;
                 return w;
             }
-            Assert.GreaterOrEqual(Wins(0, 0, 0.4f, 8), 7, "bé mới nở chơi vụng vẫn qua 1-1");
-            Assert.GreaterOrEqual(Wins(11, 0, 0.5f, 8), 6, "đúng tuổi, tay vừa: hạ được trùm Chúa Nấm");
-            Assert.LessOrEqual(Wins(17, -1, 0.1f, 8), 3, "nhỏ hơn 1 tuổi mà tay còn vụng: khó qua trùm");
-            Assert.AreEqual(8, Wins(5, 1, 0.5f, 8), "lớn rồi quay lại vùng cũ: dễ");
+            for (int k = 0; k < 10; k++) Assert.AreEqual(8, Wins(k, 0, 0.1f, 8), "map 1: tay còn rất vụng vẫn qua hết (" + HuntRig.Code(k) + ")");
+            Assert.GreaterOrEqual(Wins(29, 0, 0.5f, 8), 7, "đúng tuổi, tay vừa: hạ được trùm map 3");
+            Assert.LessOrEqual(Wins(89, 0, 0.1f, 8), 3, "map 9 mà tay còn vụng: khó qua trùm");
+            Assert.GreaterOrEqual(Wins(89, 0, 0.9f, 8), 6, "tay giỏi thì qua");
+            Assert.AreEqual(8, Wins(9, 1, 0.5f, 8), "lớn rồi quay lại vùng cũ: dễ");
         }
 
         [Test]
@@ -574,7 +549,7 @@ namespace PawAI.Tests
             Assert.AreEqual(-1, adv.NextAfter(0), "màn 1-2 chưa mở");
             adv.Complete(0, true, 0.8f);
             Assert.AreEqual(1, adv.NextAfter(0), "thắng 1-1 thì có nút Đánh tiếp 1-2");
-            Assert.AreEqual(-1, adv.NextAfter(24), "màn cuối không có màn tiếp");
+            Assert.AreEqual(-1, adv.NextAfter(99), "màn cuối không có màn tiếp");
         }
 
         [Test]

@@ -24,8 +24,9 @@ namespace PawAI.Battle
         /// <summary>
         /// Quái thường bị hạ: xác suất rơi 1 hạt (mỗi lần săn tối đa MaxDrops hạt từ quái thường). Dat 26/12: "Giảm tỉ lệ rớt hạt giống đi". Trước đó 30%,
         /// tối đa 4: mỗi lần săn ra ~2,6 hạt trong khi 3 luống chỉ gieo hết ~0,75 hạt / ngày, vườn nuôi bé miễn phí (Docs/ECONOMY.md).
+        /// 27/12: màn mới trung bình ~30 con nên 0,4% mỗi con, vẫn khoảng 11% mỗi lần săn.
         /// </summary>
-        public float DropChance = 0.012f;
+        public float DropChance = 0.004f;
         public int MaxDrops = 1;
 
         /// <summary>Trùm bị hạ: xác suất rơi + số hạt quý của vùng. Trước 26/12: lần nào cũng rơi 2 hạt.</summary>
@@ -51,7 +52,8 @@ namespace PawAI.Battle
         private static readonly CropKind[] BossSeeds =
             { CropKind.Blueberry, CropKind.Blueberry, CropKind.Pumpkin, CropKind.Pumpkin, CropKind.Pumpkin };
 
-        private static int Clamp(int region) => Math.Max(0, Math.Min(RegionSeeds.Length - 1, region));
+        /// <summary>Map nào rơi theo nhóm nào (10 map dùng chung 5 nhóm hạt).</summary>
+        private static int Clamp(int region) => Math.Max(0, Math.Min(RegionSeeds.Length - 1, HuntMaps.Get(region).Kin));
 
         /// <summary>Các loại hạt quái thường của vùng hay rơi.</summary>
         public static IReadOnlyList<CropKind> SeedsOf(int region) => RegionSeeds[Clamp(region)];

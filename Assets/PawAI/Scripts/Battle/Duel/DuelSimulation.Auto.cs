@@ -415,6 +415,8 @@ namespace PawAI.Battle
                 if (a != DuelAction.Pounce) h.PounceCd = Math.Max(0f, h.PounceCd - _cfg.PerfectRefund);
                 if (a != DuelAction.Skill) h.SkillCd = Math.Max(0f, h.SkillCd - _cfg.PerfectRefund);
                 if (a != DuelAction.Defend) h.DefendCd = Math.Max(0f, h.DefendCd - _cfg.PerfectRefund);
+                foreach (DuelMove m in f.Extras)
+                    if (DuelMoves.ActionOf(m.Info.Id) != a) m.Cd = Math.Max(0f, m.Cd - _cfg.PerfectRefund);
             }
             if (f.Chain < 2) return;
             if (a != DuelAction.Ultimate) AddRage(f, _cfg.RageOnChain * (f.Chain - 1));

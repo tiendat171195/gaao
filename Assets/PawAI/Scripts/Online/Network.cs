@@ -38,6 +38,9 @@ namespace PawAI.Online
         /// <summary>Chiêu đối thủ đã thuộc (bit 0..3 = ngang / lên / V / Z).</summary>
         public int LearnedMask;
 
+        /// <summary>G96: các chiêu mang vào trận (bit theo SkillId, tối đa 6). 0 = chưa chọn.</summary>
+        public int Moves;
+
         /// <summary>
         /// true = người chơi ảo của bản giả lập: máy tự điều khiển đối thủ bằng BotController.
         /// Trận qua máy chủ luôn là false (người chơi ảo chạy trên máy chủ, máy không biết đối thủ là ai).

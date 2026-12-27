@@ -10,8 +10,15 @@ namespace PawAI.Battle.View
     /// </summary>
     public static class ShapeLook
     {
-        /// <summary>Thứ tự thẻ ở đáy màn.</summary>
-        public static readonly Shape[] All = { Shape.V, Shape.Caret, Shape.Z, Shape.Circle, Shape.Spiral };
+        /// <summary>Mọi hình có chiêu, theo thứ tự học (nét đơn giản tới phức tạp).</summary>
+        public static readonly Shape[] All = Shapes();
+
+        private static Shape[] Shapes()
+        {
+            var s = new Shape[SkillBook.Count];
+            for (int i = 0; i < s.Length; i++) s[i] = SkillBook.All[i].Shape;
+            return s;
+        }
 
         private static readonly Dictionary<Shape, Sprite> Badges = new Dictionary<Shape, Sprite>();
 
@@ -24,37 +31,30 @@ namespace PawAI.Battle.View
                 case Shape.Z: return new Color(1f, 0.88f, 0.3f);
                 case Shape.Circle: return new Color(0.42f, 0.85f, 1f);
                 case Shape.Spiral: return new Color(0.8f, 0.56f, 1f);
+                case Shape.U: return new Color(0.58f, 0.86f, 0.36f);
+                case Shape.W: return new Color(1f, 0.44f, 0.42f);
+                case Shape.Heart: return new Color(1f, 0.5f, 0.7f);
+                case Shape.Triangle: return new Color(0.76f, 0.66f, 0.3f);
+                case Shape.M: return new Color(1f, 0.7f, 0.36f);
+                case Shape.Square: return new Color(0.4f, 0.76f, 0.66f);
+                case Shape.Infinity: return new Color(0.5f, 0.7f, 1f);
+                case Shape.Fish: return new Color(0.3f, 0.78f, 0.9f);
+                case Shape.Hourglass: return new Color(0.9f, 0.62f, 0.5f);
+                case Shape.Star: return new Color(1f, 0.76f, 0.2f);
+                case Shape.Spring: return new Color(0.38f, 0.9f, 0.76f);
+                case Shape.Crown: return new Color(0.94f, 0.8f, 0.4f);
+                case Shape.Clover: return new Color(0.36f, 0.84f, 0.46f);
+                case Shape.Gem: return new Color(0.56f, 0.88f, 1f);
+                case Shape.CatFace: return new Color(0.9f, 0.6f, 0.96f);
                 default: return Color.white;
             }
         }
 
-        /// <summary>Việc hình đó làm, 1 chữ.</summary>
-        public static string Word(Shape s)
-        {
-            switch (s)
-            {
-                case Shape.V: return "NỆN";
-                case Shape.Caret: return "HẤT";
-                case Shape.Z: return "SÉT";
-                case Shape.Circle: return "GOM";
-                case Shape.Spiral: return "LỐC";
-                default: return "";
-            }
-        }
+        /// <summary>Việc hình đó làm, 1 chữ (sách chiêu <see cref="SkillBook"/>).</summary>
+        public static string Word(Shape s) => SkillBook.OfShape(s)?.Word ?? "";
 
         /// <summary>Hình đó làm gì, nói trọn câu (chạm vào thẻ thì hiện).</summary>
-        public static string Deed(Shape s)
-        {
-            switch (s)
-            {
-                case Shape.V: return "nện cả đám ở mũi nhọn";
-                case Shape.Caret: return "hất tung cả đám";
-                case Shape.Z: return "sét nhảy từ con này sang con kia";
-                case Shape.Circle: return "gom cả đàn vào giữa rồi tung chiêu";
-                case Shape.Spiral: return "cuốn cả đàn vào lốc xoáy";
-                default: return "";
-            }
-        }
+        public static string Deed(Shape s) => SkillBook.OfShape(s)?.Deed ?? "";
 
         /// <summary>Tên để nhắc bằng chữ ("Vẽ chữ V", "Vẽ mái nhà"...).</summary>
         public static string Say(Shape s)
@@ -66,6 +66,21 @@ namespace PawAI.Battle.View
                 case Shape.Z: return "tia chớp Z";
                 case Shape.Circle: return "vòng tròn";
                 case Shape.Spiral: return "xoắn ốc";
+                case Shape.U: return "chữ U";
+                case Shape.W: return "chữ W";
+                case Shape.Heart: return "trái tim";
+                case Shape.Triangle: return "tam giác";
+                case Shape.M: return "chữ M";
+                case Shape.Square: return "hình vuông";
+                case Shape.Infinity: return "số 8 nằm ngang";
+                case Shape.Fish: return "con cá";
+                case Shape.Hourglass: return "đồng hồ cát";
+                case Shape.Star: return "ngôi sao";
+                case Shape.Spring: return "lò xo";
+                case Shape.Crown: return "vương miện";
+                case Shape.Clover: return "cỏ bốn lá";
+                case Shape.Gem: return "viên ngọc";
+                case Shape.CatFace: return "mặt mèo";
                 default: return "";
             }
         }

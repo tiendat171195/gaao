@@ -14,7 +14,7 @@ namespace PawAI.Tests
     /// </summary>
     public class HuntLearnTests
     {
-        private static HuntSimulation NewSim(ulong seed, int stage = 3)
+        private static HuntSimulation NewSim(ulong seed, int stage = 14)
         {
             HuntPlan plan = HuntRig.Stage(stage, BattleElement.Fire, out HunterStats pet, out BattleKit kit);
             return new HuntSimulation(plan, pet, seed, null, kit);
@@ -58,7 +58,7 @@ namespace PawAI.Tests
         }
 
         /// <summary>Bé tự đánh `fights` trận: thắng mấy trận, trung bình mỗi trận khoanh / né / phá ấn bao nhiêu.</summary>
-        private static (int wins, float loops, float hurts, float seals) Auto(HuntStyle style, int fights, int stage = 3)
+        private static (int wins, float loops, float hurts, float seals) Auto(HuntStyle style, int fights, int stage = 14)
         {
             int wins = 0, loops = 0, hurts = 0, seals = 0;
             for (int f = 0; f < fights; f++)
@@ -176,7 +176,7 @@ namespace PawAI.Tests
                 int owner = 0, pet = 0;
                 HuntStyle style = Fresh();
                 for (int f = 0; f < 12; f++) Teach(style, Teacher(), 1, 900 + (ulong)f);
-                foreach (int stage in new[] { 1, 3, 5 })
+                foreach (int stage in new[] { 30, 40, 50 })
                 {
                     for (int f = 0; f < fights; f++)
                         if (HuntPathBot.Play(NewSim(500 + (ulong)f, stage), new HuntPathBot(Teacher(), 40 + (ulong)f), out _) == HuntOutcome.Won) owner++;
@@ -210,14 +210,6 @@ namespace PawAI.Tests
             HuntLearn.NoteSpeed(h, float.NaN, 1f);
             HuntLearn.NoteSpeed(h, 5f, 0f);
             Assert.AreEqual(-1f, h.Speed, "nét quá ngắn / số hỏng thì không tính");
-        }
-
-        [Test]
-        public void Auto_UnderstandsLevelGoal_PicksFruit()
-        {
-            HuntStyle good = Taught(Hand(0.9f), 10);
-            Assert.AreEqual(HuntGoal.Collect, NewSim(1, 2).Plan.Goal);
-            Assert.GreaterOrEqual(Auto(good, 8, 2).wins, 5, "màn hái quả: bé tự đi hái");
         }
 
         [Test]

@@ -71,6 +71,7 @@ namespace PawAI.Battle.View
             if (sketch && !Sim.Storming) DrawSketch(MovePal);
             DrawRun(MovePal, dt);
             DrawTwisters(dt);
+            DrawSkills(dt);
             DrawStorm(dt);
             foreach (HuntMonster m in Sim.Monsters)   // vừa bị chém, đang chờ nhát kết: vết cào còn cháy trên người
             {
@@ -326,7 +327,7 @@ namespace PawAI.Battle.View
                 {
                     Vector3 c = Ground(e.X, e.Y);
                     float r = Mathf.Max(0.9f, e.Amount), t = Sim.Config.Path.PullSeconds;
-                    ElementPalette p = e.Value == 2 ? ElementPalette.Rage : pal;
+                    ElementPalette p = pal;
                     _g.Emit(new Glow { Pos = c, Size = r * 2.6f, EndSize = 0.5f, Life = t * 1.25f, Color = p.Core, EndColor = p.Main, Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.3f });
                     _g.Emit(new Glow { Pos = c + Vector3.up * 0.01f, Size = r * 2.4f, EndSize = r * 1.5f, Life = t * 2.4f, Color = GlowFx.Hdr(p.Main, 0.9f), EndColor = GlowFx.Hdr(p.Edge, 0.4f), Shape = GlowShape.Rune, Facing = GlowFacing.Ground, Spin = 420f, Opacity = 0.2f });
                     int n = 22;
@@ -342,12 +343,6 @@ namespace PawAI.Battle.View
                     }
                     break;
                 }
-                case HuntEventKind.Trail:   // hái trọn dãy bằng 1 nét
-                    _g.Flash(pet, Berry.Core, 1.6f, 0.16f);
-                    _g.Ring(Ground(e.X, e.Y), Berry.Core, 0.4f, 3.6f, 0.45f, true);
-                    _g.Burst(pet, Berry.Core, 22, 4f, 0.08f, 0.7f, Berry.Main, 5f, 1.2f);
-                    for (int i = 0; i < 8; i++) _g.Twinkle(pet + Jitter(0.9f), Gold, Random.Range(0.3f, 0.6f), Random.Range(0.3f, 0.6f));
-                    break;
                 default:
                     OnShapeEvent(e, at);
                     break;

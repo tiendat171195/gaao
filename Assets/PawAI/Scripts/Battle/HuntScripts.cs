@@ -1,195 +1,155 @@
 using System;
 using System.Collections.Generic;
+using PawAI.Core;
 
 namespace PawAI.Battle
 {
     /// <summary>
-    /// Kịch bản quái của Săn quái (vẽ đường săn, G70 → G75 đủ 3 chương): quái kéo tới theo ĐỘI HÌNH (hàng dọc, cánh cung, vòng vây) để có hình mà vẽ,
-    /// 1 phần mang ấn trên đầu phải vẽ đúng hình mới phá. <see cref="HuntPlan.Create"/> gọi vào đây rồi đánh dấu con nào là quái phụ.
-    ///  * Chương 1 Đồi Cỏ Gió: làm quen từng hình.
-    ///  * Chương 2 Rừng Nấm: nấm độc đứng xa bắn, phải lao tới hoặc gom; ấn 2 lớp, có hình xoắn từ sớm.
-    ///  * Chương 3 Hồ Sương: Đá Rêu trâu đi đầu mang ấn, cuộn tròn lăn tới; ấn 2–3 lớp, nước làm chậm.
+    /// Kịch bản quái của 100 màn săn (G96). Quái kéo tới theo ĐỘI HÌNH (hàng dọc, cánh cung, vòng vây) để có hình mà vẽ, 1 phần mang ấn trên đầu phải vẽ
+    /// đúng hình mới phá. Mỗi màn dựng từ số thứ tự của nó (cùng màn = luôn cùng đội hình), khó dần đều:
+    ///  * số con: 9 con ở màn 1-1 tới khoảng 75 con ở map 10; số con trên bãi cùng lúc 4 → 14; đợt sau chỉ tới khi đợt trước gần hết, càng về sau càng gối nhau;
+    ///  * ấn: màn đầu không có ấn ở đợt 1, map 1–2 mỗi con 1 lớp, về sau tới 3 lớp; hình lấy trong các hình bé ĐÃ học, hình mới học hay gặp hơn;
+    ///  * màn dạy chiêu (<see cref="SkillBook.TaughtAt"/>): đợt đầu chỉ có 2–3 con hiền mang đúng hình mới, để có chỗ mà tập.
+    /// Mục tiêu theo số màn: 4 và 9 có đầu đàn, 7 giữ tổ chim, 10 đánh trùm, còn lại hạ hết quái.
     /// </summary>
     public static class HuntScripts
     {
         private const float Right = 0f, Left = (float)Math.PI;
-        private const Shape V = Shape.V, Hat = Shape.Caret, Bolt = Shape.Z, Round = Shape.Circle, Curl = Shape.Spiral;
 
-        /// <summary>Dựng các đợt quái cho `p` (đã có chương, số màn, mục tiêu). `pool` = bầy của chương, con đặc trưng đứng đầu.</summary>
-        public static void Build(HuntPlan p, MonsterKind[] pool)
+        /// <summary>Hình được phép xuất hiện ở màn `index`: mọi chiêu học trước đó, cũ tới mới, + hình mới của màn này ở cuối (nếu có).</summary>
+        public static List<Shape> ShapesAt(int index)
         {
-            switch (p.Region)
-            {
-                case 0: Hills(p); break;
-                case 1: Mushrooms(p); break;
-                default: Lake(p, pool); break;   // chương sau mượn đội hình Hồ Sương với bầy của mình, tới lúc mở thì soạn riêng
-            }
+            var s = new List<Shape>();
+            foreach (SkillInfo k in SkillBook.All)
+                if (k.Lesson <= index) s.Add(k.Shape);
+            return s;
         }
 
-        private static void Hills(HuntPlan p)
-        {
-            const MonsterKind Slime = MonsterKind.Slime, Bat = MonsterKind.Bat;
-            switch (p.Number)
-            {
-                case 1:   // hàng dọc, cánh cung để kéo nét dài; làm quen ấn V rồi ∧
-                    p.PathAtk = 0.78f;   // màn đầu tiên: cho tay mới dễ thở
-                    p.Waves.Add(Wave(Column(Slime, 6, Right, 0f), Column(Slime, 5, Left, 0.6f)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Right, 0.8f, 0f), V), Bow(Slime, 8, Left, 1.7f, 0.8f)));
-                    p.Waves.Add(Wave(Column(Slime, 6, Right + 0.35f, 0f), Seal(Bow(Slime, 4, Left, 0.9f, 0.5f), Hat), Column(Slime, 4, Left - 0.4f, 0.8f)));
-                    p.Waves.Add(Wave(Ring(Slime, Slime, 12, 0f), Seal(Bow(Slime, 3, Right, 0.7f, 1f), V)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Left, 0.8f, 0f), V), Seal(Bow(Slime, 4, Right, 0.8f, 0.2f), Hat), Bow(Slime, 8, Right, 1.8f, 1.2f)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 3, Left, 0.6f, 0f), V, Hat), Seal(Bow(Slime, 3, Right, 0.6f, 0.2f), Hat, V), Column(Slime, 6, Left + 0.5f, 1f), Column(Slime, 6, Right - 0.5f, 0.6f)));
-                    break;
-                case 2:   // dơi lượn nhanh, vòng vây; ấn tròn + ấn V
-                    p.PathAtk = 0.84f;
-                    p.Waves.Add(Wave(Bow(Bat, 8, Right, 1.6f, 0f), Column(Slime, 5, Left, 0.6f)));
-                    p.Waves.Add(Wave(Seal(Ring(Slime, Slime, 5, 0f), Round), Column(Bat, 5, Left + 0.4f, 0.8f), Column(Bat, 5, Right - 0.4f, 0.8f)));
-                    p.Waves.Add(Wave(Ring(Slime, Bat, 11, 0f), Seal(Bow(Bat, 4, Left, 0.9f, 1.2f), V)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Right, 0.7f, 0f), Round), Seal(Bow(Bat, 4, Left, 0.8f, 0.4f), V), Column(Slime, 6, Left - 0.5f, 1f)));
-                    p.Waves.Add(Wave(Bow(Bat, 9, Left, 1.8f, 0f), Seal(Column(Slime, 4, Right, 0.6f), Hat)));
-                    p.Waves.Add(Wave(Seal(Ring(Bat, Slime, 6, 0f), Round, V), Column(Bat, 6, Right + 0.5f, 1.2f), Column(Slime, 5, Left - 0.5f, 0.8f)));
-                    break;
-                case 3:   // hái quả giữa đàn: từng tốp kéo tới mãi; ấn Z
-                    p.GoalCount = 20;
-                    p.Waves.Add(Wave(Column(Slime, 7, Right, 0f), Seal(Bow(Bat, 3, Left, 0.7f, 0.8f), Bolt)));
-                    p.Waves.Add(Wave(Bow(Bat, 7, Left, 1.6f, 0f), Seal(Bow(Slime, 3, Right, 0.6f, 0.6f), Bolt)));
-                    p.Waves.Add(Wave(Bow(Slime, 8, Right - 0.4f, 1.7f, 0f), Seal(Bow(Slime, 3, Left, 0.6f, 0.6f), V)));
-                    p.Waves.Add(Wave(Column(Bat, 6, Right + 0.4f, 0f), Seal(Bow(Slime, 3, Left, 0.7f, 0.4f), Round, Bolt)));
-                    break;
-                case 4:   // (bé Child: đàn cắn nhẹ hơn 1 chút vì có nhiều con mang ấn cùng lúc) đầu đàn đeo 3 lớp ấn + vệ sĩ
-                    p.PathAtk = 0.72f;
-                    p.Waves.Add(Wave(Column(Slime, 6, Right, 0f), Seal(Bow(Bat, 4, Left, 0.8f, 0.5f), Hat), Column(Bat, 5, Left + 0.6f, 0.6f)));
-                    p.Waves.Add(Wave(Ring(Bat, Slime, 11, 0f), Seal(Bow(Slime, 4, Right, 0.8f, 1f), Bolt)));
-                    p.Waves.Add(Wave(Seal(Column(Bat, 4, Right - 0.5f, 0f), Round), Seal(Column(Slime, 4, Left + 0.3f, 0.3f), Hat), Bow(Slime, 8, Left, 1.7f, 1f)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Right, 0.8f, 0f), Bolt, Hat), Bow(Bat, 9, Left, 1.8f, 0.6f)));
-                    p.Waves.Add(Wave(Seal(Elite(Slime, Right), Hat, Bolt, Round), Bow(Slime, 7, Right, 1.4f, 0.4f), Seal(Bow(Bat, 4, Left, 0.9f, 1.5f), Bolt), Bow(Bat, 6, Left, 1.7f, 1.5f)));
-                    break;
-                case 5:   // giữ tổ: quái cướp tổ mang ấn, không phá kịp thì tổ bị cắn; thêm ấn xoắn
-                    p.PathAtk = 0.75f;
-                    p.Waves.Add(Wave(Raid(Column(Slime, 6, Right, 0f), 2), Seal(Raid(Bow(Bat, 4, Left, 0.8f, 0.8f), 2), Hat)));
-                    p.Waves.Add(Wave(Seal(Raid(Bow(Slime, 4, Left, 0.8f, 0f), 2), Curl), Bow(Bat, 8, Right, 1.6f, 0.8f)));
-                    p.Waves.Add(Wave(Raid(Ring(Slime, Bat, 11, 0f), 3), Seal(Bow(Bat, 4, Right, 0.8f, 1.2f), V)));
-                    p.Waves.Add(Wave(Seal(Raid(Column(Bat, 4, Right, 0f), 2), Bolt), Raid(Column(Slime, 6, Left - 0.3f, 0.5f), 3), Bow(Bat, 5, Right, 1.6f, 1f)));
-                    p.Waves.Add(Wave(Seal(Raid(Column(Slime, 4, Right - 0.4f, 0f), 2), Curl, Bolt), Seal(Raid(Column(Bat, 4, Left, 0.5f), 2), Hat), Bow(Bat, 8, Left, 1.8f, 1.2f)));
-                    break;
-                default:   // trùm: 2 đàn trước, rồi trùm + 2 cánh; trùm tự bật ấn hộ thể 3 lần
-                    p.PathAtk = 0.56f;
-                    p.Waves.Add(Wave(Bow(Slime, 7, Right, 1.6f, 0f), Seal(Bow(Bat, 4, Left, 0.8f, 0.6f), V)));
-                    p.Waves.Add(Wave(Column(Bat, 6, Left, 0f), Seal(Bow(Slime, 4, Right, 0.8f, 0.5f), Bolt), Column(Slime, 5, Right + 0.6f, 0.6f)));
-                    p.Waves.Add(Wave(One(MonsterKind.KingSlime, Right, 0f), Bow(Slime, 6, Left, 1.5f, 1.2f), Seal(Bow(Bat, 4, Left + 0.7f, 0.7f, 1.5f), Hat)));
-                    break;
-            }
-        }
+        /// <summary>Cong đều từ a tới b theo t (0..1).</summary>
+        private static float Mix(float a, float b, float t) => a + (b - a) * Math.Max(0f, Math.Min(1f, t));
 
-        private static void Mushrooms(HuntPlan p)
+        public static void Build(HuntPlan p)
         {
-            const MonsterKind Slime = MonsterKind.Slime, Bat = MonsterKind.Bat, Mush = MonsterKind.Mushroom;
-            switch (p.Number)
-            {
-                case 1:   // nấm đứng xa bắn, chất nhờn che phía trước: lao xuyên hàng trước rồi nện V, khoanh tròn gom nấm
-                    p.PathAtk = 1.0f;
-                    p.Waves.Add(Wave(Column(Slime, 6, Right, 0f), Seal(Bow(Mush, 3, Left, 0.8f, 0.5f), V)));
-                    p.Waves.Add(Wave(Bow(Bat, 8, Left, 1.6f, 0f), Seal(Bow(Mush, 4, Right, 0.9f, 0.5f), Round)));
-                    p.Waves.Add(Wave(Ring(Slime, Bat, 11, 0f), Seal(Bow(Mush, 3, Left, 0.6f, 1f), Hat)));
-                    p.Waves.Add(Wave(Seal(Bow(Mush, 4, Right, 0.8f, 0f), V, Round), Column(Slime, 6, Left + 0.4f, 0.6f), Column(Bat, 4, Left - 0.4f, 0.8f)));
-                    p.Waves.Add(Wave(Seal(Ring(Mush, Slime, 6, 0f), Round), Bow(Bat, 8, Right, 1.8f, 1f)));
-                    p.Waves.Add(Wave(Seal(Bow(Mush, 3, Left, 0.6f, 0f), Hat, V), Seal(Bow(Mush, 3, Right, 0.6f, 0.2f), V, Hat), Bow(Slime, 8, Left, 1.8f, 1f)));
-                    break;
-                case 2:   // dơi hang nấm: đàn dơi đông nhất game; ấn Z và ấn xoắn
-                    p.PathAtk = 0.84f;
-                    p.Waves.Add(Wave(Bow(Bat, 9, Right, 1.7f, 0f), Seal(Column(Mush, 3, Left, 0.5f), Bolt)));
-                    p.Waves.Add(Wave(Seal(Ring(Bat, Bat, 6, 0f), Bolt), Column(Slime, 6, Left + 0.5f, 0.8f)));
-                    p.Waves.Add(Wave(Seal(Bow(Bat, 5, Left, 1f, 0f), Hat), Seal(Bow(Mush, 3, Right, 0.6f, 0.4f), Bolt), Column(Bat, 5, Right - 0.5f, 0.9f)));
-                    p.Waves.Add(Wave(Ring(Bat, Slime, 12, 0f), Seal(Bow(Mush, 3, Right, 0.6f, 1f), Curl)));
-                    p.Waves.Add(Wave(Seal(Bow(Bat, 5, Right, 1f, 0f), Bolt, Hat), Bow(Mush, 4, Left, 1.2f, 0.6f), Column(Slime, 5, Left - 0.5f, 0.9f)));
-                    p.Waves.Add(Wave(Seal(Ring(Bat, Mush, 6, 0f), Curl), Seal(Bow(Slime, 4, Left, 0.8f, 0.8f), Bolt), Bow(Bat, 7, Right, 1.6f, 1.2f)));
-                    break;
-                case 3:   // hái quả giữa rừng: nấm bắn từ rìa, phải phá ấn nấm mới yên mà hái
-                    p.PathAtk = 1.25f;
-                    p.GoalCount = 24;
-                    p.Waves.Add(Wave(Column(Slime, 7, Left, 0f), Seal(Bow(Mush, 3, Right, 0.7f, 0.6f), Round)));
-                    p.Waves.Add(Wave(Bow(Bat, 7, Right, 1.6f, 0f), Seal(Bow(Mush, 3, Left, 0.7f, 0.6f), Bolt)));
-                    p.Waves.Add(Wave(Ring(Slime, Bat, 10, 0f), Seal(Bow(Mush, 3, Right, 0.6f, 0.8f), Hat, V)));
-                    p.Waves.Add(Wave(Bow(Slime, 8, Left - 0.3f, 1.7f, 0f), Seal(Bow(Bat, 4, Right, 0.8f, 0.6f), Curl)));
-                    break;
-                case 4:   // đầu đàn nấm 4 lớp ấn + vệ sĩ
-                    p.PathAtk = 0.92f;
-                    p.Waves.Add(Wave(Column(Slime, 6, Right, 0f), Seal(Bow(Mush, 4, Left, 0.9f, 0.5f), V)));
-                    p.Waves.Add(Wave(Ring(Bat, Slime, 11, 0f), Seal(Bow(Mush, 3, Right, 0.6f, 0.9f), Bolt)));
-                    p.Waves.Add(Wave(Seal(Column(Bat, 5, Left + 0.5f, 0f), Hat), Seal(Bow(Mush, 4, Right, 0.9f, 0.4f), Round), Bow(Slime, 6, Left, 1.4f, 1f)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 5, Right, 1f, 0f), Curl), Seal(Bow(Mush, 3, Left, 0.6f, 0.3f), Bolt, V), Column(Bat, 6, Right + 0.6f, 0.9f)));
-                    p.Waves.Add(Wave(Seal(Elite(Mush, Right), Round, Bolt, Curl, V), Bow(Mush, 4, Left, 1.3f, 0.4f), Seal(Bow(Slime, 4, Right, 0.9f, 1f), Hat), Bow(Bat, 6, Left, 1.7f, 1.5f)));
-                    break;
-                case 5:   // giữ tổ: nấm bắn tổ từ xa, phải phá ấn nấm trước
-                    p.PathAtk = 0.66f;
-                    p.Waves.Add(Wave(Raid(Column(Slime, 6, Left, 0f), 2), Seal(Raid(Bow(Mush, 3, Right, 0.8f, 0.6f), 2), V)));
-                    p.Waves.Add(Wave(Seal(Raid(Bow(Bat, 5, Right, 1f, 0f), 2), Hat), Bow(Slime, 7, Left, 1.6f, 0.8f)));
-                    p.Waves.Add(Wave(Raid(Ring(Slime, Bat, 11, 0f), 3), Seal(Raid(Bow(Mush, 3, Left, 0.7f, 1f), 3), Curl)));
-                    p.Waves.Add(Wave(Seal(Raid(Bow(Mush, 4, Right, 0.9f, 0f), 2), Round, Bolt), Raid(Column(Slime, 6, Left - 0.3f, 0.5f), 3), Bow(Bat, 5, Right, 1.6f, 1f)));
-                    p.Waves.Add(Wave(Seal(Raid(Column(Slime, 4, Right - 0.4f, 0f), 2), Curl, V), Seal(Raid(Bow(Mush, 3, Left, 0.7f, 0.5f), 2), Bolt), Bow(Bat, 8, Left, 1.8f, 1.2f)));
-                    break;
-                default:   // Chúa Nấm: nấm con canh 2 cánh, trùm bắn 3 phát rồi mưa bào tử
-                    p.PathAtk = 0.7f;
-                    p.Waves.Add(Wave(Bow(Slime, 7, Left, 1.6f, 0f), Seal(Bow(Mush, 4, Right, 0.9f, 0.6f), Round)));
-                    p.Waves.Add(Wave(Seal(Ring(Bat, Slime, 6, 0f), Curl), Column(Bat, 6, Right, 0.6f), Column(Slime, 5, Left - 0.6f, 0.8f)));
-                    p.Waves.Add(Wave(One(MonsterKind.MushroomKing, Right, 0f), Bow(Slime, 6, Left, 1.5f, 1.2f), Seal(Bow(Mush, 3, Left + 0.7f, 0.7f, 1.5f), Bolt)));
-                    break;
-            }
-        }
+            HuntMap map = HuntMaps.Get(p.Region);
+            int index = p.Region * SkillBook.StagesPerMap + p.Number - 1;
+            var rng = new SeededRandom((ulong)(9600 + index), 96UL);
+            float R() => (float)rng.NextDouble();
+            float t = index / 99f, early = index / 14f, mid = (index - 14f) / 40f;
+            SkillInfo lesson = SkillBook.TaughtAt(index);
+            List<Shape> shapes = ShapesAt(index);
+            if (lesson != null) shapes.Remove(lesson.Shape);
 
-        private static void Lake(HuntPlan p, MonsterKind[] pool)
-        {
-            MonsterKind Rock = pool[0], Slime = pool[1], Bat = pool[2], Mush = pool[3];
-            switch (p.Number)
+            p.MaxAlive = (int)Math.Round(Mix(4f, 9f, early) + Mix(0f, 5f, mid));
+            p.NextWaveAt = (int)Math.Round(Mix(0f, 2f, early) + Mix(0f, 3f, mid));
+            p.MaxWindups = (int)Math.Round(Mix(1f, 3f, early) + Mix(0f, 3f, mid));
+
+            var pool = new List<MonsterKind>();
+            for (int i = 0; i < map.Pool.Length; i++)
+                if (map.From[i] <= p.Number) pool.Add(map.Pool[i]);
+            MonsterKind Kind(int i) => pool[((i % pool.Count) + pool.Count) % pool.Count];
+
+            // ---- hình cho 1 nhóm: hình mới học gặp nhiều hơn, vẫn lẫn hình cũ; nhiều lớp thì các lớp khác nhau
+            Shape last = Shape.None;
+            Shape PickShape(Shape not)
             {
-                case 1:   // Đá Rêu đi đầu, trâu: chém thường gần như vô ích, phải vẽ đúng ấn
-                    p.PathAtk = 0.9f;
-                    p.Waves.Add(Wave(Seal(Bow(Rock, 3, Right, 0.9f, 0f), V), Column(Slime, 6, Left, 0.6f)));
-                    p.Waves.Add(Wave(Bow(Bat, 9, Left, 1.7f, 0f), Seal(Bow(Rock, 3, Right, 0.9f, 0.5f), Round)));
-                    p.Waves.Add(Wave(Ring(Slime, Bat, 11, 0f), Seal(Bow(Mush, 4, Right, 0.9f, 0.9f), Hat)));
-                    p.Waves.Add(Wave(Seal(Bow(Rock, 3, Left, 0.9f, 0f), V, Hat), Seal(Bow(Rock, 2, Right, 0.6f, 0.3f), Bolt), Bow(Bat, 8, Right, 1.7f, 0.9f)));
-                    p.Waves.Add(Wave(Seal(Ring(Rock, Mush, 6, 0f), Curl), Column(Slime, 7, Left + 0.4f, 1f)));
-                    p.Waves.Add(Wave(Seal(Bow(Rock, 3, Right, 0.9f, 0f), Round, V), Seal(Bow(Rock, 3, Left, 0.9f, 0.3f), Hat, Bolt), Bow(Bat, 8, Left, 1.8f, 1f)));
-                    break;
-                case 2:   // dơi mặt hồ: dơi không bị nước làm chậm
-                    p.PathAtk = 0.9f;
-                    p.Waves.Add(Wave(Bow(Bat, 9, Right, 1.7f, 0f), Seal(Bow(Rock, 3, Left, 0.9f, 0.4f), Hat)));
-                    p.Waves.Add(Wave(Seal(Ring(Bat, Bat, 7, 0f), Bolt), Column(Slime, 6, Left + 0.5f, 0.8f)));
-                    p.Waves.Add(Wave(Seal(Bow(Bat, 5, Left, 1f, 0f), Curl), Seal(Bow(Rock, 3, Right, 0.9f, 0.3f), V), Column(Bat, 5, Right - 0.5f, 0.9f)));
-                    p.Waves.Add(Wave(Ring(Bat, Slime, 12, 0f), Seal(Bow(Mush, 4, Left, 0.9f, 1f), Bolt, Round)));
-                    p.Waves.Add(Wave(Seal(Bow(Bat, 5, Right, 1f, 0f), Hat, Curl), Seal(Bow(Rock, 3, Left, 0.9f, 0.4f), Bolt), Bow(Slime, 6, Left, 1.6f, 1f)));
-                    p.Waves.Add(Wave(Seal(Ring(Bat, Rock, 6, 0f), Curl, V), Seal(Bow(Mush, 4, Right, 0.8f, 0.8f), Bolt), Bow(Bat, 8, Left, 1.7f, 1.2f)));
-                    break;
-                case 3:   // hái quả trong sương
-                    p.PathAtk = 1.25f;
-                    p.GoalCount = 28;
-                    p.Waves.Add(Wave(Column(Slime, 7, Right, 0f), Seal(Bow(Rock, 2, Left, 0.7f, 0.5f), V)));
-                    p.Waves.Add(Wave(Bow(Bat, 8, Left, 1.6f, 0f), Seal(Bow(Mush, 3, Right, 0.7f, 0.6f), Bolt)));
-                    p.Waves.Add(Wave(Ring(Slime, Bat, 10, 0f), Seal(Bow(Rock, 3, Right, 0.9f, 0.8f), Round, Hat)));
-                    p.Waves.Add(Wave(Bow(Slime, 8, Right - 0.3f, 1.7f, 0f), Seal(Bow(Bat, 5, Left, 0.9f, 0.6f), Curl)));
-                    break;
-                case 4:   // đầu đàn đá 5 lớp ấn
-                    p.PathAtk = 0.88f;
-                    p.Waves.Add(Wave(Seal(Bow(Rock, 3, Left, 0.9f, 0f), Hat), Column(Slime, 6, Right, 0.4f)));
-                    p.Waves.Add(Wave(Ring(Bat, Slime, 11, 0f), Seal(Bow(Mush, 4, Right, 0.8f, 0.9f), Bolt)));
-                    p.Waves.Add(Wave(Seal(Column(Bat, 6, Left + 0.5f, 0f), Curl), Seal(Bow(Rock, 3, Right, 0.9f, 0.3f), Round, V), Bow(Slime, 6, Left, 1.4f, 1f)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 5, Right, 1f, 0f), Bolt, Hat), Seal(Bow(Mush, 4, Left, 0.8f, 0.3f), Curl), Column(Bat, 7, Right + 0.6f, 0.9f)));
-                    p.Waves.Add(Wave(Seal(Elite(Rock, Right), V, Bolt, Round, Curl, Hat), Seal(Bow(Rock, 2, Left, 0.8f, 0.4f), V), Bow(Bat, 7, Left, 1.7f, 1.2f), Seal(Bow(Slime, 4, Right, 0.9f, 1.4f), Hat)));
-                    break;
-                case 5:   // giữ tổ: đá lăn vào tổ
-                    p.PathAtk = 0.62f;
-                    p.Waves.Add(Wave(Raid(Column(Slime, 6, Right, 0f), 2), Seal(Raid(Bow(Rock, 2, Left, 0.8f, 0.6f), 2), V)));
-                    p.Waves.Add(Wave(Seal(Raid(Bow(Mush, 4, Left, 0.9f, 0f), 2), Round), Bow(Bat, 8, Right, 1.6f, 0.8f)));
-                    p.Waves.Add(Wave(Raid(Ring(Slime, Bat, 11, 0f), 3), Seal(Raid(Bow(Rock, 3, Right, 0.9f, 1f), 3), Bolt)));
-                    p.Waves.Add(Wave(Seal(Raid(Column(Bat, 5, Right, 0f), 2), Hat, Curl), Raid(Column(Slime, 6, Left - 0.3f, 0.5f), 3), Seal(Bow(Mush, 3, Left, 0.7f, 1f), V)));
-                    p.Waves.Add(Wave(Seal(Raid(Bow(Rock, 3, Left, 0.9f, 0f), 2), Curl, V), Seal(Raid(Column(Bat, 4, Right, 0.5f), 2), Bolt), Bow(Bat, 8, Right, 1.8f, 1.2f)));
-                    break;
-                default:   // Người Đá Sương: đá con mở đường, trùm đập đất vòng to
-                    p.PathAtk = 0.7f;
-                    p.Waves.Add(Wave(Bow(Slime, 7, Right, 1.6f, 0f), Seal(Bow(Rock, 3, Left, 0.9f, 0.6f), V)));
-                    p.Waves.Add(Wave(Seal(Ring(Bat, Mush, 6, 0f), Bolt), Column(Bat, 6, Left, 0.6f), Column(Slime, 6, Right + 0.6f, 0.8f)));
-                    p.Waves.Add(Wave(One(p.BossKind, Right, 0f), Bow(Bat, 7, Left, 1.6f, 1.2f), Seal(Bow(Rock, 2, Left + 0.7f, 0.7f, 1.5f), Hat)));
-                    break;
+                float sum = 0f;
+                float W(int i) => shapes[i] == not || shapes[i] == last ? (shapes.Count > 2 ? 0f : 0.2f) : i >= shapes.Count - 3 ? 2.2f : 1f;
+                for (int i = 0; i < shapes.Count; i++) sum += W(i);
+                float r = R() * sum;
+                for (int i = 0; i < shapes.Count; i++)
+                    if ((r -= W(i)) < 0f) return shapes[i];
+                return shapes[0];
+            }
+            Shape[] Seals(int layers)
+            {
+                layers = Math.Max(1, Math.Min(layers, Math.Max(1, shapes.Count)));
+                var s = new Shape[layers];
+                for (int i = 0; i < layers; i++) s[i] = PickShape(i > 0 ? s[i - 1] : Shape.None);
+                last = s[0];
+                return s;
+            }
+            int Layers()   // map 1–2: 1 lớp; rồi 2 lớp, 3 lớp mọc dần
+            {
+                float two = Mix(0f, 0.65f, (index - 15f) / 40f), three = Mix(0f, 0.35f, (index - 50f) / 45f);
+                float r = R();
+                return r < three ? 3 : r < two + three ? 2 : 1;
+            }
+
+            float side = R() < 0.5f ? Right : Left;
+            float Turn() => (R() - 0.5f) * 0.9f;
+            List<HuntSpawn> Plain(int n, float at, float delay, int kind)
+            {
+                float r = R();
+                if (n >= 8 && r < 0.55f) return Ring(Kind(kind), Kind(kind + 1), n, delay);
+                if (r < 0.45f || n < 3) return Column(Kind(kind), n, at + Turn(), delay);
+                return Bow(Kind(kind), n, at, Math.Min(1.8f, 0.5f + n * 0.16f), delay);
+            }
+            List<HuntSpawn> Sealed(int n, float at, float delay, int kind, params Shape[] seals)
+            {
+                float r = R();
+                if (n >= 5 && r < 0.3f) return Seal(Ring(Kind(kind), Kind(kind + 1), n, delay), seals);
+                return Seal(r < 0.6f ? Bow(Kind(kind), n, at, 0.3f + n * 0.16f, delay) : Column(Kind(kind), n, at + Turn(), delay), seals);
+            }
+
+            // ---- bao nhiêu đợt, mỗi đợt bao nhiêu con
+            int waves = index < 4 ? 3 : index < 14 ? 4 : index < 45 ? 5 : 6;
+            float total = Mix(9f, 26f, early) + Mix(0f, 18f, mid) + Mix(0f, 30f, (index - 45f) / 54f);
+            float share = index == 0 ? 0.2f : Mix(0.3f, 0.45f, early) + Mix(0f, 0.15f, mid);   // phần quái mang ấn
+            if (p.Goal == HuntGoal.Boss)
+            {
+                waves = index < 20 ? 2 : 3;
+                total *= 0.62f;
+            }
+
+            if (lesson != null)
+            {
+                p.Waves.Add(Wave(Seal(Bow(Kind(0), index < 10 ? 2 : 3, side, 0.6f, 0f), lesson.Shape)));
+                p.LessonWave = true;
+                waves = Math.Max(2, waves - 1);
+                side = Left - side;
+            }
+            for (int w = 0; w < waves; w++)
+            {
+                float grow = waves > 1 ? 0.72f + 0.56f * w / (waves - 1) : 1f;
+                int n = Math.Max(2, (int)Math.Round(total / waves * grow));
+                int kind = (int)(R() * 8f);
+                bool final = w == waves - 1;
+                int marked = index == 0 && w == 0 ? 0 : Math.Max(1, (int)Math.Round(n * share));
+                if (final && p.Goal == HuntGoal.Elite) marked = Math.Max(1, marked - 1);
+                int plain = Math.Max(0, n - marked);
+                var groups = new List<List<HuntSpawn>>();
+                if (final && p.Goal == HuntGoal.Elite)
+                {
+                    int layers = 2 + (index >= 12 ? 1 : 0) + (index >= 45 ? 1 : 0);
+                    Shape[] s = Seals(layers);
+                    if (lesson != null) s[s.Length - 1] = lesson.Shape;   // lớp cuối của đầu đàn là hình mới học
+                    groups.Add(Seal(Elite(Kind(kind), side), s));
+                }
+                if (marked > 0)
+                {
+                    // hình mới còn xuất hiện lại lẫn trong đợt sau, để không phải chỉ vẽ 1 lần rồi quên
+                    Shape[] a = lesson != null && w % 2 == 0 ? new[] { lesson.Shape } : Seals(Layers());
+                    int first = marked >= 5 ? marked - marked / 2 : marked;
+                    groups.Add(Sealed(first, side, 0f, kind, a));
+                    if (marked > first) groups.Add(Sealed(marked - first, Left - side, 0.4f, kind + 1, Seals(Layers())));
+                }
+                if (plain > 0)
+                {
+                    int half = plain >= 9 ? plain / 2 : plain;
+                    groups.Add(Plain(half, Left - side, marked > 0 ? 0.7f : 0f, kind + 1));
+                    if (plain > half) groups.Add(Plain(plain - half, side, 0.8f, kind + 2));
+                }
+                if (p.Goal == HuntGoal.Protect)
+                    foreach (List<HuntSpawn> g in groups) Raid(g, 3 + index / 40);   // map sau đông hơn: số con cướp tổ mỗi đợt vẫn 3–5
+                p.Waves.Add(Wave(groups.ToArray()));
+                if (R() < 0.65f) side = Left - side;
+            }
+            if (p.Goal == HuntGoal.Boss)
+            {
+                int guards = Math.Max(2, (int)Math.Round(total / 4f));
+                p.Waves.Add(Wave(One(p.BossKind, side, 0f), Plain(guards, Left - side, 1.4f, 0), Sealed(Math.Max(1, guards / 2), side + 0.7f, 1.8f, 1, Seals(1))));
+                int k = index < 10 ? 1 : index < 40 ? 2 : 3;   // trùm bật ấn 3 lần, lần sau nhiều lớp hơn
+                p.BossSeals = new[] { Seals(k), Seals(index < 10 ? 1 : k), Seals(index < 10 ? 2 : k + 1) };
             }
         }
 

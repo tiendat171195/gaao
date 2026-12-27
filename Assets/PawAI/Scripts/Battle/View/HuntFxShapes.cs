@@ -47,6 +47,9 @@ namespace PawAI.Battle.View
                 case HuntEventKind.ShapeHit:
                     ShapeBurst((Shape)e.Value, Ground(e.X, e.Y), Mathf.Max(0.8f, e.Amount));
                     break;
+                case HuntEventKind.TrapGone:
+                    TrapBurst(e);
+                    break;
                 case HuntEventKind.Zap:
                     Bolt(_zapFrom, at);
                     _zapFrom = at;
@@ -131,6 +134,9 @@ namespace PawAI.Battle.View
                     _g.Ring(c, Tone(s, 1.5f), r * 2.4f, 0.6f, 0.4f, true);
                     _g.Flash(c + up * 0.6f, Tone(s, 1.2f), 1.6f, 0.16f);
                     break;
+                default:
+                    SkillBurst(s, c, r);
+                    break;
             }
         }
 
@@ -196,7 +202,7 @@ namespace PawAI.Battle.View
             {
                 float k = Mathf.Clamp01(t.Left / 0.4f) * Mathf.Clamp01((Sim.Config.Path.TwisterSeconds - t.Left) / 0.25f + 0.15f);
                 Vector3 c = Ground(t.X, t.Y);
-                _g.Draw(new Glow { Pos = c + Vector3.up * 0.02f, Size = t.Radius * 2f * k, Color = Tone(Shape.Spiral, 1.1f * k), Shape = GlowShape.Shock, Facing = GlowFacing.Ground, Angle = _clock * 260f, Opacity = 0.45f });
+                _g.Draw(new Glow { Pos = c + Vector3.up * 0.02f, Size = t.Radius * 2f * k, Color = SkillTone(Shape.Spiral, 1.1f * k), Shape = GlowShape.Shock, Facing = GlowFacing.Ground, Angle = _clock * 260f, Opacity = 0.45f });
                 for (int i = 0; i < 6; i++)   // phễu: dưới nhỏ trên to, mỗi tầng 1 vệt cong quay lệch nhau
                 {
                     float h = 0.15f + i * 0.42f, r = (0.35f + 0.24f * i) * k, from = _clock * (900f - 60f * i) + i * 75f;
@@ -205,7 +211,7 @@ namespace PawAI.Battle.View
                         _g.DrawArc(new ArcGlow
                         {
                             Center = at, U = Vector3.right, V = Vector3.forward, Radius = r, From = from + 180f * s, To = from + 180f * s + 140f, Width = 0.5f,
-                            Color = Tone(Shape.Spiral, 2.1f * k), EndColor = Tone(Shape.Spiral, 0.9f * k), Opacity = 0.55f,
+                            Color = SkillTone(Shape.Spiral, 2.1f * k), EndColor = SkillTone(Shape.Spiral, 0.9f * k), Opacity = 0.55f,
                         });
                 }
                 for (int n = Rate(ref _accTwist, 46f, dt); n > 0; n--)
@@ -215,7 +221,7 @@ namespace PawAI.Battle.View
                     _g.Emit(new Glow
                     {
                         Pos = c + d * r + Vector3.up * 0.15f, Vel = swirl * 5f - d * 3f + Vector3.up * Random.Range(1.5f, 4.5f), Size = 0.11f, EndSize = 0.02f, Stretch = 3.5f, Life = 0.4f,
-                        Color = Tone(Shape.Spiral, 2f), EndColor = Tone(Shape.Spiral, 0.7f), Shape = GlowShape.Streak, Facing = GlowFacing.Velocity,
+                        Color = SkillTone(Shape.Spiral, 2f), EndColor = SkillTone(Shape.Spiral, 0.7f), Shape = GlowShape.Streak, Facing = GlowFacing.Velocity,
                     });
                 }
             }

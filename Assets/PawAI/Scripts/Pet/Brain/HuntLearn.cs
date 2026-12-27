@@ -155,7 +155,7 @@ namespace PawAI.Pet
             }
             if (all >= 5f)
             {
-                if (h.Strokes[5] / all >= 0.2f) parts.Add("hay khoanh gom cả đàn");
+                if (h.Strokes[5] / all >= 0.14f) parts.Add("hay khoanh gom cả đàn");
                 else if (shapes / all >= 0.25f) parts.Add("hay đổi hình vẽ liên tục");
                 else if (h.Strokes[0] / all >= 0.5f) parts.Add("hay quẹt đường chém");
                 if (h.Strokes[7] / all >= 0.35f) parts.Add("hay chạm cho bé chạy vòng quanh");

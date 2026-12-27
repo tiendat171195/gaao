@@ -698,9 +698,9 @@ namespace PawAI.App
                 GUILayout.Label("Vào thẳng màn:", _small);
                 for (int i = 0; i < adv.Stages.Count; i++)
                 {
-                    if (i % 6 == 0) GUILayout.BeginHorizontal();   // mỗi chương 1 hàng
+                    if (i % 10 == 0) GUILayout.BeginHorizontal();   // mỗi map 1 hàng
                     if (GUILayout.Button(adv.Stages[i].Code, _button)) SceneFlow.EnterAdventure(i);
-                    if (i % 6 == 5 || i == adv.Stages.Count - 1) GUILayout.EndHorizontal();
+                    if (i % 10 == 9 || i == adv.Stages.Count - 1) GUILayout.EndHorizontal();
                 }
                 var hunt = FindAnyObjectByType<PawAI.Battle.View.HuntScene>();
                 if (hunt != null)   // G72: xem hoạt cảnh cận mặt của từng hệ ngay, khỏi nuôi tới Adult

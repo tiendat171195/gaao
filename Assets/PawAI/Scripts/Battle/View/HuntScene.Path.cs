@@ -9,14 +9,14 @@ namespace PawAI.Battle.View
 {
     /// <summary>
     /// Màn Săn quái, phần ngón tay (G70): đọc ngón tay thành nét trên bãi, cho xem trước con nào sắp trúng, nhấc tay thì giao nét cho trận;
-    /// chữ / tiếng / rung cho quét, nhát kết, khoanh, trọn dãy quả. Luật ở HuntSimulation.Path.
+    /// chữ / tiếng / rung cho quét, nhát kết, khoanh. Luật ở HuntSimulation.Path.
     /// G74: chạm tại chỗ thì bé chạy tới đó (chạm quái = tới cào nó); phân biệt chạm với vẽ ở <see cref="PathTouch"/>.
     /// G75: lúc bé Tự đánh thì nét bé đang vẽ cũng hiện ra y như ngón tay bạn; chạm vào bãi là lấy lại tay.
     /// </summary>
     public sealed partial class HuntScene
     {
-        private static readonly Color CutColor = new Color(1f, 0.89f, 0.48f), RopeColor = new Color(0.7f, 0.95f, 1f), UltColor = new Color(1f, 0.66f, 0.3f),
-                                      CoolColor = new Color(0.74f, 0.76f, 0.84f), KittenColor = new Color(1f, 0.62f, 0.82f), FruitColor = new Color(1f, 0.8f, 0.55f);
+        private static readonly Color CutColor = new Color(1f, 0.89f, 0.48f), RopeColor = new Color(0.7f, 0.95f, 1f), StormColor = new Color(1f, 0.66f, 0.3f),
+                                      CoolColor = new Color(0.74f, 0.76f, 0.84f), KittenColor = new Color(1f, 0.62f, 0.82f);
 
         private bool _drawing, _wasLoop, _wasSeal;
         private readonly HuntStroke _stroke = new HuntStroke();
@@ -28,14 +28,6 @@ namespace PawAI.Battle.View
         private Vector2 _finger;
 
         private const string HowToKey = "hunt_path2";   // 2: G74 thêm chạm để chạy, ai xem mẹo cũ rồi vẫn xem lại 1 lần
-
-        /// <summary>Tên việc sẽ xảy ra khi khoanh: 0 xoáy cào, 1 chiêu hệ, 2 Tuyệt chiêu (chưa có thì về xoáy cào).</summary>
-        private string LoopName(int move)
-        {
-            HuntSimulation sim = _session.Sim;
-            if (move == 2 && sim.UltimateDef != null) return sim.UltimateDef.Name;
-            return move >= 1 && sim.SkillDef != null ? sim.SkillDef.Name : "xoáy cào";
-        }
 
         private void ReadPath()
         {
@@ -76,7 +68,7 @@ namespace PawAI.Battle.View
                     _touch.Cancel();
                     DropCard();
                     if (_hud.IsOverButton(p.Position) || p.Position.y > Screen.height * 0.9f) break;
-                    int card = System.Array.IndexOf(ShapeLook.All, _hud.ChipAt(p.Position));
+                    int card = CardIndex(_hud.ChipAt(p.Position));
                     if (card >= 0)
                     {
                         _card.Begin(card, p.Position.x / hgt, p.Position.y / hgt, now);
@@ -92,7 +84,7 @@ namespace PawAI.Battle.View
                     MoveCard(p.Position, now, hgt);
                     if (_card.Down)
                     {
-                        Shape s = ShapeLook.All[_card.Card];
+                        Shape s = _hud.Cards[_card.Card];
                         CardTouch.Result r = _card.End();
                         DropCard();
                         if (r != CardTouch.Result.Back) PickCard(s);
@@ -262,13 +254,11 @@ namespace PawAI.Battle.View
                 }
             }
             int cut = _fx.PlotCut.Count, roped = _fx.PlotRoped.Count;
-            int fruits = _fx.Plot != null && sim.Pickups.Count > 0 ? sim.Fruits(_fx.Plot) : 0;
             bool loop = _fx.Plot != null && _fx.Plot.Loop && roped > 0;
-            if (cut + fruits > _plotHits) Sfx.Note(SoundId.Note, cut + fruits - 1, 0.4f);
-            _plotHits = cut + fruits;
+            if (cut > _plotHits) Sfx.Note(SoundId.Note, cut - 1, 0.4f);
+            _plotHits = cut;
             if (loop && !_wasLoop) Sfx.Play(SoundId.DrawOk, 0.45f);
             _wasLoop = loop;
-            int move = sim.LoopMove;
             Shape shape = _fx.Plot != null ? _fx.Plot.Seen : Shape.None;
             bool strike = _fx.Plot != null && _fx.Plot.Strike;
             _layer.Tone(shape != Shape.None ? ShapeLook.Of(shape) : (Color?)null);   // đuôi sáng ngả màu hình vừa đọc ra
@@ -278,8 +268,8 @@ namespace PawAI.Battle.View
             if (seals > 0) _hud.DrawTag(_finger, "PHÁ " + seals + " ẤN!", ShapeLook.Of(shape));   // nhấc tay lúc này là ấn vỡ
             else if (shape != Shape.None && !strike) _hud.DrawTag(_finger, ShapeLook.Word(shape) + " còn hồi " + Mathf.CeilToInt(sim.ShapeCooldown(shape)) + "s", CoolColor);
             else if (shape != Shape.None && !loop) _hud.DrawTag(_finger, ShapeLook.Word(shape) + (cut > 0 ? " x" + cut : ""), ShapeLook.Of(shape));
-            else if (loop) _hud.DrawTag(_finger, "GOM " + roped + (move == 2 ? "!!" : move == 1 ? "!" : ""), move == 2 ? UltColor : RopeColor);
-            else _hud.DrawTag(_finger, cut > 0 && fruits > 0 ? "x" + cut + " · " + fruits + " quả" : fruits > 0 ? fruits + " quả" : cut > 0 ? "x" + cut : null, fruits > cut ? FruitColor : CutColor);
+            else if (loop) _hud.DrawTag(_finger, "GOM " + roped, RopeColor);
+            else _hud.DrawTag(_finger, cut > 0 ? "x" + cut : null, CutColor);
         }
 
         // ------------------------------------------------------------------ chọn chiêu bằng lá bùa (Dat 25/12)
@@ -288,7 +278,7 @@ namespace PawAI.Battle.View
         private void MoveCard(Vector2 at, float now, float hgt)
         {
             if (!_card.Down) return;
-            Shape s = ShapeLook.All[_card.Card];
+            Shape s = _hud.Cards[_card.Card];
             if (!_card.Move(at.x / hgt, at.y / hgt))
             {
                 if (_card.Lifting) _hud.DragChip(s, new Vector2(_card.DX, _card.DY) * hgt);
@@ -298,6 +288,13 @@ namespace PawAI.Battle.View
             IReadOnlyList<GPoint> held = _card.Held;
             _touch.Begin(held[0].X, held[0].Y, _card.StartTime);
             for (int i = 1; i < held.Count; i++) Follow(new Vector2(held[i].X, held[i].Y) * hgt, now, hgt);
+        }
+
+        private int CardIndex(Shape s)
+        {
+            for (int i = 0; i < _hud.Cards.Count; i++)
+                if (_hud.Cards[i] == s && s != Shape.None) return i;
+            return -1;
         }
 
         private void DropCard()
@@ -310,6 +307,14 @@ namespace PawAI.Battle.View
         private void PickCard(Shape s)
         {
             HuntSimulation sim = _session.Sim;
+            bool learned = sim.Knows(s);
+            if (sim.Waiting(s) == 0 && (!learned || s == Shape.Star && !sim.RageFull) && s != _trace.Shape)   // hình mới chưa có con nào mang / chưa đầy Nộ
+            {
+                _hud.ShapeWait(s);
+                _hud.Hint(learned ? "Đầy Nộ mới tung được Tuyệt chiêu: hạ quái, phá ấn để lên Nộ" : "Chiêu mới! Chờ quái đội " + ShapeLook.Say(s) + " rồi vẽ để phá ấn", 2f);
+                Sfx.Play(SoundId.Wrong, 0.25f, 1.3f);
+                return;
+            }
             float wait = sim.ShapeReady(s) || sim.Waiting(s) > 0 ? 0f : sim.ShapeCooldown(s);
             if (!RuneTrace.CanOpen(wait) && s != _trace.Shape)
             {
@@ -326,7 +331,7 @@ namespace PawAI.Battle.View
             }
             _hud.Pick(s);
             _hud.Hint(null, 0f);
-            _layer.OpenTrace(s, ShapeLook.Of(s), _hud.ChipCenter(s), "Vẽ theo nét sáng: " + ShapeLook.Word(s));
+            _layer.OpenTrace(s, ShapeLook.Of(s), _hud.ChipCenter(s), "Vẽ theo nét sáng: " + (learned ? ShapeLook.Word(s) : ShapeLook.Say(s)));
             _idleT = 0f;
             _traceFresh = true;
         }
@@ -461,10 +466,9 @@ namespace PawAI.Battle.View
             bool whole = _drawing && _fx.Plot != null && _fx.Plot.Whole;
             float left = sim.Ink - (!_drawing ? 0f : whole ? sim.Config.Path.ShapeInk : sim.Config.Path.InkCost(_stroke.InkLength));
             _hud.SetInk(Mathf.Clamp01(left / Mathf.Max(0.1f, sim.Config.Path.InkMax)), sim.Ink < sim.Config.Path.InkMinCost || _drawing && !whole && _stroke.Dry);
-            int move = sim.LoopMove;
-            float fill = move > 0 ? 1f : sim.UltimateDef != null ? h.Rage / Mathf.Max(1f, sim.Config.RageMax) : sim.SkillDef != null ? 1f - sim.SkillCooldown01 : 1f;
-            _hud.SetLoop(fill, move > 0, move == 2, sim.SkillDef != null ? h.SkillCd : 0f);
-            foreach (Shape s in ShapeLook.All) _hud.SetCooldown(s, sim.ShapeReady(s) ? 0f : sim.ShapeCooldown(s), sim.ShapeCooldown01(s));
+            foreach (Shape s in _hud.Cards)
+                if (s != Shape.Star) _hud.SetCooldown(s, sim.ShapeReady(s) ? 0f : sim.ShapeCooldown(s), sim.ShapeCooldown01(s));
+            _hud.SetRage(h.Rage / Mathf.Max(1f, sim.Config.RageMax));
             SyncSeals();
         }
 
@@ -507,7 +511,7 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Loop:
                 {
                     int n = sim.LastRoped;
-                    if (e.Value < 2 && n >= 2) _hud.Big("GOM x" + n + "!", 0.8f);
+                    if (n >= 2) _hud.Big("GOM x" + n + "!", 0.8f);
                     Sfx.PlayVaried(SoundId.DarkWhoosh, 0.45f, 0.06f);
                     break;
                 }
@@ -517,10 +521,6 @@ namespace PawAI.Battle.View
                     Sfx.PlayVaried(SoundId.WhooshSpecial, 0.5f, 0.06f);
                     _freeze = Mathf.Max(_freeze, 0.07f);
                     Shake(0.09f);
-                    break;
-                case HuntEventKind.Trail:
-                    _hud.Big("TRỌN DÃY! Đầy mực", 1f);
-                    Sfx.Play(SoundId.Success, 0.5f);
                     break;
                 default:
                     OnShapeEvent(e, at, mv);

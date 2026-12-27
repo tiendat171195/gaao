@@ -76,7 +76,7 @@ namespace PawAI.Battle
         public float AutoRange = 4.5f;
 
         /// <summary>Chỉnh nhát chém theo hệ (None, Fire, Water, Light, Steel, Shadow): Nước cào nhẹ tay lại gặp chất nhờn kháng nước ở chương 1.</summary>
-        public float[] ElementMul = { 1f, 1f, 1.4f, 1f, 1f, 1.1f };
+        public float[] ElementMul = { 1f, 1.15f, 1.12f, 1f, 1f, 1.1f };
 
         // ---- vuốt né
 
@@ -137,38 +137,8 @@ namespace PawAI.Battle
         public float SealStun = 1.1f;
         public float InkPerSeal = 0.8f;
 
-        /// <summary>Trùm còn BossSealAt phần máu thì bật ấn hộ thể; phá hết thì sụp BossBreak giây. Mỗi trùm 1 bộ hình riêng (<see cref="BossSealsOf"/>).</summary>
+        /// <summary>Trùm còn BossSealAt phần máu thì bật ấn hộ thể; phá hết thì sụp BossBreak giây. Bộ hình nằm trong kịch bản màn (<see cref="HuntPlan.BossSeals"/>).</summary>
         public float[] BossSealAt = { 0.8f, 0.52f, 0.25f };
-
-        private static readonly Shape[][] SlimeKingSeals =
-        {
-            new[] { Shape.V, Shape.Circle, Shape.Caret },
-            new[] { Shape.Z, Shape.Caret, Shape.Spiral },
-            new[] { Shape.V, Shape.Z, Shape.Circle, Shape.Spiral },
-        };
-        private static readonly Shape[][] MushroomKingSeals =   // hay gom, hay xoáy: bào tử bay vòng
-        {
-            new[] { Shape.Circle, Shape.Z, Shape.Spiral },
-            new[] { Shape.Spiral, Shape.V, Shape.Circle, Shape.Caret },
-            new[] { Shape.Z, Shape.Spiral, Shape.V, Shape.Circle },
-        };
-        private static readonly Shape[][] StoneSeals =   // đá thì phải nện: mỗi lần bật đều có V
-        {
-            new[] { Shape.V, Shape.Z, Shape.V },
-            new[] { Shape.Caret, Shape.V, Shape.Spiral, Shape.Z },
-            new[] { Shape.V, Shape.Circle, Shape.Caret, Shape.Z, Shape.V },
-        };
-
-        public static Shape[][] BossSealsOf(MonsterKind boss)
-        {
-            switch (boss)
-            {
-                case MonsterKind.MushroomKing: return MushroomKingSeals;
-                case MonsterKind.StoneGolem:
-                case MonsterKind.CrystalGolem: return StoneSeals;
-                default: return SlimeKingSeals;
-            }
-        }
 
         public float BossBreak = 3f;
 
@@ -180,26 +150,38 @@ namespace PawAI.Battle
         public float ZapFirst = 5.5f, ZapRange = 3.4f, ZapPower = 1.1f, ZapStun = 0.3f;
         public float TwisterSeconds = 2.8f, TwisterRadius = 2.3f, TwisterEvery = 0.4f, TwisterPower = 0.45f, TwisterPull = 3.2f;
 
-        // ---- G74 hồi chiêu: mỗi hình có hồi riêng (giây). Đang hồi vẫn vẽ để PHÁ ẤN được, chỉ là không ra đòn của hình.
+        // ---- G96 đòn của các chiêu còn lại (SkillBook; hồi chiêu nằm trong sách)
 
-        public float SlamCooldown = 4f, TossCooldown = 6f, ZapCooldown = 6f, TwisterCooldown = 11f, GatherCooldown = 4.5f;
+        /// <summary>W cào liên hoàn: mấy nhát, sức mỗi nhát, rộng bao nhiêu. M gầm: sức, rộng, đẩy lùi, choáng.</summary>
+        public int FlurryHits = 4;
+        public float FlurryPower = 0.62f, FlurryRadius = 1.9f;
+        public float RoarPower = 1.9f, RoarRadius = 2.7f, RoarPush = 1.2f, RoarStun = 0.7f;
 
-        /// <summary>Chiêu hệ hồi lâu gấp bấy nhiêu lần sách chiêu; Nộ đầy chậm còn bấy nhiêu phần (Tuyệt chiêu là để dành, không phải bấm liên tục).</summary>
-        public float SkillCooldownMul = 2f;
+        /// <summary>♡ hồi ngay bấy nhiêu phần máu. Suối: mỗi giây đứng trong vòng hồi OasisShare.</summary>
+        public float MendShare = 0.24f;
+        public float OasisShare = 0.06f, OasisSeconds = 6f, OasisRadius = 1.9f;
+
+        /// <summary>Bẫy: nằm chờ TrapSeconds giây. Gai: 3 cái cách tâm ThornsSpread, nổ ThornsBurst mét. Lưới trói NetSeconds giây. Bẫy hệ nổ 1 phát to.</summary>
+        public float TrapSeconds = 14f;
+        public float ThornsSpread = 1.1f, ThornsRadius = 0.5f, ThornsBurst = 1.3f, ThornsPower = 1.7f;
+        public float NetRadius = 2.1f, NetSeconds = 2.8f, NetPower = 0.7f;
+        public float MineRadius = 2.5f, MinePower = 3.6f;
+
+        /// <summary>Mưa hệ / mèo thần: số phát, sức, bán kính.</summary>
+        public int RainCount = 7;
+        public float RainPower = 2.4f, RainRadius = 1.3f;
+        public float SpiritSeconds = 6f, SpiritEvery = 0.45f, SpiritPower = 2f, SpiritRadius = 1.6f;
+
+        /// <summary>Bốn Lá: đòn × MightPower trong MightSeconds giây. Ngưng Đọng: quái đứng im, trùm / đầu đàn còn chạy FreezeBoss phần.</summary>
+        public float MightSeconds = 8f, MightPower = 1.45f;
+        public float FreezeSeconds = 3f, FreezeBoss = 0.3f;
+
+        // ---- G74 hồi chiêu: mỗi hình có hồi riêng (giây, trong SkillBook). Đang hồi vẫn vẽ để PHÁ ẤN được, chỉ là không ra đòn của hình.
+
+        /// <summary>Nộ đầy chậm còn bấy nhiêu phần (Tuyệt chiêu là để dành, không phải bấm liên tục).</summary>
         public float RageShare = 0.28f;
 
-        public float CooldownOf(Shape s)
-        {
-            switch (s)
-            {
-                case Shape.V: return SlamCooldown;
-                case Shape.Caret: return TossCooldown;
-                case Shape.Z: return ZapCooldown;
-                case Shape.Spiral: return TwisterCooldown;
-                case Shape.Circle: return GatherCooldown;
-                default: return 0f;
-            }
-        }
+        public float CooldownOf(Shape s) => SkillBook.OfShape(s)?.HuntCooldown ?? 0f;
 
         // ---- G74 chạm để chạy
 
@@ -256,18 +238,6 @@ namespace PawAI.Battle
         public int NextWaveAt = 5;
         public float WaveBreak = 0.2f;
         public float StartDelay = 0.3f;
-
-        // ---- màn hái quả: quả mọc theo dãy
-
-        public int TrailCount = 4;
-        public float TrailGap = 1.15f;
-        public float TrailEvery = 0.5f;
-
-        /// <summary>G74: dãy quả kế chỉ mọc sau khi hạ thêm TrailKills con (hoặc quá TrailWait giây): giờ chạm là chạy nhặt được, phải vừa đánh vừa hái.</summary>
-        public int TrailKills = 5;
-        public float TrailWait = 12f;
-        public float FruitHeal = 0.015f;
-        public int CollectRefill = 2;
 
         // ---- điểm tập (vẫn trong trần mỗi lần săn của HuntConfig)
 

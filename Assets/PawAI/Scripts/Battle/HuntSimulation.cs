@@ -77,7 +77,7 @@ namespace PawAI.Battle
         /// <summary>Trùm nhảy đè / mưa đá rơi xuống ở (X, Y), bán kính Amount; Value = MonsterMove.</summary>
         Slam,
 
-        /// <summary>Quả sáng hiện ra (Value = id quả) / bé hái được quả (Value = số đã hái, Amount = số cần hái).</summary>
+        /// <summary>Màn hái quả sáng bỏ từ G96, giữ chỗ để số thứ tự các việc sau không đổi.</summary>
         PickupSpawn, Collected,
 
         /// <summary>Tổ chim bị đánh (Amount = máu mất) / tổ bị phá (thua).</summary>
@@ -122,10 +122,10 @@ namespace PawAI.Battle
         /// <summary>Chạy xong 1 đường chém được từ 2 con: Value = số con; nhát kết nổ sau FinishDelay giây.</summary>
         Sweep,
 
-        /// <summary>Khoanh kín: Value = 0 xoáy cào, 1 chiêu hệ, 2 Tuyệt chiêu; (X, Y) tâm, Amount bán kính vòng (ôm mấy con: Sim.LastRoped).</summary>
+        /// <summary>Khoanh kín, gom đàn rồi xoáy cào; (X, Y) tâm, Amount bán kính vòng (ôm mấy con: Sim.LastRoped).</summary>
         Loop,
 
-        /// <summary>Hái trọn dãy quả trong 1 nét: đầy mực.</summary>
+        /// <summary>Hái trọn dãy quả sáng: bỏ từ G96, giữ chỗ.</summary>
         Trail,
 
         // ---------------------------------------------------------------- G71 vẽ hình phá ấn, nhịp vẽ, Bão nét
@@ -158,6 +158,11 @@ namespace PawAI.Battle
 
         /// <summary>Vẽ ra hình mà hình đó đang hồi (và không phá được ấn nào): Value = Shape, Amount = còn mấy giây.</summary>
         Cooling,
+
+        // ---------------------------------------------------------------- G96 20 chiêu vẽ
+
+        /// <summary>Đặt bẫy ở (X, Y): Value = SkillId, Amount = bán kính / bẫy hết: Crit = có quái giẫm vào nên sập (false = hết giờ).</summary>
+        TrapSet, TrapGone,
     }
 
     /// <summary>1 việc vừa xảy ra trong bước mô phỏng (View chạy hoạt cảnh + tiếng theo).</summary>
@@ -389,14 +394,6 @@ namespace PawAI.Battle
         public bool Invulnerable => Action == HunterAction.Dash || Action == HunterAction.Path || (Action == HunterAction.Roll && RollLeft > 0f) || (Action == HunterAction.Pounce && !PounceLanded) || InvulnLeft > 0f || Invisible;
     }
 
-    /// <summary>Quả sáng ở màn hái quả (Phase 24): chạm vào là hái.</summary>
-    public sealed class HuntPickup
-    {
-        public int Id;
-        public float X, Y;
-        public bool Alive = true;
-    }
-
     /// <summary>
     /// Mô phỏng 1 trận Săn quái (C# thuần, Phase 11.3), bước cố định + seed => cùng lệnh thì cùng kết quả.
     /// Bãi rừng tròn nhìn từ trên xuống, quái đi vào từ mép theo từng đợt. Khác hẳn trận 1-1 PvP:
@@ -416,8 +413,6 @@ namespace PawAI.Battle
         private readonly List<HuntMonster> _monsters = new List<HuntMonster>();
         private readonly List<HuntProjectile> _shots = new List<HuntProjectile>();
         private readonly List<HuntStrike> _strikes = new List<HuntStrike>();
-        private readonly List<HuntPickup> _pickups = new List<HuntPickup>();
-        private float _pickupTimer;
         private readonly List<HuntEvent> _events = new List<HuntEvent>();
         private readonly List<HuntEvent> _carry = new List<HuntEvent>();   // việc do lệnh của người chơi giữa 2 bước: đưa vào bước kế
         private bool _stepping;
@@ -454,12 +449,13 @@ namespace PawAI.Battle
         {
             _plan = plan ?? throw new ArgumentNullException(nameof(plan));
             _cfg = cfg ?? new HuntConfig();
-            Arena = HuntArena.For(_plan.Region, _cfg.ArenaRadius);
+            Arena = HuntArena.For(_plan.Map.Arena, _cfg.ArenaRadius);
             _rng = new SeededRandom(seed, 21UL);
             Kit = kit ?? new BattleKit(BattleElement.None, 0);
-            SkillDef = HuntSkills.Special(Kit);
-            DefenseDef = HuntSkills.Defense(Kit);
-            UltimateDef = HuntSkills.Ultimate(Kit);
+            LearnSkills();
+            SkillDef = SkillBook.Has(Skills, SkillId.Element) ? HuntSkills.Special(Kit) : null;
+            DefenseDef = SkillBook.Has(Skills, SkillId.Guard) ? HuntSkills.Defense(Kit) : null;
+            UltimateDef = SkillBook.Has(Skills, SkillId.Ultimate) ? HuntSkills.Ultimate(Kit) : null;
             foreach (HuntSkillDef d in new[] { SkillDef, UltimateDef })
                 if (d != null) d.Element = Kit.Element;   // khắc hệ (Phase 24)
             TuneForHunt();
@@ -473,10 +469,10 @@ namespace PawAI.Battle
             // SPD cao hơn quái chuẩn của vùng thì tự đánh nhanh hơn chút (và ngược lại), có giới hạn
             float ratio = _plan.RefSpd > 0f ? (float)Math.Pow(_plan.RefSpd / Hunter.Spd, 0.3) : 1f;
             _cadence = Clamp(ratio, 0.75f, 1.3f);
-                        if (_plan.Goal == HuntGoal.Protect)   // tổ chim giữa bãi, bé đứng ngay trước tổ
+            if (_plan.Goal == HuntGoal.Protect)   // tổ chim giữa bãi, bé đứng ngay trước tổ
             {
                 HasWard = true;
-                WardMaxHp = WardHp = Math.Max(1f, _plan.RefHp * _cfg.WardHp);
+                WardMaxHp = WardHp = Math.Max(1f, _plan.RefHp * _cfg.WardHp * (1f + _cfg.WardHpPerMap * _plan.Region));
                 WardY = 0.4f;
                 Hunter.Y = -0.9f;
             }
@@ -511,10 +507,6 @@ namespace PawAI.Battle
         public float WardHp01 => WardMaxHp > 0f ? Math.Max(0f, WardHp) / WardMaxHp : 0f;
         private bool WardAlive => HasWard && WardHp > 0f;
 
-        /// <summary>Màn hái quả: quả đang có trên bãi, số quả đã hái.</summary>
-        public IReadOnlyList<HuntPickup> Pickups => _pickups;
-        public int Collected { get; private set; }
-
         /// <summary>Số lần phản đòn sau né đẹp (điểm Tốc độ thêm).</summary>
         public int Counters { get; private set; }
 
@@ -548,20 +540,6 @@ namespace PawAI.Battle
 
         public bool RageFull => Hunter.Rage >= _cfg.RageMax - 1e-3f;
 
-        /// <summary>Nút chiêu: đã mở + hết hồi chiêu (thủ: không đang bật; Tuyệt chiêu: đầy Nộ).</summary>
-        public bool SkillReady => SkillDef != null && Hunter.SkillCd <= 0f && Free;
-        public bool DefendReady => DefenseDef != null && Hunter.DefendCd <= 0f && Hunter.BuffLeft <= 0f && Hunter.Action != HunterAction.Dead;
-        public bool UltimateReady => UltimateDef != null && RageFull && Free;
-
-        /// <summary>Hồi chiêu còn bao nhiêu phần (1 = vừa dùng, 0 = dùng được).</summary>
-        public float SkillCooldown01 => SkillDef != null && SkillDef.Cooldown > 0f ? Math.Max(0f, Hunter.SkillCd) / SkillCooldownFull : 0f;
-
-        /// <summary>Chiêu hệ hồi trọn mất bao lâu (lâu hơn sách chiêu, G74).</summary>
-        private float SkillCooldownFull => SkillDef.Cooldown * _path.SkillCooldownMul;
-        public float DefendCooldown01 => DefenseDef != null && DefenseDef.Cooldown > 0f ? Math.Max(0f, Hunter.DefendCd) / DefenseDef.Cooldown : 0f;
-
-        private bool Free => Hunter.Action != HunterAction.Dead && Hunter.Action != HunterAction.Dash && Outcome == HuntOutcome.None;
-
         public int AliveCount
         {
             get
@@ -578,48 +556,6 @@ namespace PawAI.Battle
             foreach (HuntMonster m in _monsters)
                 if (m.Id == id) return m;
             return null;
-        }
-
-        // ------------------------------------------------------------------ lệnh của người chơi
-
-        /// <summary>Chiêu hệ, nhắm quái gần (aimX, aimY) nhất (khoanh đàn ở đâu thì tung vào đó). false = chưa mở / đang hồi / đang bận.</summary>
-        public bool Skill(float aimX, float aimY)
-        {
-            if (!SkillReady) return false;
-            Hunter.SkillCd = SkillCooldownFull;
-            Cast(SkillDef, HuntEventKind.Skill, aimX, aimY);
-            return true;
-        }
-
-        /// <summary>Tuyệt chiêu (Nộ phải đầy). false = chưa mở / chưa đầy Nộ / đang bận.</summary>
-        public bool Ultimate(float aimX, float aimY)
-        {
-            if (!UltimateReady) return false;
-            Hunter.Rage = 0f;
-            Cast(UltimateDef, HuntEventKind.Ultimate, aimX, aimY);
-            return true;
-        }
-
-        /// <summary>Thủ hệ: tự bật khi sắp dính đòn (không có nút). false = chưa mở / đang hồi.</summary>
-        public bool Defend()
-        {
-            if (Outcome != HuntOutcome.None || !DefendReady) return false;
-            Hunter h = Hunter;
-            HuntDefenseDef d = DefenseDef;
-            h.Buff = d;
-            h.BuffLeft = d.Seconds;
-            h.DefendCd = d.Cooldown;
-            h.Shield = d.ShieldFrac * h.MaxHp;
-            h.AuraT = 0f;
-            if (d.HealFrac > 0f) Heal(d.HealFrac * h.MaxHp);
-            if (d.Invisible)   // ẩn mình: quái mất dấu, thôi lấy đà
-            {
-                h.NextCrit = true;
-                foreach (HuntMonster m in _monsters)
-                    if (m.IsAlive && m.Phase == MonsterPhase.Windup) CancelWindup(m, 0.4f);
-            }
-            Emit(HuntEventKind.Defend, -1, 0f, false, h.X, h.Y, (int)Kit.Element);
-            return true;
         }
 
         /// <summary>Né chuẩn xong: quái chậm lại còn bao giây (Witch Time).</summary>
@@ -651,8 +587,6 @@ namespace PawAI.Battle
             Time += dt;
             UpdateWaves(dt);
             if (Outcome != HuntOutcome.None) return;
-            UpdatePickups(dt);
-            if (Outcome != HuntOutcome.None) return;
             UpdateHunter(dt);
             UpdateStrikes(dt);
             float mdt = dt;   // G60 né chuẩn: quái + đạn quái chậm lại (bé vẫn nhanh)
@@ -663,7 +597,7 @@ namespace PawAI.Battle
             }
             mdt *= PathTick(dt);
             UpdateShots(dt, mdt);
-            for (int i = 0; i < _monsters.Count; i++) UpdateMonster(_monsters[i], mdt);   // trùm gọi quái thì danh sách dài thêm: chạy luôn
+            for (int i = 0; i < _monsters.Count; i++) UpdateMonster(_monsters[i], mdt * FreezeScale(_monsters[i]));   // trùm gọi quái thì danh sách dài thêm: chạy luôn
             Separate();
             _monsters.RemoveAll(m => m.Phase == MonsterPhase.Gone);
             _shots.RemoveAll(s => !s.Alive);
@@ -691,7 +625,7 @@ namespace PawAI.Battle
                     _spawnTimer -= dt;
                     while (_spawnIdx < spawns.Count && _spawnTimer <= 0f)
                     {
-                        if (AliveCount >= _path.MaxAlive) return;   // bãi đang chật: con kế đợi ngoài mép
+                        if (AliveCount >= Math.Min(_path.MaxAlive, _plan.MaxAlive)) return;   // bãi đang chật: con kế đợi ngoài mép
                         HuntSpawn s = spawns[_spawnIdx++];
                         HuntMonster nm = Spawn(s.Kind, s.Side, -1, null, s.Elite);
                         nm.Raider = s.Raider && HasWard;
@@ -701,15 +635,7 @@ namespace PawAI.Battle
                     if (_spawnIdx >= spawns.Count) _waveState = WaveState.Fighting;
                     break;
                 case WaveState.Fighting:
-                    if (_plan.Goal == HuntGoal.Collect)   // hái quả: quái kéo tới mãi (vòng lại các đợt) cho tới khi hái đủ
-                    {
-                        if (AliveCount > _path.CollectRefill) return;
-                        _wave = (_wave + 1) % _plan.Waves.Count - 1;
-                        _waveState = WaveState.Waiting;
-                        _waveTimer = _path.WaveBreak;
-                        return;
-                    }
-                    if (AliveCount > (_wave < _plan.Waves.Count - 1 ? _path.NextWaveAt : 0)) return;
+                    if (AliveCount > (_wave >= _plan.Waves.Count - 1 || _wave == 0 && _plan.LessonWave ? 0 : _plan.NextWaveAt)) return;
                     if (_wave >= _plan.Waves.Count - 1)
                     {
                         _waveState = WaveState.Done;
@@ -761,21 +687,6 @@ namespace PawAI.Battle
             return m;
         }
 
-        // ------------------------------------------------------------------ màn hái quả (Phase 24)
-
-        private void UpdatePickups(float dt)
-        {
-            if (_plan.Goal == HuntGoal.Collect && _wave >= 0) UpdateTrail(dt);
-        }
-
-        private void Win()
-        {
-            if (Outcome != HuntOutcome.None) return;
-            _waveState = WaveState.Done;
-            Outcome = HuntOutcome.Won;
-            Emit(HuntEventKind.Won, -1, 0f, false, Hunter.X, Hunter.Y, 0);
-        }
-
         // ------------------------------------------------------------------ bé
 
         private void UpdateHunter(float dt)
@@ -784,8 +695,6 @@ namespace PawAI.Battle
             if (h.Action == HunterAction.Dead) return;
             h.ActionT += dt;
             h.AttackCd -= dt;
-            h.SkillCd -= dt;
-            h.DefendCd -= dt;
             h.HurtLeft -= dt;
             h.InvulnLeft -= dt;
             if (h.CounterLeft > 0f) h.CounterLeft -= dt;
@@ -1226,7 +1135,7 @@ namespace PawAI.Battle
             bool crit = counterHit || (canCrit && (h.NextCrit || _rng.NextDouble() * 100.0 < h.Crit + critBonus));
             if (crit) h.NextCrit = false;
             float def = m.DefStat * (1f - Clamp(s.ArmorPierce, 0f, 1f));
-            float mul = (crit ? _cfg.CritMultiplier : 1f) * HuntElements.Factor(s.Element, m.Def, _cfg) * (counterHit ? HandPlay.CounterMul(h, _cfg) : 1f) *
+            float mul = MightMul * (crit ? _cfg.CritMultiplier : 1f) * HuntElements.Factor(s.Element, m.Def, _cfg) * (counterHit ? HandPlay.CounterMul(h, _cfg) : 1f) *
                         (m.StaggerLeft > 0f ? _cfg.StaggerBonus : 1f) * (1f + Math.Min(_cfg.ComboMax, h.Combo * _cfg.ComboStep));
             float dmg = Damage(power, h.Atk, def) * mul * Vary();
             if (sealed_) dmg *= _path.SealArmor;
@@ -1363,7 +1272,6 @@ namespace PawAI.Battle
                 if (h.OnPath) PathEvade(attacker, how);
                 return;
             }
-            if (DefendReady) Defend();   // không có nút khiên: thủ hệ tự bật khi sắp dính đòn
             int id = attacker != null ? attacker.Id : -1;
             float dmg = Damage(power, atk, h.Def) * Vary();
             float taken = (h.Buff != null && h.BuffLeft > 0f ? h.Buff.DamageTaken : 1f) * h.ArmorFactor;

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Garden.View;
+using PawAI.Pet;
 using PawAI.Pet.View;
 using UnityEngine;
 
@@ -33,7 +34,7 @@ namespace PawAI.Battle.View
                 bool down = p.Phase == PointerPhase.Began || p.Phase == PointerPhase.Moved || p.Phase == PointerPhase.Ended;
                 if (down && GroundAt(p.Position, out float x, out float y)) _session.StormMove(x, y);
                 _stormTouch = p.Phase == PointerPhase.Began || p.Phase == PointerPhase.Moved;
-                _hud.DrawTag(p.Position, down && sim.StormCuts > 0 ? "x" + sim.StormCuts : null, Color.Lerp(CutColor, UltColor, Mathf.Clamp01(sim.StormCuts / 40f)));
+                _hud.DrawTag(p.Position, down && sim.StormCuts > 0 ? "x" + sim.StormCuts : null, Color.Lerp(CutColor, StormColor, Mathf.Clamp01(sim.StormCuts / 40f)));
                 return true;
             }
             if (!_stormTouch) return false;
@@ -59,7 +60,7 @@ namespace PawAI.Battle.View
                     _hud.SealAt(kv.Key, m.Seals, cam.WorldToScreenPoint(SealPos(v)), m.Def.Boss ? 124f : m.Elite ? 104f : 80f, drawn != Shape.None && m.Seal == drawn);
                 }
             _hud.EndSeals();
-            foreach (Shape s in ShapeLook.All) _hud.SetWaiting(s, sim.Waiting(s));
+            foreach (Shape s in _hud.Cards) _hud.SetWaiting(s, sim.Waiting(s));
             _hud.SetStorm(sim.Storming ? sim.StormLeft / sim.Config.Path.StormSeconds : sim.Storm01, sim.StormReady, sim.Storming);
             _hud.SetFlow(sim.Flow);
         }
@@ -107,7 +108,7 @@ namespace PawAI.Battle.View
                     _hud.ShapeDone(s);
                     ClosePick();
                     if (n >= 2) _hud.Big("PHÁ " + n + " ẤN!", 0.8f);
-                    FxBurst.Popup(transform, at + Vector3.up * 0.8f, ShapeLook.Word(s) + "!", ShapeLook.Of(s), 0.3f);
+                    FxBurst.Popup(transform, at + Vector3.up * 0.8f, (sim.Knows(s) ? ShapeLook.Word(s) : "PHÁ ẤN") + "!", ShapeLook.Of(s), 0.3f);
                     Sfx.Note(SoundId.DrawOk, n - 1, 0.42f);
                     break;
                 }
@@ -144,7 +145,49 @@ namespace PawAI.Battle.View
                         case Shape.Spiral:
                             Sfx.PlayVaried(SoundId.DarkWhoosh, 0.55f, 0.05f);
                             break;
+                        case Shape.W:
+                            _hunter.OnCast(true);
+                            Sfx.PlayVaried(SoundId.Claw, 0.55f, 0.08f);
+                            Shake(0.08f);
+                            break;
+                        case Shape.M:
+                            _hunter.OnCast(true);
+                            Sfx.Play(SoundId.MonsterRoar, 0.55f, 1.5f);
+                            _freeze = Mathf.Max(_freeze, 0.05f);
+                            Shake(0.14f);
+                            break;
+                        case Shape.Heart:
+                        case Shape.Spring:
+                            Sfx.Play(SoundId.Heal, 0.5f);
+                            break;
+                        case Shape.Clover:
+                            _hud.Big("MẠNH HƠN!", 0.9f);
+                            Sfx.Play(SoundId.RageFull, 0.5f);
+                            break;
+                        case Shape.Gem:
+                            _hud.Big("NGƯNG ĐỌNG!", 1f);
+                            Sfx.Play(SoundId.LightHit, 0.6f, 0.7f);
+                            Shake(0.08f);
+                            break;
+                        case Shape.Crown:
+                            _hunter.OnCast(true);
+                            Sfx.PlayVaried(SoundId.WhooshSpecial, 0.55f, 0.05f);
+                            break;
+                        case Shape.CatFace:
+                            _hud.Big("LINH MIÊU!", 1f);
+                            PetVoicePlayer.Play(VoiceMood.Happy, 0.6f);
+                            Sfx.Play(SoundId.WhooshSpecial, 0.55f);
+                            break;
                     }
+                    break;
+                case HuntEventKind.TrapSet:
+                    Sfx.PlayVaried(SoundId.PlantPop, 0.45f, 0.1f);
+                    break;
+                case HuntEventKind.TrapGone:
+                    if (!e.Crit) break;   // hết giờ, không ai giẫm
+                    Sfx.PlayVaried((SkillId)e.Value == SkillId.Net ? SoundId.Zap : SoundId.Boom, 0.5f, 0.1f);
+                    _freeze = Mathf.Max(_freeze, 0.03f);
+                    Shake((SkillId)e.Value == SkillId.Mine ? 0.16f : 0.07f);
                     break;
                 case HuntEventKind.Zap:
                     if (e.Value % 2 == 1) Sfx.Play(SoundId.Zap, 0.3f, 1.05f + 0.04f * e.Value);
