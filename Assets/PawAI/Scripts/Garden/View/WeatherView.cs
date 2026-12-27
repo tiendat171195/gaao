@@ -11,29 +11,20 @@ namespace PawAI.Garden.View
     ///  * Mưa: vệt mưa rơi xiên khắp khung hình, nước bắn thành vòng trên đất và mặt hồ, tiếng mưa rào rào.
     ///    Mưa phùn thưa và nhẹ hạt, mưa rào dày và nặng hạt. Tất cả hạt vẽ chung 1 lần (GlowFx).
     ///  * Vũng nước trên bãi cỏ / lối đi loang to dần khi mưa, khô dần sau khi tạnh (theo <see cref="WeatherService.Wetness"/>).
-    ///  * Tạnh mưa ban ngày: cầu vồng 7 màu vắt ngang phía trên vườn, có vài đốm lấp lánh, hiện dần rồi nhạt dần.
-    ///    Camera vườn nhìn chếch xuống đất, không thấy bầu trời, nên cầu vồng treo trước camera
-    ///    (cầu vồng thật cũng đi theo người nhìn).
+    ///  * Tạnh mưa ban ngày: cầu vồng 7 màu bắc qua bờ sau ao sen, có vài đốm lấp lánh, hiện dần rồi nhạt dần. Đứng yên 1 chỗ 1 cỡ trong vườn,
+    ///    zoom / xoay máy quay không làm nó đổi (<see cref="GardenRainbow"/>).
     ///  * Vào màn đấu / săn quái (Paused, dùng chung camera): tắt hết.
     /// </summary>
     public sealed class WeatherView : MonoBehaviour
     {
-        /// <summary>7 màu cầu vồng từ ngoài vào trong.</summary>
-        private static readonly Color[] Bands =
-        {
-            new Color(1f, 0.25f, 0.25f), new Color(1f, 0.58f, 0.2f), new Color(1f, 0.92f, 0.3f), new Color(0.35f, 0.9f, 0.4f),
-            new Color(0.3f, 0.62f, 1f), new Color(0.38f, 0.36f, 0.95f), new Color(0.68f, 0.38f, 0.95f),
-        };
-
-        private const int BowSegments = 28;
-
         private WeatherService _weather;
         private Func<float> _night;
         private Camera _cam;
         private GlowFx _fx;
         private WeatherNow _now;
-        private float _sampleIn, _rain, _bow, _wet, _wetGoal, _emit, _splash, _twinkleIn;
+        private float _sampleIn, _rain, _bow, _wet, _wetGoal, _emit, _splash;
         private bool _paused, _ready, _soundOn;
+        private readonly GardenRainbow _rainbow = new GardenRainbow();
         private GardenPuddles _puddles;
 
         /// <summary>Trời đang hiện (lấy mẫu mỗi nửa giây).</summary>
@@ -117,7 +108,7 @@ namespace PawAI.Garden.View
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
             if (_rain > 0.01f) EmitRain(dt);
-            if (_bow > 0.01f) DrawRainbow(dt);
+            if (_bow > 0.01f) _rainbow.Draw(_fx, _bow, _cam.transform.position, dt);
         }
 
         private void SetRainSound(bool on, float volume)
@@ -205,66 +196,8 @@ namespace PawAI.Garden.View
             return r.normalized;
         }
 
-        // ------------------------------------------------------------------ cầu vồng
-
-        private void DrawRainbow(float dt)
-        {
-            Transform ct = _cam.transform;
-            const float dist = 7f;   // trước mặt đất ở mọi góc camera vườn: không bị đất che
-            float hh = dist * Mathf.Tan(_cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            Vector3 center = ct.position + ct.forward * dist + ct.up * (0.12f * hh);
-            float radius = 0.5f * hh, band = 0.02f * hh;
-            float fade = _bow * _bow * (3f - 2f * _bow);
-            float alpha = 0.3f * fade;
-            for (int b = 0; b < Bands.Length; b++)
-            {
-                float r = radius - b * band;
-                for (int i = 0; i < BowSegments; i++)
-                {
-                    float t0 = i / (float)BowSegments, t1 = (i + 1) / (float)BowSegments, tm = (t0 + t1) * 0.5f;
-                    Vector3 p0 = Arc(center, ct, r, t0), p1 = Arc(center, ct, r, t1);
-                    float ends = Mathf.Clamp01(Mathf.Min(tm, 1f - tm) / 0.2f);   // 2 chân cầu vồng tan vào sương
-                    Color c = Bands[b];
-                    c.a = alpha * ends * ends;
-                    if (c.a <= 0.003f) continue;
-                    _fx.Draw(new Glow
-                    {
-                        Pos = (p0 + p1) * 0.5f,
-                        Axis = (p1 - p0) * 1.143f,   // gối lên nhau đúng phần thon 2 đầu: dải liền, không thành hạt
-                        Size = band * 3f,
-                        Color = c,
-                        Opacity = 0.08f,
-                        Shape = GlowShape.Streak,
-                        Facing = GlowFacing.Axis,
-                    });
-                }
-            }
-            if ((_twinkleIn -= dt) > 0f || fade < 0.6f) return;
-            _twinkleIn = UnityEngine.Random.Range(0.25f, 0.6f);
-            float at = UnityEngine.Random.Range(0.2f, 0.8f);
-            Vector3 spot = Arc(center, ct, radius - band * UnityEngine.Random.Range(0f, Bands.Length - 1f), at);
-            _fx.Twinkle(spot, new Color(1f, 1f, 1f, 0.7f * fade), band * 4f, 0.6f, 60f);
-        }
-
-        /// <summary>Điểm trên cung tròn mặt quay về camera: t = 0 chân phải, 0,5 đỉnh, 1 chân trái.</summary>
-        private static Vector3 Arc(Vector3 center, Transform ct, float r, float t)
-        {
-            float a = Mathf.PI * t;
-            return center + (ct.right * Mathf.Cos(a) + ct.up * Mathf.Sin(a)) * r;
-        }
-
         /// <summary>Đỉnh cầu vồng (thế giới): bé ngước nhìn lên đây.</summary>
-        public Vector3 RainbowTop
-        {
-            get
-            {
-                Camera cam = _cam != null ? _cam : Camera.main;
-                if (cam == null) return transform.position + Vector3.up * 4f;
-                Transform ct = cam.transform;
-                float hh = 7f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-                return ct.position + ct.forward * 7f + ct.up * (0.62f * hh);
-            }
-        }
+        public Vector3 RainbowTop => _rainbow.Top;
 
         // ------------------------------------------------------------------ vũng nước
 

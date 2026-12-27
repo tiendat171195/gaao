@@ -312,7 +312,7 @@ namespace PawAI.Garden.Scenery
 
     /// <summary>
     /// Vệt sóng sau lưng bé đang bơi (C# thuần): bé đi tới đâu để lại vài điểm gợn sóng nhạt dần sau lưng (shader nước vẽ vòng sóng
-    /// ở từng điểm) — thành vệt sóng hình chữ V loang ra phía sau như con vật bơi thật.
+    /// ở từng điểm), loang ra phía sau như con vật bơi thật.
     /// </summary>
     public sealed class WakeTrail
     {

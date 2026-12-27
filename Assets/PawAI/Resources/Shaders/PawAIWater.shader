@@ -88,7 +88,8 @@ Shader "PawAI/Water"
         float4 _PawAIDuck2;
         float4 _PawAIDuck3;
 
-        // sóng quanh 1 con vịt: vòng gợn sát thân + 2 cánh sóng chữ V sau lưng. Trả về sóng (âm dương, để sáng / sẫm), cộng độ dốc vào `grad`, `under` = bóng thân soi xuống nước
+        // nước quanh 1 con vịt: vòng gợn sát thân + vài gợn cong mềm ngay sau đuôi, tan hết trong chừng một thân vịt. Trả về sóng (âm dương, để sáng / sẫm),
+        // cộng độ dốc vào `grad`, `under` = bóng thân soi xuống nước. 27/12 (Dat: "vịt có các vệt sau đuôi"): bỏ 2 cánh sóng chữ V, chúng thành đường kẻ thẳng dài hơn 1 m
         half DuckWake(float2 wp, float4 k, float2 body, float t, inout float2 grad, inout half under)
         {
             float2 d = wp - k.xy;
@@ -98,13 +99,12 @@ Shader "PawAI/Water"
             float e = length(float2(a / body.x, b / body.y));
             float gap = max((e - 1.0) * body.y, 0.0);                       // cách mép thân (m)
             half near = cos(gap * 95.0 - t * (3.0 + s * 4.0)) * exp(-gap * 20.0) * (0.45 + 0.55 * s) * step(0.9, e);
-            float back = body.x * 0.7 - a;                                   // > 0 = sau ngực
-            float arm = abs(b) - body.y * 0.7 - back * 0.3;
-            half v = cos(arm * 85.0) * exp(-arm * arm * 520.0) * saturate(back * 9.0) * exp(-max(back, 0.0) * 2.4) * saturate(s * 1.6 - 0.36);
-            float2 out2 = normalize(r * (b >= 0.0 ? 1.0 : -1.0) + f * 0.3);
-            grad += (dot(d, d) > 1e-6 ? normalize(d) : f) * near * 3.0 + out2 * v * 6.0;
+            float2 tail = float2(a + body.x * 0.55, b);                      // tính từ gốc đuôi
+            float far = length(tail), wide = body.y * 0.9 + far * 0.35;
+            half soft = cos(far * 46.0 - t * 5.0) * exp(-b * b / (wide * wide)) * exp(-far / body.x * 2.2) * smoothstep(0.0, body.x * 0.5, -tail.x) * saturate(s * 1.4 - 0.3) * 0.5;
+            grad += (dot(d, d) > 1e-6 ? normalize(d) : f) * near * 3.0 + (f * tail.x + r * tail.y) / max(far, 1e-3) * soft * 3.0;
             under = max(under, saturate(1.7 - e * 0.85));
-            return near * 0.6 + v;
+            return near * 0.6 + soft * 0.6;
         }
 
         #define RING_FAR 64.0
@@ -337,7 +337,7 @@ Shader "PawAI/Water"
                     wake += abs(wring);
                     grad += (wr > 1e-3 ? wd / wr : float2(0, 0)) * wring * 4.0;
                 }
-                // vịt bơi: sóng rẽ chữ V, gợn sát thân
+                // vịt bơi: gợn sát thân + gợn mềm sau đuôi
                 half duck = 0, duckUnder = 0;
                 if (!stream && _PawAIDuckBox.w > 0.5 && distance(wp, _PawAIDuckBox.xy) < _PawAIDuckBox.z)
                 {

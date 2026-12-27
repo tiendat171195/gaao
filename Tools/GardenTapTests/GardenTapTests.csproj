@@ -38,6 +38,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/HutTapView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/ArenaGateFx.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenCamera.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenRainbow.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenInputRouter.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/PointerInput.cs" />
   </ItemGroup>

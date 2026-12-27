@@ -8,7 +8,7 @@ namespace PawAI.Garden.View
 {
     /// <summary>
     /// Vịt mẹ + đàn vịt con trên hồ sen (23/12): đường bơi = <see cref="DuckFamily"/> (C# thuần, có test); đây chỉ đặt model nổi đúng mực nước,
-    /// gật đầu, ngoảnh nhìn, chúc đầu mò rong, và báo cho shader nước vẽ sóng rẽ chữ V sau lưng (_PawAIDuck0..3).
+    /// gật đầu, ngoảnh nhìn, chúc đầu mò rong, và báo cho shader nước vẽ gợn nước mềm sát thân (_PawAIDuck0..3).
     /// </summary>
     public sealed class GardenDucks : MonoBehaviour
     {
@@ -82,11 +82,11 @@ namespace PawAI.Garden.View
                 b.Body.localRotation = Quaternion.Euler(d.Pitch * Mathf.Rad2Deg, 0f, d.Roll * Mathf.Rad2Deg);
                 if (d.Mother) b.Bend(d.Neck * 0.55f, d.Neck * 0.45f, 0f, d.Look);
                 else b.Bend(0f, d.Neck, 0f, d.Look);
-                NVec2 f = d.Forward * (0.2f + 0.8f * Mathf.Clamp01(d.Speed / 0.4f));   // độ dài = độ mạnh của sóng rẽ (0,2 = đứng yên)
+                NVec2 f = d.Forward * (0.2f + 0.8f * Mathf.Clamp01(d.Speed / 0.4f));   // độ dài = độ mạnh của gợn nước (0,2 = đứng yên)
                 Shader.SetGlobalVector(Ids[i], new Vector4(o.x + d.Pos.X, o.z + d.Pos.Y, f.X, f.Y));
                 reach = Mathf.Max(reach, NVec2.Distance(mid, d.Pos));
             }
-            Shader.SetGlobalVector("_PawAIDuckBox", new Vector4(o.x + mid.X, o.z + mid.Y, reach + 1.1f, _bodies.Length));
+            Shader.SetGlobalVector("_PawAIDuckBox", new Vector4(o.x + mid.X, o.z + mid.Y, reach + 0.8f, _bodies.Length));
         }
 
         private void OnDestroy()

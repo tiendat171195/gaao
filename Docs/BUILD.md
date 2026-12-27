@@ -567,3 +567,10 @@ Bảng DEV ▸ xóa hết, chơi lại từ đầu, rồi đi hết hướng d�
 6. Tắt hẳn game lúc bé đang ăn, mở lại: vào thẳng bước Tắm.
 7. Xong hết: quà chào mừng hiện trước, rồi tới điểm battle pass, sau cùng là bảng điểm danh. Khoảng 20 giây sau mới hỏi bật thông báo.
 8. Thấy bước nào vẫn nhanh hoặc chờ lâu quá thì ghi lại tên bước.
+
+## 29. Cầu vồng và đàn vịt
+
+1. Bảng DEV ▸ **Cầu vồng**, đưa bé ra ao sen: cầu vồng bắc ngang ao. Chụm / mở 2 ngón, xoay, kéo: nó đứng yên như cây với hồ.
+2. Vòm hồng, đèn lồng, bé đứng trước thì che cầu vồng. Zoom sát vào: chỗ sát ống kính mờ bớt, không phủ kín màn hình.
+3. Nhìn đàn vịt đang bơi, cả lúc bé lại gần làm vịt chạy: chỉ có gợn nhẹ sát thân, không còn đường kẻ dài sau đuôi.
+4. Cho bé bơi: bọt mềm quanh ngực, không còn vệt kẻ.

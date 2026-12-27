@@ -300,6 +300,46 @@ namespace PawAI.Core.Unity
             GridTris(b, d.Cols, d.Rows);
         }
 
+        private struct Sheet
+        {
+            public int From, Cols, Rows;
+            public float Opacity;
+        }
+
+        private readonly List<Sheet> _sheets = new List<Sheet>();
+        private readonly List<Vector3> _sheetPts = new List<Vector3>();
+        private readonly List<Color> _sheetCols = new List<Color>();
+
+        /// <summary>
+        /// 1 tấm lưới đứng yên trong thế giới, mỗi đỉnh 1 màu (cầu vồng của vườn) CHỈ trong frame này: `p` gồm nhiều hàng × cols điểm. Không quay theo máy quay,
+        /// không dùng hình của ô texture: đậm nhạt nằm hết ở alpha của `c`.
+        /// </summary>
+        public void DrawSheet(List<Vector3> p, List<Color> c, int cols, float opacity)
+        {
+            if (!Ready || cols < 2 || p.Count < cols * 2 || p.Count % cols != 0 || c.Count != p.Count || _sheetPts.Count + p.Count > 4000) return;
+            foreach (Vector3 v in p)
+                if (!Finite(v)) return;
+            _sheets.Add(new Sheet { From = _sheetPts.Count, Cols = cols, Rows = p.Count / cols, Opacity = opacity });
+            _sheetPts.AddRange(p);
+            _sheetCols.AddRange(c);
+        }
+
+        private void AddSheet(in Sheet d)
+        {
+            CellUv(GlowShape.Dot, out float u0, out float u1, out float v0, out float v1);
+            var mid = new Vector2((u0 + u1) * 0.5f, (v0 + v1) * 0.5f);   // giữa chấm mềm = đặc
+            var op = new Vector2(Mathf.Clamp01(d.Opacity), 0f);
+            int b = _verts.Count;
+            for (int i = 0; i < d.Cols * d.Rows; i++)
+            {
+                _verts.Add(_sheetPts[d.From + i]);
+                _uvs.Add(mid);
+                _cols.Add(_sheetCols[d.From + i]);
+                _opacity.Add(op);
+            }
+            GridTris(b, d.Cols, d.Rows);
+        }
+
         private void GridTris(int b, int cols, int rows)
         {
             for (int y = 0; y + 1 < rows; y++)
@@ -535,6 +575,9 @@ namespace PawAI.Core.Unity
             _bandPts.Clear();
             _patches.Clear();
             _patchPts.Clear();
+            _sheets.Clear();
+            _sheetPts.Clear();
+            _sheetCols.Clear();
             _rims.Clear();
             _comets.Clear();
         }
@@ -679,6 +722,10 @@ namespace PawAI.Core.Unity
             foreach (Patch d in _patches) { int f = _verts.Count; AddPatch(d, cam.transform.position); Guard(f); }
             _patches.Clear();
             _patchPts.Clear();
+            foreach (Sheet d in _sheets) { int f = _verts.Count; AddSheet(d); Guard(f); }
+            _sheets.Clear();
+            _sheetPts.Clear();
+            _sheetCols.Clear();
             foreach (Band d in _bands) { int f = _verts.Count; AddBand(d, camFwd); Guard(f); }
             _bands.Clear();
             _bandPts.Clear();

@@ -142,6 +142,9 @@ namespace GardenShot
             cat.transform.rotation = Quaternion.Euler(0f, 158f, 0f);
             built.Scenery.PetFeet = () => cat.transform.position;
 
+            var bow = new GardenRainbow();
+            GlowFx bowFx = null;
+
             if (Has("-tap")) return TapCheck.Run(cam, layout, farmView) == 0 ? 0 : 1;
 
             foreach (string a in args.Skip(2))
@@ -202,7 +205,25 @@ namespace GardenShot
                     EvolvePreview.Run(args[1], a, evolve.Substring(8), parent, cam, layout, cat);
                     continue;
                 }
-                GardenDump.Write(args[1], a, focus, p[0] == "overview" ? 24f : 17f, 0.35f);
+                if (Has("-rainbow"))   // cầu vồng sau mưa: đứng yên trong vườn, đổi góc máy để soi
+                {
+                    bowFx ??= GlowFx.Create(parent.transform, 200);
+                    bow.Draw(bowFx, 1f, cam.transform.position, 1f / 30f);
+                    bowFx.Tick();
+                }
+                if (Has("-cpu"))   // không có trình duyệt: tô bằng Raster (thêm -tex=<thư mục raster_tex.py> -size=rộngxcao)
+                {
+                    Directory.CreateDirectory(args[1]);
+                    Raster.TexDir = args.First(q => q.StartsWith("-tex=")).Substring(5);
+                    int[] wh = (args.FirstOrDefault(q => q.StartsWith("-size="))?.Substring(6) ?? "540x1170").Split('x').Select(int.Parse).ToArray();
+                    Raster.ShadowAt = focus;
+                    var r = new Raster(wh[0], wh[1]);
+                    r.Draw(cam);
+                    using var f = File.Create(Path.Combine(args[1], a + ".ppm"));
+                    f.Write(System.Text.Encoding.ASCII.GetBytes("P6\n" + wh[0] + " " + wh[1] + "\n255\n"));
+                    f.Write(r.Finish(0.35f, color.saturation.value));
+                }
+                else GardenDump.Write(args[1], a, focus, p[0] == "overview" ? 24f : 17f, 0.35f);
             }
             return 0;
         }
@@ -365,7 +386,13 @@ namespace GardenShot
                 push = d - 12.5f;
                 return;
             }
-            (float x, float z, float yaw, float pitch, float dist) v = Cams[name];
+            (float x, float z, float yaw, float pitch, float dist) v;
+            if (name.StartsWith("at_"))   // góc tự đặt: at_<x>_<z>_<xoay>_<nghiêng>_<cách>
+            {
+                float[] q = name.Substring(3).Split('_').Select(t => float.Parse(t, CultureInfo.InvariantCulture)).ToArray();
+                v = (q[0], q[1], q[2], q[3], q[4]);
+            }
+            else v = Cams[name];
             focus = new Vector3(v.x, GardenGround.Height(v.x, v.z), v.z);
             Set(cam, focus, v.yaw, v.pitch, v.dist);
         }

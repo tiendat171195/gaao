@@ -6,12 +6,12 @@ namespace PawAI.Garden.View
 {
     /// <summary>
     /// Bé bơi rẽ nước (thêm vào phần tắm hồ của PondBathView, không sửa nó): khi bé nổi bơi dưới hồ
-    ///  * sóng mũi: 2 vệt bọt xòe chữ V từ trước ngực ra 2 bên, bơi nhanh thì vệt dài + rõ;
+    ///  * sóng mũi: đốm bọt mềm tản ra 2 bên ngực rồi tan ngay (27/12: hết vệt kẻ dài);
     ///  * chân khua nước: giọt nước nhỏ bắn lên luân phiên trái / phải trước ngực;
     ///  * vòng bọt sát thân (chỗ mặt nước chạm lông), loang ra sau lưng;
     ///  * lúc nổi yên: vòng gợn nhỏ lan ra chậm;
     ///  * vừa chuyển từ lội sang bơi (nước ngập thân): ùm 1 cái, nước bắn tung + vòng sóng to.
-    /// Vệt sóng dài sau lưng do shader nước vẽ (GardenScenery → _PawAIWake*).
+    /// Gợn tròn loang sau lưng do shader nước vẽ (GardenScenery → _PawAIWake*).
     /// </summary>
     public sealed class GardenSwimFx : MonoBehaviour
     {
@@ -70,20 +70,21 @@ namespace PawAI.Garden.View
 
             if (speed > 0.12f)
             {
-                // sóng mũi chữ V
+                // bọt mềm 2 bên ngực
                 if ((_bowIn -= dt) <= 0f)
                 {
                     _bowIn = Mathf.Lerp(0.16f, 0.07f, Mathf.Clamp01(speed / 1.2f));
+                    var soft = new Color(Foam.r, Foam.g, Foam.b, 0.32f);
                     Vector3 chest = surf + fwd * (_radius * 0.9f);
                     for (int s = -1; s <= 1; s += 2)
                     {
                         Vector3 out_ = (right * s * 0.75f - fwd * 0.65f).normalized;
                         _fx.Emit(new Glow
                         {
-                            Pos = chest + right * (s * _radius * 0.35f), Vel = out_ * (0.25f + speed * 0.45f),
-                            Color = Foam, EndColor = new Color(Foam.r, Foam.g, Foam.b, 0f),
-                            Size = 0.05f * _radius / 0.18f, EndSize = 0.16f * _radius / 0.18f, Life = 0.9f + speed * 0.4f, Drag = 1.2f,
-                            Stretch = 2.2f, Shape = GlowShape.Streak, Facing = GlowFacing.Ground, Opacity = 0.5f, FadeIn = 0.05f,
+                            Pos = chest + right * (s * _radius * 0.35f), Vel = out_ * (0.2f + speed * 0.2f),
+                            Color = soft, EndColor = new Color(Foam.r, Foam.g, Foam.b, 0f),
+                            Size = 0.05f * _radius / 0.18f, EndSize = 0.17f * _radius / 0.18f, Life = 0.6f, Drag = 1.8f,
+                            Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.3f, FadeIn = 0.1f,
                         });
                     }
                 }

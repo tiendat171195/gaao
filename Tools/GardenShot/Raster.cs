@@ -110,6 +110,7 @@ namespace GardenShot
             public int Mode;
             public Color A, B, C;
             public float Scale, Level;
+            public bool Pond;
         }
 
         public void Draw(Camera cam)
@@ -236,6 +237,7 @@ namespace GardenShot
             Color waterC = Color.black;
             if (water) { float[] s = Shader.Globals["_PawAISkyColor"]; waterC = new Color(s[0] * 0.8f, s[1] * 0.85f, s[2] * 0.85f); }
             if (water && o.mat.Props.TryGetValue("_ShallowColor", out float[] wc)) waterC = Color.Lerp(waterC, new Color(wc[0], wc[1], wc[2]), 0.6f);   // hồ có màu riêng (map băng)
+            bool pond = b.Pond = water && !o.mat.Props.ContainsKey("_ShallowColor");
             bool any = false;
             if (o.k == Kind.Flow || o.k == Kind.Card)
             {
@@ -266,7 +268,12 @@ namespace GardenShot
                 if (o.k == Kind.Glow) v.Op = m.Uv1[i].x;
                 else if (o.k == Kind.Lit || o.k == Kind.Leaf)
                 {
-                    if (water) c = waterC;
+                    if (water && pond && c.b < 0.05f && c.a > 0f)   // ao trong vườn: nông xanh ngọc, sâu xanh thẫm như _ShallowColor / _DeepColor của shader
+                    {
+                        Color deep = Color.Lerp(new Color(0.30f, 0.50f, 0.40f), new Color(0.075f, 0.27f, 0.22f), Mathf.Pow(Mathf.Clamp01(c.r), 0.75f));
+                        c = new Color(deep.r * (_skyAmb.r * 0.6f + _sun.r * 0.55f), deep.g * (_skyAmb.g * 0.6f + _sun.g * 0.55f), deep.b * (_skyAmb.b * 0.6f + _sun.b * 0.55f), 1f);
+                    }
+                    else if (water) c = waterC;
                     else
                     {
                         Vector3 n = i < m.Normals.Count ? w.Dir(m.Normals[i]).normalized : Vector3.up;
@@ -409,6 +416,7 @@ namespace GardenShot
                         g *= dark;
                         bl *= dark;
                     }
+                    if (q.Pond) DuckWater(a.P * k0 + b.P * k1 + c.P * k2, ref r, ref g, ref bl);
                     r *= q.Tint.r;
                     g *= q.Tint.g;
                     bl *= q.Tint.b;
@@ -418,6 +426,35 @@ namespace GardenShot
                     _b[i] = bl + (_fog.b - bl) * fog;
                     _z[i] = z;
                 }
+        }
+
+        // ------------------------------------------------------------------ gợn nước quanh vịt (đúng DuckWake + 2 dòng tô của PawAIWater.shader)
+
+        private static readonly string[] DuckIds = { "_PawAIDuck0", "_PawAIDuck1", "_PawAIDuck2", "_PawAIDuck3" };
+
+        private void DuckWater(Vector3 p, ref float r, ref float g, ref float b)
+        {
+            if (!Shader.Globals.TryGetValue("_PawAIDuckBox", out float[] box) || box[3] < 0.5f) return;
+            if ((p.x - box[0]) * (p.x - box[0]) + (p.z - box[1]) * (p.z - box[1]) > box[2] * box[2]) return;
+            float duck = 0f, under = 0f;
+            for (int i = 0; i < (int)box[3]; i++) duck += DuckWake(p.x, p.z, Shader.Globals[DuckIds[i]], i == 0 ? 0.17f : 0.062f, i == 0 ? 0.085f : 0.038f, Time.time, ref under) * (i == 0 ? 1f : 0.7f);
+            float dark = 1f + MathF.Min(duck, 0f) * 0.35f - under * 0.3f, light = MathF.Max(duck, 0f);
+            float[] hor = Shader.Globals.TryGetValue("_PawAISkyHorizon", out float[] h) ? h : Shader.Globals["_PawAISkyColor"];
+            r = r * dark + (hor[0] * 0.2f + _sun.r * 0.07f) * light;
+            g = g * dark + (hor[1] * 0.2f + _sun.g * 0.07f) * light;
+            b = b * dark + (hor[2] * 0.2f + _sun.b * 0.07f) * light;
+        }
+
+        private static float DuckWake(float x, float z, float[] k, float bx, float by, float t, ref float under)
+        {
+            float dx = x - k[0], dz = z - k[1], s = MathF.Max(MathF.Sqrt(k[2] * k[2] + k[3] * k[3]), 0.05f), fx = k[2] / s, fz = k[3] / s;
+            float a = dx * fx + dz * fz, b = dx * fz - dz * fx;
+            float e = MathF.Sqrt(a * a / (bx * bx) + b * b / (by * by)), gap = MathF.Max((e - 1f) * by, 0f);
+            float near = e < 0.9f ? 0f : MathF.Cos(gap * 95f - t * (3f + s * 4f)) * MathF.Exp(-gap * 20f) * (0.45f + 0.55f * s);
+            under = MathF.Max(under, Mathf.Clamp01(1.7f - e * 0.85f));
+            float tail = a + bx * 0.55f, far = MathF.Sqrt(tail * tail + b * b), wide = by * 0.9f + far * 0.35f, u = Mathf.Clamp01(-tail / (bx * 0.5f));
+            float soft = MathF.Cos(far * 46f - t * 5f) * MathF.Exp(-b * b / (wide * wide)) * MathF.Exp(-far / bx * 2.2f) * u * u * (3f - 2f * u) * Mathf.Clamp01(s * 1.4f - 0.3f) * 0.5f;
+            return near * 0.6f + soft * 0.6f;
         }
 
         // ------------------------------------------------------------------ bóng nắng (1 ảnh độ sâu quanh bãi, chỉ khi ShadowAt được đặt)
