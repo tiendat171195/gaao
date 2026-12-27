@@ -10,6 +10,12 @@ namespace PawAI.Garden
     /// <summary>Bé đang làm gì. Resting (Phase 8.4) = ngồi nghỉ trên ghế gỗ.</summary>
     public enum PetActivity { Idle, Wander, MoveTo, Led, GoingToZone, Eating, Bathing, Reacting, Sleeping, Training, Petted, Playing, Resting, Habit }
 
+    /// <summary>
+    /// Bé đang dở việc gì bạn nhờ (27/12): hướng dẫn đầu game chờ bé xong hẳn mới sang bước sau. Việc bé tự làm lúc rảnh (đi lang thang, tập tính...) là Free.
+    /// Going = đang tới chỗ bạn bảo; MealLeft = bỏ dở bữa, tô còn đồ ăn; TowelWait = tắm xong ngồi chờ bạn lau; Drying = tự làm khô lông sau tắm.
+    /// </summary>
+    public enum PetDoing { Free, Going, Eating, MealLeft, Bathing, TowelWait, Drying, Petted, Asleep }
+
     /// <summary>Bé vừa thức dậy vì sao: ngủ đủ giấc (View cho vươn vai + báo "dậy rồi") hay bạn gọi dậy.</summary>
     public enum WakeReason { None = 0, Rested = 1, Player = 2 }
 
@@ -56,6 +62,30 @@ namespace PawAI.Garden
         }
 
         public PetActivity Activity { get; private set; }
+
+        /// <summary>Bé đang dở việc gì bạn nhờ (phần bộ não biết; bữa ăn, khăn lau do PetController biết thêm).</summary>
+        public PetDoing Doing
+        {
+            get
+            {
+                switch (Activity)
+                {
+                    case PetActivity.Sleeping: return PetDoing.Asleep;
+                    case PetActivity.Eating: return PetDoing.Eating;
+                    case PetActivity.Bathing: return PetDoing.Bathing;
+                    case PetActivity.Petted: return PetDoing.Petted;
+                    case PetActivity.Reacting: return _followed == null ? PetDoing.Petted : PetDoing.Free;   // bé tự đứng nhìn bạn: không tính
+                    case PetActivity.Led:
+                    case PetActivity.Training: return PetDoing.Going;
+                    case PetActivity.MoveTo: return _followed == null ? PetDoing.Going : PetDoing.Free;   // bé tự chọn chỗ đi: không tính
+                    case PetActivity.GoingToZone: return _zoneByPlayer ? PetDoing.Going : PetDoing.Free;
+                    case PetActivity.Habit: return Habit != null && Habit == _drying ? PetDoing.Drying : PetDoing.Free;
+                    default: return PetDoing.Free;
+                }
+            }
+        }
+
+        private HabitPlan _drying;   // tập tính làm khô lông ngay sau lần tắm vừa rồi
 
         /// <summary>Lần thức dậy gần nhất là vì sao (đọc khi Activity vừa đổi khỏi Sleeping).</summary>
         public WakeReason LastWake { get; private set; }
@@ -801,9 +831,9 @@ namespace PawAI.Garden
             switch (Bath.Dry)
             {
                 case BathDry.Bush:
-                    return BeginHabit(new HabitPlan { Kind = HabitKind.BushDry, Seconds = BathMood.BushDrySeconds, Voice = VoiceMood.Content }, petPos);
+                    return BeginHabit(_drying = new HabitPlan { Kind = HabitKind.BushDry, Seconds = BathMood.BushDrySeconds, Voice = VoiceMood.Content }, petPos);
                 case BathDry.Sun:
-                    return BeginHabit(new HabitPlan { Kind = HabitKind.Sunbathe, Seconds = BathMood.SunDrySeconds, Voice = VoiceMood.Content }, petPos);
+                    return BeginHabit(_drying = new HabitPlan { Kind = HabitKind.Sunbathe, Seconds = BathMood.SunDrySeconds, Voice = VoiceMood.Content }, petPos);
                 default:
                     return false;
             }

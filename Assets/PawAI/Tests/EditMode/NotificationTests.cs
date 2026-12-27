@@ -240,7 +240,11 @@ namespace PawAI.Tests
             var os = new FakeOs();
             var svc = new NotificationService(settings, pets, time, _cfg, _expr, os, () => Vn);
 
-            Assert.IsFalse(svc.ShouldAsk, "chưa chơi đủ lâu");
+            bool learning = true;
+            svc.ReadyToAsk = () => !learning;
+            svc.Update(svc.Config.AskAfterSeconds + 1f);
+            learning = false;
+            Assert.IsFalse(svc.ShouldAsk, "vừa xong hướng dẫn: chưa hỏi ngay, đếm lại từ đây");
             svc.Update(svc.Config.AskAfterSeconds + 1f);
             Assert.IsTrue(svc.ShouldAsk);
             svc.OnBackground();

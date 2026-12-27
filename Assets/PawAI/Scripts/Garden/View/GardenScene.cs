@@ -644,6 +644,9 @@ namespace PawAI.Garden.View
             _camCtl.PlayIntro(center.ToGarden(), yaw, pitch, distance);
         }
 
+        /// <summary>Đang chạy cảnh mở đầu (toàn cảnh lướt về bé): hướng dẫn chờ camera dừng rồi mới nói.</summary>
+        public bool InIntro => _camCtl != null && _camCtl.InIntro;
+
         /// <summary>Camera lia tới 1 điểm (lớp hướng dẫn). null = về theo bé như thường.</summary>
         public void FocusOn(Vector3? world)
         {

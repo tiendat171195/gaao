@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using PawAI.Core.Unity;
 using PawAI.Garden.View;
+using PetDoing = PawAI.Garden.PetDoing;
 using UnityEngine;
 using UnityEngine.UI;
 using PawAI.Pet;
@@ -131,25 +132,43 @@ namespace UiPreview
             }, i => { }));
             AlbumHuds();
             Garden("vuon_hoc", h => GardenUi.ShowLesson("Dạy trò: Ngồi", "Vuốt theo mũi tên, đúng 3 lần là bé nhớ.", new[] { "↑", "→", "↓" }, new[] { "Nghỉ" }, i => { }).SetStatus("Vuốt lên nào!"));
-            Garden("vuon_hd", h =>
-            {
-                var bus = new PawAI.Core.EventBus();
-                var save = new PawAI.Core.InMemorySaveService(new PawAI.Core.NewtonsoftSerializer());
-                var pets = new PetService(new PawAI.Core.ManualTimeProvider(new DateTime(2026, 12, 25, 8, 0, 0, DateTimeKind.Utc)), new PawAI.Core.SeededRandom(3), save, bus, PawAI.Core.GameConfig.CreateDefault());
-                pets.LoadOrCreate("Mochi");
-                var tut = new PawAI.Garden.TutorialService(new PawAI.Core.SettingsService(save, bus), pets, bus);
-                tut.Start();
-                TutorialView.Create(tut, null, h, pets, () => true);
-                for (int i = 0; i < 4 && tut.Step != PawAI.Garden.TutorialStep.Pet; i++)
-                {
-                    UiDump.Run(0.1f);
-                    if (tut.Card.WaitFor.HasValue) tut.Signal(tut.Card.WaitFor.Value);
-                    else tut.Next();
-                    GardenUi.Close();
-                }
-            });
+            Garden("vuon_hd", h => Lesson(h, PawAI.Garden.TutorialStep.Pet));
+            Garden("vuon_hd_an_nhac", h => Lesson(h, PawAI.Garden.TutorialStep.Feed));
+            Garden("vuon_hd_an_cho", h => Lesson(h, PawAI.Garden.TutorialStep.Feed, PetDoing.Eating));
+            Garden("vuon_hd_an_xong", h => Lesson(h, PawAI.Garden.TutorialStep.Feed, PetDoing.Eating, 5f, PetDoing.Free));
+            Garden("vuon_hd_lau", h => Lesson(h, PawAI.Garden.TutorialStep.Bathe, PetDoing.TowelWait));
+            Garden("vuon_hd_tiep", h => Lesson(h, PawAI.Garden.TutorialStep.Feed, PetDoing.MealLeft, 14f, PetDoing.MealLeft));
+            Garden("vuon_hd_ngu", h => Lesson(h, PawAI.Garden.TutorialStep.Feed, PetDoing.Asleep, 0f, PetDoing.Asleep, false));
             Garden("vuon_tranh", h => GardenUi.ShowPicturePage("Trang nhật ký của Mochi", "Thứ Sáu 25/12 · trời nắng", sun, 1));
             Garden("vuon_cho", h => GardenUi.ShowLive("Đang tải bộ não AI", () => "Mochi sắp biết nói chuyện.\n231 / 550 MB", new[] { "Tải ngầm", "Dừng tải" }, i => { }));
+        }
+
+        /// <summary>Thẻ hướng dẫn ở đầu bước `step`; có `doing` thì người chơi đã làm và bé đang làm việc đó `seconds` giây, rồi chuyển sang `then`.</summary>
+        private static void Lesson(GardenHud h, PawAI.Garden.TutorialStep step, PetDoing doing = PetDoing.Free, float seconds = 0f, PetDoing? then = null, bool act = true)
+        {
+            var bus = new PawAI.Core.EventBus();
+            var save = new PawAI.Core.InMemorySaveService(new PawAI.Core.NewtonsoftSerializer());
+            var pets = new PetService(new PawAI.Core.ManualTimeProvider(new DateTime(2026, 12, 25, 8, 0, 0, DateTimeKind.Utc)), new PawAI.Core.SeededRandom(3), save, bus, PawAI.Core.GameConfig.CreateDefault());
+            pets.LoadOrCreate("Mochi");
+            PetDoing now = PetDoing.Free;
+            var tut = new PawAI.Garden.TutorialService(new PawAI.Core.SettingsService(save, bus), pets, bus) { PetNow = () => now };
+            tut.Start();
+            TutorialView.Create(tut, null, h, pets, () => true);
+            for (int i = 0; i < 400; i++)
+            {
+                UiDump.Run(0.1f);
+                GardenUi.Close();
+                if (tut.Phase != PawAI.Garden.TutorialPhase.Ask) continue;
+                if (tut.Step == step) break;
+                if (tut.Card.WaitFor.HasValue) tut.Signal(tut.Card.WaitFor.Value);
+                else tut.Next();
+            }
+            UiDump.Run(0.5f);
+            now = doing;
+            if (doing == PetDoing.Free) return;
+            if (act) tut.Signal(tut.Card.WaitFor.Value);
+            UiDump.Run(0.1f + seconds);
+            if (then.HasValue) now = then.Value;
         }
 
         private static void Garden(string name, Action<GardenHud> act)

@@ -9,8 +9,8 @@ namespace PawAI.Garden.View
     /// <summary>
     /// Lớp hướng dẫn người mới (Phase 18), nằm trên HUD vườn, dưới các thẻ: màn tối có 1 vùng sáng tròn soi đúng chỗ cần chạm,
     /// vòng sáng lan ra, bàn tay dấu chân diễn cử chỉ (chạm / xoa qua lại / kéo từ chỗ này thả sang chỗ kia), thẻ lời dẫn
-    /// "Bước n/N" + nút Tiếp + Bỏ qua. Bước làm thử: màn gần như không tối và không chặn chạm — bạn làm thật trong vườn,
-    /// xong thì tự qua bước. Camera lia tới chỗ đang nói. Đang mở thẻ khác / ở màn đấu thì ẩn. Luật ở TutorialService (C# thuần).
+    /// "Bước n/N" + nút Tiếp + Bỏ qua. Bước làm thử: màn gần như không tối và không chặn chạm — bạn làm thật trong vườn;
+    /// làm rồi thì cất bàn tay, thẻ thu nhỏ, camera theo bé tới khi bé xong hẳn, nghỉ một nhịp rồi mới qua bước (27/12). Camera lia tới chỗ đang nói. Đang mở thẻ khác / ở màn đấu thì ẩn. Luật ở TutorialService (C# thuần).
     /// </summary>
     public sealed class TutorialView : MonoBehaviour
     {
@@ -27,7 +27,7 @@ namespace PawAI.Garden.View
         private CanvasGroup _group;
         private Image _hole;
         private readonly Image[] _dims = new Image[4];
-        private RectTransform _ring, _hand, _card;
+        private RectTransform _ring, _hand, _card, _pawBadge, _doneBadge;
         private Image _ringImg, _handIcon;
         private Text _title, _body, _stepText, _waitText;
         private Button _next, _skip;
@@ -36,7 +36,9 @@ namespace PawAI.Garden.View
         private TutorialCard _data;
         private Vector3? _ground;
         private Vector2 _spot;
-        private bool _hasSpot, _askedName, _cardTop, _wasActive;
+        private bool _hasSpot, _askedName, _cardTop, _wasActive, _small;
+        private TutorialPhase _shownPhase;
+        private TutorialTarget _shownTarget;
         private float _t, _alpha, _dimA;
 
         public static TutorialView Create(TutorialService tut, GardenScene garden, GardenHud hud, PetService pets, Func<bool> canShow)
@@ -98,7 +100,9 @@ namespace PawAI.Garden.View
             Ui.Place(_card, new Vector2(0.5f, 0f), new Vector2(0f, 240f), new Vector2(1000f, 400f));
             RectTransform badge = Ui.Node(_card, "Badge");
             Ui.Place(badge, new Vector2(0f, 1f), new Vector2(92f, -84f), new Vector2(112f, 112f));
-            Ui.Disc(badge, UiIcon.Paw, 108f, new Vector2(0.5f, 0.5f), Vector2.zero, true);
+            _pawBadge = Badge(badge, UiIcon.Paw);
+            _doneBadge = Badge(badge, UiIcon.Check);   // bé làm xong: dấu tích
+            _doneBadge.gameObject.SetActive(false);
             var bob = badge.gameObject.AddComponent<UiBob>();
             bob.Move = new Vector2(0f, 5f);
             bob.Speed = 2.6f;
@@ -126,6 +130,14 @@ namespace PawAI.Garden.View
 
             _safe.SetAsLastSibling();   // thẻ lời dẫn nằm trên màn tối, vòng sáng, bàn tay
             _tut.Changed += OnChanged;
+        }
+
+        private static RectTransform Badge(RectTransform parent, UiIcon icon)
+        {
+            RectTransform holder = Ui.Node(parent, "Badge" + icon);
+            Ui.Stretch(holder);
+            Ui.Disc(holder, icon, icon == UiIcon.Check ? 84f : 108f, new Vector2(0.5f, 0.5f), Vector2.zero, true);
+            return holder;
         }
 
         private static void Corner(RectTransform rt)
@@ -163,11 +175,9 @@ namespace PawAI.Garden.View
             _hasSpot = false;
             _ground = _data.Target == TutorialTarget.Ground && _garden != null ? _garden.AnchorOf(TutorialTarget.Ground) : null;
             _title.text = _data.Title;
-            _body.text = _data.Body;
             _stepText.text = "Bước " + _tut.Index + "/" + _tut.Count;
             Ui.SetLabel(_next, _data.Button);
             Ui.Restyle(_next, _data.Step == TutorialStep.Finish ? UiStyle.Mint : UiStyle.Coral);
-            _skip.gameObject.SetActive(_data.Step != TutorialStep.Finish);
             Refresh();
             if (_cardPop != null)
             {
@@ -177,11 +187,32 @@ namespace PawAI.Garden.View
             FocusCamera();
         }
 
+        /// <summary>Đổi nhịp trong 1 bước (bạn làm rồi / bé xong / bé ngủ mất) hoặc vừa có nút Tiếp: đổi lời, chỗ chỉ tay, cỡ thẻ.</summary>
         private void Refresh()
         {
-            bool can = _tut.CanContinue;
+            _data = _tut.Card;
+            _body.text = _data.Body;
+            bool ask = _tut.Phase == TutorialPhase.Ask, can = _tut.CanContinue;
+            _small = !ask && !can;   // đang chờ bé: thẻ thu nhỏ cho bạn ngắm bé
             _next.gameObject.SetActive(can);
-            _waitText.gameObject.SetActive(!can);
+            _waitText.gameObject.SetActive(ask && !can);
+            _skip.gameObject.SetActive(!_small && _data.Step != TutorialStep.Finish);
+            _pawBadge.gameObject.SetActive(_tut.Phase != TutorialPhase.Rest);
+            _doneBadge.gameObject.SetActive(_tut.Phase == TutorialPhase.Rest);
+            Ui.Stretch(_body.rectTransform, 46f, _small ? 30f : 118f, 46f, 140f);
+            PlaceCard();
+            if (_tut.Phase == _shownPhase && _data.Target == _shownTarget) return;
+            _shownPhase = _tut.Phase;
+            _shownTarget = _data.Target;
+            _hasSpot = false;
+            if (ask || _data.Step != TutorialStep.Plant) FocusCamera();   // gieo hạt xong: cứ nhìn luống rau, bé chạy tới đó
+        }
+
+        /// <summary>Thẻ ở nửa màn không có chỗ đang chỉ; thẻ nhỏ giữ đúng mép ngoài của thẻ to.</summary>
+        private void PlaceCard()
+        {
+            float h = _small ? 262f : 400f;
+            Ui.Place(_card, new Vector2(0.5f, _cardTop ? 1f : 0f), new Vector2(0f, _cardTop ? -300f - h * 0.5f : 40f + h * 0.5f), new Vector2(1000f, h));
         }
 
         private void FocusCamera()
@@ -216,7 +247,7 @@ namespace PawAI.Garden.View
             if (active && !_wasActive) Show();
             _wasActive = active;
             bool show = active && (_canShow == null || _canShow()) && !GardenUi.IsOpen;
-            if (show && _data != null && _data.Step == TutorialStep.Name && !_askedName)
+            if (show && _data != null && _data.Step == TutorialStep.Name && _tut.Phase == TutorialPhase.Ask && !_askedName)
             {
                 _askedName = true;   // bước đặt tên: mở thẻ nhập tên (lớp này ẩn trong lúc thẻ mở)
                 GardenUi.AskName("Đặt tên cho bé nhé", name =>
@@ -232,7 +263,8 @@ namespace PawAI.Garden.View
             _group.interactable = show;
             if (_alpha <= 0f || _data == null) return;
             _t += dt;
-            _tut.Update(dt);
+            if (show) _tut.Update(dt);   // thẻ đang ẩn (mở thẻ khác) thì chữ chưa ai đọc: chưa tính giờ
+            if (!_tut.Active) return;
 
             Vector2 size = _full.rect.size;
             bool found = Target(_data.Target, out Vector2 target);
@@ -244,14 +276,14 @@ namespace PawAI.Garden.View
                 _hasSpot = true;
             }
             // màn tối: bước giới thiệu tối rõ, bước làm thử chỉ hơi tối (vẫn thấy vườn, chạm xuyên qua được)
-            _dimA = Mathf.MoveTowards(_dimA, _data.Dim ? 0.58f : 0.2f, dt * 2f);
+            _dimA = Mathf.MoveTowards(_dimA, _data.Dim ? 0.58f : _tut.Phase == TutorialPhase.Ask ? 0.2f : 0f, dt * (_tut.Phase == TutorialPhase.Ask ? 2f : 0.6f));
             LayoutDim(found ? _spot : new Vector2(-9999f, -9999f), size, found ? HoleSize : 0f);
-            // thẻ: ở nửa màn không có chỗ đang chỉ
+            // thẻ: ở nửa màn không có chỗ đang chỉ; đang chờ bé làm thì để yên chỗ cũ
             bool top = found && _spot.y < size.y * 0.5f;
-            if (top != _cardTop)
+            if (top != _cardTop && _tut.Phase == TutorialPhase.Ask)
             {
                 _cardTop = top;
-                Ui.Place(_card, new Vector2(0.5f, top ? 1f : 0f), new Vector2(0f, top ? -500f : 240f), new Vector2(1000f, 400f));
+                PlaceCard();
             }
             Animate(found, size);
         }
@@ -316,7 +348,7 @@ namespace PawAI.Garden.View
                 _ringImg.color = new Color(UiTheme.Gold.r, UiTheme.Gold.g, UiTheme.Gold.b, 1f - pulse);
             }
             TutorialGesture g = _data.Gesture;
-            bool hand = found && g != TutorialGesture.None;
+            bool hand = found && g != TutorialGesture.None && (_tut.Phase != TutorialPhase.Ask || !_tut.PetBusy);   // bé đang chạy đi làm rồi: thôi chỉ
             _hand.gameObject.SetActive(hand);
             if (!hand) return;
             Vector2 tip = new Vector2(46f, -54f);   // đĩa bàn tay lệch xuống phải, "đầu ngón" ở đúng chỗ chỉ

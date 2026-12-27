@@ -2,6 +2,7 @@ using PawAI.Economy;
 using PawAI.Garden;
 using PawAI.Garden.View;
 using PawAI.Pet;
+using UnityEngine;
 
 namespace PawAI.App
 {
@@ -29,10 +30,22 @@ namespace PawAI.App
                 _tutorialHooked = true;
                 tut.Completed += OnTutorialDone;
             }
+            tut.PetNow = () => Garden != null && Garden.Pet != null ? Garden.Pet.Doing : PetDoing.Free;   // bé làm xong hẳn mới sang bước sau
             if (_tutorialView == null)
-                _tutorialView = TutorialView.Create(tut, Garden, _hud, _services.Get<PetService>(), () => Garden != null && !InFight);
+                _tutorialView = TutorialView.Create(tut, Garden, _hud, _services.Get<PetService>(), CanGuide);
             tut.Start();
         }
+
+        /// <summary>Thẻ hướng dẫn hiện được: đang nhìn vườn, camera đã lướt xong cảnh mở đầu, không có màn / menu nào đè lên.</summary>
+        private static bool CanGuide() => AtGarden && !Garden.InIntro && !ActionMenu.IsOpen && _huntMap == null && _lobby == null;
+
+        /// <summary>
+        /// Đang học hướng dẫn, hoặc vừa xong và dòng quà chào mừng còn trên màn: tin khác (battle pass, sổ kỷ niệm, thư mới, điểm danh) chờ một lát
+        /// (27/12, Dat: "phần hướng dẫn đầu game đang bị gấp quá").
+        /// </summary>
+        private static bool Guiding => Time.unscaledTime < _guideUntil || _services != null && _services.TryGet(out TutorialService tut) && tut.Active;
+
+        private static float _guideUntil;
 
         /// <summary>Báo hướng dẫn: người chơi vừa làm 1 việc (mở quầy hàng, hòm thư, sổ tay...).</summary>
         private static void TutorialDid(TutorialSignal s)
@@ -53,6 +66,7 @@ namespace PawAI.App
 
         private static void OnTutorialDone(int reward)
         {
+            _guideUntil = Time.unscaledTime + 4.5f;
             if (reward > 0 && _services.TryGet(out EconomyService economy))
             {
                 economy.Add(reward, "quà hướng dẫn");

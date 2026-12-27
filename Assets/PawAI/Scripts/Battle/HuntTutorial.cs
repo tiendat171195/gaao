@@ -12,7 +12,7 @@ namespace PawAI.Battle
         public enum Step { Go = 0, Cut = 1, Seal = 2, Escape = 3, Done = 4 }
 
         /// <summary>Mỗi bong bóng hiện ít nhất bấy nhiêu giây (đọc kịp) dù bạn đã làm xong.</summary>
-        public const float MinSeconds = 1.6f;
+        public const float MinSeconds = 3.2f;   // 27/12: 1,6 giây không kịp đọc (câu dài nhất ~56 ký tự)
 
         /// <summary>Quá bấy nhiêu giây mà chưa làm thì tự sang bước sau.</summary>
         public const float MaxSeconds = 9f;

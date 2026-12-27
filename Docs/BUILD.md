@@ -550,3 +550,16 @@ Thử trên điện thoại:
 6. Xem màu 10 map: map 4 đất nâu đỏ, 6 vàng, 7 xanh đêm, 8 hồ băng trắng, 10 tím có cổng đá.
 7. Sảnh 1vs1 ▸ **Đổi chiêu**, bản đồ tháp ▸ **6 chiêu**: đổi 1 chiêu, đánh 1 trận, đúng 6 lá đó hiện ra. Vồ giờ vẽ chữ V.
 8. 1vs1 giữa 2 máy: mỗi bên mang bộ khác nhau, đặt bẫy, hồi máu; 2 máy thấy cùng máu, cùng kết quả.
+
+## 28. Hướng dẫn đầu game (GDD G97)
+
+Bảng DEV ▸ xóa hết, chơi lại từ đầu, rồi đi hết hướng dẫn một lượt thong thả:
+
+1. Chọn bé xong: camera lướt tới quả trứng rồi thẻ mới hiện. Bé nở, đọc kịp câu chào rồi mới hỏi tên.
+2. **Cho ăn:** chọn món, thẻ thu nhỏ "đang ăn", camera theo bé. Bé ăn hết tô mới có dấu tích, rồi mới nhắc tắm.
+3. **Tắm:** chờ bé lên bờ. Bé ngồi chờ khăn thì bàn tay chỉ vào bé, xoa để lau. Nhấc tay xong mới sang gieo hạt.
+4. **Vuốt ve:** chạm 1 cái thì chưa qua bước, xoa qua lại mới qua.
+5. Chạy lại, giữa bữa ăn chạm chỗ khác cho bé đi: bé tự quay lại ăn nốt, không quay lại thì có nút **Tiếp**.
+6. Tắt hẳn game lúc bé đang ăn, mở lại: vào thẳng bước Tắm.
+7. Xong hết: quà chào mừng hiện trước, rồi tới điểm battle pass, sau cùng là bảng điểm danh. Khoảng 20 giây sau mới hỏi bật thông báo.
+8. Thấy bước nào vẫn nhanh hoặc chờ lâu quá thì ghi lại tên bước.

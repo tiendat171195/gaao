@@ -34,14 +34,14 @@ namespace PawAI.App
             });
             bus.Subscribe<NoticesChanged>(e =>
             {
-                if (e.Fresh > 0 && AtGarden && !GardenUi.IsOpen && !_inCeremony) GardenUi.Toast("Hòm thư có " + e.Fresh + " thư mới", 3f);
+                if (e.Fresh > 0 && !Guiding && AtGarden && !GardenUi.IsOpen && !_inCeremony) GardenUi.Toast("Hòm thư có " + e.Fresh + " thư mới", 3f);
             });
         }
 
         /// <summary>Báo điểm battle pass vừa có; đang đấu / đi dạo thì gom lại, về vườn mới báo.</summary>
         private static void FlushPassNews()
         {
-            if (_passNews.Count == 0 || Garden == null) return;
+            if (_passNews.Count == 0 || Garden == null || Guiding) return;   // đang học hướng dẫn: gom lại, xong mới báo (FlushCareNews gọi mỗi giây)
             GardenUi.Toast("Battle pass · " + string.Join(" · ", _passNews), Mathf.Min(6f, 2.6f + _passNews.Count));
             _passNews.Clear();
         }
@@ -67,7 +67,7 @@ namespace PawAI.App
             _checkInWait = 0f;
             if (!_services.TryGet(out DailyService daily) || !daily.ShouldShow) return;
             if (GardenUi.IsOpen || ActionMenu.IsOpen || _inCeremony || Garden.InOpeningHatch || _services.Get<PetService>().IsEggReady) return;
-            if (_services.TryGet(out TutorialService tutorial) && tutorial.Active) return;
+            if (Guiding || _passNews.Count > 0 || _careToasts.Count > 0 || Time.unscaledTime < _careToastFree) return;   // tin gom lúc học hướng dẫn báo xong đã
             daily.MarkShown();
             GardenUi.ShowCheckIn(daily);
         }

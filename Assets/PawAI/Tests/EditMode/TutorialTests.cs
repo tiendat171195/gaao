@@ -34,12 +34,25 @@ namespace PawAI.Tests
             return t;
         }
 
-        /// <summary>Làm đúng việc bước đang chờ (hoặc bấm nút ở bước giới thiệu).</summary>
+        /// <summary>Làm đúng việc bước đang chờ (hoặc bấm nút ở bước giới thiệu), rồi chờ tới khi qua bước.</summary>
         private static void DoStep(TutorialService t)
         {
             TutorialCard c = t.Card;
-            if (c.WaitFor.HasValue) t.Signal(c.WaitFor.Value);
+            if (c.WaitFor.HasValue) Do(t, c.WaitFor.Value);
             else t.Next();
+        }
+
+        private static void Do(TutorialService t, TutorialSignal s)
+        {
+            t.Signal(s);
+            Settle(t);
+        }
+
+        /// <summary>Cho thời gian trôi tới khi hết nhịp chờ (bé trong test rảnh nên chỉ chờ đọc chữ).</summary>
+        private static void Settle(TutorialService t)
+        {
+            for (int i = 0; i < 200 && t.Active && t.Phase != TutorialPhase.Ask; i++) t.Update(0.1f);
+            Assert.IsTrue(!t.Active || t.Phase == TutorialPhase.Ask, "kẹt ở nhịp chờ của bước " + t.Step);
         }
 
         [Test]
@@ -71,8 +84,8 @@ namespace PawAI.Tests
         public void TryStep_WaitsForRealAction_ButtonOnlyAfterLongWait()
         {
             _tut.Start();
-            _tut.Signal(TutorialSignal.Hatched);
-            _tut.Signal(TutorialSignal.Named);
+            Do(_tut, TutorialSignal.Hatched);
+            Do(_tut, TutorialSignal.Named);
             Assert.AreEqual(TutorialStep.Move, _tut.Step);
             Assert.IsFalse(_tut.CanContinue, "bước làm thử: chưa có nút Tiếp");
             _tut.Next();
@@ -90,17 +103,25 @@ namespace PawAI.Tests
         {
             var farm = new FarmService(_f.Pets, _f.Care, _f.Time, _f.Bus, new TestWallet());
             _tut.Start();
-            _tut.Signal(TutorialSignal.Hatched);
-            _tut.Signal(TutorialSignal.Named);
+            Do(_tut, TutorialSignal.Hatched);
+            Do(_tut, TutorialSignal.Named);
             _tips.Done(TipId.Move);   // bộ định tuyến chạm: bé chạy tới chỗ chạm
+            Settle(_tut);
             Assert.AreEqual(TutorialStep.Pet, _tut.Step);
-            _f.Care.Pet();   // chạm / xoa người bé
+            _f.Care.Pet();   // chạm 1 cái: bé mừng, nhưng chưa phải vuốt ve
+            Assert.AreEqual(TutorialPhase.Ask, _tut.Phase, "chạm 1 cái không làm bước Vuốt ve trôi qua");
+            _f.Care.Stroke();
+            Settle(_tut);
             Assert.AreEqual(TutorialStep.Feed, _tut.Step);
             _f.Bus.Publish(new CareDone(CareKind.Feed, CareResult.Refused, "no rồi"));   // bé lắc đầu cũng tính: bạn đã biết cách
+            StringAssert.Contains("no rồi", _tut.Card.Body);
+            Settle(_tut);
             Assert.AreEqual(TutorialStep.Bathe, _tut.Step);
             _f.Care.Bathe();
+            Settle(_tut);
             Assert.AreEqual(TutorialStep.Plant, _tut.Step);
             Assert.AreEqual(FarmResult.Ok, farm.Plant(0, CropKind.Strawberry));
+            Settle(_tut);
             Assert.AreEqual(TutorialStep.Finish, _tut.Step);
         }
 
@@ -116,7 +137,7 @@ namespace PawAI.Tests
             Assert.AreEqual(0, _tut.EggTapsLeft);
             Assert.IsFalse(_tut.TapEgg());
             Assert.AreEqual(TutorialStep.Hatch, _tut.Step, "chờ cảnh nở xong View mới báo Hatched");
-            _tut.Signal(TutorialSignal.Hatched);
+            Do(_tut, TutorialSignal.Hatched);
             Assert.AreEqual(TutorialStep.Name, _tut.Step);
             Assert.AreEqual(0, _tut.EggTapsLeft);
         }
@@ -211,7 +232,7 @@ namespace PawAI.Tests
             Assert.IsTrue(_f.Pets.Rename("Mochi"));
             _tut.Start();
             Assert.AreEqual(7, _tut.Count);
-            _tut.Signal(TutorialSignal.Hatched);
+            Do(_tut, TutorialSignal.Hatched);
             Assert.AreEqual(TutorialStep.Move, _tut.Step, "bé có tên rồi: bỏ bước đặt tên");
             StringAssert.Contains("Mochi", _tut.Card.Title + _tut.Card.Body);
         }

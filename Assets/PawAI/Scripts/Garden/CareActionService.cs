@@ -40,6 +40,9 @@ namespace PawAI.Garden
         private readonly ITimeProvider _time;
         private readonly EventBus _bus;
         private readonly ILog _log;
+        /// <summary>CareDone.Reason của 1 lượt xoa trên người bé (chạm 1 cái thì Reason = null).</summary>
+        public const string StrokeReason = "vuốt ve";
+
         private DateTime _lastPetMoodUtc = DateTime.MinValue;
         private DateTime _lastStrokeUtc = DateTime.MinValue;
         private DateTime _lastWipeUtc = DateTime.MinValue;
@@ -188,7 +191,7 @@ namespace PawAI.Garden
             _lastStrokeUtc = now;
             _pets.Care(NeedType.Mood, _cfg.StrokeMood);
             _evo.AddTraining(TrainingAxis.Care, _pets.Config.Evolution.CarePet * _cfg.StrokeCareFactor);
-            _bus.Publish(new CareDone(CareKind.Pet, CareResult.Ok, "vuốt ve"));   // không ghi log từng lượt (xoa liên tục)
+            _bus.Publish(new CareDone(CareKind.Pet, CareResult.Ok, StrokeReason));   // không ghi log từng lượt (xoa liên tục)
             return CareResult.Ok;
         }
 

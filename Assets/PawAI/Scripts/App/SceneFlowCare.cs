@@ -119,6 +119,7 @@ namespace PawAI.App
                 case MemoryKind.FirstFruit:
                 case MemoryKind.Recovered:
                 case MemoryKind.FirstWin:
+                    if (Guiding) break;   // hướng dẫn đang nói đúng việc đó rồi; kỷ niệm vẫn nằm trong sổ
                     _careToasts.Add("Sổ kỷ niệm: " + MemoryLog.Text(e.Entry, PetName));
                     FlushCareNews();
                     break;
@@ -128,7 +129,13 @@ namespace PawAI.App
         /// <summary>Hiện tin đang chờ: bong bóng báo (lên cấp, sinh nhật, trang nhật ký) tự xếp hàng; dòng báo nhanh lần lượt từng cái.</summary>
         private static void FlushCareNews()
         {
-            if (Garden == null || InFight || _inCeremony) return;
+            if (Garden == null || InFight || _inCeremony || Guiding) return;
+            if (_passNews.Count > 0 && Time.unscaledTime >= _careToastFree)   // điểm battle pass gom lúc học hướng dẫn
+            {
+                FlushPassNews();
+                _careToastFree = Time.unscaledTime + 4.5f;
+                return;
+            }
             if (_careCards.Count > 0)   // bong bóng báo tự xếp hàng, không chặn bong bóng chờ đang mở
             {
                 string title = _careCards[0].Key;

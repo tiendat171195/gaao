@@ -1330,6 +1330,12 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **27/12/2026 — Hướng dẫn đầu game bớt gấp** (Dat: "phần hướng dẫn đầu game đang bị gấp quá, ví dụ cho ăn thì phải chờ ăn xong"; GDD G97, ảnh `Docs/art/62_nhip_huong_dan.jpg`):
+  - **Vì sao gấp:** mỗi bước sang bước kế ngay khi người chơi bấm, không nhìn xem bé đang làm gì: chọn món xong là camera đã lia ra hồ.
+  - **Giờ:** `TutorialService` hỏi `PetController.Doing` (bé đang dở việc gì bạn nhờ), bé xong mới đi tiếp. Việc bé tự làm lúc rảnh không tính.
+  - **Sửa kèm:** hỏi bật thông báo và bảng điểm danh không còn bật cùng lúc với quà chào mừng.
+  - **Công cụ:** `Tools/UiPreview` thêm cảnh `vuon_hd_an_nhac`, `vuon_hd_an_cho`, `vuon_hd_an_xong`, `vuon_hd_lau`, `vuon_hd_tiep`, `vuon_hd_ngu`.
+  - Test: 1939 logic (18 test mới trong `TutorialPaceTests`, có bé thật tắm đủ 4 kiểu làm khô) + 59 `UiTapTests` + 19 `GardenTapTests` qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android + iOS + bản phát hành) 0 lỗi. Chưa chạy trong Unity thật: bữa ăn (`PetController.Meal`) và camera chỉ biên dịch thử, chưa nhìn thấy chạy.
 - **27/12/2026 — Săn quái 10 map × 10 màn, 20 chiêu học dần, chọn 6 chiêu đi đấu** (Dat; GDD G96, ảnh `Docs/art/58_ban_do_10_map.jpg`, `59_chon_6_chieu.jpg`, `60_la_bua_san_quai.jpg`, `61_canh_10_map.jpg`):
   - **Vì sao khó:** màn 1-1 cũ có 86 quái cho bé vừa nở, tay mới thua nửa số trận. Nay 9 con, đông dần tới 75 con ở map 10.
   - **Bỏ màn nhặt quả sáng** cùng mọi thứ đi kèm (quả, mẹo, máy chơi).

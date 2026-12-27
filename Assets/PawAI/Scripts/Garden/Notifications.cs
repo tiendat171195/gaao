@@ -365,8 +365,12 @@ namespace PawAI.Garden
 
         public bool Enabled => Setting == true;
 
-        /// <summary>Chơi trong vườn (gọi khi đang ở vườn, không có thẻ mở) — để biết lúc nào hỏi bật thông báo.</summary>
-        public void Update(float seconds) => _played += Math.Max(0f, seconds);
+        /// <summary>Chơi trong vườn (gọi khi đang ở vườn, không có thẻ mở) — để biết lúc nào hỏi bật thông báo. Đang học hướng dẫn thì chưa đếm
+        /// (27/12: trước đây đếm cả lúc học nên vừa xong hướng dẫn là hỏi ngay).</summary>
+        public void Update(float seconds)
+        {
+            if (ReadyToAsk == null || ReadyToAsk()) _played += Math.Max(0f, seconds);
+        }
 
         /// <summary>Hỏi bật thông báo chỉ khi điều này đúng (Phase 23: App nối "đã xong hướng dẫn", để hỏi lúc người chơi đã có lý do).</summary>
         public Func<bool> ReadyToAsk { get; set; }

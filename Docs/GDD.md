@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không bán gói Coin (từ 26/12 có Ngọc Mắt Mèo mua bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G96)
+## 2. Số liệu & giả định (G1–G97)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -871,7 +871,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Lễ tiến hóa:** đủ giờ lớn thì vòng phép sáng nhẹ hiện dưới chân bé (từ 26/12 không còn kén / quả cầu, xem G86), báo "Kem đủ lớn rồi! Chạm vào bé…"; chạm bé mới lớn (`EvolveOnTap`). Ultimate: 1 sao mỗi 96 giờ lớn, tối đa 5 (chỉ là hình).
   - **Quà mỗi giai đoạn** (Coin tính lại 26/12)**:** Child 20 Coin · Teen 40 Coin + 2 hạt việt quất · Adult 70 Coin + 1 đồ trang trí theo hệ (Nước, Thép cối xay gió, còn lại dây đèn lồng; ghế gỗ và vòm hồng vườn nào cũng có sẵn nên không tặng) · Ultimate 200 Coin + vương miện (đã có thì đổi ra Coin; 22/12 phụ kiện đang ẩn: +120 Coin thay vương miện). Thẻ mừng báo giai đoạn sau còn bao lâu.
   - **Lưới an toàn người mới:** 72 giờ đầu nhu cầu hao ×0,75; thuốc đầu tiên miễn phí; bé mất khi vắng nhà thì trứng nở ngay khi quay lại; chuỗi điểm danh lỡ ngày chỉ lùi 1 bậc mỗi ngày (không về 0); ngày 7 chuỗi = 150 Coin.
-  - **Mở đầu bằng trứng nở:** người chơi mới chọn 1 trong 4 mẫu mèo (từ 26/12, G88) rồi thấy quả trứng trên ổ, chạm 3 lần cho trứng nở (ô model `Prop_Egg`, chưa có thì trứng dựng bằng code). Hướng dẫn còn 8 bước: Nở trứng → Chào → Đặt tên → Đi lại → Vuốt ve → Cho ăn → Tắm → Trồng cây → Xong (+Coin và 1 giờ lớn).
+  - **Mở đầu bằng trứng nở:** người chơi mới chọn 1 trong 4 mẫu mèo (từ 26/12, G88) rồi thấy quả trứng trên ổ, chạm 3 lần cho trứng nở (ô model `Prop_Egg`, chưa có thì trứng dựng bằng code). Hướng dẫn còn 8 bước: Nở trứng → Chào → Đặt tên → Đi lại → Vuốt ve → Cho ăn → Tắm → Trồng cây → Xong (+Coin và 1 giờ lớn). Nhịp chờ giữa các bước: xem G97.
   - **HUD:** chip tên bé ghi "Teen · lớn sau ~2 ngày" (hoặc "chạm bé để lớn!") và thanh vòng lớn mảnh; chữ "+5 phút lớn" bay lên trên đầu bé; chạm trần thưởng thì báo 1 lần / ngày.
   - **Thông báo tuần đầu:** tối đa 2 / ngày trong 7 ngày đầu, ưu tiên "Kem sắp lớn rồi!" (khi đủ giờ lớn mà chưa chạm kén). Hỏi quyền thông báo 20 giây sau khi xong hướng dẫn (trước 90 giây).
   - **PvP mở từ Teen** (`RankConfig.PvpMinStage`); trước đó chỉ đấu hình nộm.
@@ -1485,7 +1485,24 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Máy đọc nét** (`RuneReader`): vẽ cẩn thận đúng 97–100% mỗi hình (trung bình 99,8%), vẽ rất ẩu trung bình 94,6%, tệ nhất là hình vuông 62% (bị đọc thành vòng tròn). Chỉ đọc ra hình bé đã học hoặc đang được dạy.
   - **File lưu cũ:** chương 1 → map 1, chương 2 → map 2 và 3, chương 3 → map 4; giữ sao, không trả Coin lần nữa. Bé Adult trở lên giữ Khiên hệ, Chiêu hệ, Tuyệt chiêu đang có (`AdventureData.KeptSkills`). Bé mất thì bé mới học lại từ chữ V.
   - **Bản mạng 9** (`NetProto.Version`): lệnh có thêm mã chiêu, gói bé có thêm bộ chiêu. Game và máy chủ phải lên cùng lúc; bản lệch bị từ chối.
+- **G97 — Hướng dẫn đầu game chờ bé làm xong hẳn** (27/12/2026, `Garden/TutorialService.cs`, `Garden/View/TutorialView.cs`, `PetBrain.Doing`, `PetController.Doing`, `Core/ReadTime.cs`; Dat: "phần hướng dẫn đầu game đang bị gấp quá, ví dụ cho ăn thì phải chờ ăn xong")
+  - **3 nhịp mỗi bước:** nhắc bạn làm → bạn làm rồi thì chờ bé (thẻ thu nhỏ, cất bàn tay, camera theo bé) → bé xong 0,8 giây thì hiện dấu tích + 1 câu, đọc xong mới sang bước sau.
+  - **Lúc nào sang bước:**
 
+    | Bước | Trước | Giờ |
+    |---|---|---|
+    | Nở trứng | bé vừa nhảy ra là bật ô đặt tên | đọc xong câu "Bé nở rồi" mới hỏi tên |
+    | Đặt tên | bấm Xong là sang bước ngay | hiện tên mới một nhịp |
+    | Đi lại | vừa chạm đất, bé chưa đi | bé tới nơi, đứng lại |
+    | Vuốt ve | chạm 1 cái, hoặc ngay lượt xoa đầu | phải xoa thật; nhấc tay và bé mừng xong |
+    | Cho ăn | vừa chọn món, bé chưa ra khay | bé ăn hết tô (20 đến 50 giây) |
+    | Tắm | bé vừa chạm nước | lên bờ, lau hoặc tự làm khô xong; bé ngồi chờ khăn thì thẻ chỉ cách lau |
+    | Gieo hạt | vừa chọn hạt | bé chạy ra tới luống |
+
+  - **Chữ đứng đủ lâu:** `ReadTime` = 0,8 giây + 22 ký tự mỗi giây, ít nhất 1,8 giây. Mỗi thẻ nhắc chỉ còn 1 việc, điều đáng nhớ nói lúc chờ bé.
+  - **Không bị kẹt:** bé bỏ dở bữa thì chờ bé quay lại ăn nốt, quá 12 giây có nút Tiếp, tô bị dọn thì tự đi tiếp. Bé no hoặc ốm lắc đầu thì nói lý do rồi sang bước. Bé ngủ thì thẻ chỉ cách gọi dậy. Bé làm mãi không xong 60 giây thì có nút Tiếp. Tắt game lúc bé đang làm: mở lại vào bước sau.
+  - **Không chồng lên nhau:** thẻ chờ camera lướt xong cảnh mở đầu, ẩn khi mở menu chân mèo, bản đồ săn, sảnh đấu. Điểm battle pass và tin tình thân gom lại, học xong mới báo; điểm danh mở sau cùng. Hỏi bật thông báo đếm 20 giây từ lúc học xong (trước đếm cả lúc học nên hỏi ngay).
+  - Mẹo lần đầu săn quái: mỗi câu đứng ít nhất 3,2 giây (trước 1,6).
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
 Cột "Trên model mèo" là thứ người chơi thấy từ 24/12/2026 (G67).

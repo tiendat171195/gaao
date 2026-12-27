@@ -36,6 +36,24 @@ namespace PawAI.Garden.View
         /// <summary>Đang có bữa (đang tới tô hoặc đang ăn): không nhận đồ ăn mới.</summary>
         public bool InMeal => _mealPhase == MealPhase.Approach || _mealPhase == MealPhase.Eating;
 
+        /// <summary>
+        /// Bé đang dở việc gì bạn nhờ (hướng dẫn đầu game chờ bé xong hẳn): việc bộ não biết + bữa ăn (kể cả phần bỏ dở) + tay đang xoa + ngồi chờ khăn.
+        /// </summary>
+        public PetDoing Doing
+        {
+            get
+            {
+                if (_dead || _brain == null) return PetDoing.Free;
+                if (_stroking) return PetDoing.Petted;
+                if (_bath != null && _bath.WaitingForTowel) return PetDoing.TowelWait;
+                if (InMeal) return PetDoing.Eating;
+                PetDoing d = _brain.Doing;
+                if (d != PetDoing.Free) return d;
+                if (_bathHeld) return PetDoing.Bathing;   // bị gọi giữa chừng: còn đang lội lên bờ
+                return _mealPhase == MealPhase.Left ? PetDoing.MealLeft : PetDoing.Free;
+            }
+        }
+
         /// <summary>Đang ăn (bảng DEV): món + cách ăn + còn bao nhiêu.</summary>
         public string MealDebug => _plan == null || _mealPhase == MealPhase.None ? "—"
             : _plan.Food + " · " + _plan.Style + " · " + _mealPhase + " · " + (_dish != null ? Mathf.RoundToInt(_dish.Portion * 100f) + "%" : "?");
