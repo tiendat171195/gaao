@@ -103,7 +103,7 @@ namespace PawAI.Battle.View
             _hunter = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
             _hunter.Snap(_session.Sim.Hunter);
             _hunter.Steps.Volume = 0.65f;
-            _hunter.Steps.Ground = _ => _session.Sim.Arena.WaterAt(_session.Sim.Hunter.X, _session.Sim.Hunter.Y) > 0.5f ? StepGround.Water : StepGround.Grass;
+            _hunter.Steps.Ground = _ => StepOn(_session.Plan.Map.Land, _session.Sim.Arena.WaterAt(_session.Sim.Hunter.X, _session.Sim.Hunter.Y) > 0.5f);
             _glow = GlowFx.Create(transform);
             if (_scenic != null && _scenic.Shallow) _water = ArenaWaterFx.Create(transform, ArenaPos.y + _scenic.WaterY);
             _fx = HuntFx.Create(transform, _glow, _session, _hunter, id => _monsters.TryGetValue(id, out MonsterView v) ? v : null);
@@ -140,6 +140,19 @@ namespace PawAI.Battle.View
             Sfx.Music(MusicId.Hunt, 0.36f);
             _log.Info("[PawAI] Đi săn: " + o.Code + " " + o.Title + " · " + _session.Plan.TotalMonsters + " quái · " +
                       HuntSkills.Describe(_session.Sim.Kit));
+        }
+
+        /// <summary>Tiếng bước chân theo nền của map: Hồ Băng không có nước để lội, băng kêu như đá, ụ tuyết êm như cát.</summary>
+        private static StepGround StepOn(HuntLand land, bool water)
+        {
+            switch (land)
+            {
+                case HuntLand.Volcano:
+                case HuntLand.Crystal:
+                case HuntLand.Stars: return StepGround.Stone;
+                case HuntLand.Ice: return water ? StepGround.Stone : StepGround.Sand;
+                default: return water ? StepGround.Water : StepGround.Grass;
+            }
         }
 
         /// <summary>Tên con quái: trùm mang tên riêng của map.</summary>
@@ -628,7 +641,19 @@ namespace PawAI.Battle.View
             RenderSettings.fogEndDistance = _scenic.FogEnd;
             RenderSettings.fogColor = fog;
             _cam.backgroundColor = fog;
+            if (_scenic.Land == HuntLand.None) return;
+            // cảnh riêng: chân trời cùng màu sương để vách, biển mây, biển sao không lộ đường cắt với trời
+            for (int i = 0; i < SkyVars.Length; i++) _sky0[i] = Shader.GetGlobalVector(SkyVars[i]);
+            _skySaved = true;
+            Color amb = RenderSettings.ambientSkyColor, top = Color.Lerp(new Color(amb.r * 0.62f, amb.g * 0.78f, amb.b * 0.98f), fog, 0.45f);   // như DayLight.SkyTop
+            Shader.SetGlobalColor(SkyVars[0], fog);
+            Shader.SetGlobalColor(SkyVars[1], top);
+            Shader.SetGlobalColor(SkyVars[2], Color.Lerp(fog, top, 0.55f));
         }
+
+        private static readonly string[] SkyVars = { "_PawAISkyHorizon", "_PawAISkyTop", "_PawAISkyColor" };
+        private readonly Vector4[] _sky0 = new Vector4[3];
+        private bool _skySaved;
 
         private void RestoreFog()
         {
@@ -640,6 +665,9 @@ namespace PawAI.Battle.View
             RenderSettings.fogEndDistance = _fogEnd0;
             RenderSettings.fogColor = _fogColor0;
             if (_cam != null) _cam.backgroundColor = _camBg0;
+            if (!_skySaved) return;
+            _skySaved = false;
+            for (int i = 0; i < SkyVars.Length; i++) Shader.SetGlobalVector(SkyVars[i], _sky0[i]);
         }
 
         private void OnDestroy()

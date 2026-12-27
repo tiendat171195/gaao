@@ -547,7 +547,10 @@ Thử trên điện thoại:
 3. Vẽ từng hình bằng ngón tay thật ở 1-5 (Λ), 1-8 (vòng tròn), 2-8 (trái tim), 3-8 (hình vuông): hình nào hay bị đọc nhầm thì chụp lại. Hình vuông vẽ bo góc dễ bị đọc thành vòng tròn.
 4. Bé Teen mở map 4: mây phủ, "Chờ bé tiến hóa", không vào được. Bé có hệ: mây tan.
 5. Map 8 trở lên với đủ 20 lá bùa: 3 hàng lá bùa có che mất quái phía dưới không, chạm và kéo từng lá có trúng không, fps lúc đông quái.
-6. Xem màu 10 map: map 4 đất nâu đỏ, 6 vàng, 7 xanh đêm, 8 hồ băng trắng, 10 tím có cổng đá.
+6. **Cảnh trận map 4 tới 10** (dựng mới, so với `Docs/art/65_canh_tran_map_4_10.jpg`): bảng DEV mở map rồi vào mỗi map 1 màn.
+   - Dung nham (map 4), biển mây (9), cổng xoáy (10) có chảy và sáng không; mất hẳn phần đó là shader `PawAI/ArenaFlow` chưa vào bản build.
+   - Quái, vệt đỏ báo đòn và nét vẽ có chìm vào nền ở map 5, 7, 10 không. Quá chói hay quá tối thì chụp lại, ghi tên map.
+   - fps lúc đông quái ở map 7, 9, 10. Thắng trận máy quay hạ thấp: chân trời có liền với cảnh không. Về vườn: trời và sương vườn phải như cũ.
    Màn **bản đồ** (tranh mới): lật đủ 10 map, tranh nét, nút nằm đúng trên đường mòn, số và sao đọc rõ, đổi map không khựng; bảng DEV mở được map nào thì bấm thử nút 1 và nút 10 ở map đó.
 7. Sảnh 1vs1 ▸ **Đổi chiêu**, bản đồ tháp ▸ **6 chiêu**: đổi 1 chiêu, đánh 1 trận, đúng 6 lá đó hiện ra. Vồ giờ vẽ chữ V.
 8. 1vs1 giữa 2 máy: mỗi bên mang bộ khác nhau, đặt bẫy, hồi máu; 2 máy thấy cùng máu, cùng kết quả.

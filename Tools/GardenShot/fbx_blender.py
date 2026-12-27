@@ -13,7 +13,7 @@ os.makedirs(out, exist_ok=True)
 names = []
 for root, _, files in os.walk(os.path.join(res, "Garden")):
     names += [os.path.relpath(os.path.join(root, f), res)[:-4] for f in files if f.endswith(".fbx")]
-names += ["Pets/Species/Cat_Baby", "Pets/Species/Cat_Teen"]
+names += ["Pets/Species/Cat_Baby", "Pets/Species/Cat_Teen"] + ["Battle/Monsters/Mon_" + m for m in ("Slime", "Bat", "Golem", "Mushroom")]
 names = sorted(names)
 i, n = map(int, part.split("/"))
 

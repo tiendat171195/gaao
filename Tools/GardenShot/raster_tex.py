@@ -31,7 +31,7 @@ else:
     for root, _, files in os.walk(RES):
         for f in files:
             p = os.path.relpath(os.path.join(root, f), RES).replace("\\", "/")
-            if not f.endswith((".jpg", ".png")) or not p.startswith(("ModelTextures/", "Garden/Textures/")) or any(s in p for s in ("Cat_Adult", "Cat_Ultimate", "Mon_")):
+            if not f.endswith((".jpg", ".png")) or not p.startswith(("ModelTextures/", "Garden/Textures/")) or any(s in p for s in ("Cat_Adult", "Cat_Ultimate")):
                 continue
             im = Image.open(os.path.join(root, f))
             im.thumbnail((512, 512))

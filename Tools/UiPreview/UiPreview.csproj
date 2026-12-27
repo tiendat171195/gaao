@@ -38,6 +38,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerMap*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerArt*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerStage.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerMats.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/MoveFx*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ElementPalette.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelHud*.cs" />

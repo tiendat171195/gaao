@@ -1336,6 +1336,12 @@
   - **Sửa kèm:** hỏi bật thông báo và bảng điểm danh không còn bật cùng lúc với quà chào mừng.
   - **Công cụ:** `Tools/UiPreview` thêm cảnh `vuon_hd_an_nhac`, `vuon_hd_an_cho`, `vuon_hd_an_xong`, `vuon_hd_lau`, `vuon_hd_tiep`, `vuon_hd_ngu`.
   - Test: 1939 logic (18 test mới trong `TutorialPaceTests`, có bé thật tắm đủ 4 kiểu làm khô) + 59 `UiTapTests` + 19 `GardenTapTests` qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android + iOS + bản phát hành) 0 lỗi. Chưa chạy trong Unity thật: bữa ăn (`PetController.Meal`) và camera chỉ biên dịch thử, chưa nhìn thấy chạy.
+- **27/12/2026 — Cảnh trận riêng cho map săn quái 4–10** (Dat: "Dựng cảnh riêng"; GDD G96, ảnh `Docs/art/65_canh_tran_map_4_10.jpg`):
+  - **Trước:** 7 map dùng lại 3 bãi cũ đổi màu (Núi Lửa vẫn có cây xanh). **Giờ:** mỗi map một cảnh dựng theo đúng tranh bản đồ; bỏ hẳn phần đổi màu cũ (`Leaf`, `Tint`, `Frozen`, nhuộm model, nhuộm nước).
+  - **Không đổi luật:** hình bãi, vật cản, chỗ chậm / nhanh, độ khó, máy chủ y như cũ. Vật cản mới đứng đúng chỗ, đúng cỡ vòng chặn. Hồ Băng không bắn nước nữa, tiếng bước chân theo nền.
+  - **Nhẹ hơn:** 26–50 nghìn tam giác, 5–47 lượt vẽ một cảnh (3 bãi gốc: 98–133 nghìn, 166–269).
+  - **Công cụ:** `Tools/GardenShot -arena -cpu` giờ đặt máy quay đúng HuntScene (chúi 44°), có bóng nắng, vật tự sáng, dung nham / mây / cổng gần đúng; thêm `-fight` (bé, quái, vệt đỏ, nét vẽ), `-cine`, `-pad`, `-pan=`, `-count`.
+  - Test: 1976 logic (mới `HuntLandsTests`) + 67 `UiTapTests` + 19 `GardenTapTests` qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android + iOS) 0 lỗi. Chưa xem trong Unity thật và trên máy.
 - **27/12/2026 — Bỏ dòng "Ấn gặp ở đây" trên thẻ màn săn quái** (Dat): màn không dạy chiêu chỉ còn tên, mục tiêu, thưởng; màn dạy chiêu vẫn ghi "Thắng thì học". Luật ấn trong trận không đổi.
 - **27/12/2026 — Tranh riêng cho 10 map trên bản đồ săn quái** (Dat: "Bản đồ pve oke rồi nhưng làm đẹp hơn. Giữ dạng bản đồ vậy"; GDD G96, ảnh `Docs/art/63_tranh_10_map.jpg`, `64_ban_do_truoc_sau.jpg`):
   - **Trước:** nền 1 màu, vài lùm cây 3 chấm tròn. **Giờ:** mỗi map một sa bàn 3D dựng bằng Blender (model của game + khối dựng bằng code), đường mòn vẽ liền trong tranh; nút khoanh gỗ, dấu chân mèo, mây che map chưa mở. Chỗ 10 nút, thẻ dưới, hàng số đổi map giữ nguyên.

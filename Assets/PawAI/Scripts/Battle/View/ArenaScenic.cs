@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// Cảnh đẹp cho bãi săn chương 1–3 (<see cref="ArenaScenery"/>): mặt đất nhấp nhô, cây / bụi / đá / nấm / lau / hoa của vườn (model
+    /// Cảnh đẹp cho bãi săn: map 4–10 có cảnh riêng (<see cref="HuntLands"/>, 27/12), map 1–3 + 1vs1 dùng <see cref="ArenaScenery"/>: mặt đất nhấp nhô, cây / bụi / đá / nấm / lau / hoa của vườn (model
     /// Hunyuan nếu có file, không thì dựng bằng code), rừng xa, công trình dựng bằng code (phế tích, khúc gỗ, rễ, cầu ván), mặt hồ, trời + mây + núi. Sương theo vùng do <see cref="HuntScene"/> bật.
     /// Lỗi bất kỳ (thiếu shader...) → null: <see cref="ArenaBuilder"/> dùng bãi khối cũ.
     /// </summary>
@@ -20,6 +20,7 @@ namespace PawAI.Battle.View
         public static ArenaScene Build(Transform parent, int region, float radius, HuntMap look = null)
         {
             if (!SceneryUnity.ShadersReady || !ArenaScenery.Supports(region)) return null;
+            bool land = HuntLands.Has(look);
             ArenaScene scene;
             List<MeshData> big, small;
             MeshData dome, clouds, mountains;
@@ -50,9 +51,11 @@ namespace PawAI.Battle.View
             root.SetParent(parent, false);
             SceneryUnity.Spawn(scene.Ground, root, "Ground", ShadowCastingMode.Off);
             if (scene.Water != null) SceneryUnity.Spawn(scene.Water, root, "Lake", ShadowCastingMode.Off);
-            if (scene.Water != null && look?.Ground != null) TintWater(root, Prim.Hex(look.Ground));
             if (scene.Structures != null) SceneryUnity.Spawn(scene.Structures, root, "Structures", ShadowCastingMode.On);
+            if (land) SpawnLand(scene, root);
             Transform sky = Prim.Group(root, "Sky");
+            if (land && look.Land != HuntLand.Volcano) mountains = null;   // cảnh riêng đã có vách, rừng, biển mây của nó
+            if (land && look.Land == HuntLand.Crystal) clouds = null;
             Transform drift = SceneryUnity.SpawnSky(dome, clouds, mountains, sky);
             if (drift != null) drift.gameObject.AddComponent<ArenaCloudDrift>();
 
@@ -63,53 +66,69 @@ namespace PawAI.Battle.View
             Transform mRoot = Prim.Group(root, "Models");
             foreach (SceneryItem it in scene.Items)
             {
-                if (!available.Contains(it.Slot) || look != null && look.Frozen && it.Kind == PropKind.LilyPad) continue;
+                if (!available.Contains(it.Slot)) continue;
                 Transform holder = SceneryModels.Place(it, SceneryModels.Pick(it), mRoot);   // Place đặt toạ độ thế giới → đổi về toạ độ trong bãi
                 holder.localPosition = new Vector3(it.Pos.X, it.Pos.Y, it.Pos.Z);
             }
-            if (look?.Leaf != null) Recolor(mRoot, look);
             SceneryModels.Batch(mRoot);
             return scene;
         }
 
-        /// <summary>Hồ của map có màu riêng (Hồ Băng: mặt nước trắng xanh như đóng băng).</summary>
-        private static void TintWater(Transform root, Color to)
+        /// <summary>
+        /// Phần riêng của cảnh map 4–10: cỏ / lúa, dung nham, biển mây, cổng sao, quầng sáng, cánh cối xay, hạt bay. Mỗi lớp 1 lượt vẽ.
+        /// Thiếu shader tự sáng thì bỏ lớp đó, phần đá và đất vẫn đủ hình.
+        /// </summary>
+        private static void SpawnLand(ArenaScene scene, Transform root)
         {
-            foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
+            if (scene.Plants != null) SceneryUnity.Spawn(scene.Plants, root, "Plants", ShadowCastingMode.Off);
+            foreach (ArenaSpin s in scene.Spins)
             {
-                Material old = r.sharedMaterial;
-                if (old == null || !old.HasProperty("_ShallowColor")) continue;
-                var m = new Material(old);
-                m.SetColor("_ShallowColor", Color.Lerp(old.GetColor("_ShallowColor"), to, 0.85f));
-                m.SetColor("_DeepColor", Color.Lerp(old.GetColor("_DeepColor"), to, 0.6f));
-                r.sharedMaterial = m;
+                GameObject go = SceneryUnity.Spawn(s.Mesh, root, "Spin", ShadowCastingMode.On);
+                go.transform.localPosition = TowerMats.V(s.At);
+                go.transform.localRotation = Quaternion.Euler(0f, s.Yaw, 0f);
+                go.AddComponent<ArenaSpinner>().Speed = s.Speed;
             }
+            if (!TowerMats.Ready) return;
+            var own = root.gameObject.AddComponent<ArenaOwned>();
+            foreach (ArenaLayer l in scene.Layers)
+            {
+                Material m = own.Keep(TowerMats.Flow(l.Mode, l.Level));
+                TowerMats.Colors(m, l.A, l.B, l.C);
+                m.SetFloat("_Scale", l.Scale);
+                m.SetFloat("_Speed", l.Speed);
+                TowerMats.Spawn(l.Mesh, root, l.Name, _ => m, ShadowCastingMode.Off);
+            }
+            if (scene.Motes == null) return;
+            Material motes = own.Keep(TowerMats.Motes());
+            Vector3 at = root.position;
+            TowerMats.SetMotes(motes, scene.Motes, new System.Numerics.Vector3(at.x, at.y + 2.6f, at.z + 1.5f), new System.Numerics.Vector3(9f, 3.2f, 10f), 6f, 0.8f);
+            TowerMats.SpawnMotes(root, motes, TowerMats.LowEnd ? 60 : 130, 5);
+        }
+    }
+
+    /// <summary>Vật liệu tạo riêng cho 1 cảnh trận: đi khỏi trận thì huỷ theo (không để dồn qua nhiều trận).</summary>
+    public sealed class ArenaOwned : MonoBehaviour
+    {
+        private readonly List<Material> _mats = new List<Material>();
+
+        public Material Keep(Material m)
+        {
+            _mats.Add(m);
+            return m;
         }
 
-        /// <summary>Nhuộm model ngoài theo màu map: mỗi vật liệu 1 bản tô dùng chung cho cả bãi (vẫn gộp lượt vẽ được, không đụng vật liệu của vườn).</summary>
-        private static void Recolor(Transform root, HuntMap look)
+        private void OnDestroy()
         {
-            System.Numerics.Vector4 t = ArenaScenery.LeafTint(look);
-            var leaf = new Color(t.X, t.Y, t.Z);
-            var done = new Dictionary<Material, Material>();
-            foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
-            {
-                Material[] m = r.sharedMaterials;
-                for (int i = 0; i < m.Length; i++)
-                {
-                    if (!MatColor.Has(m[i])) continue;
-                    if (!done.TryGetValue(m[i], out Material tinted))
-                    {
-                        tinted = new Material(m[i]);
-                        Color c = MatColor.Get(m[i]);
-                        MatColor.Set(tinted, new Color(c.r * leaf.r, c.g * leaf.g, c.b * leaf.b, c.a));
-                        done[m[i]] = tinted;
-                    }
-                    m[i] = tinted;
-                }
-                r.sharedMaterials = m;
-            }
+            foreach (Material m in _mats)
+                if (m != null) Destroy(m);
         }
+    }
+
+    /// <summary>Cánh cối xay gió quay chậm.</summary>
+    public sealed class ArenaSpinner : MonoBehaviour
+    {
+        public float Speed;
+        private void Update() => transform.Rotate(0f, 0f, Time.deltaTime * Speed, Space.Self);
     }
 
     /// <summary>Mây trôi chậm quanh bãi săn.</summary>

@@ -26,10 +26,20 @@ namespace PawAI.Garden.Scenery
         public float FogStart, FogEnd, FogMix;
         public Vector4 FogTint;
 
-        /// <summary>G96: màu của map khoác lên bãi (10 map dùng chung 3 bãi). null = màu gốc.</summary>
+        /// <summary>Map săn quái đang dựng (G96). null = bãi 1vs1.</summary>
         public HuntMap Look;
 
-        public float HeightAt(float x, float z) => ArenaScenery.Height(Region, Radius, x, z);
+        /// <summary>Map 4–10: cảnh riêng (<see cref="HuntLands"/>); None = bãi đồi / nấm / hồ của map 1–3, 1vs1.</summary>
+        public HuntLand Land;
+        /// <summary>Cỏ, lúa của cảnh riêng (vật liệu Grass, lay gió, không đổ bóng).</summary>
+        public MeshData Plants;
+        /// <summary>Lớp tự sáng / tự chảy: dung nham, biển mây, màng cổng, quầng sáng.</summary>
+        public readonly List<ArenaLayer> Layers = new List<ArenaLayer>();
+        public readonly List<ArenaSpin> Spins = new List<ArenaSpin>();
+        /// <summary>Hạt bay của cảnh riêng (tàn lửa, tuyết, lá...). null = không có.</summary>
+        public MoteLayer Motes;
+
+        public float HeightAt(float x, float z) => Land != HuntLand.None ? HuntLands.Height(Land, Region, Radius, x, z) : ArenaScenery.Height(Region, Radius, x, z);
     }
 
     /// <summary>
@@ -158,6 +168,7 @@ namespace PawAI.Garden.Scenery
 
         public static ArenaScene Build(int region, float radius, HuntMap look = null)
         {
+            if (HuntLands.Has(look)) return HuntLands.Build(look, radius);
             var s = new ArenaScene { Region = region, Radius = radius, Look = look, Structures = new MeshData("ArenaStructures") };
             if (region == 2)
             {
@@ -182,25 +193,7 @@ namespace PawAI.Garden.Scenery
                 case 1: s.FogStart = 26f; s.FogEnd = 78f; s.FogMix = 0.5f; s.FogTint = Pal.Srgb("#8E86A8"); break;
                 default: s.FogStart = 26f; s.FogEnd = 85f; s.FogMix = 0.45f; s.FogTint = Pal.Srgb("#E4ECEF"); break;
             }
-            if (look?.Fog != null)
-            {
-                s.FogTint = Pal.Srgb(look.Fog);
-                s.FogMix = look.FogMix;
-                s.FogEnd = Math.Min(s.FogEnd, 110f);
-            }
-            if (look?.Leaf != null)   // tán lá ngả màu map (bản dựng bằng code; model ngoài thì View nhuộm)
-                foreach (SceneryItem it in s.Items)
-                    if (it.Kind == PropKind.Tree || it.Kind == PropKind.Bush) it.Tint = LeafTint(look);
             return s;
-        }
-
-        /// <summary>Hệ số nhân màu tán lá của map (1 = giữ nguyên).</summary>
-        public static Vector4 LeafTint(HuntMap look)
-        {
-            Vector4 c = Pal.Srgb(look.Leaf) * 1.7f;
-            c = Vector4.Lerp(Vector4.One, c, look.Tint);
-            c.W = 1f;
-            return c;
         }
 
         // ------------------------------------------------------------------ mặt đất
@@ -259,14 +252,6 @@ namespace PawAI.Garden.Scenery
                     rock = 0f;
                     break;
                 }
-            }
-            if (s.Look?.Ground != null)   // màu của map: đất nứt đỏ, tuyết, cỏ cháy...; mảng đất lộ bớt đi cho màu mới hiện rõ
-            {
-                float k = s.Look.Tint;
-                col = Pal.Lerp(col, Pal.Hex(s.Look.Ground), k);
-                dirt *= 1f - 0.75f * k;
-                pebble *= 1f - 0.5f * k;
-                dark *= 1f - 0.6f * k;
             }
             col = Pal.Mul(col, 0.9f + 0.2f * n);
             dirt *= 1f - rock;

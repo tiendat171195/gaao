@@ -1464,7 +1464,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | 9. Đỉnh Mây | Ultimate | 59 đến 68 | Heo Sấm Đầu Đàn | Ngưng Đọng (9-3) |
     | 10. Cổng Sao | Ultimate | 63 đến 75 | Người Đá Sao | Linh Miêu (10-1) |
 
-    3 bãi nền có sẵn (đồng cỏ có cổng đá, rừng nấm, hồ) đổi màu đất, lá, sương, giờ trong ngày cho từng map (`HuntMap.Ground / Leaf / Fog / Hour`). Quái và trùm map 6–10 dùng lại model cũ, màu và tên khác.
+    Map 1–3 giữ cảnh gốc (đồng cỏ có cổng đá, rừng nấm, hồ). **Map 4–10 có cảnh trận riêng theo tranh bản đồ** (Dat 27/12: "Dựng cảnh riêng"; `Garden/Scenery/{HuntLands,HuntLandsParts}.cs`, `HuntMap.Land`, ảnh `Docs/art/65_canh_tran_map_4_10.jpg`): Núi Lửa phun 3 dòng, sông và hồ dung nham; hang tím với cụm pha lê lớn, ao xanh; đồng lúa, cuộn rơm, bù nhìn, phong đỏ; nấm khổng lồ phát sáng, ao soi trăng, đèn lồng; hồ băng nứt, thông tuyết, người tuyết; đảo bay trên biển mây, cầu ván, cối xay gió quay; cổng tròn xoáy sáng giữa trời sao. Hình bãi, vật cản và chỗ chạy nhanh vẫn của `HuntArena` nên độ khó không đổi; Hồ Băng: 3 ụ tuyết là chỗ chạy nhanh, đi trên băng chậm như lội nước. Giữa bãi luôn nền êm, sáng vừa để quái, vệt đỏ, nét vẽ nổi. Mỗi cảnh 26–50 nghìn tam giác (cảnh gốc 98–133 nghìn), không đèn điểm. Quái và trùm map 6–10 dùng lại model cũ, màu và tên khác.
   - **Độ khó** (`Tools/HuntBalance`, 24 trận mỗi ô, hệ Ánh Sáng, bé đúng tuổi, % thắng). Tay mới = máy chơi tay nghề 0,1, vừa = 0,5, giỏi = 0,9:
 
     | Màn | Trước (18 màn cũ): số quái · mới / vừa / giỏi | Nay: số quái · mới / vừa / giỏi |

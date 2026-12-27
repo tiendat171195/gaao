@@ -15,7 +15,7 @@ namespace GardenShot
     /// <summary>
     /// Tô cả cảnh vườn ngay trên CPU, không cần trình duyệt hay gói ngoài (26/12): đủ nhanh để quay phim (~0,2 giây một hình 432 × 768).
     /// Ánh sáng tính gọn theo PawAIScenery.hlsl: nắng / trăng + ánh trời 3 tầng + đèn điểm + sương; trời có sao, trăng; hạt sáng đúng công thức GlowAdd;
-    /// Bloom giả + tone map Neutral. KHÔNG có bóng đổ, soi gương mặt nước, vân đất: chỉ để xem bố cục, góc máy và hiệu ứng.
+    /// Bloom giả + tone map Neutral. Bóng nắng thô (27/12), vật tự sáng, dung nham / biển mây / cổng / thẻ sáng của ArenaFlow vẽ gần đúng. KHÔNG có soi gương mặt nước, vân đất: chỉ để xem bố cục, góc máy và hiệu ứng.
     /// Ảnh màu: thư mục .raw (rộng, cao, RGBA, dòng dưới trước) do raster_tex.py đổi sẵn.
     /// </summary>
     public sealed class Raster
@@ -96,7 +96,7 @@ namespace GardenShot
 
         private struct V { public float X, Y, Z, IW, U, Vv, Op; public Color C; public Vector3 P; }
 
-        private enum Kind { Lit, Leaf, Sky, Cloud, Ridge, Glow, Skip, Unlit, Text }
+        private enum Kind { Lit, Leaf, Sky, Cloud, Ridge, Glow, Skip, Unlit, Text, Flow, Card }
 
         private sealed class Batch
         {
@@ -107,6 +107,9 @@ namespace GardenShot
             public Color Tint;
             public float Glow;
             public bool TwoSided;
+            public int Mode;
+            public Color A, B, C;
+            public float Scale, Level;
         }
 
         public void Draw(Camera cam)
@@ -147,7 +150,7 @@ namespace GardenShot
                         if (mat == null || f.sharedMesh.Subs[k].Count == 0) continue;
                         Kind kind = KindOf(mat);
                         if (kind == Kind.Skip) continue;
-                        (kind == Kind.Glow || kind == Kind.Sky || kind == Kind.Cloud || kind == Kind.Ridge ? late : solid).Add((f.sharedMesh, g.transform, mat, k, kind));
+                        (kind == Kind.Glow || kind == Kind.Card || kind == Kind.Flow && mat.GetFloat("_Mode") > 1.5f || kind == Kind.Sky || kind == Kind.Cloud || kind == Kind.Ridge ? late : solid).Add((f.sharedMesh, g.transform, mat, k, kind));
                     }
                 foreach (Transform c in g.transform.Kids) Walk(c.gameObject);
             }
@@ -157,9 +160,11 @@ namespace GardenShot
             foreach (var o in late.Where(x => x.k == Kind.Ridge)) Paint(o);
             var ready = new Batch[solid.Count];
             Parallel.For(0, solid.Count, i => ready[i] = Make(solid[i]));
+            Shadows(solid, ready);
             Bands(ready);
             foreach (GameObject g in GameObject.Roots) foreach (TextMesh word in g.GetComponentsInChildren<TextMesh>(false)) Word(word);
-            foreach (var o in late.Where(x => x.k == Kind.Glow)) Paint(o);
+            foreach (var o in late.Where(x => x.k == Kind.Flow)) Paint(o);
+            foreach (var o in late.Where(x => x.k == Kind.Glow || x.k == Kind.Card)) Paint(o);
         }
 
         /// <summary>1 dòng chữ 3D (như TextMesh của Unity: phẳng, không bị vật khác che). Ảnh chữ: raster_tex.py viết bằng phông thật, 96 điểm một cỡ chữ.</summary>
@@ -206,7 +211,9 @@ namespace GardenShot
                 case "PawAI/Sky": return m == SceneryUnity.CloudMat ? Kind.Cloud : m == SceneryUnity.MountainMat ? Kind.Ridge : Kind.Sky;
                 case "PawAI/SunShaft":
                 case "PawAI/Koi":
+                case "PawAI/ArenaMotes":
                 case "PawAI/Mist": return Kind.Skip;
+                case "PawAI/ArenaFlow": return m.GetFloat("_Mode") < 2.5f ? Kind.Flow : m.GetFloat("_Mode") < 3.5f ? Kind.Card : Kind.Skip;
                 case "Universal Render Pipeline/Unlit": return Kind.Unlit;
                 default: return Kind.Lit;
             }
@@ -230,13 +237,32 @@ namespace GardenShot
             if (water) { float[] s = Shader.Globals["_PawAISkyColor"]; waterC = new Color(s[0] * 0.8f, s[1] * 0.85f, s[2] * 0.85f); }
             if (water && o.mat.Props.TryGetValue("_ShallowColor", out float[] wc)) waterC = Color.Lerp(waterC, new Color(wc[0], wc[1], wc[2]), 0.6f);   // hồ có màu riêng (map băng)
             bool any = false;
+            if (o.k == Kind.Flow || o.k == Kind.Card)
+            {
+                b.Mode = (int)o.mat.GetFloat("_Mode");
+                Color V(string n) => o.mat.Props.TryGetValue(n, out float[] q) ? new Color(q[0], q[1], q[2]) : Color.white;
+                b.A = V("_ColA");
+                b.B = V("_ColB");
+                b.C = V("_ColC");
+                b.Scale = o.mat.GetFloat("_Scale");
+                b.Level = o.mat.GetFloat("_Level");
+            }
+            float night = Shader.Globals.TryGetValue("_PawAINight", out float[] ng) ? ng[0] : 0f;
             for (int i = 0; i < vs.Length; i++)
             {
-                Vector3 p = w.Point(m.Verts[i]), d = p - _eye;
+                Vector3 p = w.Point(m.Verts[i]);
+                if (o.k == Kind.Card)   // thẻ quay về camera, nhích ra trước (đúng Vert của shader)
+                {
+                    Vector4 e = m.Uv1[i];
+                    Vector3 cam = (_eye - p).normalized, rt = Vector3.Cross(Vector3.up, cam).normalized;
+                    p += rt * (m.Uv0[i].x * e.x) + Vector3.Cross(cam, rt) * (m.Uv0[i].y * e.y) + cam * Mathf.Min(0.3f, e.x * 0.4f);
+                }
+                Vector3 d = p - _eye;
                 float z = Vector3.Dot(d, _fwd);
                 var v = new V { Z = z, P = p };
                 if (i < m.Uv0.Count) { v.U = m.Uv0[i].x; v.Vv = m.Uv0[i].y; }
                 Color c = i < m.Cols.Count ? m.Cols[i] : Color.white;
+                if (o.k == Kind.Card) v.Op = m.Uv1[i].z;
                 if (o.k == Kind.Glow) v.Op = m.Uv1[i].x;
                 else if (o.k == Kind.Lit || o.k == Kind.Leaf)
                 {
@@ -244,9 +270,15 @@ namespace GardenShot
                     else
                     {
                         Vector3 n = i < m.Normals.Count ? w.Dir(m.Normals[i]).normalized : Vector3.up;
-                        if (shader == "PawAI/Terrain" && i < m.Uv1.Count) c = Ground(c, m.Uv1[i]);
+                        if (shader == "PawAI/Terrain" && i < m.Uv1.Count) c = Ground(c, new Vector4(m.Uv0[i].x, m.Uv0[i].y, m.Uv1[i].x, m.Uv1[i].z));
                         float a = c.a;
+                        Color raw = c;
                         c = Shade(c, p, n, o.k == Kind.Leaf || shader == "PawAI/Grass" ? 0.6f : 0.3f);
+                        if (shader == "PawAI/Scenery" && i < m.Uv1.Count && m.Uv1[i].y > 0f)   // vật tự sáng (nấm, pha lê, đèn)
+                        {
+                            float e = m.Uv1[i].y * (0.15f + 1.2f * night);
+                            c += new Color(raw.r * e, raw.g * e, raw.b * e);
+                        }
                         c.a = o.k == Kind.Leaf ? 1f : a;
                     }
                 }
@@ -268,7 +300,7 @@ namespace GardenShot
         private static Color Ground(Color c, Vector4 mix)
         {
             float d = Mathf.Clamp01(mix.x), r = Mathf.Clamp01(mix.y), p = Mathf.Clamp01(mix.z);
-            Color o = c * Mathf.Clamp01(1f - d - r - p) + new Color(0.23f, 0.14f, 0.07f) * d + new Color(0.2f, 0.19f, 0.17f) * r + new Color(0.3f, 0.26f, 0.2f) * p;
+            Color o = c * Mathf.Clamp01(1f - d - r - p) + Color.Lerp(new Color(0.258f, 0.165f, 0.084f), new Color(0.42f, 0.32f, 0.19f), mix.w) * d + new Color(0.2f, 0.19f, 0.17f) * r + new Color(0.3f, 0.26f, 0.2f) * p;
             return o * (1f - Mathf.Clamp01(c.a));
         }
 
@@ -309,6 +341,13 @@ namespace GardenShot
                     int i = y * _w + x;
                     bool sky = q.Kind == Kind.Sky || q.Kind == Kind.Cloud || q.Kind == Kind.Ridge;
                     if (!sky && q.Kind != Kind.Text && z > _z[i]) continue;
+                    if (q.Kind == Kind.Flow || q.Kind == Kind.Card)
+                    {
+                        float c0 = w0 * a.IW * z, c1 = w1 * b.IW * z, c2 = w2 * c.IW * z;
+                        Flow(q, a.P * c0 + b.P * c1 + c.P * c2, c0 * a.C.r + c1 * b.C.r + c2 * c.C.r, c0 * a.C.g + c1 * b.C.g + c2 * c.C.g, c0 * a.C.b + c1 * b.C.b + c2 * c.C.b, c0 * a.C.a + c1 * b.C.a + c2 * c.C.a,
+                             c0 * a.U + c1 * b.U + c2 * c.U, c0 * a.Vv + c1 * b.Vv + c2 * c.Vv, a.Op, z, i);
+                        continue;
+                    }
                     float k0 = w0 * a.IW * z, k1 = w1 * b.IW * z, k2 = w2 * c.IW * z;
                     float r = k0 * a.C.r + k1 * b.C.r + k2 * c.C.r, g = k0 * a.C.g + k1 * b.C.g + k2 * c.C.g, bl = k0 * a.C.b + k1 * b.C.b + k2 * c.C.b, al = k0 * a.C.a + k1 * b.C.a + k2 * c.C.a;
                     float u = k0 * a.U + k1 * b.U + k2 * c.U, v = k0 * a.Vv + k1 * b.Vv + k2 * c.Vv;
@@ -363,6 +402,13 @@ namespace GardenShot
                             bl += tb * (0.25f + tb) * 0.8f * q.Glow * 0.9f;
                         }
                     }
+                    if (q.Kind == Kind.Lit || q.Kind == Kind.Leaf)
+                    {
+                        float dark = Shadow(a.P * k0 + b.P * k1 + c.P * k2);
+                        r *= dark;
+                        g *= dark;
+                        bl *= dark;
+                    }
                     r *= q.Tint.r;
                     g *= q.Tint.g;
                     bl *= q.Tint.b;
@@ -372,6 +418,119 @@ namespace GardenShot
                     _b[i] = bl + (_fog.b - bl) * fog;
                     _z[i] = z;
                 }
+        }
+
+        // ------------------------------------------------------------------ bóng nắng (1 ảnh độ sâu quanh bãi, chỉ khi ShadowAt được đặt)
+
+        public static Vector3? ShadowAt;
+        private const int ShadowSize = 1400;
+        private const float ShadowHalf = 20f;
+        private float[] _shadow;
+        private Vector3 _sx, _sy;
+
+        private void Shadows(List<(Mesh m, Transform t, Material mat, int sub, Kind k)> solid, Batch[] ready)
+        {
+            _shadow = null;
+            if (ShadowAt == null) return;
+            _sx = Vector3.Cross(Vector3.up, _toSun).normalized;
+            _sy = Vector3.Cross(_toSun, _sx);
+            var map = new float[ShadowSize * ShadowSize];
+            Array.Fill(map, -1e9f);
+            for (int q = 0; q < ready.Length; q++)
+            {
+                if (ready[q] == null || ready[q].Kind == Kind.Flow || solid[q].m.name == "LandGround" || solid[q].mat.shader.name == "PawAI/Terrain" || solid[q].mat.shader.name == "PawAI/Grass") continue;
+                V[] vs = ready[q].Vs;
+                List<int> tr = ready[q].Tris;
+                for (int t = 0; t + 2 < tr.Count; t += 3)
+                {
+                    Vector3 a = Sun(vs[tr[t]].P), b = Sun(vs[tr[t + 1]].P), c = Sun(vs[tr[t + 2]].P);
+                    float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+                    if (MathF.Abs(area) < 1e-6f) continue;
+                    int x0 = Math.Max(0, (int)MathF.Min(a.x, MathF.Min(b.x, c.x))), x1 = Math.Min(ShadowSize - 1, (int)MathF.Max(a.x, MathF.Max(b.x, c.x)) + 1);
+                    int y0 = Math.Max(0, (int)MathF.Min(a.y, MathF.Min(b.y, c.y))), y1 = Math.Min(ShadowSize - 1, (int)MathF.Max(a.y, MathF.Max(b.y, c.y)) + 1);
+                    for (int y = y0; y <= y1; y++)
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        float w0 = ((b.x - x) * (c.y - y) - (b.y - y) * (c.x - x)) / area, w1 = ((c.x - x) * (a.y - y) - (c.y - y) * (a.x - x)) / area, w2 = 1f - w0 - w1;
+                        if (w0 < 0f || w1 < 0f || w2 < 0f) continue;
+                        float d = w0 * a.z + w1 * b.z + w2 * c.z;
+                        if (d > map[y * ShadowSize + x]) map[y * ShadowSize + x] = d;
+                    }
+                }
+            }
+            _shadow = map;
+        }
+
+        private Vector3 Sun(Vector3 p)
+        {
+            Vector3 d = p - ShadowAt.Value;
+            float k = ShadowSize / (2f * ShadowHalf);
+            return new Vector3((Vector3.Dot(d, _sx) + ShadowHalf) * k, (Vector3.Dot(d, _sy) + ShadowHalf) * k, Vector3.Dot(d, _toSun));
+        }
+
+        private float Shadow(Vector3 p)
+        {
+            if (_shadow == null) return 1f;
+            Vector3 s = Sun(p);
+            int x = (int)s.x, y = (int)s.y, hit = 0;
+            if (x < 2 || y < 2 || x > ShadowSize - 3 || y > ShadowSize - 3) return 1f;
+            for (int j = -1; j <= 1; j++)
+            for (int i = -1; i <= 1; i++)
+                if (_shadow[(y + j * 2) * ShadowSize + x + i * 2] > s.z + 0.16f) hit++;
+            float amb = _skyAmb.g + _side.g * 0.3f, full = amb + _sun.g * 0.8f * Mathf.Max(0.15f, _toSun.y);
+            return Mathf.Lerp(1f, amb / full, hit / 9f * 0.85f);
+        }
+
+        // ------------------------------------------------------------------ ArenaFlow gần đúng (nhiễu Perlin thay ảnh nhiễu)
+
+        private static float N(float x, float y) => PawAI.Garden.TerrainMath.Fbm(x * 9f, y * 9f, 3, 7);
+
+        private void Flow(Batch q, Vector3 p, float r, float g, float b, float al, float u, float v, float shape, float z, int i)
+        {
+            float fog = Mathf.Clamp01((z - _fogA) / (_fogB - _fogA));
+            void Put(Color c, float cover, float haze)
+            {
+                c = Color.Lerp(c, _fog, haze);
+                _r[i] = c.r * cover + _r[i] * (1f - cover);
+                _g[i] = c.g * cover + _g[i] * (1f - cover);
+                _b[i] = c.b * cover + _b[i] * (1f - cover);
+            }
+            float S(float a, float e, float x) { float t = Mathf.Clamp01((x - a) / (e - a)); return t * t * (3f - 2f * t); }
+            if (q.Mode == 0)
+            {
+                float x = p.x * q.Scale, y = p.z * q.Scale, wx = N(x * 0.5f, y * 0.5f) - 0.5f, wy = N(x * 0.5f + 3f, y * 0.5f + 1f) - 0.5f;
+                x += wx * 0.6f;
+                y += wy * 0.6f;
+                float vein = Mathf.Clamp01(1f - MathF.Abs(N(x * 0.85f, y * 0.85f) - 0.5f) * 11f), thin = Mathf.Clamp01(1f - MathF.Abs(N(x * 1.9f + 5f, y * 1.9f) - 0.5f) * 9f);
+                float hot = Mathf.Clamp01((N(x * 0.33f + 8f, y * 0.33f) - 0.5f) * 4f + r * 0.6f), k = Mathf.Clamp01(vein * vein * 0.85f + thin * thin * 0.4f + 0.15f * hot + hot * hot * 0.62f);
+                Put(Color.Lerp(Color.Lerp(q.C, q.B, S(0.03f, 0.45f, k)), q.A, S(0.5f, 1f, k)), 1f, fog);
+                _z[i] = z;
+            }
+            else if (q.Mode == 1)
+            {
+                float x = p.x * q.Scale, y = p.z * q.Scale;
+                float H(float a, float e) => N(a * 0.4f, e * 0.4f) * 0.55f + N(a * 0.95f + 4f, e * 0.95f) * 0.32f + N(a * 2.3f, e * 2.3f) * 0.13f;
+                float h = H(x, y), lit = Mathf.Clamp01(0.45f + (h - H(x + 0.05f, y + 0.03f)) * 5.5f);
+                Put(Color.Lerp(Color.Lerp(q.C, q.B, S(0.34f, 0.62f, h)), q.A, lit * S(0.4f, 0.68f, h)), 1f, fog);
+                _z[i] = z;
+            }
+            else if (q.Mode == 2)
+            {
+                float x = u * 2f - 1f, y = (v * 2f - 1f) * 1.15f, rr = MathF.Sqrt(x * x + y * y), an = MathF.Atan2(y, x) + rr * 3.2f;
+                float s = Mathf.Clamp01((N(MathF.Cos(an) * 0.35f + 2f, MathF.Sin(an) * 0.35f + rr * 0.25f) * 1.15f - 0.38f) * 2.4f), core = Mathf.Clamp01(1f - rr * 0.95f);
+                Color c = Color.Lerp(q.C, q.B, s * (0.35f + 0.65f * q.Level)) + q.A * (s * s * 0.87f + core * core * 1.4f * q.Level);
+                Put(c, 0.95f, 0f);
+            }
+            else
+            {
+                float rr = MathF.Sqrt(u * u + v * v), soft = Mathf.Clamp01(1f - rr), k = al * 8f * q.Level;
+                if (shape < 0.5f) k *= soft * soft * (0.35f + 0.65f * soft) * (1f - fog);
+                else if (shape > 5.5f && shape < 6.5f) k *= soft * soft * (0.25f * soft + S(0.44f, 0.66f, N(MathF.Atan2(v, u) * 0.6f, 0.3f)) * 0.7f) * (1f - fog);
+                else k *= soft * soft * soft + 0.5f * Mathf.Clamp01(1f - MathF.Abs(u) * 9f) * soft * soft + 0.5f * Mathf.Clamp01(1f - MathF.Abs(v) * 9f) * soft * soft;
+                _r[i] += r * k;
+                _g[i] += g * k;
+                _b[i] += b * k;
+            }
         }
 
         private static void Bilinear(Tex t, float u, float v, out float a, out float r)
