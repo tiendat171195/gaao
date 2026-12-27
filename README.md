@@ -239,17 +239,17 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 ## Thám hiểm = Săn quái rừng (Phase 7.2, kiểu đánh mới từ Phase 9.2)
 
 - **Vào:** chạm **biển gỗ "THÁM HIỂM"** ở góc sau bên trái vườn (cạnh lối đá dẫn ra khe hở hàng rào) ▸ **Săn quái (Thám hiểm)**.
-- **Bản đồ:** 3 chương, mỗi chương 6 màn, màn cuối là **trùm**:
-  1. Đồi Cỏ Gió (hợp bé Baby + Child) · 2. Rừng Nấm (Teen) · 3. Hồ Sương (Adult). Chương 4 và 5 (Núi Lửa, Hang Pha Lê) ngoài Phase 1 nên không hiện.
-  - Bé lớn lên mới đi xa được: quái mạnh ngang bé ở giai đoạn của vùng. Thẻ màn ghi độ khó so với bé (Dễ / Vừa / Khó / Rất khó), quái sẽ gặp, số đợt.
-  - Màn sau mở khi thắng màn trước; hạ trùm thì mở chương sau.
+- **Bản đồ** (GDD G96): 10 map, mỗi map 10 màn, màn 10 là **trùm**: Đồi Cỏ Gió, Rừng Nấm, Hồ Sương, Núi Lửa, Hang Pha Lê, Đồng Hoàng Hôn, Rừng Đêm, Hồ Băng, Đỉnh Mây, Cổng Sao. Map 4 mở khi bé đã tiến hóa có hệ.
+  - **Học chiêu:** bé mới nở biết chữ V; thắng màn đầu tiên có ấn mới thì học chiêu đó, tổng 20 chiêu. Săn quái dùng mọi chiêu đã học, 1vs1 và Leo tháp mang 6 chiêu.
+  - Bé lớn lên mới đi xa được: quái mạnh ngang bé ở giai đoạn của map. Thẻ màn ghi mục tiêu, số quái, các ấn sẽ gặp, chiêu học được.
+  - Màn sau mở khi thắng màn trước; hạ trùm thì mở map sau.
 - **Cách đánh: "Vẽ đường săn"** (GDD G70–G76), màn dọc, bãi rừng nhìn từ trên xuống, quái kéo vào theo đợt.
 
   | Thao tác | Bé làm gì |
   |---|---|
   | Vẽ một đường xuyên đàn quái | Lao theo đúng đường đó, chém từng con (tốn mực, mực tự đầy lại) |
-  | Vẽ hình V, Λ, Z, O, xoắn ốc | Tung đòn riêng của hình; phá ấn cùng hình trên đầu quái |
-  | Khoanh tròn quanh đàn | Gom đàn rồi tung chiêu hệ (từ Child) / Tuyệt chiêu (từ Adult, đầy Nộ) |
+  | Vẽ hình của chiêu đã học (hoặc chạm lá bùa rồi tô theo nét sáng) | Tung chiêu; phá ấn cùng hình trên đầu quái |
+  | Khoanh tròn quanh đàn | Vòng Gom: kéo cả đàn vào giữa |
   | Vuốt nhanh | Né khỏi vùng đỏ |
   | Chạm bãi / chạm quái | Chạy tới đó / chạy tới đánh con đó |
   | Nút **BÃO NÉT!** (đầy thanh) | Quẹt loạn xạ, mỗi vệt là một nhát cào |
@@ -272,7 +272,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 ## Coin, quầy hàng (làm lại 18/12, gọn lại 22/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
 
 - **Ví Coin:** khởi đầu 200 Coin. Ví là của người chơi nên thú mất vẫn còn. Không bán gói Coin.
-- **Kiếm Coin:** quà mở game theo chuỗi ngày (8–40), kho báu (4–7), quà tình thân (3–6), điều ước (3), Thám hiểm (3 + số màn, lần đầu), Leo tháp (2,5 + 0,12 × tầng, boss ×2,5, có rương), sổ tay quái, thắng 1vs1 (+20). Người chơi thường ≈ 85 Coin / ngày, thêm ≈ 70 / ngày thưởng 1 lần trong tháng đầu.
+- **Kiếm Coin:** quà mở game theo chuỗi ngày (8–40), kho báu (4–7), quà tình thân (3–6), điều ước (3), Săn quái (2–5 mỗi màn lần đầu, trùm gấp đôi), Leo tháp (2,5 + 0,12 × tầng, boss ×2,5, có rương), sổ tay quái, thắng 1vs1 (+20). Người chơi thường ≈ 85 Coin / ngày, thêm ≈ 70 / ngày thưởng 1 lần trong tháng đầu.
 - **Quầy hàng** (chạm quầy ở góc trái phía trước vườn, hoặc chạm Coin trên HUD): mua theo gói, cất vào **túi đồ**. Món chưa mua được thì xám, lý do ghi trong ngoặc.
 
   | Kệ | Món (gói · giá) | Dùng |

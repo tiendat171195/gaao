@@ -1330,6 +1330,15 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **27/12/2026 — Săn quái 10 map × 10 màn, 20 chiêu học dần, chọn 6 chiêu đi đấu** (Dat; GDD G96, ảnh `Docs/art/58_ban_do_10_map.jpg`, `59_chon_6_chieu.jpg`, `60_la_bua_san_quai.jpg`, `61_canh_10_map.jpg`):
+  - **Vì sao khó:** màn 1-1 cũ có 86 quái cho bé vừa nở, tay mới thua nửa số trận. Nay 9 con, đông dần tới 75 con ở map 10.
+  - **Bỏ màn nhặt quả sáng** cùng mọi thứ đi kèm (quả, mẹo, máy chơi).
+  - **20 chiêu** (`SkillBook`): thắng màn đầu tiên có ấn mới thì học được. 10 chiêu chung ở map 1–3, 10 chiêu hệ từ map 4. Màn bản đồ mới (`HuntMapView`), sương phủ khi chưa có hệ.
+  - **Chọn 6 chiêu** (`SkillPickView`) cho 1vs1 và Leo tháp; 16 chiêu thêm có luật đấu riêng (`DuelMoves`): bẫy, hồi máu, khiên lá, mèo thần...
+  - **Cân lại:** 100 màn săn, 100 tầng tháp, 5 hệ × 6 chiêu, Coin (ECONOMY mục 3).
+  - **Máy chủ phải lên cùng lúc với bản game này** (bản mạng 9).
+  - **Công cụ:** `Tools/HuntBalance` (Map=, Màn=, gọn), `Tools/DuelBalance -- chieu / bo`, `Tools/UiPreview sanmap_ chonchieu_ radau_sau`, `Tools/GardenShot h0..h9 -arena -cpu` vẽ cảnh 10 map không cần trình duyệt.
+  - Test: 1921 logic + 59 `UiTapTests` + 19 `GardenTapTests` + 20 máy chủ qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android + iOS) 0 lỗi. Chưa chạy trong Unity thật, chưa đo fps lúc 75 quái, chưa thử vẽ 20 hình bằng ngón tay thật.
 - **27/12/2026 — Chăn lúc bé ốm ngủ thành chăn bông mềm** (Dat: "Đổi luôn cái chăn"; GDD G61, ảnh `Docs/art/57_chan_be_om.jpg`):
   - **Trước:** 1 khối hộp cam 0,7 × 0,78 m nằm ngang ở độ cao cố định trên chỗ bé đứng (`PetMoodFx.MakeBlanket`, đã bỏ): không theo dáng nằm, ngủ trong chòi hay trên ghế thì chăn vẫn ở dưới đất.
   - **Giờ:** chăn chần bông (`TowelGen.Blanket`, 8 × 6 ô phồng, đầu chăn kem, thêu dấu chân) dùng chung vải với khăn. `LieShell` đo hình bé nằm nhìn từ trên xuống (thân, chân, đuôi, nền cỏ dốc / đệm / ghế); `BlanketMotion` chọn hướng và chỗ đắp phủ được nhiều thân nhất mà không trùm đầu, rồi cho vải rủ.

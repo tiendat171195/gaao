@@ -138,6 +138,21 @@ Chạy lại: `dotnet run --project Tools/EconomyBalance -c Release -- 30` (số
 Cách tính: tiền ăn theo đúng tốc độ hao no, hạt theo tỉ lệ rơi thật, luống theo số ngày lớn (vào game 1 lần / ngày thì đất chỉ ẩm nửa ngày); ví trên 500 Coin thì mỗi
 ngày 10% phần dư đi vào pháo hoa, đèn trời.
 
+### Săn quái 100 màn (27/12, GDD G96)
+
+Nhiều màn hơn nên mỗi màn ít Coin hơn: lần đầu = 2 + 0,03 × số thứ tự màn, trùm gấp đôi, đánh lại 12%. Trước là 18 màn dài.
+
+| Người chơi thường, 30 ngày đầu | 18 màn cũ | 100 màn |
+|---|---|---|
+| Coin từ màn mới | 498 | 382 |
+| Thu đều / ngày | 70 | 68 |
+| Ví ngày 30 | 1.011 | 866 |
+| Đủ mua đá chọn hệ | ngày 12 | ngày 12 |
+
+- Qua hết 100 màn đủ 3 sao được khoảng 770 Coin, trải trên chừng 50 ngày.
+- Chơi ít: ví ngày 30 từ 856 lên 878, đủ mua đá ngày 16 (trước 20). Cày: 729 lên 758, vẫn ngày 11.
+- Mỗi lần săn nay khoảng 30 quái nên tỉ lệ rơi hạt đổi từ 1,2% xuống 0,4% mỗi con, vẫn khoảng 11% mỗi lần săn.
+
 ### Battle pass (26/12, GDD G92)
 
 Quà quy ra Coin theo giá quầy ở trên. Đá chọn hệ (mốc 30 VIP) tính riêng.

@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không bán gói Coin (từ 26/12 có Ngọc Mắt Mèo mua bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G94)
+## 2. Số liệu & giả định (G1–G96)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -446,7 +446,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - lớn hơn 1 giai đoạn: mọi màn thắng gần 100%.
     - Mỗi lần săn khoảng 25–100 giây.
 - **G21c · (kịch bản đợt + nút đã thay ở G75; mục tiêu màn, thưởng, đòn theo loài vẫn dùng) Săn quái vui hơn (Phase 24, `HuntSpecies` + `HuntSimulation` + `HuntBot`, hình ở `HuntScene` / `HuntFx` + `HuntFxMoves` / `HuntHud`).** Bạn góp ý: "Phần pve làm gameplay thú vị lên, hiệu ứng skill theo từng loại và hệ luôn". Bản phát hành đầu chỉ có Mèo nhưng mọi đòn đọc từ dữ liệu loài, loài khác tự có đòn riêng.
-  - Bản đồ 3 chương × 6 màn (chương 1 bé Baby → Child, chương 2 Teen, chương 3 Adult). Mỗi màn 1 mục tiêu để không lặp lại:
+  - **(Bản đồ và bảng mục tiêu này đã thay ở G96: 10 map × 10 màn, không còn màn hái quả sáng.)** Bản đồ 3 chương × 6 màn (chương 1 bé Baby → Child, chương 2 Teen, chương 3 Adult). Mỗi màn 1 mục tiêu để không lặp lại:
 
     | Màn | Mục tiêu | Thua khi |
     |---|---|---|
@@ -1206,7 +1206,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | 1-6 trùm | 65–87% theo hệ |
 
     Bóng Tối là hệ khó nhất với tay mới. Số đo ở G71, G72 về mực, Bão nét và độ dài cảnh đã được thay bằng số ở đây.
-- **G75 · Săn quái chỉ còn "Vẽ đường săn", đủ 3 chương; bỏ kiểu cũ (25/12/2026, `Battle/{HuntScripts,HuntPathConfig,HuntSimulation*,HuntLearning,HuntPathBot,HuntTutorial}.cs`, `Battle/View/{HuntScene*,HuntHud*,HuntFx*}.cs`).** Dat: "Convert pve sang mode mới hết đi. Bỏ mode cũ". PvP + Leo tháp là đấu tay đôi (G69), không đổi.
+- **G75 · (bản đồ 18 màn và số đo đã thay ở G96, cách đánh vẫn dùng) Săn quái chỉ còn "Vẽ đường săn", đủ 3 chương; bỏ kiểu cũ (25/12/2026, `Battle/{HuntScripts,HuntPathConfig,HuntSimulation*,HuntLearning,HuntPathBot,HuntTutorial}.cs`, `Battle/View/{HuntScene*,HuntHud*,HuntFx*}.cs`).** Dat: "Convert pve sang mode mới hết đi. Bỏ mode cũ". PvP + Leo tháp là đấu tay đôi (G69), không đổi.
   - **Đã bỏ hẳn:** kéo để chạy, nút Vồ / chiêu / Tuyệt chiêu, chạm để đỡ, giữ để bật khiên, bảng chọn kiểu săn. Chạm một màn trên bản đồ là vào thẳng.
   - **18 màn đều soạn đợt riêng** (`HuntScripts`). Mục tiêu, sao, quà, hạt rơi của từng màn giữ như cũ.
 
@@ -1416,6 +1416,75 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Nằm lăn:** hạ người, lăn ngửa, khua chân, lăn sấp lại, đứng dậy, cả lượt 5,4 giây. Chưa nằm thì chưa lăn, chưa lăn lại thì chưa đứng.
   - **1 lúc 1 việc:** đang nằm mà có việc khác thì bé đứng dậy xong mới làm (hẹn sau đè hẹn trước, quá 3 giây thì bỏ). Muốn đi cũng phải đứng dậy đã, không trượt đi trong lúc nằm. Ra đòn thì bật dậy ngay nên nhịp trận không đổi.
   - **Đuổi đuôi:** 11,5 giây: ngoái nhìn, xoay nhanh dần, chậm lại khều hụt, quay sang chiều kia, lơi dần, lảo đảo. Nhanh nhất 165°/giây (Baby) tới 240°/giây (Adult, Ultimate). Bàn chân bước thật theo vòng, đuôi hạ ngang tầm mắt.
+- **G96 — Săn quái 10 map × 10 màn, 20 chiêu học dần, chọn 6 chiêu đi đấu** (27/12/2026, `Battle/{SkillBook,HuntMaps,HuntScripts,RuneReader,HuntSimulation.Skills}.cs`, `Battle/Duel/{DuelMoves,DuelSimulation.Moves}.cs`, `Battle/View/{HuntMapView,SkillPickView}.cs`, ảnh `Docs/art/58`–`61`; thay bản đồ 3 chương × 6 màn ở G21c, G75 và bộ 4 ấn ở G69; Dat: "hơi khó cho bé ở những level đầu… Làm 10 map pve, mỗi map có 10 cảnh. Bỏ màn nhặt hạt sáng đi… khoảng 20 skill tăng độ khó dần… Đánh pve thì dùng được mọi skill đã unlock… pvp hoặc leo tháp chỉ được chọn 6 skill", "teen chỉ được đi hết chương 3 và 3 chương đầu chỉ unlock chiêu không theo hệ. Sau khi tiến hóa lên hệ mới mở chương 4 và unlock chiêu hệ").
+  - **Học chiêu:** bé mới nở chỉ biết chữ V. Màn nào có ấn hình mới thì thắng màn đó là học được chiêu của hình đó. Trong màn đó lá bùa mới đã hiện sẵn (chữ "MỚI") để vẽ phá ấn, chỉ phá ấn chứ chưa ra đòn. Ấn trên đầu quái chỉ lấy từ hình đã học + hình đang dạy.
+  - **Cổng map 4:** cần bé đã có hệ. Chưa có thì tờ bản đồ phủ sương "Chờ bé tiến hóa", không nói sắp ra hệ nào.
+
+    | Chiêu | Chữ trên lá bùa | Loại | Tác dụng | Hồi khi săn | Hồi khi đấu (hệ Lửa) | Học ở màn | Nhóm |
+    |---|---|---|---|---|---|---|---|
+    | Vồ Nện | NỆN | Tấn công | nhảy tới nện cả đám ở mũi nhọn | 3.5 giây | 2.4 giây | biết sẵn | chung |
+    | Tia Sét | SÉT | Tấn công | sét nhảy từ con này sang con kia | 6 giây | 6 giây | 1-2 | chung |
+    | Hất Tung | HẤT | Khống chế | hất tung cả đám, choáng một lúc | 7 giây | 8 giây | 1-5 | chung |
+    | Vòng Gom | GOM | Khống chế | gom cả đàn vào giữa rồi xoáy cào | 5 giây | 8 giây | 1-8 | chung |
+    | Khiên Lá | KHIÊN | Phòng thủ | lá che quanh mình, đỡ hơn nửa đòn | 13 giây | 12 giây | 2-2 | chung |
+    | Cào Liên Hoàn | CÀO | Tấn công | cào liền 4 nhát quanh nét vẽ | 8 giây | 7 giây | 2-5 | chung |
+    | Hồi Sức | HỒI | Hồi máu | liếm vết thương, hồi máu ngay | 20 giây | 16 giây | 2-8 | chung |
+    | Bẫy Gai | GAI | Bẫy | đặt 3 bẫy gai, quái giẫm vào là nổ | 11 giây | 9 giây | 3-2 | chung |
+    | Tiếng Gầm | GẦM | Tấn công | gầm một tiếng, cả đám quanh mình bật ra | 10 giây | 7 giây | 3-5 | chung |
+    | Bẫy Lưới | LƯỚI | Bẫy | giăng lưới to, quái dính vào là bị trói | 14 giây | 13 giây | 3-8 | chung |
+    | Lốc | LỐC | Tấn công | gọi lốc xoáy hệ cuốn cả đàn | 12 giây | 10 giây | 4-1 | hệ |
+    | Khiên Hệ | KHIÊN HỆ | Phòng thủ | bật thế thủ riêng của hệ | 15 giây | 18.9 giây | 4-4 | hệ |
+    | Chiêu Hệ | CHIÊU HỆ | Tấn công | tung chiêu lớn của hệ | 12 giây | 4.3 giây | 4-8 | hệ |
+    | Bẫy | BẪY HỆ | Bẫy | chôn 1 quả bẫy hệ, nổ rất to | 14 giây | 11 giây | 5-3 | hệ |
+    | Tuyệt Chiêu | TUYỆT CHIÊU | Tấn công | đầy Nộ thì tung được Tuyệt chiêu | đầy Nộ | đầy Nộ | 6-1 | hệ |
+    | Suối Hồi | SUỐI | Hồi máu | mở vòng suối, đứng trong đó hồi máu dần | 24 giây | 20 giây | 6-6 | hệ |
+    | Mưa | MƯA | Tấn công | mưa 7 phát xuống đầu quái | 17 giây | 13 giây | 7-5 | hệ |
+    | Bốn Lá | MẠNH | Tăng sức | mọi đòn mạnh hơn hẳn trong 8 giây | 24 giây | 18 giây | 8-4 | hệ |
+    | Ngưng Đọng | NGƯNG | Khống chế | cả bãi đứng im 3 giây | 28 giây | 20 giây | 9-3 | hệ |
+    | Linh Miêu | LINH MIÊU | Tấn công | gọi mèo thần chạy quanh cào giúp 6 giây | 30 giây | 20 giây | 10-1 | hệ |
+
+    Hình vẽ theo thứ tự: V, Z, Λ, vòng tròn, U, W, trái tim, tam giác, M, hình vuông, xoắn ốc, vô cực, con cá, đồng hồ cát, ngôi sao, lò xo, vương miện, cỏ bốn lá, viên ngọc, đầu mèo.
+  - **10 map** (mỗi map: màn 4 và 9 có đầu đàn, màn 7 giữ tổ, màn 10 trùm, còn lại hạ hết quái; không còn màn nhặt quả sáng):
+
+    | Map | Tuổi hợp | Số quái mỗi màn | Trùm | Chiêu dạy |
+    |---|---|---|---|---|
+    | 1. Đồi Cỏ Gió | Baby | 9 đến 19 | Vua Chất Nhờn | Tia Sét (1-2), Hất Tung (1-5), Vòng Gom (1-8) |
+    | 2. Rừng Nấm | Child | 22 đến 30 | Chúa Nấm | Khiên Lá (2-2), Cào Liên Hoàn (2-5), Hồi Sức (2-8) |
+    | 3. Hồ Sương | Teen | 29 đến 35 | Người Đá Sương | Bẫy Gai (3-2), Tiếng Gầm (3-5), Bẫy Lưới (3-8) |
+    | 4. Núi Lửa | Adult | 34 đến 40 | Heo Lửa Đầu Đàn | Lốc (4-1), Khiên Hệ (4-4), Chiêu Hệ (4-8) |
+    | 5. Hang Pha Lê | Adult | 38 đến 44 | Người Đá Pha Lê | Bẫy (5-3) |
+    | 6. Đồng Hoàng Hôn | Adult | 46 đến 53 | Vua Nhờn Hoàng Kim | Tuyệt Chiêu (6-1), Suối Hồi (6-6) |
+    | 7. Rừng Đêm | Ultimate | 50 đến 58 | Chúa Nấm Đêm | Mưa (7-5) |
+    | 8. Hồ Băng | Ultimate | 55 đến 64 | Người Đá Băng | Bốn Lá (8-4) |
+    | 9. Đỉnh Mây | Ultimate | 59 đến 68 | Heo Sấm Đầu Đàn | Ngưng Đọng (9-3) |
+    | 10. Cổng Sao | Ultimate | 63 đến 75 | Người Đá Sao | Linh Miêu (10-1) |
+
+    3 bãi nền có sẵn (đồng cỏ có cổng đá, rừng nấm, hồ) đổi màu đất, lá, sương, giờ trong ngày cho từng map (`HuntMap.Ground / Leaf / Fog / Hour`). Quái và trùm map 6–10 dùng lại model cũ, màu và tên khác.
+  - **Độ khó** (`Tools/HuntBalance`, 24 trận mỗi ô, hệ Ánh Sáng, bé đúng tuổi, % thắng). Tay mới = máy chơi tay nghề 0,1, vừa = 0,5, giỏi = 0,9:
+
+    | Màn | Trước (18 màn cũ): số quái · mới / vừa / giỏi | Nay: số quái · mới / vừa / giỏi |
+    |---|---|---|
+    | 1-1 | 86 · 50 / 100 / 100 | 9 · 100 / 100 / 100 (35 giây) |
+    | 1-2 | 87 · 50 / 100 / 100 | 13 · 100 / 100 / 100 |
+    | 1-10 trùm (trước 1-6) | 81 | 17 · 100 / 100 / 100 |
+    | 2-10 trùm (trước 2-6) | 28 / 98 / 100 | 24 · 100 / 100 / 100 |
+    | 3-1 | 53 / 100 / 100 | 29 · 95 / 100 / 100 |
+    | 4-1 | | 37 · 58 / 100 / 100 |
+    | 5-5 | | 40 · 75 / 100 / 100 |
+    | 6-1 | | 48 · 29 / 100 / 100 |
+    | 7-10 trùm | | 50 · 58 / 100 / 100 |
+    | 8-5 | | 60 · 4 / 100 / 100 |
+    | 9-1 | | 64 · 8 / 91 / 100 |
+    | 10-1 | | 73 · 4 / 100 / 100 |
+    | 10-10 trùm | | 63 · 8 / 95 / 100 |
+
+    Tổ ở màn giữ tổ cứng thêm 14% mỗi map (`HuntConfig.WardHpPerMap`) vì map sau đông quái hơn. Nước bớt khiên và hồi máu, Lửa chém mạnh hơn.
+  - **Mang 6 chiêu đi 1vs1 và Leo tháp:** chọn ở sảnh 1vs1 (nút "Đổi chiêu") hoặc bản đồ tháp (nút "6 chiêu"). Ô trống tự lấy chiêu nên mang. Hình vẽ giống hệt lúc săn, nên Vồ giờ là chữ V (trước là Z). Mỗi chiêu hồi riêng theo bảng trên. Có bên mang chiêu thêm thì máu cả 2 bên × 1,12 để trận vẫn 27–44 giây. 5 hệ thắng nhau 38–64% (`Tools/DuelBalance -- bo`).
+  - **Đối thủ:** người chơi ảo và bé nhiễm bóng chỉ biết chiêu tới cỡ tuổi của mình.
+  - **Leo tháp dễ lại ở 30 tầng đầu** (`TowerConfig`, `TowerOdds`; % thắng của tay mới, trước → nay): tầng 1: 93 → 100, 2: 55 → 95, 4: 28 → 90, 5: 5 → 75, 8: 28 → 58, 10: 3 → 25, 12: 0 → 48, 14: 0 → 58, 20: 0 → 13. Tay vừa phải (0,3): tầng 5: 28 → 100, 10: 5 → 88, 20: 5 → 65.
+  - **Máy đọc nét** (`RuneReader`): vẽ cẩn thận đúng 97–100% mỗi hình (trung bình 99,8%), vẽ rất ẩu trung bình 94,6%, tệ nhất là hình vuông 62% (bị đọc thành vòng tròn). Chỉ đọc ra hình bé đã học hoặc đang được dạy.
+  - **File lưu cũ:** chương 1 → map 1, chương 2 → map 2 và 3, chương 3 → map 4; giữ sao, không trả Coin lần nữa. Bé Adult trở lên giữ Khiên hệ, Chiêu hệ, Tuyệt chiêu đang có (`AdventureData.KeptSkills`). Bé mất thì bé mới học lại từ chữ V.
+  - **Bản mạng 9** (`NetProto.Version`): lệnh có thêm mã chiêu, gói bé có thêm bộ chiêu. Game và máy chủ phải lên cùng lúc; bản lệch bị từ chối.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
