@@ -372,15 +372,16 @@ namespace PawAI.Battle.View
             Ui.Sheet(card, 44f);
             AdventureStage s = _adv.Stages[_stage];
             bool hidden = _adv.NeedsElement(_stage);
-            Line(card, hidden ? "Map " + (s.Region + 1) + " đang ngủ trong mây" : s.Code + " · " + s.Creature, 44, UiTheme.Ink, -58f, 58f, true);
+            SkillInfo teach = s.Lesson;
+            float low = !hidden && teach == null ? 26f : 0f;   // màn không dạy chiêu: ít dòng hơn, dời xuống cho cân thẻ
+            Line(card, hidden ? "Map " + (s.Region + 1) + " đang ngủ trong mây" : s.Code + " · " + s.Creature, 44, UiTheme.Ink, -58f - low, 58f, true);
             if (!hidden)
             {
                 HuntPlan plan = _adv.PlanFor(_stage);
-                Line(card, plan.GoalText + " · " + plan.TotalMonsters + " con", 31, UiTheme.InkSoft, -112f, 42f, false);
-                SkillInfo teach = s.Lesson;
+                Line(card, plan.GoalText + " · " + plan.TotalMonsters + " con", 31, UiTheme.InkSoft, -112f - low * 1.3f, 42f, false);
                 bool learned = teach != null && SkillBook.Has(_adv.Learned, teach.Id);
                 RectTransform row = Ui.Node(card, "Row");
-                Ui.Place(row, new Vector2(0.5f, 1f), new Vector2(0f, -212f), new Vector2(900f, 136f));
+                Ui.Place(row, new Vector2(0.5f, 1f), new Vector2(0f, teach != null ? -212f : -250f), new Vector2(900f, teach != null ? 136f : 100f));
                 Image rb = Ui.Rounded(row, UiTheme.PaperDeep, 30f, "Back");
                 Ui.Stretch(rb.rectTransform);
                 if (teach != null)
@@ -390,22 +391,11 @@ namespace PawAI.Battle.View
                     Say(row, (learned ? "Đã học: " : "Thắng thì học: ") + SkillBook.NameOf(teach.Id, _adv.HuntKit), 34, UiTheme.Ink, 24f, true, 156f);
                     Say(row, teach.Deed, 26, UiTheme.InkSoft, -26f, false, 156f);
                 }
-                else
-                {
-                    List<Shape> seals = plan.SealShapes;
-                    int n = Mathf.Min(7, seals.Count);
-                    for (int i = 0; i < n; i++)
-                    {
-                        Image b = Ui.Img(row, ShapeLook.Badge(seals[seals.Count - n + i]), Color.white, "Seal");   // hình mới nhất cũng là hình khó nhất
-                        Ui.Place(b.rectTransform, new Vector2(1f, 0.5f), new Vector2(-62f - (n - 1 - i) * 92f, 0f), new Vector2(86f, 86f));
-                    }
-                    Say(row, n > 0 ? "Ấn gặp ở đây" : "Không có ấn", 30, UiTheme.Ink, 0f, true, 28f, 230f);
-                }
                 int stars = _adv.StarsOf(_stage);
                 AdventureConfig c = _adv.Config;
                 string pay = stars == 0 ? "Thưởng +" + s.Coins + " Coin" : stars < 3 ? "Mỗi sao mới +" + Mathf.Max(1, Mathf.RoundToInt(s.Coins * c.NewStarCoinFactor)) + " Coin"
                            : "Đủ 3 sao rồi, đánh lại cho vui";
-                Line(card, stars > 0 ? Stars(stars) + "  " + pay : pay, 30, UiTheme.InkAccent, -314f, 42f, true);
+                Line(card, stars > 0 ? Stars(stars) + "  " + pay : pay, teach != null ? 30 : 34, UiTheme.InkAccent, teach != null ? -314f : -250f, 46f, true);   // không dạy chiêu: phần thưởng nằm trong dải giấy
             }
             else Line(card, "Bé cần tiến hóa và có hệ thì mới đi tiếp được. Trong lúc chờ, quay lại 3 map đầu gom đủ sao nhé.", 31, UiTheme.InkSoft, -190f, 130f, false);
             bool ok = _adv.CanStart(_stage, out string why);

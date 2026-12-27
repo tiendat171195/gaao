@@ -1336,6 +1336,7 @@
   - **Sửa kèm:** hỏi bật thông báo và bảng điểm danh không còn bật cùng lúc với quà chào mừng.
   - **Công cụ:** `Tools/UiPreview` thêm cảnh `vuon_hd_an_nhac`, `vuon_hd_an_cho`, `vuon_hd_an_xong`, `vuon_hd_lau`, `vuon_hd_tiep`, `vuon_hd_ngu`.
   - Test: 1939 logic (18 test mới trong `TutorialPaceTests`, có bé thật tắm đủ 4 kiểu làm khô) + 59 `UiTapTests` + 19 `GardenTapTests` qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android + iOS + bản phát hành) 0 lỗi. Chưa chạy trong Unity thật: bữa ăn (`PetController.Meal`) và camera chỉ biên dịch thử, chưa nhìn thấy chạy.
+- **27/12/2026 — Bỏ dòng "Ấn gặp ở đây" trên thẻ màn săn quái** (Dat): màn không dạy chiêu chỉ còn tên, mục tiêu, thưởng; màn dạy chiêu vẫn ghi "Thắng thì học". Luật ấn trong trận không đổi.
 - **27/12/2026 — Tranh riêng cho 10 map trên bản đồ săn quái** (Dat: "Bản đồ pve oke rồi nhưng làm đẹp hơn. Giữ dạng bản đồ vậy"; GDD G96, ảnh `Docs/art/63_tranh_10_map.jpg`, `64_ban_do_truoc_sau.jpg`):
   - **Trước:** nền 1 màu, vài lùm cây 3 chấm tròn. **Giờ:** mỗi map một sa bàn 3D dựng bằng Blender (model của game + khối dựng bằng code), đường mòn vẽ liền trong tranh; nút khoanh gỗ, dấu chân mèo, mây che map chưa mở. Chỗ 10 nút, thẻ dưới, hàng số đổi map giữ nguyên.
   - **Công cụ:** `Tools/Icons/hunt_maps.py` (+ `hunt_maps_scenes.py`, `hunt_maps_ink.py`), `HuntMapPostprocessor` tự đặt kiểu nhập ảnh. Cả 10 tranh dựng mất khoảng 13 phút. Chỉ giữ tranh của map đang xem trong bộ nhớ.

@@ -57,6 +57,7 @@ namespace UiPreview.Tests
                 UiDump.Run(0.05f);
                 Assert.That(UiTap.Sees(adv.Stages[10 + i].Code + " · " + adv.Stages[10 + i].Creature), adv.Stages[10 + i].Code);
             }
+            Assert.That(UiTap.Sees("Ấn gặp ở đây"), Is.False, "Dat 27/12: bỏ dòng này");
             Assert.That(hunt, Is.EqualTo(-1), "chọn màn chưa phải là vào săn");
         }
 
