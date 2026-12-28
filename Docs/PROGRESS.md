@@ -1330,6 +1330,11 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **29/12/2026 — Quái chỉ còn chậm lúc vẽ ở map 1** (Dat: "Làm lại chỉ cho chương 1 là slow motion lúc vẽ thôi… Test thử xem khó không"; GDD G96)
+  - Một chỗ làm chậm dùng chung cho nét của bạn, nét sáng của lá bùa và bé tự đánh; giờ chỉ bật ở map 1.
+  - Bé học né theo chủ: đo lại số mốc theo nhịp mới, không thì bé không bao giờ né.
+  - Đo cả 100 màn với 4 kiểu tay, trước và nay (`Tools/HuntBalance -- nhịp`): khó hẳn từ map 2. Đề xuất quái cắn nhẹ còn một nửa từ map 2 đang chờ Dat chọn, chưa đưa vào game.
+  - Test: 1993 logic, 67 UiTap, 20 GardenTap, AsmdefCheck, NetStandard, compile 3 chế độ đều qua. Chưa xem trong Unity thật và trên máy.
 - **28/12/2026 — Bé làm hết việc vườn rau, sâu mới, thẻ cây gọn, bong bóng suy nghĩ không đổ bóng** (Dat, sau khi build: "suy nghĩ đừng cho hiện shadow… làm lại model sâu… Mọi thao tác nên để bé làm… biết cây gì và thời gian đất ẩm là được"; GDD G98)
   - Nguyên nhân tưới lúc có bé lúc không: `GardenHabits.WaterPlot` từ chối khi bé không rảnh, `FarmView.Tap` liền tự tưới. Giờ mọi lần chạm vào hàng chờ `FarmService.Orders`, bé làm tới mới đổi vườn. Bỏ hẳn gieo / tưới / hái / nhặt sâu tức thì.
   - Tập tính mới `SowSeeds`, `HarvestCrops`; việc vườn gom vào `GardenHabits.Farm.cs`. Hướng dẫn đầu game chờ bé gieo + tưới xong (`PetDoing.Chore`, tin `FarmOrdered`).

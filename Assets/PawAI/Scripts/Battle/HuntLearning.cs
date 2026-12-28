@@ -181,8 +181,9 @@ namespace PawAI.Battle
             HuntHand hand = HuntHand.Of(skill);
             if (h == null) return hand;
             // mải lao theo nét vốn đã thoát nhiều vùng đỏ dù không để ý, tay càng nhanh càng thoát nhiều: `luck` = phần thoát may, `most` = né hết sức.
-            // Tay nhanh thì 2 mức gần sát nhau, số đo mờ nên dựa thêm vào tay nghề (cách đo: máy chơi 5 tay nghề × né 0 / né hết, 18 màn)
-            float luck = 0.46f + 0.72f * skill - 0.27f * skill * skill, most = 0.8f + 0.14f * skill;
+            // Tay nhanh thì 2 mức gần sát nhau, số đo mờ nên dựa thêm vào tay nghề (cách đo: máy chơi 5 tay nghề × né 0 / né hết, 5 màn map 1 + 7 màn map 2–7).
+            // Đo lại 29/12: từ map 2 quái hết chậm lúc vẽ nên ai cũng né được ít hơn (số cũ 0,46–0,91 / 0,8–0,94 làm bé tưởng chủ không bao giờ né)
+            float luck = 0.36f + 0.39f * skill, most = 0.6f + 0.22f * skill;
             hand.Dodge = Clamp((HuntLearn.RedShare(h) - 0.02f - luck + 0.06f * hand.Dodge) / (most - luck + 0.06f), 0.03f, 0.97f);
             // chủ định vẽ ấn mà méo thì không được tính, chủ khoanh đàn mà trúng ấn O thì được tính nhầm: bù cả hai
             float seal = (h.SealDrawn + HuntLearn.SealPrior * HuntLearn.PriorWeight) / (h.SealAsked + HuntLearn.PriorWeight);

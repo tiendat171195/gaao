@@ -20,6 +20,9 @@ namespace PawAI.Battle
         public int Chain;
         public float Weak, Strong;
 
+        /// <summary>Vẽ nhanh bao nhiêu mét bãi mỗi giây. 0 = theo tay nghề (6–12). Đo người nắn nót thì đặt chậm hơn; vuốt né không tính.</summary>
+        public float Pace;
+
         /// <summary>Nghỉ tay giữa 2 nét (giây). -1 = theo tay nghề.</summary>
         public float Rest = -1f;
 
@@ -180,7 +183,7 @@ namespace PawAI.Battle
             if (!Choose(sim)) return false;
             float len = 0f;
             for (int i = 1; i < _plan.Count; i++) len += HuntMath.Dist(_plan[i - 1].X, _plan[i - 1].Y, _plan[i].X, _plan[i].Y);
-            seconds = 0.12f + len / (6f + 6f * _skill);
+            seconds = 0.12f + len / (Hand.Pace > 0f ? Hand.Pace : 6f + 6f * _skill);
             return _plan.Count >= 2;
         }
 

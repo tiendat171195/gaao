@@ -179,7 +179,7 @@ namespace PawAI.Battle
             return true;
         }
 
-        /// <summary>Ngón tay bắt đầu vẽ / bỏ nét (quái chậm lại lúc đang vẽ).</summary>
+        /// <summary>Ngón tay bắt đầu vẽ / bỏ nét (map 1: quái chậm lại lúc đang vẽ).</summary>
         public void Draw(bool on)
         {
             if (!Finished && !Auto) Sim.SetDrawing(on);

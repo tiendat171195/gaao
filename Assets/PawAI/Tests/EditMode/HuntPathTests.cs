@@ -19,9 +19,9 @@ namespace PawAI.Tests
         private static BattleKit Cat(int stage, BattleElement e = BattleElement.None) => new BattleKit(e, stage, (int)Species.Cat, 0);
 
         /// <summary>1 đợt `n` chất nhờn trâu (không chết giữa nét) đứng yên, đặt đâu nằm đó.</summary>
-        private static HuntSimulation Field(int n, BattleKit kit, out List<HuntMonster> m, HuntConfig cfg = null)
+        private static HuntSimulation Field(int n, BattleKit kit, out List<HuntMonster> m, HuntConfig cfg = null, int map = 0)
         {
-            var p = new HuntPlan { RefHp = 4000f, RefAtk = 10f, RefDef = 10f, RefSpd = 10f, Title = "test" };
+            var p = new HuntPlan { Region = map, RefHp = 4000f, RefAtk = 10f, RefDef = 10f, RefSpd = 10f, Title = "test" };
             var w = new HuntWave();
             for (int i = 0; i < n; i++) w.Spawns.Add(new HuntSpawn { Kind = MonsterKind.Slime, Side = 1, Delay = 0.02f });
             p.Waves.Add(w);
@@ -247,6 +247,48 @@ namespace PawAI.Tests
             s.SetDrawing(false);
             s.Step();
             Assert.IsFalse(s.Drawing);
+        }
+
+        /// <summary>Dat 29/12: chỉ chương 1 (map 1) còn chậm lúc vẽ, các chương sau giữ nhịp bình thường.</summary>
+        [Test]
+        public void OnlyTheFirstMap_SlowsWhileDrawing()
+        {
+            for (int map = 0; map < HuntMaps.Count; map++)
+            {
+                HuntSimulation s = Field(1, Cat(0), out _, null, map);
+                s.SetDrawing(true);
+                s.Step();
+                Assert.AreEqual(map == 0, s.SlowsWhileDrawing, "map " + (map + 1));
+                Assert.AreEqual(map == 0 ? s.Config.Path.DrawScale : 1f, s.DrawScaleNow, 1e-3f, "map " + (map + 1));
+            }
+        }
+
+        /// <summary>Từ map 2: quái lấy đà lúc ngón tay đang vẽ nhanh đúng như số liệu của đòn, không trễ hơn. Map 1 thì đòn tới chậm hơn hẳn.</summary>
+        [Test]
+        public void FromTheSecondMap_BlowsLandOnTime_WhileDrawing()
+        {
+            float late = Blow(0), onTime = Blow(1), windup = new HuntPathConfig().SlimeLeap.Windup;
+            Assert.AreEqual(windup, onTime, 0.05f, "map 2: đang vẽ thì đòn vẫn tới đúng lúc");
+            Assert.Greater(late, windup + 0.3f, "map 1: đang vẽ thì đòn tới chậm");
+
+            // đang vẽ từ đầu tới cuối nên bé đứng yên, không cào ngắt đòn; nét mới bắt đầu đúng lúc quái lấy đà
+            float Blow(int map)
+            {
+                HuntSimulation s = Field(1, Cat(0), out List<HuntMonster> m, null, map);
+                m[0].X = s.Hunter.X + 2.2f;
+                m[0].Y = 0f;
+                m[0].StunLeft = 0f;
+                m[0].Phase = MonsterPhase.Approach;
+                m[0].Cooldown = 0f;
+                s.SetDrawing(true);
+                for (int k = 0; k < 400 && !m[0].HasTelegraph; k++) s.Step();
+                Assert.IsTrue(m[0].HasTelegraph);
+                s.SetDrawing(false);
+                s.SetDrawing(true);
+                float from = s.Time;
+                for (int k = 0; k < 400 && m[0].Phase == MonsterPhase.Windup; k++) s.Step();
+                return s.Time - from;
+            }
         }
 
         [Test]

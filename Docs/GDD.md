@@ -1132,7 +1132,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Khoanh tròn quanh đàn:** gom cả đàn vào giữa rồi Baby xoáy cào, Child trở lên tung chiêu, đủ Nộ thì Tuyệt chiêu. Khoanh vào chỗ trống không mất chiêu.
   - **Vẽ xuyên qua quả:** hái cả dãy, đầy lại mực (màn 1-3).
   - **Mực:** đầy 12, mỗi giây hồi 5,5. 4 m đầu tốn 1 mực mỗi mét, phần sau nửa giá, một nét dài nhất 14 m. Đang vẽ dở một vòng tròn thì được vẽ nốt dù hết mực.
-  - **Lúc đang vẽ** quái chậm còn 25% trong 1,1 giây đầu rồi nhanh dần lại, nên giữ ngón tay mãi không ngưng giờ được. Không vẽ thì bé tự cào con gần nhất trong 4,5 m, nhưng chỉ vậy thì không qua được màn nào.
+  - **Lúc đang vẽ** quái chậm còn 25% trong 1,1 giây đầu rồi nhanh dần lại, nên giữ ngón tay mãi không ngưng giờ được (từ 29/12 chỉ còn ở map 1, xem G96). Không vẽ thì bé tự cào con gần nhất trong 4,5 m, nhưng chỉ vậy thì không qua được màn nào.
   - **Quái:** cùng mục tiêu, cùng loài với màn cũ, thêm quái phụ (`Extra`) cho đông. Quái phụ không tính nhiệm vụ, không cho thêm quà, nên phần thưởng bằng kiểu cũ; chỉ hơn ở chỗ mỗi nét quét từ 4 con cho thêm 0,3 Sức mạnh. Chơi kiểu này chưa dạy bé tự đánh (`HuntMemory` học cách kéo để chạy).
   - **Đo bằng người chơi máy** (bé đúng tuổi của màn, 24 trận mỗi mức, `Tools/HuntBalance -- ve`):
 
@@ -1465,7 +1465,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | 10. Cổng Sao | Ultimate | 63 đến 75 | Người Đá Sao | Linh Miêu (10-1) |
 
     Map 1–3 giữ cảnh gốc (đồng cỏ có cổng đá, rừng nấm, hồ). **Map 4–10 có cảnh trận riêng theo tranh bản đồ** (Dat 27/12: "Dựng cảnh riêng"; `Garden/Scenery/{HuntLands,HuntLandsParts}.cs`, `HuntMap.Land`, ảnh `Docs/art/65_canh_tran_map_4_10.jpg`): Núi Lửa phun 3 dòng, sông và hồ dung nham; hang tím với cụm pha lê lớn, ao xanh; đồng lúa, cuộn rơm, bù nhìn, phong đỏ; nấm khổng lồ phát sáng, ao soi trăng, đèn lồng; hồ băng nứt, thông tuyết, người tuyết; đảo bay trên biển mây, cầu ván, cối xay gió quay; cổng tròn xoáy sáng giữa trời sao. Hình bãi, vật cản và chỗ chạy nhanh vẫn của `HuntArena` nên độ khó không đổi; Hồ Băng: 3 ụ tuyết là chỗ chạy nhanh, đi trên băng chậm như lội nước. Giữa bãi luôn nền êm, sáng vừa để quái, vệt đỏ, nét vẽ nổi. Mỗi cảnh 26–50 nghìn tam giác (cảnh gốc 98–133 nghìn), không đèn điểm. Quái và trùm map 6–10 dùng lại model cũ, màu và tên khác.
-  - **Độ khó** (`Tools/HuntBalance`, 24 trận mỗi ô, hệ Ánh Sáng, bé đúng tuổi, % thắng). Tay mới = máy chơi tay nghề 0,1, vừa = 0,5, giỏi = 0,9:
+  - **Độ khó lúc mới làm, khi cả 10 map còn chậm quái lúc vẽ** (số hiện nay ở mục dưới; `Tools/HuntBalance`, 24 trận mỗi ô, hệ Ánh Sáng, bé đúng tuổi, % thắng). Tay mới = máy chơi tay nghề 0,1, vừa = 0,5, giỏi = 0,9:
 
     | Màn | Trước (18 màn cũ): số quái · mới / vừa / giỏi | Nay: số quái · mới / vừa / giỏi |
     |---|---|---|
@@ -1484,6 +1484,27 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | 10-10 trùm | | 63 · 8 / 95 / 100 |
 
     Tổ ở màn giữ tổ cứng thêm 14% mỗi map (`HuntConfig.WardHpPerMap`) vì map sau đông quái hơn. Nước bớt khiên và hồi máu, Lửa chém mạnh hơn.
+  - **Chậm quái lúc vẽ chỉ còn ở map 1** (29/12/2026, `HuntPathConfig.SlowDrawMaps`, `HuntSimulation.SlowsWhileDrawing`; Dat: "Làm lại chỉ cho chương 1 là slow motion lúc vẽ thôi. Các chương còn lại giữ nhịp độ bình thường"). Từ map 2, quái, đạn, vùng đỏ và hồi chiêu chạy cùng một nhịp dù bạn đang vẽ, đang lần theo nét sáng của lá bùa, hay bé đang tự đánh.
+    - Vẫn làm chậm quái, vì là phần thưởng hoặc tác dụng của chiêu: né chuẩn, Bão nét, Ngưng Đọng, đòn hệ Nước. Leo tháp và 1vs1 từ trước tới giờ không chậm lúc vẽ.
+    - Bé học né theo chủ: số mốc đo lại (`HuntPilot.HandOf`), vì quái chạy đúng nhịp thì ai cũng thoát vùng đỏ ít hơn; để số cũ thì bé tưởng chủ không bao giờ né.
+    - **Độ khó đo lại** (`Tools/HuntBalance -- nhịp 24 Light màn`, 24 trận mỗi màn, cả 10 màn mỗi map, bé đúng tuổi, hệ Ánh Sáng; vẽ tính bằng giây thật: người mới 3 m bãi mỗi giây, thường 6 m, giỏi 11,4 m). Ô ghi % thắng trước → nay, trong ngoặc là đề xuất quái cắn nhẹ còn một nửa từ map 2 (**chưa đưa vào game**, chờ Dat chọn):
+
+    | Map | Người mới, nắn nót | Tay thường | Tay giỏi | Bé tự đánh (tay thường dạy) | Trúng đòn mỗi trận, tay thường | Trúng đòn, bé tự đánh |
+    |---|---|---|---|---|---|---|
+    | 1 | 100 → 100 (100) | 100 → 100 (100) | 100 → 100 (100) | 100 → 100 (100) | 1,1 → 1,1 | 1,6 → 1,3 |
+    | 2 | 43 → 11 (97) | 100 → 99 (100) | 100 → 100 (100) | 100 → 85 (100) | 2,1 → 10,3 | 3,5 → 12,6 |
+    | 3 | 14 → 4 (80) | 100 → 82 (100) | 100 → 100 (100) | 100 → 48 (100) | 3,0 → 12,2 | 3,6 → 13,6 |
+    | 4 | 10 → 4 (36) | 100 → 53 (100) | 100 → 100 (100) | 99 → 30 (100) | 3,3 → 10,8 | 4,5 → 10,9 |
+    | 5 | 1 → 0 (19) | 99 → 33 (100) | 100 → 100 (100) | 93 → 8 (100) | 4,5 → 12,7 | 7,0 → 12,3 |
+    | 6 | 0 → 0 (10) | 94 → 7 (98) | 100 → 100 (100) | 56 → 3 (83) | 7,2 → 13,9 | 10,2 → 12,4 |
+    | 7 | 0 → 0 (10) | 97 → 18 (100) | 100 → 100 (100) | 83 → 2 (92) | 7,1 → 14,9 | 9,9 → 12,4 |
+    | 8 | 0 → 0 (2) | 85 → 1 (95) | 100 → 98 (100) | 67 → 0 (46) | 8,8 → 10,2 | 8,4 → 8,6 |
+    | 9 | 0 → 0 (0) | 63 → 0 (83) | 100 → 98 (100) | 15 → 0 (9) | 9,3 → 9,2 | 9,1 → 7,5 |
+    | 10 | 0 → 0 (0) | 60 → 0 (67) | 100 → 95 (100) | 6 → 0 (14) | 9,0 → 8,8 | 8,1 → 7,8 |
+
+    - Bước từ map 1 sang map 2 gắt: tay thường vẫn thắng 99% nhưng máu còn lại từ 95% xuống 52%; người mới nắn nót từ 100% xuống 11%. Người mới vẽ nhanh tay hơn (6,6 m mỗi giây) còn 75% ở map 2, 20% ở map 4, 7% ở map 5; trước đây mốc này nằm ở map 8.
+    - Tự đánh ở map 1 vẫn hiếm khi trúng đòn: tay thường dạy 1,3 đòn mỗi trận, tay giỏi dạy 0,2 đòn (82% số trận không trúng đòn nào).
+    - Hệ Nước giờ nhỉnh hơn với tay thường, hệ Lửa yếu nhất khi săn (map 4–7, máu còn lại trung bình 0,68 so với 0,37). Tay khá trở lên thì các hệ gần nhau.
   - **Mang 6 chiêu đi 1vs1 và Leo tháp:** chọn ở sảnh 1vs1 (nút "Đổi chiêu") hoặc bản đồ tháp (nút "6 chiêu"). Ô trống tự lấy chiêu nên mang. Hình vẽ giống hệt lúc săn, nên Vồ giờ là chữ V (trước là Z). Mỗi chiêu hồi riêng theo bảng trên. Có bên mang chiêu thêm thì máu cả 2 bên × 1,12 để trận vẫn 27–44 giây. 5 hệ thắng nhau 38–64% (`Tools/DuelBalance -- bo`).
   - **Đối thủ:** người chơi ảo và bé nhiễm bóng chỉ biết chiêu tới cỡ tuổi của mình.
   - **Leo tháp dễ lại ở 30 tầng đầu** (`TowerConfig`, `TowerOdds`; % thắng của tay mới, trước → nay): tầng 1: 93 → 100, 2: 55 → 95, 4: 28 → 90, 5: 5 → 75, 8: 28 → 58, 10: 3 → 25, 12: 0 → 48, 14: 0 → 58, 20: 0 → 13. Tay vừa phải (0,3): tầng 5: 28 → 100, 10: 5 → 88, 20: 5 → 65.

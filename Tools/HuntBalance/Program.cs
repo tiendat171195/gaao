@@ -1,6 +1,8 @@
 // Đo cân bằng Săn quái (10 map × 10 màn): máy chơi từng màn ở mấy mức tay nghề, in thắng / máu / giây / số nét / khoanh / chiêu...
 //   cd Tools/HuntBalance && dotnet run -c Release -- [số lần mỗi màn, 60] [hệ từ Child trở lên, Fire] [bé lệch giai đoạn màn: 1 / -1] [Số=giá trị ...]
 // `Số=giá trị` thử số của HuntPathConfig khỏi sửa code; `Map=1,2` chỉ đo mấy map, `Màn=1,10` chỉ đo mấy màn của mỗi map, `gọn` = in ngắn 3 mức tay nghề. "bỏ tay" = không làm gì, "chỉ chạm" = chạm để chạy mà không vẽ.
+//   dotnet run -c Release -- nhịp [số trận mỗi màn, 24] [hệ, Light] [Số=giá trị ...]
+// đo riêng việc chậm quái lúc vẽ: trước (chậm ở cả 10 map) và nay (chỉ map 1), 4 kiểu tay: mới nắn nót, thường, giỏi, bé tự đánh do tay thường dạy.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,6 +14,11 @@ static class Program
 {
     static void Main(string[] a)
     {
+        if (a.Length > 0 && a[0] == "nhịp")
+        {
+            Tempo.Run(a.Skip(1).ToArray());
+            return;
+        }
         int runs = a.Length > 0 ? int.Parse(a[0]) : 60;
         BattleElement element = a.Length > 1 ? Enum.Parse<BattleElement>(a[1]) : BattleElement.Fire;
         int shift = a.Length > 2 ? int.Parse(a[2]) : 0;

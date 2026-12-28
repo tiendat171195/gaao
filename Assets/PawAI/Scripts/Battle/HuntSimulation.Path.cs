@@ -5,7 +5,7 @@ namespace PawAI.Battle
 {
     /// <summary>
     /// "Vẽ đường săn" (G70, từ G75 là cách chơi duy nhất của Săn quái): vẽ 1 đường trên bãi, bé lao theo và chém mọi con trên đường;
-    /// chạy xong thì nhát kết nổ cùng lúc trên cả đám vừa chém. Khoanh kín = gom đàn vào giữa rồi xoáy cào; hình khác ra chiêu khác (G96). Vuốt nhanh vào chỗ trống = lướt né. Đang vẽ thì quái chậm lại. Vẽ tốn mực, mực tự đầy.
+    /// chạy xong thì nhát kết nổ cùng lúc trên cả đám vừa chém. Khoanh kín = gom đàn vào giữa rồi xoáy cào; hình khác ra chiêu khác (G96). Vuốt nhanh vào chỗ trống = lướt né. Ở map 1, đang vẽ thì quái chậm lại. Vẽ tốn mực, mực tự đầy.
     /// Không vẽ: bé tự cào con gần nhất.
     /// </summary>
     public sealed partial class HuntSimulation
@@ -49,10 +49,13 @@ namespace PawAI.Battle
 
         public float Ink01 => _path.InkMax > 0f ? Ink / _path.InkMax : 0f;
 
-        /// <summary>Ngón tay đang vẽ (quái chậm lại, bé thủ thế chờ).</summary>
+        /// <summary>Ngón tay đang vẽ (bé thủ thế chờ; map 1 thì quái chậm lại).</summary>
         public bool Drawing { get; private set; }
 
-        /// <summary>Quái đang chạy nhanh bao nhiêu phần vì người chơi đang vẽ (1 = bình thường).</summary>
+        /// <summary>Map này có chậm quái lúc vẽ không (chỉ mấy map đầu, <see cref="HuntPathConfig.SlowDrawMaps"/>). Bé tự đánh cũng theo đúng luật này.</summary>
+        public bool SlowsWhileDrawing => _plan.Region < _path.SlowDrawMaps;
+
+        /// <summary>Quái đang chạy nhanh bao nhiêu phần vì người chơi đang vẽ (1 = bình thường; từ map 2 luôn là 1).</summary>
         public float DrawScaleNow { get; private set; } = 1f;
 
         /// <summary>Đường đang chạy (null = không) + đã chạy bao nhiêu mét.</summary>
@@ -210,7 +213,7 @@ namespace PawAI.Battle
 
         // ------------------------------------------------------------------ mỗi bước
 
-        /// <summary>Mực, đồng hồ vẽ, nhát kết. Trả quái chạy nhanh mấy phần (đang vẽ thì chậm).</summary>
+        /// <summary>Mực, đồng hồ vẽ, nhát kết. Trả quái chạy nhanh mấy phần (map 1: đang vẽ thì chậm).</summary>
         private float PathTick(float dt)
         {
             TickShapeCooldowns(dt);
@@ -228,7 +231,7 @@ namespace PawAI.Battle
             {
                 _drawT += dt;
                 float k = Clamp((_drawT - _path.DrawSeconds) / Math.Max(0.01f, _path.DrawFade), 0f, 1f);
-                DrawScaleNow = _path.DrawScale + (1f - _path.DrawScale) * k;
+                DrawScaleNow = SlowsWhileDrawing ? _path.DrawScale + (1f - _path.DrawScale) * k : 1f;
             }
             else
             {

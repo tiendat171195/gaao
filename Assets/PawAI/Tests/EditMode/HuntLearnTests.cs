@@ -175,18 +175,55 @@ namespace PawAI.Tests
                 });
                 int owner = 0, pet = 0;
                 HuntStyle style = Fresh();
-                for (int f = 0; f < 12; f++) Teach(style, Teacher(), 1, 900 + (ulong)f);
-                foreach (int stage in new[] { 30, 40, 50 })
+                for (int f = 0; f < 12; f++)
+                {
+                    HuntSimulation sim = Real(900 + (ulong)f, 14);
+                    SessionPlayer.Teach(sim, new HuntRecorder(style), Teacher(), 900 + (ulong)f);
+                    HuntLearn.Credit(style, false, sim.Outcome == HuntOutcome.Won, sim.ScoreHp01);
+                }
+                foreach (int stage in new[] { 10, 13, 15 })   // 29/12: quái hết chậm lúc vẽ nên tay mới đã vất vả từ map 2
                 {
                     for (int f = 0; f < fights; f++)
-                        if (HuntPathBot.Play(NewSim(500 + (ulong)f, stage), new HuntPathBot(Teacher(), 40 + (ulong)f), out _) == HuntOutcome.Won) owner++;
-                    pet += Auto(style, fights, stage).wins;
+                        if (HuntPathBot.Play(Real(500 + (ulong)f, stage), new HuntPathBot(Teacher(), 40 + (ulong)f), out _) == HuntOutcome.Won) owner++;
+                    for (int f = 0; f < fights; f++)
+                        if (HuntPilot.Play(Real(500 + (ulong)f, stage), new HuntPilot(style, 500 + (ulong)f)) == HuntOutcome.Won) pet++;
                 }
                 TestContext.WriteLine((sloppy ? "chủ ẩu" : "chủ mới chơi") + " thắng " + owner + "/48, bé tự thắng " + pet + "/48");
                 Assert.Less(owner, 44, "bài thử phải là chủ còn hay thua");
                 Assert.LessOrEqual(pet, owner + 12, "bé không giỏi hơn hẳn người dạy");
                 Assert.GreaterOrEqual(pet, owner - 16, "mà cũng không tệ hơn hẳn");
             }
+
+            HuntSimulation Real(ulong seed, int stage)
+            {
+                HuntPlan plan = HuntRig.GameStage(stage, BattleElement.Fire, out HunterStats pet, out BattleKit kit);
+                return new HuntSimulation(plan, pet, seed, null, kit);
+            }
+        }
+
+        /// <summary>Dat 29/12: "Chế độ auto cũng dễ quá vì bé vẽ đúng và chậm nên k bao giờ quái đánh được": từ map 2 bé tự vẽ mà quái không chậm lại, nên có trúng đòn.</summary>
+        [Test]
+        public void Auto_FromTheSecondMap_FoesDoNotSlowDown_AndLandHits()
+        {
+            HuntStyle style = Taught(Hand(0.8f), 6);
+            foreach (int stage in new[] { 2, 14, 34 })
+            {
+                HuntSimulation sim = NewSim(700, stage);
+                var pilot = new HuntPilot(style, 700);
+                float slowest = 1f;
+                bool drew = false;
+                while (sim.Outcome == HuntOutcome.None)
+                {
+                    pilot.Act(sim, sim.Config.TickSeconds);
+                    sim.Step();
+                    drew |= sim.Drawing;
+                    slowest = Math.Min(slowest, sim.DrawScaleNow);
+                }
+                Assert.IsTrue(drew);
+                if (stage < 10) Assert.Less(slowest, 0.5f, "map 1 vẫn chậm lúc bé vẽ");
+                else Assert.AreEqual(1f, slowest, 1e-3f, HuntRig.Code(stage));
+            }
+            Assert.GreaterOrEqual(Auto(style, 8, 34).hurts, 1f, "map 4: bé tự đánh cũng phải trúng đòn");
         }
 
         [Test]

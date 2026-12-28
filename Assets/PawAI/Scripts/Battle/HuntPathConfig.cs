@@ -37,7 +37,13 @@ namespace PawAI.Battle
         /// <summary>G74: vẽ ra hình (đang sẵn sàng, hoặc đúng ấn trên đầu quái) thì tốn mực cố định, vẽ to nhỏ gì cũng vậy, hết mực vẫn vẽ được: hình đã có hồi riêng.</summary>
         public float ShapeInk = 1.4f;
 
-        // ---- lúc đang vẽ: quái chậm lại cho kịp ngắm
+        // ---- lúc đang vẽ: quái chậm lại cho kịp ngắm (chỉ map đầu)
+
+        /// <summary>
+        /// Mấy map đầu có chậm quái lúc vẽ; từ map sau trở đi quái, đạn, vùng đỏ chạy đúng nhịp dù ngón tay (hay bé tự đánh) đang vẽ.
+        /// Dat 29/12: "Làm lại chỉ cho chương 1 là slow motion lúc vẽ thôi. Các chương còn lại giữ nhịp độ bình thường."
+        /// </summary>
+        public int SlowDrawMaps = 1;
 
         public float DrawScale = 0.25f;
 

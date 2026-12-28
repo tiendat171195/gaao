@@ -37,6 +37,17 @@ namespace PawAI.Tests
             return HuntPlan.Create(r, n, n == 10, m);
         }
 
+        /// <summary>Như <see cref="Stage"/> nhưng sức cắn đặt đúng chỗ như AdventureService.PlanFor. Stage gộp nó vào chỉ số chuẩn nên quái còn trâu thêm, khó hơn game thật một chút.</summary>
+        public static HuntPlan GameStage(int stage, BattleElement e, out HunterStats pet, out BattleKit kit)
+        {
+            Stage(stage, e, out pet, out kit);
+            var adv = new AdventureConfig();
+            int n = stage % SkillBook.StagesPerMap + 1;
+            HuntPlan plan = HuntPlan.Create(stage / SkillBook.StagesPerMap, n, n == 10, AdventureService.StatsAt(adv.LevelAt(stage), GameConfig.CreateDefault().Stats));
+            plan.PathAtk = adv.AtkAt(stage, plan.Goal);
+            return plan;
+        }
+
         public static string Code(int stage) => (stage / 10 + 1) + "-" + (stage % 10 + 1);
     }
 

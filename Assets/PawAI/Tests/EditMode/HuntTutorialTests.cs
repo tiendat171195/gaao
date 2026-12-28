@@ -71,7 +71,8 @@ namespace PawAI.Tests
             Assert.LessOrEqual(water, best + 0.05f);   // trước khi chỉnh: Nước 0,82 · hệ khác cao nhất 0,74
         }
 
-        /// <summary>Máu còn lại trung bình (0..1, thua = 0) ở vài màn map 4 đến 7 với bot tay nghề khá, đúng như Tools/HuntBalance.</summary>
+        /// <summary>Máu còn lại trung bình (0..1, thua = 0) ở vài màn map 4 đến 7 với bot tay nghề khá, đúng như Tools/HuntBalance.
+        /// 29/12: tay 0,5 lên 0,7 vì từ map 2 quái hết chậm lúc vẽ, tay 0,5 giờ thua nhiều trận nên số đo không còn nói về hệ nữa.</summary>
         private static float HpLeft(BattleElement element)
         {
             int[] stages = { 39, 46, 52, 59, 62 };   // 4-10, 5-7, 6-3, 6-10, 7-3: có map sợ nước (heo, đá) lẫn map kháng nước (chất nhờn)
@@ -84,7 +85,7 @@ namespace PawAI.Tests
                 for (int i = 0; i < runs; i++)
                 {
                     var sim = new HuntSimulation(plan, pet, (ulong)(1000 + i * 7919 + at * 31), null, kit);
-                    if (HuntPathBot.Play(sim, new HuntPathBot(0.5f, (ulong)(77 + i)), out _) == HuntOutcome.Won) sum += sim.ScoreHp01;
+                    if (HuntPathBot.Play(sim, new HuntPathBot(0.7f, (ulong)(77 + i)), out _) == HuntOutcome.Won) sum += sim.ScoreHp01;
                     n++;
                 }
             }

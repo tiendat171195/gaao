@@ -553,7 +553,9 @@ Thử trên điện thoại:
    - fps lúc đông quái ở map 7, 9, 10. Thắng trận máy quay hạ thấp: chân trời có liền với cảnh không. Về vườn: trời và sương vườn phải như cũ.
    Màn **bản đồ** (tranh mới): lật đủ 10 map, tranh nét, nút nằm đúng trên đường mòn, số và sao đọc rõ, đổi map không khựng; bảng DEV mở được map nào thì bấm thử nút 1 và nút 10 ở map đó.
 7. Sảnh 1vs1 ▸ **Đổi chiêu**, bản đồ tháp ▸ **6 chiêu**: đổi 1 chiêu, đánh 1 trận, đúng 6 lá đó hiện ra. Vồ giờ vẽ chữ V.
-8. 1vs1 giữa 2 máy: mỗi bên mang bộ khác nhau, đặt bẫy, hồi máu; 2 máy thấy cùng máu, cùng kết quả.
+8. **Nhịp quái lúc vẽ** (bảng DEV mở map): vào 1-3 rồi 2-3, giữ ngón tay vẽ thật chậm. Map 1 quái chậm lại; từ map 2 quái đi, lấy đà, bắn vẫn đúng nhịp. Chạm lá bùa lần theo nét sáng và bật **Tự đánh** ở 2-3, 4-3 cũng vậy, bé phải có lúc trúng đòn.
+   - Ghi lại từ map mấy bạn bắt đầu thua, và map 2 có thấy khó đột ngột sau map 1 không (bảng đo ở GDD G96).
+9. 1vs1 giữa 2 máy: mỗi bên mang bộ khác nhau, đặt bẫy, hồi máu; 2 máy thấy cùng máu, cùng kết quả.
 
 ## 28. Hướng dẫn đầu game (GDD G97)
 
