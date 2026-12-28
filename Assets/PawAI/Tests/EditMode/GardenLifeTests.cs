@@ -242,19 +242,6 @@ namespace PawAI.Tests
             Assert.AreEqual(HabitKind.CatchBug, c.Next(), "có sâu: bé ra bắt");
         }
 
-        [Test]
-        public void Chores_AskBug_GoesRightAfterCurrentTask()
-        {
-            var (f, farm, c) = Chores();
-            farm.Plant(0, CropKind.Carrot);
-            f.Time.Advance(TimeSpan.FromHours(6.5));
-            farm.AddPest(0);
-            c.Tick(1f);
-            Assert.AreEqual(HabitKind.None, c.Next(), "sâu vừa tới: bé chưa để ý");
-            c.AskBug();
-            Assert.AreEqual(HabitKind.CatchBug, c.Next(), "bạn chỉ con sâu lúc bé bận: rảnh cái là ra bắt");
-        }
-
         // ------------------------------------------------------------------ đi vệ sinh
 
         private static ToiletService Toilet(GardenFixture f) => new ToiletService(f.Pets, f.Time, f.Bus, null, utc => utc);

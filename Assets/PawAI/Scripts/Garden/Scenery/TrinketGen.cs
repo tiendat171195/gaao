@@ -81,6 +81,25 @@ namespace PawAI.Garden.Scenery
             return m;
         }
 
+        /// <summary>Dấu chân bé (28/12): 1 đệm lớn + 4 đệm ngón phồng nhẹ, rộng `width` m, nằm trong mặt xy, mặt trước nhìn về -z (camera). Hiện trên luống bạn đã nhờ bé.</summary>
+        public static MeshData PawMark(float width)
+        {
+            var m = new MeshData("PawMark");
+            Vector4 pad = Pal.Hex("#F08A8A"), light = Pal.Hex("#FFC9BF"), rim = Pal.Hex("#8A4B3C");
+            void Pad(float x, float y, float rx, float ry, float turn)
+            {
+                Matrix4x4 at = Matrix4x4.CreateRotationZ(turn) * Matrix4x4.CreateTranslation(x * width, y * width, 0f);
+                Shapes.Ico(m, SceneryMat.Solid, at, new Vector3(rx, ry, 0.075f) * width, 2, null, (p, n) => Pal.WithA(Pal.Lerp(pad, light, Clamp01(0.3f + 0.5f * n.Y - 0.2f * n.Z)), 0f), extra: new Vector4(0.6f, 0.3f, 0f, 0f));
+                Shapes.Ico(m, SceneryMat.Solid, at * Matrix4x4.CreateTranslation(0f, 0f, 0.03f * width), new Vector3(rx + 0.035f, ry + 0.035f, 0.05f) * width, 2, null, (p, n) => Pal.WithA(rim, 0f), extra: new Vector4(0.3f, 0.1f, 0f, 0f));
+            }
+            Pad(0f, -0.15f, 0.27f, 0.21f, 0f);
+            Pad(-0.36f, 0.08f, 0.1f, 0.135f, 0.45f);
+            Pad(-0.13f, 0.27f, 0.105f, 0.15f, 0.12f);
+            Pad(0.13f, 0.27f, 0.105f, 0.15f, -0.12f);
+            Pad(0.36f, 0.08f, 0.1f, 0.135f, -0.45f);
+            return m;
+        }
+
         /// <summary>
         /// Chỗ nước mưa đọng lại: lòng lối mòn (đất trống, trũng, phẳng), gần giữa vườn trước, cách nhau ≥ 2,4 m; tránh ụ kho báu, đồ chơi, khu chức năng, sân đá.
         /// Vector4 = x, z, hướng lối đi (độ, để vũng nằm dọc lối), cỡ (m).

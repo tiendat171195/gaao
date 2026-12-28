@@ -14,7 +14,7 @@ namespace PawAI.Garden
         public float BugGapSeconds = 45f;
 
         /// <summary>Có sâu thì bé để ý sau bấy nhiêu giây (bạn chạm bắt trước cũng được).</summary>
-        public float BugNoticeSeconds = 90f;   // 24/12: chừa thời gian cho bạn chỉ con sâu trước, để lâu bé mới tự ra
+        public float BugNoticeSeconds = 90f;   // chừa thời gian cho bạn chỉ con sâu trước, để lâu bé mới tự ra
 
         /// <summary>Bé mệt / đói dưới mức này thì không làm việc vườn (vệ sinh thì vẫn đi).</summary>
         public float MinEnergy = 18f;
@@ -26,6 +26,7 @@ namespace PawAI.Garden
 
     /// <summary>
     /// Việc bé tự làm trong vườn (16/12, Dat): đi vệ sinh khi buồn (gấp nhất), khát thì ra hồ uống nước, bắt sâu đang gặm rau, ngậm lá sen ra ao múc nước tưới luống khô.
+    /// Việc bạn nhờ (chạm luống) không qua đây: nằm trong FarmService.Orders, bé rảnh là làm ngay.
     /// Bé quen làm việc vườn vào giờ này (nếp quen trong bộ não) thì để ý sớm hơn. HabitService hỏi qua `Next` mỗi lần bé rảnh tự quyết việc.
     /// Thuần C#, không Unity.
     /// </summary>
@@ -35,7 +36,6 @@ namespace PawAI.Garden
         private readonly PetService _pets;
         private readonly ChoreConfig _cfg;
         private float _dryFor, _bugFor, _waterGap, _bugGap, _drinkGap;
-        private bool _bugAsked;
 
         public GardenChores(FarmService farm, PetService pets, ChoreConfig cfg = null)
         {
@@ -58,9 +58,6 @@ namespace PawAI.Garden
         /// <summary>Trời đang mưa: mưa tưới hộ rồi, không ra ao múc nước.</summary>
         public Func<bool> Raining { get; set; }
 
-        /// <summary>Bạn chỉ con sâu lúc bé đang bận: xong việc đang làm là bé ra bắt ngay, không chờ tự để ý.</summary>
-        public void AskBug() => _bugAsked = _farm != null && _farm.PestPlot >= 0;
-
         public void Tick(float dt)
         {
             if (dt <= 0f) return;
@@ -69,7 +66,6 @@ namespace PawAI.Garden
             _drinkGap = Math.Max(0f, _drinkGap - dt);
             _dryFor = _farm != null && _farm.DryPlot() >= 0 ? _dryFor + dt : 0f;
             _bugFor = _farm != null && _farm.PestPlot >= 0 ? _bugFor + dt : 0f;
-            if (_bugFor <= 0f) _bugAsked = false;
         }
 
         /// <summary>Việc nên làm ngay (None = không có). Trả về việc nào là coi như bé đã nhận việc đó (đặt giãn cách).</summary>
@@ -85,9 +81,8 @@ namespace PawAI.Garden
                 return HabitKind.Drink;
             }
             if (_farm == null || HealthRules.IsIll(p.Health.Stage) || p.Needs.Energy < _cfg.MinEnergy || p.Needs.Satiety < _cfg.MinSatiety) return HabitKind.None;
-            if (_bugAsked || (_bugGap <= 0f && _bugFor >= _cfg.BugNoticeSeconds * (1f - 0.8f * Pull(HabitKind.CatchBug))))
+            if (_bugGap <= 0f && _bugFor >= _cfg.BugNoticeSeconds * (1f - 0.8f * Pull(HabitKind.CatchBug)))
             {
-                _bugAsked = false;
                 _bugGap = _cfg.BugGapSeconds;
                 return HabitKind.CatchBug;
             }

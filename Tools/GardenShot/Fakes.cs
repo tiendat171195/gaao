@@ -53,7 +53,7 @@ namespace PawAI.Garden.View
     {
         public static void Toast(string text, float seconds = 2f) { }
         public static void ShowChoice(string title, string body, string[] labels, Action<int> pick, bool[] enabled = null) { }
-        public static void ShowCrop(string title, PawAI.Core.Unity.UiIcon icon, float grown, float[] marks, string[] names, string now, string left, float moisture, string soil, string note) { }
+        public static void ShowCrop(string title, PawAI.Core.Unity.UiIcon icon, string soil, float moisture) { }
     }
 
     /// <summary>Món thêm trên thẻ cho ăn (thật ở GardenInputRouter.cs, không biên dịch ở đây).</summary>

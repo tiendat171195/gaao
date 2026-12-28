@@ -574,3 +574,15 @@ Bảng DEV ▸ xóa hết, chơi lại từ đầu, rồi đi hết hướng d�
 2. Vòm hồng, đèn lồng, bé đứng trước thì che cầu vồng. Zoom sát vào: chỗ sát ống kính mờ bớt, không phủ kín màn hình.
 3. Nhìn đàn vịt đang bơi, cả lúc bé lại gần làm vịt chạy: chỉ có gợn nhẹ sát thân, không còn đường kẻ dài sau đuôi.
 4. Cho bé bơi: bọt mềm quanh ngực, không còn vệt kẻ.
+
+## 30. Bé làm vườn rau, sâu mới, bong bóng suy nghĩ (GDD G98)
+
+1. **Bong bóng suy nghĩ:** bảng DEV cho bé mong 1 điều: đám mây màu giấy bám theo đầu bé, trên cỏ không có vệt tối. Kéo, chụm camera, đi dạo: vẫn bám đúng đầu. Vào săn quái / đấu trường thì biến mất. Chạm xuyên qua bong bóng được.
+2. **Gieo:** chạm luống trống, chọn hạt: hạt chưa trừ, luống chưa có cây tới khi bé cào 3 hố xong; rồi bé ra ao ngậm lá sen về tưới. Chân bé chạm mép luống, không lơ lửng, không lún sâu.
+3. **Tưới 3 luống liền:** chạm 3 luống khô liên tiếp: cả 3 hiện dấu chân, bé làm lần lượt, luống chỉ sẫm lúc bé đổ nước. Gọi bé đi chỗ khác giữa chừng: đứng yên 1,5 giây bé quay lại làm tiếp.
+4. **Bé ngủ / ăn / ốm:** chạm luống có câu báo vì sao bé chưa ra; gọi bé dậy là bé ra làm.
+5. **Bắt sâu:** DEV ▸ Thả sâu. Sâu bò cong lưng rồi duỗi, có mặt; bé rình cách 1 đoạn rồi nhào tới vồ, sâu văng ra cỏ.
+6. **Hái:** DEV ▸ Chín hết, chạm luống: cây biến mất từng cụm, quả nằm trên lá sen, bé tha ra giỏ đổ vào thì giỏ mới đầy lên.
+7. **Thẻ cây:** chạm luống còn ẩm: chỉ có tên cây, đất còn ẩm bao lâu, tới mấy giờ.
+8. **Thoát game ngay sau khi chạm** (bé đang thức): mở lại thấy việc đã xong. Lúc bé ngủ: mở lại dấu chân còn đó.
+9. **Người chơi mới:** bước Trồng cây chờ bé gieo và tưới xong mới sang bước cuối.

@@ -96,7 +96,7 @@ namespace PawAI.Garden
         private readonly PetService _pets;
         private readonly TipService _tips;
         private readonly TutorialConfig _cfg;
-        private readonly IDisposable _careSub, _plantSub;
+        private readonly IDisposable _careSub, _plantSub, _orderSub;
         private int _eggTaps;
         private readonly HashSet<TutorialSignal> _early = new HashSet<TutorialSignal>();
         private readonly List<TutorialStep> _seq = new List<TutorialStep>();
@@ -116,6 +116,10 @@ namespace PawAI.Garden
             List<string> seen = _settings.Current.SeenTips;
             if (!_settings.TutorialDone && _settings.TutorialStep == 0 && seen != null && seen.Count > 0) _settings.SetTutorial(0, true);
             _plantSub = bus.Subscribe<CropPlanted>(e => Signal(TutorialSignal.Planted));
+            _orderSub = bus.Subscribe<FarmOrdered>(e =>   // chọn hạt xong là qua nhịp chờ: bé chạy ra gieo rồi tưới
+            {
+                if (e.Job == FarmJob.Sow) Signal(TutorialSignal.Planted);
+            });
             _careSub = bus.Subscribe<CareDone>(e =>
             {
                 bool refused = e.Result != CareResult.Ok;
@@ -308,8 +312,8 @@ namespace PawAI.Garden
             Changed?.Invoke();
         }
 
-        /// <summary>Bước này bé phải thức mới làm được (vuốt ve, gieo hạt thì bé ngủ cũng được).</summary>
-        private static bool NeedsAwake(TutorialStep s) => s == TutorialStep.Move || s == TutorialStep.Feed || s == TutorialStep.Bathe;
+        /// <summary>Bước này bé phải thức mới làm được (vuốt ve thì bé ngủ cũng được).</summary>
+        private static bool NeedsAwake(TutorialStep s) => s == TutorialStep.Move || s == TutorialStep.Feed || s == TutorialStep.Bathe || s == TutorialStep.Plant;
 
         /// <summary>Bấm nút trên thẻ ("Tiếp" / "Bắt đầu" / "Nhận quà"). Bước làm thử chỉ qua được khi đã chờ đủ lâu.</summary>
         public void Next()
@@ -349,6 +353,7 @@ namespace PawAI.Garden
         {
             _careSub?.Dispose();
             _plantSub?.Dispose();
+            _orderSub?.Dispose();
             if (_tips != null) _tips.Acted -= OnTipActed;
         }
 
@@ -418,7 +423,7 @@ namespace PawAI.Garden
                     if (now == PetDoing.TowelWait || now == PetDoing.Petted) return TowelText;
                     if (now == PetDoing.Drying) return pet + " đang tự làm khô lông, chờ bé một chút nhé.";
                     return pet + " đang tắm, mình chờ bé lên bờ nhé. Bé lấm lem, có ruồi bay quanh là cần tắm rồi.";
-                case TutorialStep.Plant: return "Hạt nằm trong đất rồi. Thấy đất khô thì nhớ tưới nhé.";
+                case TutorialStep.Plant: return pet + " ra gieo hạt, xong thì ngậm lá sen đi múc nước tưới. Luống nào có giọt nước là cây khát, chạm vào để bé đi tưới nhé.";
                 default: return "";
             }
         }
@@ -433,7 +438,7 @@ namespace PawAI.Garden
                 case TutorialStep.Pet: return pet + " thích lắm! Mỗi ngày nhớ vuốt ve bé nhé.";
                 case TutorialStep.Feed: return mealLeft ? "Không sao, lúc nào đói bé lại ăn tiếp." : pet + " ăn xong rồi, no bụng!";
                 case TutorialStep.Bathe: return "Sạch bong rồi! Chạm 2 lần vào chòi ngủ hay chòi ăn thì bé cũng ra đó.";
-                case TutorialStep.Plant: return "Khoảng 1 ngày là dâu chín. Hái cho " + pet + " ăn, bé thích lắm, lại lớn nhanh hơn.";
+                case TutorialStep.Plant: return "Khoảng 1 ngày là dâu chín. Chạm luống để " + pet + " hái, bé thích ăn lắm, lại lớn nhanh hơn.";
                 default: return null;
             }
         }
@@ -490,10 +495,10 @@ namespace PawAI.Garden
                     return Try(step, "Sổ tay của " + pet, "Chạm tên bé để mở sổ tay: tình thân, món khoái, dạy bé làm trò, nhật ký và kỷ niệm.",
                                TutorialTarget.HudPet, TutorialGesture.Tap, TutorialSignal.BookOpened);
                 case TutorialStep.Plant:
-                    return Try(step, "Gieo hạt dâu", "Chạm luống đất trống rồi chọn hạt dâu.",
+                    return Try(step, "Gieo hạt dâu", "Chạm luống đất trống rồi chọn hạt dâu, " + pet + " sẽ ra gieo.",
                                TutorialTarget.Farm, TutorialGesture.Tap, TutorialSignal.Planted);
                 case TutorialStep.Farm:
-                    return Info(step, "Vườn rau", "Chạm luống đất để gieo hạt, tưới cho cây lớn, chín thì hái. Quả hái được để trong giỏ cạnh khay ăn — " +
+                    return Info(step, "Vườn rau", "Chạm luống đất: bé sẽ ra gieo hạt, tưới nước, bắt sâu, chín thì hái. Quả hái được để trong giỏ cạnh khay ăn — " +
                                 "bé thích lắm, còn nấu thành món ngon được.", TutorialTarget.Farm, "Tiếp");
                 case TutorialStep.Training:
                     return Info(step, "Sân sau", "Chạm hình nộm để bé ra cào móng, khoe chiêu" + (Features.Pvp || Features.Tower ? ". Chạm cổng có 2 thanh kiếm để đấu 1vs1 hoặc leo tháp" : "") + ".",

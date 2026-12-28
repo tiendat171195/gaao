@@ -49,6 +49,7 @@ namespace PawAI.Garden.View
                 if (InMeal) return PetDoing.Eating;
                 PetDoing d = _brain.Doing;
                 if (d != PetDoing.Free) return d;
+                if (Habit?.Order != null) return PetDoing.Chore;   // đang làm việc vườn rau bạn nhờ
                 if (_bathHeld) return PetDoing.Bathing;   // bị gọi giữa chừng: còn đang lội lên bờ
                 return _mealPhase == MealPhase.Left ? PetDoing.MealLeft : PetDoing.Free;
             }

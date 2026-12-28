@@ -100,12 +100,13 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Hạt cát văng thành chùm + làn bụi mỏng là đất.</summary>
-        private void Grains(Vector3 at, Vector3 dir, int count, float power)
+        private void Grains(Vector3 at, Vector3 dir, int count, float power, Color? tint = null)
         {
+            Color sand = tint ?? new Color(0.86f, 0.74f, 0.54f, 1f);
             for (int i = 0; i < count; i++)
             {
                 float shade = Random.Range(0.72f, 1f);
-                var c = new Color(0.86f * shade, 0.74f * shade, 0.54f * shade, 1f);
+                var c = new Color(sand.r * shade, sand.g * shade, sand.b * shade, 1f);
                 _g.Emit(new Glow
                 {
                     Pos = at + new Vector3(Random.Range(-0.05f, 0.05f), 0.02f, Random.Range(-0.04f, 0.04f)),
@@ -114,10 +115,10 @@ namespace PawAI.Garden.View
                     Shape = GlowShape.Dot, Facing = GlowFacing.Camera, Opacity = 1f,
                 });
             }
-            var dust = new Color(0.62f, 0.55f, 0.43f, 0.5f);
+            var dust = new Color(sand.r * 0.72f, sand.g * 0.74f, sand.b * 0.8f, 0.5f);
             _g.Emit(new Glow
             {
-                Pos = at + Vector3.up * 0.05f, Vel = dir * 0.35f + Vector3.up * 0.12f, Color = dust, EndColor = new Color(0.62f, 0.55f, 0.43f, 0f),
+                Pos = at + Vector3.up * 0.05f, Vel = dir * 0.35f + Vector3.up * 0.12f, Color = dust, EndColor = new Color(dust.r, dust.g, dust.b, 0f),
                 Size = 0.12f, EndSize = 0.34f, Life = 0.75f, Drag = 1.8f, Shape = GlowShape.Smoke, Facing = GlowFacing.Camera, Opacity = 0.45f, Angle = Random.Range(0f, 360f), Spin = 20f,
             });
         }

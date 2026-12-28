@@ -4,24 +4,31 @@ using PawAI.Core.Unity;
 using PawAI.Pet;
 using PawAI.Pet.View;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace PawAI.Garden.View
 {
     /// <summary>
     /// Bong bóng trên đầu bé (Phase 13.1-13.2), chỉ là hình:
-    ///  * bong bóng nói: câu ngắn của bé (ChatterService) trên nền trắng, nảy ra, tự tắt sau vài giây;
+    ///  * bong bóng nói: câu ngắn của bé (ChatterService) trên nền giấy, nảy ra, tự tắt sau vài giây;
     ///  * bong bóng mong muốn: đám mây suy nghĩ chứa hình điều bé đang mong (quả, đồ chơi, bồn tắm, trái tim, dấu chân,
     ///    ngôi sao, trăng ngủ, rương kho báu, bát món nấu). Sắp hết giờ thì nhấp nháy. Khi bé đang nói thì thu lại.
-    ///    Làm đúng: bong bóng vỡ thành tim. Quá hạn: bong bóng xẹp xuống.
-    /// Không phải con của thú (thú xoay thì bong bóng không xoay theo), luôn quay mặt về camera, chữ tiếng Việt có dấu.
+    ///    Làm đúng: bong bóng phồng lên vỡ. Quá hạn: bong bóng xẹp xuống.
+    /// 28/12 (Dat: "suy nghĩ đừng cho hiện shadow"): trước đây là các khối cầu 3D trong vườn nên đổ bóng xuống cỏ, và bị màu cảnh (tone mapping)
+    /// kéo từ trắng thành xám. Giờ vẽ trên lớp giao diện (dưới HUD), bám theo đầu bé trên màn hình: không bóng, màu giấy đúng như các thẻ.
     /// </summary>
     public sealed class PetTalkView : MonoBehaviour
     {
         private const int WrapChars = 20;
-        private const float TextHeight = 0.1f;
 
-        /// <summary>Khoảng cách camera chuẩn: xa hơn thì bong bóng to theo để chữ vẫn đọc được.</summary>
+        /// <summary>Cỡ chữ câu nói, dấu nhỏ (khung UI rộng 1080).</summary>
+        private const int TextSize = 36;
+
+        /// <summary>Khoảng cách camera chuẩn: gần hơn thì bong bóng to theo bé, xa hơn thì nhỏ lại chút (chữ vẫn đọc được).</summary>
         private const float RefDistance = 12.5f;
+
+        /// <summary>Lớp giao diện của bong bóng: dưới HUD vườn (45), HUD đi dạo (40) và mọi thẻ.</summary>
+        private const int Order = 30;
 
         private PetController _pet;
         private IPetAvatar _avatar;
@@ -29,8 +36,9 @@ namespace PawAI.Garden.View
         /// <summary>Thân bé đang theo: bé trong vườn, hoặc bé ở màn đi dạo (BindAvatar).</summary>
         private IPetAvatar Avatar => _pet != null ? _pet.Avatar : _avatar;
         private Camera _cam;
-        private Transform _say, _sayPlate, _sayCapL, _sayCapR, _sayTail, _wish, _icon;
-        private TextMesh _sayText;
+        private Canvas _canvas;
+        private RectTransform _area, _say, _wish, _icon;
+        private Text _sayText;
         private float _sayT = -1f, _sayFor, _wishScale, _wishPop = -1f, _expiringFor;
         private bool _wishGone, _wishDone, _emoting;
 
@@ -42,6 +50,7 @@ namespace PawAI.Garden.View
             var go = new GameObject("PetTalk");
             go.transform.SetParent(parent, false);
             var v = go.AddComponent<PetTalkView>();
+            v._area = Ui.Canvas("PetTalkCanvas", Order, out v._canvas, go.transform);
             v.BuildSay();
             return v;
         }
@@ -95,14 +104,9 @@ namespace PawAI.Garden.View
             if (string.IsNullOrEmpty(text) || Avatar == null) return;
             _emoting = false;
             _sayText.text = Wrap(text, WrapChars, out int lines, out int longest);
-            float h = lines * TextHeight * 1.32f + 0.1f;
-            float w = Mathf.Max(h + 0.12f, longest * TextHeight * 0.55f + 0.2f);   // chữ đậm rộng khoảng 0,55 cỡ chữ
-            _sayPlate.localScale = new Vector3(Mathf.Max(0.01f, w - h), h, 0.03f);   // giữa vuông + 2 đầu tròn = viên thuốc
-            _sayCapL.localScale = new Vector3(h, 0.015f, h);
-            _sayCapR.localScale = new Vector3(h, 0.015f, h);
-            _sayCapL.localPosition = new Vector3(-(w - h) * 0.5f, 0f, 0f);
-            _sayCapR.localPosition = new Vector3((w - h) * 0.5f, 0f, 0f);
-            _sayTail.localPosition = new Vector3(-0.05f, -h * 0.5f - 0.02f, 0f);
+            float h = lines * TextSize * 1.3f + 34f;
+            float w = Mathf.Max(h + 10f, longest * TextSize * 0.56f + 60f);
+            _say.sizeDelta = new Vector2(w, h);
             _sayFor = Mathf.Clamp(seconds + 0.06f * text.Length, 2.5f, 6f);   // câu dài thì đứng lâu hơn
             _sayT = 0f;
             _say.gameObject.SetActive(true);
@@ -187,8 +191,7 @@ namespace PawAI.Garden.View
             float dt = Time.deltaTime;
             Vector3 head = avatar.HeadTop;
             bool sleeping = _pet != null && (_pet.IsSleeping || _pet.InCeremony);   // lễ tiến hóa: không che bé bằng bong bóng
-            Vector3 right = _cam != null ? _cam.transform.right : Vector3.right;
-            float zoom = _cam != null ? Mathf.Clamp(Vector3.Distance(_cam.transform.position, head) / RefDistance, 0.75f, 1.6f) : 1f;
+            bool seen = OnScreen(head, out Vector2 at, out float zoom);
 
             if (_sayT >= 0f)
             {
@@ -196,9 +199,8 @@ namespace PawAI.Garden.View
                 float s = _sayT < 0.18f ? EaseOutBack(_sayT / 0.18f)
                         : _sayT < _sayFor ? 1f
                         : 1f - Mathf.Clamp01((_sayT - _sayFor) / 0.2f);
-                _say.localScale = Vector3.one * (s * zoom);
-                _say.position = head + Vector3.up * ((0.3f + _sayPlate.localScale.y * 0.5f) * zoom + Mathf.Sin(_sayT * 3f) * 0.012f);
-                Billboard(_say);
+                _say.localScale = Vector3.one * (seen ? s * zoom : 0f);
+                _say.anchoredPosition = at + new Vector2(0f, (44f + _say.sizeDelta.y * 0.5f) * zoom + Mathf.Sin(_sayT * 3f) * 2f);
                 if (_sayT >= _sayFor + 0.2f || sleeping) HideSay();
             }
 
@@ -224,17 +226,23 @@ namespace PawAI.Garden.View
             else _wishScale = Mathf.MoveTowards(_wishScale, goal, dt * 4f);
             float pulse = _expiringFor > 0f && !_wishGone ? 1f + Mathf.Sin(Time.time * 9f) * 0.07f : 1f;
             _wish.localScale = Vector3.one * (_wishScale * pulse * zoom);
-            _wish.gameObject.SetActive(_wishScale > 0.01f);
-            _wish.position = head + Vector3.up * ((0.3f + Mathf.Sin(Time.time * 2.2f) * 0.02f) * zoom) - right * (0.3f * zoom);
-            Billboard(_wish);
+            _wish.gameObject.SetActive(seen && _wishScale > 0.01f);
+            _wish.anchoredPosition = at + new Vector2(-WishTail.x, -WishTail.y + 14f + Mathf.Sin(Time.time * 2.2f) * 3f) * zoom;   // chấm nhỏ nhất nằm sát đầu bé
             if (_icon != null) _icon.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 2.6f) * 8f);   // hình lắc lư
         }
 
-        private void Billboard(Transform t)
+        /// <summary>Đầu bé nằm ở đâu trên màn hình (đơn vị giao diện, tính từ tâm vùng an toàn); false = sau lưng camera.</summary>
+        private bool OnScreen(Vector3 world, out Vector2 at, out float zoom)
         {
-            if (_cam == null) return;
-            Vector3 d = t.position - _cam.transform.position;
-            if (d.sqrMagnitude > 1e-6f) t.rotation = Quaternion.LookRotation(d);
+            at = Vector2.zero;
+            zoom = 1f;
+            if (_cam == null || _area == null) return false;
+            Vector3 p = _cam.WorldToScreenPoint(world);
+            if (p.z <= 0.1f) return false;
+            zoom = Mathf.Clamp(RefDistance / p.z, 0.8f, 1.3f);
+            Vector3 l = _area.InverseTransformPoint(new Vector3(p.x, p.y, 0f));   // canvas phủ màn hình: toạ độ thế giới của giao diện = điểm ảnh
+            at = new Vector2(l.x, l.y);
+            return true;
         }
 
         private static float EaseOutBack(float t)
@@ -244,100 +252,71 @@ namespace PawAI.Garden.View
             return 1f + c3 * u * u * u + c1 * u * u;
         }
 
-        // ------------------------------------------------------------------ dựng hình (mặt trước hướng -Z, phía camera)
+        // ------------------------------------------------------------------ dựng hình
 
-        private static Material Paper => MaterialFactory.Glow(new Color(0.97f, 0.96f, 0.93f));   // không nhận ánh sáng: tối / mưa vẫn trắng
+        private static readonly Color Rim = Prim.Hex("#B98A54");
 
         private void BuildSay()
         {
-            _say = Prim.Group(transform, "Say");
-            GameObject plate = Prim.Make(PrimitiveType.Cube, _say, Vector3.zero, Vector3.one, Color.white);
-            plate.GetComponent<Renderer>().sharedMaterial = Paper;
-            _sayPlate = plate.transform;
-            _sayCapL = Cap(_say);
-            _sayCapR = Cap(_say);
-            GameObject tail = Prim.Make(PrimitiveType.Cube, _say, Vector3.zero, new Vector3(0.07f, 0.07f, 0.03f), Color.white,
-                                        rotation: Quaternion.Euler(0f, 0f, 45f));
-            tail.GetComponent<Renderer>().sharedMaterial = Paper;
-            _sayTail = tail.transform;
-            _sayText = MemorialView.Text3D(_say, new Vector3(0f, 0f, -0.02f), "", TextHeight, new Color(0.24f, 0.19f, 0.2f), FontStyle.Bold);
+            _say = Ui.Place(Ui.Node(_area, "Say"), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 80f));
+            Image rim = Ui.Rounded(_say, Rim, 34f, "Rim");
+            Ui.Stretch(rim.rectTransform, -4f, -4f, -4f, -4f);
+            Tail(_say, Rim, 30f, -2f);
+            Ui.Stretch(Ui.Rounded(_say, UiTheme.Card, 30f, "Paper").rectTransform);
+            Tail(_say, UiTheme.Card, 22f, 2f);
+            _sayText = Ui.Label(_say, "", TextSize, UiTheme.Ink, TextAnchor.MiddleCenter, true);
+            _sayText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Ui.Stretch(_sayText.rectTransform, 12f, 6f, 12f, 6f);
             _say.gameObject.SetActive(false);
         }
 
-        /// <summary>Đầu tròn của bong bóng nói: hình trụ dẹt, mặt tròn quay về camera.</summary>
-        private static Transform Cap(Transform parent)
+        /// <summary>Đuôi nhọn chỉ xuống bé: hình vuông xoay 45 độ, nửa trên chìm trong thân bong bóng.</summary>
+        private static void Tail(RectTransform parent, Color color, float size, float y)
         {
-            GameObject c = Prim.Make(PrimitiveType.Cylinder, parent, Vector3.zero, Vector3.one, Color.white, rotation: Quaternion.Euler(90f, 0f, 0f));
-            c.GetComponent<Renderer>().sharedMaterial = Paper;
-            return c.transform;
+            Image t = Ui.Img(parent, null, color, "Tail");
+            Ui.Place(t.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, y), new Vector2(size, size));
+            t.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
         }
 
-        private Transform BuildWish(WishState w)
+        /// <summary>Đám mây suy nghĩ: các cục tròn (tâm x, y + rộng, cao) và 2 chấm nhỏ dẫn xuống đầu bé. Khung UI rộng 1080.</summary>
+        private static readonly Vector4[] Puffs =
         {
-            Transform b = Prim.Group(transform, "Wish");
-            // đám mây suy nghĩ: 5 cục tròn + 2 chấm nhỏ dẫn xuống đầu bé
-            (float x, float y, float w, float h)[] puffs =
-            {
-                (0f, 0f, 0.36f, 0.3f), (-0.13f, 0.06f, 0.2f, 0.2f), (0.13f, 0.07f, 0.22f, 0.2f), (-0.1f, -0.08f, 0.2f, 0.17f), (0.11f, -0.08f, 0.2f, 0.17f),
-            };
-            foreach ((float x, float y, float w, float h) p in puffs) Puff(b, new Vector3(p.x, p.y, 0f), new Vector3(p.w, p.h, 0.08f));
-            Puff(b, new Vector3(0.16f, -0.2f, 0f), new Vector3(0.075f, 0.075f, 0.04f));
-            Puff(b, new Vector3(0.23f, -0.28f, 0f), new Vector3(0.045f, 0.045f, 0.03f));
-            _icon = Prim.Group(b, "Icon", new Vector3(0f, 0f, -0.06f));
-            BuildIcon(_icon, w);
+            new Vector4(0f, 0f, 138f, 112f), new Vector4(-52f, 14f, 84f, 80f), new Vector4(50f, 18f, 90f, 82f), new Vector4(-4f, 34f, 92f, 74f),
+            new Vector4(-40f, -24f, 80f, 66f), new Vector4(40f, -24f, 80f, 66f),
+            new Vector4(52f, -80f, 28f, 28f), new Vector4(74f, -108f, 17f, 17f),
+        };
+
+        private static readonly Vector2 WishTail = new Vector2(74f, -108f);
+
+        private RectTransform BuildWish(WishState w)
+        {
+            RectTransform b = Ui.Place(Ui.Node(_area, "Wish"), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(180f, 150f));
+            b.SetAsFirstSibling();   // câu nói nằm trên
+            foreach (Vector4 p in Puffs) Puff(b, p, Rim, 3.5f);   // viền nâu mảnh của cả đám mây trước, giấy đè lên sau
+            foreach (Vector4 p in Puffs) Puff(b, p, UiTheme.Card, 0f);
+            Image icon = Ui.Art(b, IconOf(w), UiTheme.InkAccent, 78f);
+            _icon = Ui.Place(icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 4f), icon.rectTransform.sizeDelta);
             b.localScale = Vector3.zero;
             return b;
         }
 
-        private static void Puff(Transform parent, Vector3 pos, Vector3 scale)
-        {
-            GameObject g = Prim.Make(PrimitiveType.Sphere, parent, pos, scale, Color.white);
-            g.GetComponent<Renderer>().sharedMaterial = Paper;
-        }
+        private static void Puff(RectTransform parent, Vector4 p, Color color, float grow) =>
+            Ui.Place(Ui.Img(parent, UiSprites.Dot(), color, "Puff").rectTransform, new Vector2(0.5f, 0.5f), new Vector2(p.x, p.y), new Vector2(p.z + grow * 2f, p.w + grow * 2f));
 
-        /// <summary>Hình điều bé mong (khối cơ bản, cỡ khoảng 0,16 m).</summary>
-        private static void BuildIcon(Transform i, WishState w)
+        /// <summary>Hình điều bé mong.</summary>
+        public static UiIcon IconOf(WishState w)
         {
             switch (w.Kind)
             {
-                case WishKind.Fruit: Fruit(i, (CropKind)Mathf.Max(0, w.Value)); break;
-                case WishKind.Toy: Toy(i, (ToyKind)w.Value); break;
-                case WishKind.Bath:
-                    S(i, new Vector3(0f, -0.02f, 0f), new Vector3(0.1f, 0.1f, 0.04f), "#8FD3F4", 0.85f);   // bọt xà phòng
-                    S(i, new Vector3(-0.06f, 0.04f, 0f), new Vector3(0.07f, 0.07f, 0.04f), "#B9E6FA", 0.85f);
-                    S(i, new Vector3(0.06f, 0.05f, 0f), new Vector3(0.055f, 0.055f, 0.04f), "#D6F1FC", 0.85f);
-                    S(i, new Vector3(0.025f, -0.065f, -0.01f), new Vector3(0.04f, 0.04f, 0.03f), "#6EC3EC", 0.85f);
-                    break;
-                case WishKind.Cuddle: Heart(i, Prim.Hex("#FF6F91"), 1f); break;
-                case WishKind.Walk:   // dấu chân
-                    S(i, new Vector3(0f, -0.03f, 0f), new Vector3(0.085f, 0.07f, 0.03f), "#7A5A44", 0.2f);
-                    for (int k = 0; k < 4; k++)
-                    {
-                        float a = Mathf.Lerp(-55f, 55f, k / 3f) * Mathf.Deg2Rad;
-                        S(i, new Vector3(Mathf.Sin(a) * 0.07f, 0.03f + Mathf.Cos(a) * 0.035f, 0f), new Vector3(0.032f, 0.036f, 0.025f), "#7A5A44", 0.2f);
-                    }
-                    break;
-                case WishKind.Trick: Star(i, Prim.Hex("#F6C945")); break;
-                case WishKind.Nap:   // trăng khuyết (cục tròn giấy che bớt) + chữ z
-                    S(i, Vector3.zero, new Vector3(0.12f, 0.12f, 0.04f), "#F2D36B", 0.4f);
-                    GameObject cut = Prim.Make(PrimitiveType.Sphere, i, new Vector3(0.045f, 0.03f, -0.012f), new Vector3(0.105f, 0.105f, 0.03f), Color.white);
-                    cut.GetComponent<Renderer>().sharedMaterial = Paper;
-                    C(i, new Vector3(0.075f, 0.065f, -0.04f), new Vector3(0.045f, 0.01f, 0.01f), "#6C7BB8", 0f);   // chữ z trước mặt trăng
-                    C(i, new Vector3(0.075f, 0.035f, -0.04f), new Vector3(0.045f, 0.01f, 0.01f), "#6C7BB8", 0f);
-                    C(i, new Vector3(0.075f, 0.05f, -0.04f), new Vector3(0.05f, 0.009f, 0.01f), "#6C7BB8", 40f);
-                    break;
-                case WishKind.Treasure:   // rương nhỏ có đai vàng
-                    C(i, new Vector3(0f, -0.02f, 0f), new Vector3(0.15f, 0.08f, 0.06f), "#9A6235", 0f);
-                    C(i, new Vector3(0f, 0.04f, 0f), new Vector3(0.155f, 0.045f, 0.065f), "#B5763F", 0f);
-                    C(i, new Vector3(0f, 0.01f, -0.032f), new Vector3(0.03f, 0.13f, 0.01f), "#F2C84B", 0f);
-                    C(i, new Vector3(0f, 0.005f, -0.04f), new Vector3(0.03f, 0.03f, 0.01f), "#FFE27A", 0f);
-                    break;
-                default:   // món nấu: bát + khói thơm
-                    S(i, new Vector3(0f, -0.035f, 0f), new Vector3(0.16f, 0.08f, 0.05f), "#F4EBDD", 0.5f);
-                    S(i, new Vector3(0f, -0.005f, -0.005f), new Vector3(0.13f, 0.03f, 0.04f), DishColor(w.Value), 0.6f);
-                    for (int k = 0; k < 3; k++)
-                        S(i, new Vector3(-0.04f + 0.04f * k, 0.045f + 0.012f * (k % 2), 0f), new Vector3(0.018f, 0.05f, 0.01f), "#DDE3EA", 0.3f);
-                    break;
+                case WishKind.Fruit: return FarmView.CropIcon((CropKind)Mathf.Max(0, w.Value));
+                case WishKind.Toy: return (ToyKind)w.Value == ToyKind.Feather ? UiIcon.Feather : (ToyKind)w.Value == ToyKind.Bubbles ? UiIcon.BubbleToy : UiIcon.Ball;
+                case WishKind.Bath: return UiIcon.Bath;
+                case WishKind.Cuddle: return UiIcon.Heart;
+                case WishKind.Walk: return UiIcon.Outing;
+                case WishKind.Trick: return UiIcon.Star;
+                case WishKind.Nap: return UiIcon.Moon;
+                case WishKind.Treasure: return UiIcon.Chest;
+                default: return UiIcon.Bowl;   // món nấu
             }
         }
 
@@ -352,86 +331,5 @@ namespace PawAI.Garden.View
                 default: return "#E9A04A";
             }
         }
-
-        private static void Fruit(Transform i, CropKind kind)
-        {
-            switch (kind)
-            {
-                case CropKind.Strawberry:
-                    S(i, new Vector3(0f, -0.01f, 0f), new Vector3(0.11f, 0.13f, 0.05f), "#E2463F", 0.55f);
-                    for (int k = 0; k < 3; k++)
-                        S(i, new Vector3(-0.03f + 0.03f * k, -0.01f + 0.025f * (k % 2), -0.026f), new Vector3(0.012f, 0.014f, 0.006f), "#F7E08A", 0.3f);
-                    S(i, new Vector3(0f, 0.06f, 0f), new Vector3(0.08f, 0.025f, 0.03f), "#4CAF50", 0.3f);
-                    break;
-                case CropKind.Carrot:
-                    S(i, new Vector3(0f, -0.01f, 0f), new Vector3(0.06f, 0.15f, 0.05f), "#F08A2E", 0.4f, Quaternion.Euler(0f, 0f, -25f));
-                    S(i, new Vector3(0.03f, 0.075f, 0f), new Vector3(0.02f, 0.06f, 0.015f), "#4CAF50", 0.3f, Quaternion.Euler(0f, 0f, -45f));
-                    S(i, new Vector3(0.045f, 0.06f, 0f), new Vector3(0.02f, 0.055f, 0.015f), "#5DBB63", 0.3f, Quaternion.Euler(0f, 0f, -80f));
-                    break;
-                case CropKind.Blueberry:
-                    S(i, new Vector3(-0.035f, -0.025f, 0f), new Vector3(0.075f, 0.075f, 0.05f), "#4A5BC4", 0.6f);
-                    S(i, new Vector3(0.04f, -0.02f, 0f), new Vector3(0.07f, 0.07f, 0.05f), "#5668D0", 0.6f);
-                    S(i, new Vector3(0f, 0.035f, -0.005f), new Vector3(0.075f, 0.075f, 0.05f), "#3E4FB5", 0.6f);
-                    S(i, new Vector3(0f, 0.07f, 0f), new Vector3(0.03f, 0.015f, 0.02f), "#4CAF50", 0.3f);
-                    break;
-                default:   // bí ngô
-                    S(i, new Vector3(0f, -0.01f, 0f), new Vector3(0.15f, 0.11f, 0.06f), "#F28C28", 0.35f);
-                    S(i, new Vector3(-0.04f, -0.01f, -0.01f), new Vector3(0.06f, 0.1f, 0.05f), "#E87B1E", 0.35f);
-                    S(i, new Vector3(0.04f, -0.01f, -0.01f), new Vector3(0.06f, 0.1f, 0.05f), "#E87B1E", 0.35f);
-                    C(i, new Vector3(0f, 0.055f, 0f), new Vector3(0.016f, 0.03f, 0.016f), "#6B4A2B", 0f);
-                    break;
-            }
-        }
-
-        private static void Toy(Transform i, ToyKind kind)
-        {
-            switch (kind)
-            {
-                case ToyKind.Feather:   // cần lông vũ
-                    C(i, new Vector3(-0.02f, -0.02f, 0f), new Vector3(0.012f, 0.15f, 0.012f), "#B5763F", -30f);
-                    S(i, new Vector3(0.035f, 0.055f, 0f), new Vector3(0.04f, 0.1f, 0.02f), "#F06FA8", 0.4f, Quaternion.Euler(0f, 0f, -35f));
-                    S(i, new Vector3(0.055f, 0.03f, -0.005f), new Vector3(0.035f, 0.08f, 0.02f), "#8E6FF0", 0.4f, Quaternion.Euler(0f, 0f, -70f));
-                    break;
-                case ToyKind.Bubbles:
-                    foreach ((float x, float y, float d) p in new[] { (-0.04f, -0.03f, 0.08f), (0.045f, 0.01f, 0.065f), (-0.01f, 0.06f, 0.05f) })
-                    {
-                        S(i, new Vector3(p.x, p.y, 0f), new Vector3(p.d, p.d, 0.03f), "#BDEBFF", 0.95f);
-                        S(i, new Vector3(p.x - p.d * 0.2f, p.y + p.d * 0.2f, -0.016f), new Vector3(p.d * 0.25f, p.d * 0.25f, 0.01f), "#FFFFFF", 0.9f);
-                    }
-                    break;
-                default:   // bóng đỏ trắng
-                    S(i, Vector3.zero, new Vector3(0.13f, 0.13f, 0.06f), "#E8574F", 0.5f);
-                    C(i, new Vector3(0f, 0f, -0.032f), new Vector3(0.135f, 0.028f, 0.01f), "#FFFFFF", 0f);
-                    S(i, new Vector3(-0.03f, 0.035f, -0.03f), new Vector3(0.025f, 0.02f, 0.01f), "#FFFFFF", 0.9f);
-                    break;
-            }
-        }
-
-        private static void Heart(Transform i, Color c, float s)
-        {
-            Prim.Make(PrimitiveType.Sphere, i, new Vector3(-0.034f, 0.025f, 0f) * s, Vector3.one * 0.075f * s, c, smoothness: 0.6f);
-            Prim.Make(PrimitiveType.Sphere, i, new Vector3(0.034f, 0.025f, 0f) * s, Vector3.one * 0.075f * s, c, smoothness: 0.6f);
-            Prim.Make(PrimitiveType.Cube, i, new Vector3(0f, -0.012f, 0f) * s, new Vector3(0.068f, 0.068f, 0.05f) * s, c, smoothness: 0.6f,
-                      rotation: Quaternion.Euler(0f, 0f, 45f));
-        }
-
-        /// <summary>Ngôi sao 5 cánh: 5 khối thuôn xòe ra từ tâm.</summary>
-        private static void Star(Transform i, Color c)
-        {
-            Prim.Make(PrimitiveType.Sphere, i, Vector3.zero, new Vector3(0.06f, 0.06f, 0.035f), c, smoothness: 0.6f);
-            for (int k = 0; k < 5; k++)
-            {
-                float a = k * 72f;
-                Vector3 dir = Quaternion.Euler(0f, 0f, a) * Vector3.up;
-                Prim.Make(PrimitiveType.Sphere, i, dir * 0.045f, new Vector3(0.036f, 0.085f, 0.03f), c, smoothness: 0.6f,
-                          rotation: Quaternion.Euler(0f, 0f, a));
-            }
-        }
-
-        private static void S(Transform p, Vector3 pos, Vector3 scale, string hex, float smooth, Quaternion? rot = null) =>
-            Prim.Make(PrimitiveType.Sphere, p, pos, scale, Prim.Hex(hex), smoothness: smooth, rotation: rot);
-
-        private static void C(Transform p, Vector3 pos, Vector3 scale, string hex, float angle) =>
-            Prim.Make(PrimitiveType.Cube, p, pos, scale, Prim.Hex(hex), rotation: Quaternion.Euler(0f, 0f, angle));
     }
 }

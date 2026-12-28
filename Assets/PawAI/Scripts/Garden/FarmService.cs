@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PawAI.Core;
 using PawAI.Pet;
 
@@ -158,7 +159,7 @@ namespace PawAI.Garden
     }
 
     /// <summary>Nhờ bé làm việc vườn: đang ra làm / đang bận, xong sẽ ra / đang ngủ / không nhờ được (chưa có bé, bé ốm).</summary>
-    public enum PetHelp { Nobody = 0, Going = 1, Later = 2, Asleep = 3 }
+    public enum PetHelp { Nobody = 0, Going = 1, Later = 2, Asleep = 3, Ill = 4 }
 
     public enum FarmResult { Ok = 0, BadPlot = 1, NotEmpty = 2, NoSeed = 3, Empty = 4, NotRipe = 5, AlreadyWet = 6, Ripe = 7, NotEnoughCoins = 8, BasketFull = 9 }
 
@@ -167,6 +168,19 @@ namespace PawAI.Garden
     {
         public readonly int Plot;
         public FarmChanged(int plot) { Plot = plot; }
+    }
+
+    /// <summary>Bạn vừa nhờ bé 1 việc ở vườn rau (hướng dẫn người mới: chọn hạt xong là chờ bé gieo).</summary>
+    public readonly struct FarmOrdered
+    {
+        public readonly int Plot;
+        public readonly FarmJob Job;
+
+        public FarmOrdered(int plot, FarmJob job)
+        {
+            Plot = plot;
+            Job = job;
+        }
     }
 
     /// <summary>Vừa gieo 1 hạt (hướng dẫn người mới chờ việc này, Phase 23).</summary>
@@ -434,8 +448,9 @@ namespace PawAI.Garden
             }
         }
 
-        /// <summary>Gieo 1 hạt vào luống trống (gieo xong tưới luôn: đất ẩm WaterHours giờ).</summary>
-        public FarmResult Plant(int i, CropKind kind)
+        /// <summary>Gieo 1 hạt vào luống trống.</summary>
+        /// <param name="wet">Đất ẩm sẵn WaterHours giờ. Bé gieo thì false: gieo xong bé ra ao múc nước về tưới.</param>
+        public FarmResult Plant(int i, CropKind kind, bool wet = true)
         {
             PlotState p = Plot(i);
             if (p == null) return FarmResult.BadPlot;
@@ -451,14 +466,14 @@ namespace PawAI.Garden
             p.Crop = kind;
             p.GrownHours = 0;
             p.UpdatedUtc = now;
-            p.WetUntilUtc = now.AddHours(_cfg.WaterHours);
+            p.WetUntilUtc = wet ? now.AddHours(_cfg.WaterHours) : p.WetUntilUtc > now ? p.WetUntilUtc : now;   // vừa mưa thì đất vẫn ẩm
             Changed(i, "gieo " + Def(kind).Name + " ở luống " + (i + 1));
             _bus.Publish(new CropPlanted(i, kind));
             return FarmResult.Ok;
         }
 
         /// <summary>Tưới luống đang lớn mà đất đã vơi ẩm quá nửa: ẩm đầy lại WaterHours giờ.</summary>
-        /// <param name="byPet">Bé tự tưới (không tính vào nhiệm vụ của người chơi).</param>
+        /// <param name="byPet">Bé tự ý đi tưới, bạn không nhờ (không tính vào nhiệm vụ của người chơi).</param>
         public FarmResult Water(int i, bool byPet = false)
         {
             PlotState p = Plot(i);
@@ -514,6 +529,116 @@ namespace PawAI.Garden
             Changed(i, "hái " + count + " " + def.Name + " ở luống " + (i + 1));
             _bus.Publish(new CropHarvested(def.Kind, count));
             return FarmResult.Ok;
+        }
+
+        // ------------------------------------------------------------------ việc nhờ bé (28/12)
+
+        /// <summary>Việc bạn đã nhờ mà bé chưa làm xong, theo thứ tự nhờ.</summary>
+        public IReadOnlyList<FarmOrder> Orders => Data?.Orders ?? (IReadOnlyList<FarmOrder>)Array.Empty<FarmOrder>();
+
+        /// <summary>Việc đang chờ ở luống i (null = không có).</summary>
+        public FarmOrder OrderAt(int i, FarmJob job)
+        {
+            foreach (FarmOrder o in Orders)
+                if (o.Plot == i && o.Job == job) return o;
+            return null;
+        }
+
+        public bool HasOrder(int i)
+        {
+            foreach (FarmOrder o in Orders)
+                if (o.Plot == i) return true;
+            return false;
+        }
+
+        /// <summary>Hạt còn chọn được: đã trừ các luống đang chờ bé ra gieo.</summary>
+        public int SeedsFree(CropKind kind)
+        {
+            int n = Seeds(kind);
+            foreach (FarmOrder o in Orders)
+                if (o.Job == FarmJob.Sow && o.Crop == kind) n--;
+            return Math.Max(0, n);
+        }
+
+        /// <summary>Nhờ bé 1 việc. false = luống đó đang không cần việc này, hoặc đã nhờ rồi.</summary>
+        public bool Order(int plot, FarmJob job, CropKind crop = CropKind.Strawberry, bool auto = false)
+        {
+            FarmData f = Data;
+            if (f == null || OrderAt(plot, job) != null) return false;
+            if (job == FarmJob.Sow && SeedsFree(crop) <= 0) return false;
+            var o = new FarmOrder { Plot = plot, Job = job, Crop = crop, Auto = auto };
+            if (!Fits(o)) return false;
+            f.Orders.Add(o);
+            _pets.Save();
+            if (!auto) _bus.Publish(new FarmOrdered(plot, job));
+            return true;
+        }
+
+        /// <summary>Việc này lúc này còn làm được không (mưa tưới hộ rồi, sâu đã đi, giỏ đầy... thì thôi).</summary>
+        public bool Fits(FarmOrder o)
+        {
+            PlotState p = Plot(o.Plot);
+            if (p == null) return false;
+            switch (o.Job)
+            {
+                case FarmJob.Sow: return !p.Planted && Seeds(o.Crop) > 0;
+                case FarmJob.Bug: return HasPest(o.Plot);
+                case FarmJob.Water: return CanWater(o.Plot) && !(o.Auto && IsWet(o.Plot));   // bé tự đi tưới sau khi gieo: trời mưa ướt rồi thì thôi
+                default: return IsRipe(o.Plot) && !BasketFull(p.Crop);
+            }
+        }
+
+        /// <summary>Việc luống đã trồng đang cần nhất mà bạn chưa nhờ: bắt sâu, hái, tưới. null = không cần gì (hoặc đã nhờ hết).</summary>
+        public FarmJob? NeedOf(int i)
+        {
+            if (HasPest(i) && OrderAt(i, FarmJob.Bug) == null) return FarmJob.Bug;
+            if (IsRipe(i)) return OrderAt(i, FarmJob.Harvest) == null ? FarmJob.Harvest : (FarmJob?)null;
+            return CanWater(i) && OrderAt(i, FarmJob.Water) == null ? FarmJob.Water : (FarmJob?)null;
+        }
+
+        public bool BasketFull(CropKind kind) => InBasket(kind) >= _cfg.BasketMaxPerKind;
+
+        /// <summary>Việc tiếp theo bé nên làm (bỏ luôn các việc không còn cần). `job` = chỉ hỏi loại việc này. null = hết việc.</summary>
+        public FarmOrder NextOrder(FarmJob? job = null)
+        {
+            FarmData f = Data;
+            if (f == null || f.Orders.Count == 0) return null;
+            if (f.Orders.RemoveAll(o => o == null || !Fits(o)) > 0) _pets.Save();
+            foreach (FarmOrder o in f.Orders)
+                if (job == null || o.Job == job.Value) return o;
+            return null;
+        }
+
+        /// <summary>Bé làm xong việc này (tới đúng lúc hạt rơi / sâu trúng vồ / nước đổ / quả vào lá): đổi vườn rau thật, bỏ khỏi danh sách.</summary>
+        public FarmResult Do(FarmOrder o, out int count)
+        {
+            count = 0;
+            if (o == null) return FarmResult.BadPlot;
+            Data?.Orders.Remove(o);
+            switch (o.Job)
+            {
+                case FarmJob.Sow:
+                {
+                    FarmResult r = Plant(o.Plot, o.Crop, wet: false);
+                    if (r == FarmResult.Ok) Order(o.Plot, FarmJob.Water, auto: true);   // gieo xong bé đi múc nước tưới luống này
+                    return r;
+                }
+                case FarmJob.Bug: return CatchPest(o.Plot);
+                case FarmJob.Water: return Water(o.Plot, o.Auto);
+                default: return Harvest(o.Plot, out count);
+            }
+        }
+
+        /// <summary>
+        /// Bạn rời vườn / tắt game lúc bé còn việc: bé đang thức và khỏe thì coi như bé làm nốt ngay, khỏi mất công bạn nhờ. Bé ngủ / ốm thì để đó, lần sau làm.
+        /// Trả về số việc đã xong.
+        /// </summary>
+        public int FinishOrders()
+        {
+            if (!_pets.HasPet || _pets.Current.IsSleeping || HealthRules.IsIll(_pets.Current.Health.Stage)) return 0;
+            int n = 0;
+            for (FarmOrder o = NextOrder(); o != null && n < 24; o = NextOrder(), n++) Do(o, out _);
+            return n;
         }
 
         // ------------------------------------------------------------------ sâu (16/12)

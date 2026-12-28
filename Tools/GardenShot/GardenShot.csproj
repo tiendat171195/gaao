@@ -43,6 +43,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Pet/View/AccessoryView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkCritters.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/FarmView.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/CaterpillarView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/DayNightView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenAtmosphere.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenButterflies.cs" />

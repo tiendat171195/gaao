@@ -204,7 +204,9 @@ namespace PawAI.Garden
             {
                 case HabitKind.HideBush: return PetDrive.HideBush;
                 case HabitKind.WaterCrops:
-                case HabitKind.CatchBug: return PetDrive.TendFarm;
+                case HabitKind.CatchBug:
+                case HabitKind.SowSeeds:
+                case HabitKind.HarvestCrops: return PetDrive.TendFarm;
                 default: return PetDrive.None;
             }
         }

@@ -14,7 +14,7 @@ namespace PawAI.Garden
     /// Bé đang dở việc gì bạn nhờ (27/12): hướng dẫn đầu game chờ bé xong hẳn mới sang bước sau. Việc bé tự làm lúc rảnh (đi lang thang, tập tính...) là Free.
     /// Going = đang tới chỗ bạn bảo; MealLeft = bỏ dở bữa, tô còn đồ ăn; TowelWait = tắm xong ngồi chờ bạn lau; Drying = tự làm khô lông sau tắm.
     /// </summary>
-    public enum PetDoing { Free, Going, Eating, MealLeft, Bathing, TowelWait, Drying, Petted, Asleep }
+    public enum PetDoing { Free, Going, Eating, MealLeft, Bathing, TowelWait, Drying, Petted, Asleep, Chore }
 
     /// <summary>Bé vừa thức dậy vì sao: ngủ đủ giấc (View cho vươn vai + báo "dậy rồi") hay bạn gọi dậy.</summary>
     public enum WakeReason { None = 0, Rested = 1, Player = 2 }

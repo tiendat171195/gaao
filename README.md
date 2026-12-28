@@ -40,7 +40,7 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm **máy bong bóng** / chạm bong bóng | Thổi 8 bong bóng, thú nhảy đớp / bong bóng vỡ |
 | Chạm **ghế gỗ** · **đèn lồng** · **cối xay gió** · **vòm hoa** | Thú ra ghế ngồi · đèn lấp lánh, thú ngước nhìn · thú ra ăn túi bánh (mỗi ngày 1 túi) · bướm bay tới rủ thú đuổi |
 | Kéo quả táo từ **khay ở chòi ăn** (bên trái) thả lên thú | Cho ăn. No rồi thì thú lắc đầu |
-| Chạm **luống đất** ở vườn rau (trước chòi ăn) | Luống trống: chọn hạt để gieo · có sâu: gọi bé ra bắt · đang lớn + đất khô: tưới · có ánh lấp lánh: hái quả vào giỏ |
+| Chạm **luống đất** ở vườn rau (trước chòi ăn) | Nhờ bé làm: trống thì chọn hạt để bé gieo · có sâu thì bé bắt · đất khô thì bé đi lấy nước tưới · có ánh lấp lánh thì bé hái tha ra giỏ · đất còn ẩm thì xem thẻ cây |
 | Chạm **khay ăn** hoặc **giỏ quả** cạnh khay | Thẻ "Cho bé ăn": món trong túi + quả trong giỏ, chọn món nào cũng bày vào khay · **Nấu món** (2 quả → 1 món) · **Hộp món** (cho bé ăn món đã nấu) (Phase 13) |
 | Chạm vào khay đồ ăn | Thú chạy tới chòi ăn |
 | Chạm vào **quầy hàng** (góc trái phía trước vườn) | Mở quầy: thức ăn, pháo hoa / đèn trời, thuốc / vitamin / nước tăng lực, túi đồ |
@@ -149,9 +149,9 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 
 ## Vườn rau (Phase 10.2)
 
-- **3 luống đất** cạnh góc cát, cách nhau 1,25 m. Chạm luống trống để gieo hạt, đất khô thì chạm để tưới, có sâu thì chạm để bé ra bắt, có ánh lấp lánh là chín: chạm để hái.
+- **3 luống đất** cạnh góc cát, cách nhau 1,25 m. Chạm luống là nhờ bé, **mọi việc bé làm**: gieo hạt, tưới bằng lá sen, bắt sâu, hái quả tha ra giỏ. Nhờ mấy luống liền thì bé làm lần lượt (luống chờ có dấu chân); bé ngủ hay ốm thì việc chờ tới khi bé dậy / khỏe. Số liệu: GDD G98.
 - Cây lớn theo giờ thật, kể cả lúc tắt app, chừng **1 / 3 / 5 / 7 ngày** tùy cây. Mỗi lần tưới đất ẩm 8 giờ (sẫm màu); **đất khô thì cây gần như đứng lại** (chậm còn 1/4), lá rũ xuống và có giọt nước lơ lửng trên luống để nhắc. Tưới sáng, chiều, tối là đúng hẹn; mỗi ngày tưới 1 lần thì lâu gấp đôi. Cây không chết: chín rồi thì chờ bạn hái.
-- Nhìn cây biết ngay tới đâu: hạt → mầm → cây con → cây lớn → ra hoa → quả non → chín. Chạm luống đang ẩm thì mở thẻ có thanh lớn, ngày thứ mấy, còn bao lâu và nước trong đất.
+- Nhìn cây biết ngay tới đâu: hạt → mầm → cây con → cây lớn → ra hoa → quả non → chín. Chạm luống đang ẩm thì mở thẻ nhỏ: cây gì, đất còn ẩm bao lâu, tới mấy giờ.
 - Chừng mỗi ngày có 1 con sâu, có sâu thì cây lớn chậm một nửa tới khi bé bắt.
 
   | Cây | Chín sau (tưới đều) | Số lần sâu tới | Quả | Bé ăn 1 quả |

@@ -16,6 +16,7 @@ namespace PawAI.Core.Unity
         Stone, Gem,   // 26/12: đá chọn hệ (cụm 5 viên), Ngọc Mắt Mèo (chỉ có hình màu)
         StoneFire, StoneWater, StoneLight, StoneSteel, StoneShadow,   // 26/12: từng viên đá theo hệ (chỉ có hình màu)
         Pass, Calendar,   // 26/12: battle pass (vé có sao), điểm danh (tờ lịch)
+        Feather, Bath, BubbleToy,   // 28/12: bóng suy nghĩ của bé: cần lông vũ, bọt tắm, máy thổi bong bóng (chỉ có hình màu)
     }
 
     /// <summary>

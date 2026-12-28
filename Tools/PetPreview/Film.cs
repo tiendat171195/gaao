@@ -220,6 +220,7 @@ namespace PetPreview
             if (s["lean"] != null) a.Cm.Lean = (float)s["lean"];
             if (s["perch"] is JArray pe) a.Cm.SetPerch(new Vector3((float)pe[0], (float)pe[1], (float)pe[2]));
             if (s["emote"] != null) a.Cm.PlayEmote(Enum.Parse<PetEmote>((string)s["emote"]));
+            if (s["eat"] != null) a.Cm.PlayEat();
             if (s["idle"] != null) a.Cm.PlayIdle(Enum.Parse<IdleAct>((string)s["idle"]), (float?)s["sec"] ?? 2.6f);
             if (s["attack"] != null) a.Cm.PlayAttack(Enum.Parse<AttackMotion>((string)s["attack"]), (float?)s["windup"] ?? 0.35f, (float?)s["hold"] ?? 0f);
             if ((string)s["do"] == "hop") a.Cm.PlayHop();

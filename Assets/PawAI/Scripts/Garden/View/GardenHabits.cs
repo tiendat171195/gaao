@@ -166,7 +166,7 @@ namespace PawAI.Garden.View
 
         /// <summary>Bé đi vệ sinh xong trên cỏ: bãi mới (GardenToilet dựng hình).</summary>
         public event Action<ToiletMess> MessMade;
-        private int _plot = -1, _wantPlot = -1;
+        private int _plot = -1;
         private Transform _lotus, _lotusWater;
         private bool _lotusHeld;
         private bool _dodged;   // con sâu này đã né 1 lần
@@ -183,7 +183,9 @@ namespace PawAI.Garden.View
             set
             {
                 _paused = value;
-                if (value) Abort();
+                if (!value) return;
+                Abort();
+                _farmSvc?.FinishOrders();   // bạn rời vườn: việc vừa nhờ coi như bé làm nốt
             }
         }
 
@@ -204,45 +206,6 @@ namespace PawAI.Garden.View
             h._meals = s.TryGet(out MealService meals) ? meals : null;   // Dat 16/12: khát thì ra hồ uống nước (GardenHabits.Drink.cs)
             h._g = GlowFx.Create(go.transform, 700);
             return h;
-        }
-
-        /// <summary>
-        /// Bạn chạm luống khô: bé ngậm lá sen ra ao múc nước về tưới luống `plot`. false = bé đang ngủ / bận / vườn không có ao (bạn tự tưới).
-        /// </summary>
-        public bool WaterPlot(int plot)
-        {
-            PetController pc = _pet?.Invoke();
-            if (pc == null || pc.IsSleeping || !pc.IsFree || _farmSvc == null || PondSpot(plot) == null) return false;
-            _wantPlot = plot;
-            if (Force(HabitKind.WaterCrops))
-            {
-                _habits?.Chores?.Did(HabitKind.WaterCrops);
-                return true;
-            }
-            _wantPlot = -1;
-            return false;
-        }
-
-        /// <summary>
-        /// Bạn chỉ con sâu ở luống `plot` (24/12, Dat: "bắt sâu (bằng bé thú)"): bé chạy tới rình rồi vồ. Bé ngủ / đang bận thì hẹn; không có bé hoặc bé ốm
-        /// thì bạn tự nhặt.
-        /// </summary>
-        public PetHelp CatchPest(int plot)
-        {
-            PetController pc = _pet?.Invoke();
-            if (pc == null || _farmSvc == null || _pets == null || !_pets.HasPet || HealthRules.IsIll(_pets.Current.Health.Stage)) return PetHelp.Nobody;
-            if (pc.IsSleeping) return PetHelp.Asleep;
-            HabitPlan now = pc.Habit;
-            if (now != null && now.Kind == HabitKind.CatchBug) return PetHelp.Going;
-            _wantPlot = plot;
-            if (pc.IsFree && Force(HabitKind.CatchBug))
-            {
-                _habits?.Chores?.Did(HabitKind.CatchBug);
-                return PetHelp.Going;
-            }
-            _wantPlot = -1;
-            _habits?.Chores?.AskBug();
-            return PetHelp.Later;
         }
 
         /// <summary>Bảng DEV: bắt bé làm tập tính / khoe kỹ năng ngay.</summary>
@@ -291,6 +254,7 @@ namespace PawAI.Garden.View
             TickProp(_leaf, dt, false);
             TickLotus(pc, dt);
             if (pc == null) return;
+            TickOrders(pc, dt);
             HabitPlan plan = pc.Habit;
             if (plan != _plan)
             {
@@ -429,36 +393,11 @@ namespace PawAI.Garden.View
                     break;
                 }
                 case HabitKind.WaterCrops:
-                {
-                    FarmView fv = Farm?.Invoke();
-                    _plot = _wantPlot >= 0 ? _wantPlot : _farmSvc != null ? _farmSvc.DryPlot() : -1;
-                    _wantPlot = -1;
-                    _spot = _plot >= 0 && fv != null ? PondSpot(_plot) : null;
-                    if (_spot == null || _farmSvc == null)
-                    {
-                        plan.Kind = HabitKind.Explore;
-                        _goal = PointNear(pos, 2f, 4f);
-                        break;
-                    }
-                    _goal = new Vector3(_spot.Stand.X, 0f, _spot.Stand.Y);
-                    _anchor = new Vector3(_spot.Water.X, _spot.Surface, _spot.Water.Y);
-                    break;
-                }
                 case HabitKind.CatchBug:
-                {
-                    FarmView fv = Farm?.Invoke();
-                    _plot = _wantPlot >= 0 && _farmSvc != null && _farmSvc.HasPest(_wantPlot) ? _wantPlot : _farmSvc != null ? _farmSvc.PestPlot : -1;
-                    _wantPlot = -1;
-                    _dodged = false;
-                    if (_plot < 0 || fv == null || !fv.PestAt(_plot).HasValue)
-                    {
-                        plan.Kind = HabitKind.Explore;
-                        _goal = PointNear(pos, 2f, 4f);
-                        break;
-                    }
-                    _goal = fv.PestAt(_plot).Value;
+                case HabitKind.SowSeeds:
+                case HabitKind.HarvestCrops:   // GardenHabits.Farm.cs
+                    BeginFarm(plan, pos);
                     break;
-                }
                 case HabitKind.Drink:
                     BeginDrink(plan, pos);
                     break;
@@ -505,6 +444,7 @@ namespace PawAI.Garden.View
             if (_fly != null) _fly.Life = 2.5f;
             if (_leaf != null) _leaf.Life = Mathf.Min(_leaf.Life < 0f ? 2f : _leaf.Life, 2f);
             DropLotus();
+            EndFarm();
             _plan = null;
         }
 
@@ -549,6 +489,8 @@ namespace PawAI.Garden.View
                 case HabitKind.BushDry: BushDry(pc, sa, pos, dt); break;
                 case HabitKind.WaterCrops: WaterCrops(pc, pos, dt); break;
                 case HabitKind.CatchBug: CatchBug(pc, sa, pos, dt); break;
+                case HabitKind.SowSeeds: SowSeeds(pc, pos, dt); break;
+                case HabitKind.HarvestCrops: HarvestCrops(pc, pos, dt); break;
                 case HabitKind.Toilet: Toilet(pc, sa, pos, dt); break;
                 case HabitKind.Drink: Drink(pc, pos, dt); break;
                 case HabitKind.SandPlay: SandPlay(pc, pos, dt); break;
@@ -1216,188 +1158,6 @@ namespace PawAI.Garden.View
             }
         }
 
-        // ------------------------------------------------------------------ vườn rau (16/12)
-
-        /// <summary>Bờ ao sen gần luống nhất (bé múc nước ao, không múc suối); vườn không có bờ ao thì lấy bờ suối gần nhất.</summary>
-        private PawAI.Garden.Scenery.WaterSpot PondSpot(int plot)
-        {
-            IReadOnlyList<PawAI.Garden.Scenery.WaterSpot> spots = WaterSpots?.Invoke();
-            FarmView fv = Farm?.Invoke();
-            if (spots == null || spots.Count == 0 || fv == null) return null;
-            Vector3 row = fv.RowPoint(plot, 0.5f);
-            PawAI.Garden.Scenery.WaterSpot best = null;
-            float bestD = float.MaxValue;
-            for (int pass = 0; pass < 2 && best == null; pass++)
-                foreach (PawAI.Garden.Scenery.WaterSpot w in spots)
-                {
-                    if (pass == 0 && w.Stream) continue;
-                    float d = (new Vector3(w.Stand.X, 0f, w.Stand.Y) - Flat(row)).sqrMagnitude;
-                    if (d < bestD) { bestD = d; best = w; }
-                }
-            return best;
-        }
-
-        /// <summary>
-        /// Bé tưới rau: chạy ra bờ ao sen → cúi ngậm 1 lá sen, múc đầy nước → đi chậm về (lá nước sóng sánh) → đứng sau luống nghiêng lá đổ nước dọc luống
-        /// (đất sẫm lại) → còn luống khô thì quay lại ao múc tiếp, hết thì đặt lá xuống, vẫy đuôi.
-        /// </summary>
-        private void WaterCrops(PetController pc, Vector3 pos, float dt)
-        {
-            FarmView fv = Farm?.Invoke();
-            if (fv == null || _farmSvc == null || _spot == null || _plot < 0) { Done(pc); return; }
-            Vector3 water = _anchor;
-            switch (_phase)
-            {
-                case 0:   // chạy ra bờ ao
-                    pc.HabitMove(_goal, true);
-                    if (pc.GroundDistance(_goal) < 0.25f || _phaseT > 14f)
-                    {
-                        Phase(1);
-                        pc.HabitHold(water);
-                        pc.Avatar.PlayEat();   // cúi xuống mặt ao
-                    }
-                    break;
-                case 1:   // ngậm lá sen, múc nước
-                    pc.HabitHold(water);
-                    if (_phaseT > 0.5f && !_lotusHeld) HoldLotus(true, false);
-                    if (_phaseT > 0.9f && _count == 0)
-                    {
-                        _count = 1;
-                        Splash(water, Flat(water - pos));
-                        HoldLotus(true, true);
-                    }
-                    if (_phaseT > 1.6f)
-                    {
-                        Phase(2);
-                        _goal = fv.RowStand(_plot);
-                    }
-                    break;
-                case 2:   // đi về luống (đi nhẹ cho khỏi đổ nước)
-                    _goal = fv.RowStand(_plot);
-                    pc.HabitMove(_goal, false, 1.05f);
-                    if (pc.GroundDistance(_goal) < 0.3f || _phaseT > 16f)
-                    {
-                        Phase(3);
-                        _count = 0;
-                        pc.HabitHold(fv.RowPoint(_plot, 0.5f));
-                        Sfx.PlayVaried(SoundId.WaterPour, 0.45f);
-                    }
-                    break;
-                case 3:   // nghiêng lá đổ nước dọc luống
-                    pc.HabitHold(fv.RowPoint(_plot, 0.5f));
-                    _lotusTilt = Mathf.MoveTowards(_lotusTilt, 1f, dt * 2.5f);
-                    if (_phaseT > 0.35f && _count == 0)
-                    {
-                        _count = 1;
-                        fv.PourFx(_plot, _lotus != null ? _lotus.position : pc.MouthPosition);
-                    }
-                    if (_phaseT > 1.5f)
-                    {
-                        HoldLotus(true, false);
-                        _lotusTilt = 0f;
-                        if (_farmSvc.Water(_plot, byPet: true) == FarmResult.Ok) _bus?.Publish(new PetDeed(DeedKind.WaterCrops));
-                        fv.RefreshNow();
-                        int next = _farmSvc.DryPlot((_plot + 1) % Mathf.Max(1, _farmSvc.PlotCount));
-                        if (next >= 0 && _t < _plan.Seconds - 14f)
-                        {
-                            _plot = next;   // còn luống khô: quay lại ao múc tiếp
-                            _spot = PondSpot(_plot) ?? _spot;
-                            _goal = new Vector3(_spot.Stand.X, 0f, _spot.Stand.Y);
-                            _anchor = new Vector3(_spot.Water.X, _spot.Surface, _spot.Water.Y);
-                            _count = 0;
-                            Phase(0);
-                        }
-                        else
-                        {
-                            Phase(4);
-                            Voice(VoiceMood.Happy);
-                            Idle(pc, IdleAct.TailFlick, 1.6f);
-                        }
-                    }
-                    break;
-                default:   // đặt lá xuống, vẫy đuôi
-                    pc.HabitHold();
-                    if (_phaseT > 0.4f && _lotusHeld) DropLotus();
-                    if (_phaseT > 2.2f) Done(pc);
-                    break;
-            }
-        }
-
-        /// <summary>Bé bắt sâu: chạy tới luống có sâu → khom rình lắc mông → vồ chân trúng sâu (sâu bẹp, lá bay) → ngồi vẫy đuôi.</summary>
-        private void CatchBug(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
-        {
-            FarmView fv = Farm?.Invoke();
-            Vector3? at = fv != null && _plot >= 0 ? fv.PestAt(_plot) : null;
-            if (_phase < 3 && !at.HasValue)   // bạn nhặt sâu trước: bé ngó quanh rồi thôi
-            {
-                Phase(3);
-                sa?.SetProwl(0f);
-                Idle(pc, IdleAct.ScanAround, 1.4f);
-                return;
-            }
-            Vector3 bug = at ?? _goal;
-            Vector3 stand = bug + new Vector3(0f, 0f, 0.55f);
-            switch (_phase)
-            {
-                case 0:   // chạy tới
-                    pc.HabitMove(stand, true);
-                    if (pc.GroundDistance(stand) < 0.3f || _phaseT > 10f)
-                    {
-                        Phase(1);
-                        pc.HabitHold(bug);
-                        pc.Stalk(bug);
-                    }
-                    break;
-                case 1:   // khom rình
-                    pc.HabitHold(bug);
-                    sa?.SetProwl(0.8f);
-                    if (_phaseT > PetEmotes.Seconds(PetEmote.ButtWiggle))
-                    {
-                        Phase(2);
-                        sa?.SetProwl(0f);
-                        pc.PawBat(bug);
-                    }
-                    break;
-                case 2:   // vồ trúng
-                    pc.HabitHold(bug);
-                    if (_phaseT > PetEmotes.Seconds(PetEmote.PawBat) * PetEmotes.PawBatContact && !_impactDone)
-                    {
-                        _impactDone = true;
-                        if (!_dodged && Random.value < 0.4f)   // vồ hụt: sâu búng mình sang chỗ khác trên luống, bé rình lại
-                        {
-                            _dodged = true;
-                            fv.PestDodge(_plot);
-                            Sfx.PlayVaried(SoundId.Swish, 0.3f);
-                            break;
-                        }
-                        fv.PestCaughtFx(_plot);
-                        if (_farmSvc.CatchPest(_plot) == FarmResult.Ok) _bus?.Publish(new PetDeed(DeedKind.CatchBug));
-                        fv.RefreshNow();
-                        _g.Burst(new Vector3(pos.x, pos.y + 0.5f, pos.z), new Color(2.2f, 1.9f, 1.1f), 6, 1.2f, 0.05f, 0.35f, null, 0f, 2f);
-                        Voice(VoiceMood.Happy);
-                    }
-                    if (_phaseT > 0.9f)
-                    {
-                        _impactDone = false;
-                        int more = _farmSvc.HasPest(_plot) ? _plot : _farmSvc.PestPlot;   // còn sâu (vồ hụt / luống khác): rình tiếp
-                        if (more >= 0 && fv.PestAt(more).HasValue && _t < _plan.Seconds - 8f)
-                        {
-                            if (more != _plot) _dodged = false;
-                            _plot = more;
-                            Phase(0);
-                            break;
-                        }
-                        Phase(3);
-                        Idle(pc, IdleAct.TailFlick, 1.6f);
-                    }
-                    break;
-                default:
-                    pc.HabitHold();
-                    if (_phaseT > 2.2f) Done(pc);
-                    break;
-            }
-        }
-
         /// <summary>
         /// Bé đi vệ sinh: ngửi đất, đi vòng tỏ ý muốn đi (bạn chạm góc cát thì bé ra góc cát; bé quen rồi thì tự ra) → tới chỗ → đào 1 cái hố, ngồi khom →
         /// mèo / hổ / cáo quay lại cào cát lấp (ra cỏ thì cào vài cái cho có) → ghi lại (bãi trên cỏ chờ bạn dọn).
@@ -1560,6 +1320,7 @@ namespace PawAI.Garden.View
             _lotusHeld = false;
             _lotusTilt = 0f;
             _lotusDrop = 0f;
+            ClearLoad();
             _lotusVel = new Vector3(Random.Range(-0.3f, 0.3f), 0.6f, Random.Range(-0.3f, 0.3f));
             _lotusWater.gameObject.SetActive(false);
         }

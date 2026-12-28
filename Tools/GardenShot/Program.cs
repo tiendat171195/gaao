@@ -122,7 +122,21 @@ namespace GardenShot
             if (!Has("-windmill")) decor.Add(DecorKind.Windmill);
             if (!Has("-arch")) decor.Add(DecorKind.FlowerArch);
             foreach (DecorKind d in decor) DecorBuilder.Build(d, built.Obstacles);
-            FarmView farmView = FarmView.Build(parent.transform, built.Obstacles, layout, Farm(args.FirstOrDefault(a => a.StartsWith("-crop="))?.Substring(6) ?? (args.Contains("-berry") ? "Blueberry" : null), args.FirstOrDefault(a => a.StartsWith("-grow="))?.Substring(6), args.Contains("-dry")), () => pet);
+            FarmView farmView = FarmView.Build(parent.transform, built.Obstacles, layout, Farm(args.FirstOrDefault(a => a.StartsWith("-crop="))?.Substring(6) ?? (args.Contains("-berry") ? "Blueberry" : null), args.FirstOrDefault(a => a.StartsWith("-grow="))?.Substring(6), args.Contains("-dry"), args.Contains("-pest"), args.Contains("-asked")), () => pet);
+            // -leaf=x,y,z,hướng,nghiêng[,Carrot] = lá sen bé ngậm (GardenHabits.TickLotus) lơ lửng ở đó: đựng nước, hay đựng 1 vụ quả
+            foreach (string leafArg in args.Where(a => a.StartsWith("-leaf=")))
+            {
+                string[] q = leafArg.Substring(6).Split(',');
+                float F(int k) => float.Parse(q[k], CultureInfo.InvariantCulture);
+                Transform leaf = new GameObject("Lotus").transform;
+                leaf.SetParent(parent.transform, false);
+                leaf.localPosition = new Vector3(F(0), F(1), F(2));
+                leaf.localRotation = Quaternion.Euler(0f, F(3), 0f) * Quaternion.Euler(-8f + 55f * F(4), 0f, 0f);
+                SceneryUnity.Spawn(PawAI.Garden.Scenery.TrinketGen.HeldLeaf(0.16f), leaf, "Leaf");
+                if (q.Length < 6) continue;
+                var fruit = (CropKind)Enum.Parse(typeof(CropKind), q[5]);
+                for (int k = 0; k < new FarmConfig().Crops.First(c => c.Kind == fruit).Yield; k++) farmView.FruitOn(fruit, leaf, FarmView.LeafSpot(k), 0.045f);
+            }
             var weather = new GameObject("Weather").AddComponent<WeatherView>();
             weather.Now = new WeatherNow { Day = WeatherKind.Sunny, Cloud01 = 0.2f };
             if (args.Contains("-rain")) weather.Now = new WeatherNow { Day = WeatherKind.Showers, Raining = true, Rain01 = 0.8f, Cloud01 = 0.9f };
@@ -412,8 +426,9 @@ namespace GardenShot
         }
 
         // Vườn rau đang có cây: luống 1 chín, luống 2 đang lớn, luống 3 mầm. `crop` (-crop=Pumpkin) = cả 3 luống loại đó: chín / đang lớn / vừa gieo.
-        /// <summary>`grow` (-grow=0.1,0.5,1) = 3 luống lớn tới bấy nhiêu phần; `dry` = đất khô 8 giờ rồi, cây rũ.</summary>
-        private static FarmService Farm(string crop, string grow = null, bool dry = false)
+        /// <summary>`pest` (-pest) = luống nào có cây chưa chín thì có sâu; `asked` (-asked) = đã nhờ bé tưới / bắt sâu / hái cả 3 luống (dấu chân).
+        /// `grow` (-grow=0.1,0.5,1) = 3 luống lớn tới bấy nhiêu phần; `dry` = đất khô 8 giờ rồi, cây rũ.</summary>
+        private static FarmService Farm(string crop, string grow = null, bool dry = false, bool pest = false, bool asked = false)
         {
             var t0 = new DateTime(2026, 12, 22, 8, 0, 0, DateTimeKind.Utc);
             var time = new ManualTimeProvider(t0);
@@ -433,9 +448,11 @@ namespace GardenShot
                 pets.Farm.Seeds[(int)kind] = 3;
                 double need = farm.Def(kind).GrowHours;
                 double[] at = grow != null ? grow.Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray() : new[] { 1.0, 0.75, 0.05 };
-                for (int i = 0; i < 3; i++) farm.Plant(i, kind);
+                for (int i = 0; i < 3; i++) if (at[i] >= 0) farm.Plant(i, kind);   // số âm = luống để trống
                 for (int i = 0; i < 3; i++) pets.Farm.Plots[i].GrownHours = need * at[i];
                 if (dry) for (int i = 0; i < 3; i++) pets.Farm.Plots[i].WetUntilUtc = t0.AddHours(-8);
+                for (int i = 0; i < 3 && pest; i++) farm.AddPest(i);
+                for (int i = 0; i < 3 && asked; i++) if (farm.NeedOf(i) is FarmJob job) farm.Order(i, job);
                 Console.WriteLine(crop + ": " + farm.Stage(0) + " / " + farm.Stage(1) + " / " + farm.Stage(2));
                 return farm;
             }

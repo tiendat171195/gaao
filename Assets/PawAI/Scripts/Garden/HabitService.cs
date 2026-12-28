@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PawAI.Battle;
+using PawAI.Core;
 using PawAI.Pet;
 
 namespace PawAI.Garden
@@ -36,6 +37,8 @@ namespace PawAI.Garden
         ShowPeekTree = 24,    // hơi sợ: chạy ra núp sau gốc cây, ló đầu ra nhìn, nổ to thì rụt lại
         ShowHideBush = 25,    // sợ: lao vào bụi cây gần nhất nằm im, bụi run theo từng tiếng nổ
         ShowHideCorner = 26,  // sợ lắm: chạy vào góc ổ ngủ / góc vườn co rúm, tai cụp, chờ hết nổ mới dám ra
+        SowSeeds = 28,        // bạn chọn hạt cho luống trống (Dat 28/12): bé ra đào 3 hố nhỏ, thả hạt, lấp lại; chỉ làm khi được nhờ
+        HarvestCrops = 29,    // luống chín, bạn chạm: bé hái quả chất lên lá sen, tha ra giỏ; chỉ làm khi được nhờ
         SandPlay = 27,        // bạn chạm góc cát (Dat 24/12): bé chạy ra cào cát, rồi lấp lại, 2 chỗ liền; không tự chọn
     }
 
@@ -66,6 +69,9 @@ namespace PawAI.Garden
 
         /// <summary>Bé kêu gì lúc bắt đầu (Phase 27 mốc 4: không còn câu viết sẵn, chỉ tiếng kêu theo cảm xúc).</summary>
         public VoiceMood Voice;
+
+        /// <summary>Việc vườn rau bạn nhờ mà tập tính này đang làm (28/12). null = bé tự ý làm.</summary>
+        public FarmOrder Order;
 
         public string SkillName;
         public SkillLook Look;
@@ -381,6 +387,18 @@ namespace PawAI.Garden
         /// <summary>Tập tính chỉ quầy hàng gọi (pháo hoa / đèn trời), bộ não không tự chọn.</summary>
         public static bool IsShowReaction(HabitKind k) => k >= HabitKind.ShowWatch && k <= HabitKind.ShowHideCorner;
 
+        /// <summary>Tập tính ứng với việc vườn rau bạn nhờ.</summary>
+        public static HabitKind KindOf(FarmJob job) =>
+            job == FarmJob.Sow ? HabitKind.SowSeeds : job == FarmJob.Bug ? HabitKind.CatchBug : job == FarmJob.Water ? HabitKind.WaterCrops : HabitKind.HarvestCrops;
+
+        /// <summary>
+        /// Bạn nhờ việc vườn thì bé bỏ dở tập tính này ra làm ngay không: đang chơi, nằm phơi nắng... thì bỏ; đang làm việc vườn, đi vệ sinh, uống nước,
+        /// xem / sợ pháo hoa thì để bé xong đã.
+        /// </summary>
+        public static bool YieldsToOrder(HabitKind k) =>
+            !IsShowReaction(k) && k != HabitKind.WaterCrops && k != HabitKind.CatchBug && k != HabitKind.SowSeeds && k != HabitKind.HarvestCrops &&
+            k != HabitKind.Toilet && k != HabitKind.Drink && k != HabitKind.BushDry;
+
         public static float SecondsOf(HabitKind k)
         {
             switch (k)
@@ -401,6 +419,8 @@ namespace PawAI.Garden
                 case HabitKind.PawWater: return 15f;
                 case HabitKind.HideBush: return 24f;
                 case HabitKind.WaterCrops: return 40f;
+                case HabitKind.SowSeeds: return 40f;
+                case HabitKind.HarvestCrops: return 45f;
                 case HabitKind.CatchBug: return 26f;   // đủ chạy từ đầu vườn tới, vồ hụt 1 lần rồi vồ lại
                 case HabitKind.Toilet: return 36f;   // tỏ ý 8 giây + chạy ra + đào, ngồi, lấp (16 giây cũ hay bị cắt giữa chừng)
                 case HabitKind.SandPlay: return 34f;
@@ -431,6 +451,8 @@ namespace PawAI.Garden
                 case HabitKind.SandPlay:
                 case HabitKind.HideBush: return VoiceMood.Happy;
                 case HabitKind.WaterCrops: return VoiceMood.Content;
+                case HabitKind.SowSeeds: return VoiceMood.Content;
+                case HabitKind.HarvestCrops: return VoiceMood.Happy;
                 case HabitKind.CatchBug: return VoiceMood.Surprise;
                 case HabitKind.Toilet: return VoiceMood.Ask;
                 case HabitKind.Drink: return VoiceMood.Ask;

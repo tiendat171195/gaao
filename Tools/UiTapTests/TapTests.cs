@@ -419,10 +419,9 @@ namespace UiPreview.Tests
         [Test]
         public void Crop_card_opens_and_closes()
         {
-            GardenUi.ShowCrop("Bí ngô · luống 1", UiIcon.Pumpkin, 0.6f, new[] { 0f, 0.08f, 0.22f, 0.4f, 0.58f, 0.78f, 1f }, new[] { "Hạt", "Mầm", "Cây con", "Cây lớn", "Hoa", "Quả non", "Chín" },
-                              "Đang ra hoa · ngày 5/7", "Chăm đều thì chín sau 2 ngày 19 giờ", 0.7f, "Đất còn ẩm 5 giờ nữa", "Đất khô thì cây gần như ngừng lớn.");
+            GardenUi.ShowCrop("Bí ngô · luống 1", UiIcon.Pumpkin, "Đất còn ẩm 5 giờ, tới 19:30", 0.7f);
             UiDump.Run(0.8f);
-            Assert.That(UiTap.Sees("Đang ra hoa · ngày 5/7"));
+            Assert.That(UiTap.Sees("Đất còn ẩm 5 giờ, tới 19:30"));
             Assert.That(GardenUi.IsOpen);
             GardenUi.Close();
             UiDump.Run(0.3f);

@@ -13,7 +13,8 @@ J=[('feed','Prop_FoodBowl+Prop_Kibble',25,32),('ball','Toy_Ball',25,20),('out','
 ('kibble','Shop_Kibble',25,12),('fish','Shop_Fish',25,30),('apple','Prop_Apple',25,20),('milk','Shop_Milk',25,12),('pate','Shop_Pate',25,25),('porridge','Shop_Porridge',25,30),
 ('fire','Shop_FireworksBig',25,15),('lantern','Shop_SkyLantern',25,8),('med','Shop_Medicine',25,12),('vita','Shop_Vitamin',25,12),('energy','Shop_EnergyDrink',25,12),('bag','Prop_FruitBasket',25,25),('chest','Prop_TreasureChest',30,20),
 ('chat',None,-14,6),('coin',None,24,8),('paw',None,-12,14),('gift','GiftBox',30,20),
-('strawberry','Prop_Strawberry',25,12),('carrot','Prop_Carrot',25,12),('blueberry','Prop_Blueberry',25,22),('pumpkin','Prop_Pumpkin',25,24)]
+('strawberry','Prop_Strawberry',25,12),('carrot','Prop_Carrot',25,12),('blueberry','Prop_Blueberry',25,22),('pumpkin','Prop_Pumpkin',25,24),
+('bubbletoy','Toy_BubbleMachine',35,12),('bath',None,0,8),('feather',None,-12,6)]
 def mat(c,rough=.5):
     m=bpy.data.materials.new('m'); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*[((int(c[i:i+2],16)/255)**2.2) for i in (1,3,5)],1); b.inputs['Roughness'].default_value=rough; return m
 def blob(loc,sc,m,seg=48):
@@ -41,6 +42,14 @@ def build(n):
     if n=='coin':
         g=mat('#F4B02E',.3); l=mat('#FFD66B',.3); c=[(math.cos(t*math.tau/64),math.sin(t*math.tau/64)) for t in range(64)]
         slab(c,.12,.07,g); slab([(.8*x,.8*y) for x,y in c],.02,.02,l,-.19); paw(mat('#C97A12',.4),.78,-.2,.08)
+    if n=='bath':   # cụm bọt xà phòng: quả lớn + vài quả nhỏ, chấm sáng góc trên trái
+        w=mat('#A9DDF5',.12); w2=mat('#CDEDFB',.12); s=mat('#FFFFFF',.2)
+        for x,z,r,m in ((-.2,-.12,.6,w),(.52,.12,.42,w2),(.12,.62,.32,w),(-.68,.52,.2,w2),(.62,-.52,.22,w)): blob((x,0,z),(r,r*.7,r),m); blob((x-.38*r,-.66*r,z+.42*r),(.2*r,.08*r,.15*r),s)
+    if n=='feather':   # cần lông vũ: cán gỗ chéo, chùm lông hồng tím
+        st=blob((-.38,0,-.42),(.07,.07,.78),mat('#B5763F')); st.rotation_euler=(0,math.radians(42),0)
+        blob((.13,-.02,.13),(.13,.12,.13),mat('#F6C945'))
+        for a,l,c in ((12,.62,'#F06FA8'),(48,.74,'#F9A3C8'),(84,.62,'#8E6FF0')):
+            t=math.radians(a); o=blob((.13+math.sin(t)*l*.75,-.03*(a/40),.13+math.cos(t)*l*.75),(.17,.07,l*.72),mat(c)); o.rotation_euler=(0,t,0)
     if n=='paw': paw(mat('#6B3F1E'),1,0,.2)
 for k,row in enumerate(J):
     if k%parts!=part: continue

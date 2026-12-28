@@ -86,7 +86,21 @@ namespace PawAI.Garden.View
         public static int Batch(Transform root) => 0;
     }
 
-    public static class PetController { public static bool UsePlaceholder => false; }
+    /// <summary>Bản giả: PetTalkView chỉ cần biết thân bé, đang ngủ, đang làm lễ.</summary>
+    public sealed class PetController : UnityEngine.MonoBehaviour
+    {
+        public static bool UsePlaceholder => false;
+        public PawAI.Pet.View.IPetAvatar Avatar => null;
+        public bool IsSleeping => false;
+        public bool InCeremony => false;
+    }
+
+    public static class FarmView
+    {
+        public static PawAI.Core.Unity.UiIcon CropIcon(PawAI.Core.CropKind k) =>
+            k == PawAI.Core.CropKind.Carrot ? PawAI.Core.Unity.UiIcon.Carrot : k == PawAI.Core.CropKind.Blueberry ? PawAI.Core.Unity.UiIcon.Blueberry
+            : k == PawAI.Core.CropKind.Pumpkin ? PawAI.Core.Unity.UiIcon.Pumpkin : PawAI.Core.Unity.UiIcon.Strawberry;
+    }
 
     /// <summary>Thú ngồi xem: bản xem thử chỉ đặt model, không gập khớp.</summary>
     public sealed class CritterRig

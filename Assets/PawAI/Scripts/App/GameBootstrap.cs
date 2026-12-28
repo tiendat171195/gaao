@@ -488,6 +488,7 @@ namespace PawAI.App
             if (_pets == null) return;
             if (paused)
             {
+                if (Services.TryGet(out FarmService farm)) farm.FinishOrders();   // nhờ bé làm vườn rồi thoát game: bé làm nốt
                 _brain?.Leave();   // bé nhớ lúc bạn đi (lần sau biết bạn vắng bao lâu)
                 _pets.Save();
                 _online?.OnPause();   // tải file game lên máy chủ (có thể bị tắt hẳn sau đó)
@@ -508,6 +509,7 @@ namespace PawAI.App
 
         private void OnApplicationQuit()
         {
+            if (_pets != null && Services.TryGet(out FarmService farm)) farm.FinishOrders();
             _brain?.Leave();
             _pets?.Save();
             _notifications?.OnBackground();

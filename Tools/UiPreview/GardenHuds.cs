@@ -83,8 +83,10 @@ namespace UiPreview
                 new[] { "Hạt · còn 4", "Cá · hết", "Táo · còn 1", "Sữa · còn 2", "Pate · còn 1", "Dâu tây · còn 4", "Cà rốt · còn 6", "Việt quất · còn 8", "Bí ngô · còn 3" },
                 new[] { "No vừa", "No lâu, bé thích", "Ngọt, vui thêm", "Đỡ khát", "No và khỏe", "Ngọt lịm: bé vui hẳn", "Giòn rụm: bé khỏe khoắn (+năng lượng)", "Bé nhanh nhẹn (tập Tốc độ)", "No lâu, tăng hẳn 1% Máu và Công (đã +3%)" },
                 new[] { UiIcon.Kibble, UiIcon.Fish, UiIcon.Apple, UiIcon.Milk, UiIcon.Pate, UiIcon.Strawberry, UiIcon.Carrot, UiIcon.Blueberry, UiIcon.Pumpkin }, i => { }, 3, "Bé đang khát", 5, "Trong giỏ quả"));
-            Garden("vuon_luong", h => GardenUi.ShowCrop("Bí ngô · luống 1", UiIcon.Pumpkin, 0.62f, new[] { 0f, 0.08f, 0.22f, 0.4f, 0.58f, 0.78f, 1f }, new[] { "Hạt", "Mầm", "Cây con", "Cây lớn", "Hoa", "Quả non", "Chín" },
-                "Đang ra hoa · ngày 5/7", "Chăm đều thì chín sau 2 ngày 16 giờ", 0.7f, "Đất còn ẩm 5 giờ 36 phút nữa", "Đất khô thì cây gần như ngừng lớn. Chín được 3 quả: no lâu, tăng hẳn 1% Máu và Công."));
+            Garden("vuon_luong", h => GardenUi.ShowCrop("Bí ngô · luống 1", UiIcon.Pumpkin, "Đất còn ẩm 5 giờ 36 phút, tới 19:35", 0.7f));
+            // bong bóng trên đầu bé (28/12): điều bé mong, câu bé nói
+            Garden("vuon_nghi", h => Talk(new Vector2(545f, 800f)).ShowWish(new WishState { Kind = WishKind.Fruit, Value = 0 }));
+            Garden("vuon_noi", h => Talk(new Vector2(545f, 800f)).Say("Con muốn ra ao sen chơi với bạn", 60f));
             Garden("vuon_chat", h => GardenUi.OpenChat("Mochi", () => new[] { "Bạn: Hôm nay con thích gì?", "Mochi: Con thích nằm cạnh hồ sen nghe nước chảy.", "Bạn: Lát nữa mình đi dạo nhé", "Mochi: Đi luôn được không ạ?" }, () => true, t => { }, new[] { "Mochi ơi", "Lại đây", "Ngồi xuống", "Meo meo", "Ngoan quá", "Chơi nhé" }));
             Garden("vuon_ten", h => GardenUi.AskName("Đặt tên cho bé nhé", t => { }));
             Garden("vuon_uoc", h =>
@@ -169,6 +171,29 @@ namespace UiPreview
             if (act) tut.Signal(tut.Card.WaitFor.Value);
             UiDump.Run(0.1f + seconds);
             if (then.HasValue) now = then.Value;
+        }
+
+        /// <summary>Bong bóng của 1 bé có đầu nằm ở điểm ảnh `px` trên màn hình (bản giả đặt gốc canvas ở giữa màn hình, Unity thật ở góc dưới trái: trừ nửa màn hình).</summary>
+        private static PetTalkView Talk(Vector2 px)
+        {
+            PetTalkView v = PetTalkView.Create(null);
+            v.BindAvatar(HeadOnly.At(Camera.main.ScreenPointToRay(new Vector3(px.x - 540f, px.y - 960f, 0f)).GetPoint(12.5f)));
+            return v;
+        }
+
+        /// <summary>Thân bé giả chỉ có đỉnh đầu.</summary>
+        public class HeadOnly : System.Reflection.DispatchProxy
+        {
+            private Vector3 _at;
+
+            public static PawAI.Pet.View.IPetAvatar At(Vector3 at)
+            {
+                var a = Create<PawAI.Pet.View.IPetAvatar, HeadOnly>();
+                ((HeadOnly)(object)a)._at = at;
+                return a;
+            }
+
+            protected override object Invoke(System.Reflection.MethodInfo m, object[] args) => m.Name == "get_HeadTop" ? _at : m.ReturnType.IsValueType && m.ReturnType != typeof(void) ? Activator.CreateInstance(m.ReturnType) : null;
         }
 
         private static void Garden(string name, Action<GardenHud> act)

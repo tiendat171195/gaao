@@ -410,6 +410,7 @@ namespace PawAI.Pet
                 if (f.Basket == null) f.Basket = new List<int>();
                 if (f.Dishes == null) f.Dishes = new List<int>();   // file trước Phase 13.4
                 if (f.Cooked == null) f.Cooked = new List<int>();
+                if (f.Orders == null) f.Orders = new List<FarmOrder>();   // file trước 28/12
                 for (int i = 0; i < f.Plots.Count; i++)
                     if (f.Plots[i] == null) f.Plots[i] = new PlotState();
                 return f;
@@ -695,6 +696,7 @@ namespace PawAI.Pet
             if (f != null)
             {
                 f.Plots?.Clear();   // FarmService tạo lại luống trống khi cần
+                f.Orders?.Clear();
                 f.Harvests = 0;
                 f.Cooked?.Clear();   // sổ công thức về 0; hộp món đã nấu (Dishes) là thức ăn nên giữ
             }

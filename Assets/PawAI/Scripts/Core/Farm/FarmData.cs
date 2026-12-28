@@ -91,6 +91,22 @@ namespace PawAI.Core
         void AddSeeds(CropKind kind, int count);
     }
 
+    /// <summary>Việc bé làm ở vườn rau theo lời bạn (28/12, Dat: "mọi thao tác nên để bé làm").</summary>
+    public enum FarmJob { Sow = 0, Bug = 1, Water = 2, Harvest = 3 }
+
+    /// <summary>1 việc bạn đã nhờ bé, chờ bé rảnh / dậy / khỏe thì làm. Lưu trong file để tắt game lúc bé ngủ vẫn còn.</summary>
+    public sealed class FarmOrder
+    {
+        public int Plot;
+        public FarmJob Job;
+
+        /// <summary>Gieo hạt gì (chỉ dùng cho Sow).</summary>
+        public CropKind Crop;
+
+        /// <summary>Bé tự làm tiếp (gieo xong đi tưới), không phải bạn chạm: không tính vào nhiệm vụ.</summary>
+        public bool Auto;
+    }
+
     /// <summary>Vườn rau (Phase 10.2, trong file lưu game; bé mất thì luống + sổ công thức về 0, hạt / quả / món nấu giữ): luống đất, hạt giống, giỏ quả đã hái.</summary>
     public sealed class FarmData
     {
@@ -114,5 +130,8 @@ namespace PawAI.Core
         /// <summary>Hộp món đã nấu (Phase 13.4, chỉ số = DishKind) + số lần đã nấu từng món (&gt; 0 = có trong sổ công thức).</summary>
         public List<int> Dishes = new List<int>();
         public List<int> Cooked = new List<int>();
+
+        /// <summary>Việc bạn nhờ mà bé chưa làm xong (28/12), theo thứ tự nhờ.</summary>
+        public List<FarmOrder> Orders = new List<FarmOrder>();
     }
 }

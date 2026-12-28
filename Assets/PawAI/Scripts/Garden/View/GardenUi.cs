@@ -341,46 +341,24 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>
-        /// Thẻ tình trạng 1 luống rau (25/12, Dat: "cho thấy rõ quá trình lớn lên của cây"): thanh lớn có 7 mốc (hạt → chín), ngày thứ mấy, còn bao lâu,
-        /// thanh nước trong đất. Không chặn vườn, chạm luống khác thì đổi thẻ.
+        /// Thẻ 1 luống rau (28/12, Dat: "biết cây gì và thời gian đất ẩm để biết canh giờ vào tưới nước là được"): tên cây ở biển đầu thẻ, 1 dòng đất còn ẩm
+        /// tới mấy giờ + thanh nước. Cây lớn tới đâu thì nhìn cây trên luống. Không chặn vườn, chạm luống khác thì đổi thẻ.
         /// </summary>
-        public static void ShowCrop(string title, UiIcon icon, float grown, float[] marks, string[] markNames, string now, string left, float moisture, string soil, string note)
+        public static void ShowCrop(string title, UiIcon icon, string soil, float moisture)
         {
-            const float W = 900f, H = 640f, BarW = 780f;
+            const float W = 716f, H = 296f;
             RectTransform area = Bubble("Crop");
             if (area == null) return;
             RectTransform card = BubbleCard(area, new Vector2(W, H));
             Head(card, title, Close, icon);
-            Text big = Ui.Fit(Ui.Label(card, now, 44, UiTheme.Ink, TextAnchor.MiddleLeft, true), 28);
-            Box(big, new Vector2(0f, 148f), new Vector2(BarW, 58f));
-            Text sub = Ui.Fit(Ui.Label(card, left, 32, UiTheme.InkSoft, TextAnchor.MiddleLeft), 22);
-            Box(sub, new Vector2(0f, 100f), new Vector2(BarW, 44f));
-            UiBar grow = Ui.Bar(card, new Vector2(BarW, 34f), UiTheme.Leaf);
-            Ui.Place((RectTransform)grow.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 44f), new Vector2(BarW, 34f));
-            grow.Set(Mathf.Max(0.03f, grown), true);
-            for (int i = 0; i < marks.Length; i++)
-            {
-                bool done = grown >= marks[i] - 1e-4f;
-                float x = Mathf.Lerp(-BarW * 0.5f + 17f, BarW * 0.5f - 17f, marks[i]);
-                Image dot = Ui.Img(card, UiSprites.Dot(), done ? UiTheme.LeafDeep : UiTheme.WoodRim, "Mark");
-                Ui.Place(dot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 44f), new Vector2(42f, 42f));
-                Image face = Ui.Img(card, UiSprites.Dot(), done ? UiTheme.Leaf : UiTheme.PaperOff, "MarkFace");
-                Ui.Place(face.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 44f), new Vector2(31f, 31f));
-                float w = i == 0 || i == marks.Length - 1 ? 96f : 126f;
-                Text name = Ui.Fit(Ui.Label(card, markNames[i], 24, done ? UiTheme.Ink : UiTheme.InkOff, i == 0 ? TextAnchor.UpperLeft : i == marks.Length - 1 ? TextAnchor.UpperRight : TextAnchor.UpperCenter, done), 16);
-                float nx = i == 0 ? x + w * 0.5f - 21f : i == marks.Length - 1 ? x - w * 0.5f + 21f : x;
-                Box(name, new Vector2(nx, i % 2 == 1 ? -32f : 2f), new Vector2(w, 34f));   // so le 2 hàng: tên mốc gần nhau không đè nhau
-            }
-            Image drop = Ui.Art(card, UiIcon.Drop, UiTheme.InkSoft, 62f);
-            Ui.Place(drop.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-BarW * 0.5f + 30f, -104f), new Vector2(66f, 66f));
-            UiBar wet = Ui.Bar(card, new Vector2(BarW - 82f, 28f), Prim.Hex("#5AB4E0"));
-            Ui.Place((RectTransform)wet.transform, new Vector2(0.5f, 0.5f), new Vector2(41f, -88f), new Vector2(BarW - 82f, 28f));
+            Image drop = Ui.Art(card, UiIcon.Drop, UiTheme.InkSoft, 84f);
+            Ui.Place(drop.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-W * 0.5f + 96f, -60f), new Vector2(88f, 88f));
+            const float x = 58f, w = W - 236f;
+            Text line = Ui.Fit(Ui.Label(card, soil, 36, UiTheme.Ink, TextAnchor.MiddleLeft, true), 24);
+            Box(line, new Vector2(x, -38f), new Vector2(w, 52f));
+            UiBar wet = Ui.Bar(card, new Vector2(w, 28f), Prim.Hex("#5AB4E0"));
+            Ui.Place((RectTransform)wet.transform, new Vector2(0.5f, 0.5f), new Vector2(x, -86f), new Vector2(w, 28f));
             wet.Set(moisture, true);
-            Text dirt = Ui.Fit(Ui.Label(card, soil, 28, UiTheme.InkSoft, TextAnchor.MiddleLeft), 20);
-            Box(dirt, new Vector2(41f, -126f), new Vector2(BarW - 82f, 40f));
-            Text foot = Ui.Fit(Ui.Label(card, note, 28, UiTheme.InkAccent, TextAnchor.UpperLeft), 20);
-            foot.lineSpacing = 1f;
-            Box(foot, new Vector2(0f, -218f), new Vector2(BarW, 96f));
         }
 
         /// <summary>Từ mép trên thẻ tới dòng nội dung đầu tiên (chỗ của biển gỗ đầu đề).</summary>

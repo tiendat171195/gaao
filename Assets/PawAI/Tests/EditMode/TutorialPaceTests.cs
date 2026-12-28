@@ -55,6 +55,33 @@ namespace PawAI.Tests
             return t;
         }
 
+        /// <summary>28/12: chọn hạt xong là bé chạy ra gieo rồi tưới, hướng dẫn chờ bé xong cả 2 việc; bé ngủ thì chỉ cách gọi dậy.</summary>
+        [Test]
+        public void Plant_WaitsWhilePetSowsAndWaters()
+        {
+            GoTo(TutorialStep.Plant);
+            var farm = new FarmService(_f.Pets, _f.Care, _f.Time, _f.Bus);
+            _f.Pets.Current.IsSleeping = true;
+            _now = PetDoing.Asleep;
+            Run(1f);
+            StringAssert.Contains("Chạm 2 lần", _tut.Card.Body);
+            _f.Pets.Current.IsSleeping = false;
+            _now = PetDoing.Free;
+            Run(1f);
+            Assert.IsTrue(farm.Order(0, FarmJob.Sow, CropKind.Strawberry));
+            _now = PetDoing.Chore;
+            Run(0.3f);
+            Assert.AreEqual(TutorialPhase.Watch, _tut.Phase);
+            StringAssert.Contains("ra gieo hạt", _tut.Card.Body);
+            Run(30f);
+            farm.Do(farm.NextOrder(), out _);
+            Assert.AreEqual(TutorialStep.Plant, _tut.Step, "bé còn đang tưới");
+            Assert.AreEqual(TutorialPhase.Watch, _tut.Phase);
+            _now = PetDoing.Free;
+            Run(15f, () => _tut.Step == TutorialStep.Finish);
+            Assert.AreEqual(TutorialStep.Finish, _tut.Step);
+        }
+
         [Test]
         public void Feed_WaitsForTheWholeMeal_ThenRests_ThenBathe()
         {

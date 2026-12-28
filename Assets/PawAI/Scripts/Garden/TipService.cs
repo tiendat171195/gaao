@@ -250,7 +250,7 @@ namespace PawAI.Garden
             switch (id)
             {
                 case TipId.Move: return "Chạm xuống đất để bé chạy tới chỗ đó. Kéo trên mặt đất để xem chỗ khác trong vườn.";
-                case TipId.Farm: return "Vườn rau: chạm luống đất để gieo hạt. Thấy giọt nước là cây khát, chạm để tưới, chín thì chạm để hái. Quả để trong giỏ cạnh khay ăn, chạm giỏ hay khay đều cho bé ăn được.";
+                case TipId.Farm: return "Vườn rau: chạm luống đất rồi chọn hạt, bé ra gieo. Thấy giọt nước là cây khát, chạm để bé tưới, chín thì chạm để bé hái. Quả để trong giỏ cạnh khay ăn, chạm giỏ hay khay đều cho bé ăn được.";
                 case TipId.Night: return "Trời tối rồi! Đom đóm bay quanh vườn, ban đêm bé buồn ngủ sớm hơn và ngủ một mạch tới sáng. Chạm bé là bé dậy chơi tiếp.";
                 case TipId.Camera: return "Chụm / mở 2 ngón để phóng to thu nhỏ, xoay 2 ngón để xoay vườn, kéo 2 ngón lên xuống để đổi góc nhìn.";
                 case TipId.Pet: return "Xoa qua lại trên người bé để vuốt ve: bé lim dim, gừ gừ, vui lắm. Chạm nhẹ thì bé nhảy lên mừng.";

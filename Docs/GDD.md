@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không bán gói Coin (từ 26/12 có Ngọc Mắt Mèo mua bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G97)
+## 2. Số liệu & giả định (G1–G98)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -512,9 +512,9 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Cài đặt ▸ "Ngày đêm theo giờ máy": tắt = vườn luôn sáng như trưa, bé không có giờ đi ngủ. Bảng DEV ép giờ 6h / 12h / 17:45 / 19h / 22h.
   - Mẹo "Trời tối rồi!" hiện 1 lần vào ban đêm.
 - **G24 · Vườn rau (Phase 10.2, `FarmService` + `FarmConfig`, hình ở `FarmView`):**
-  - 3 luống đất trước chòi ăn (góc trái phía trước). Chạm luống trống = chọn hạt để gieo; có sâu = gọi bé ra bắt; đang lớn mà đất khô = tưới; chín (có ánh lấp lánh) = hái. Luống cách nhau 1,25 m, chạm lấy luống gần điểm chạm nhất (`GardenLayout.FarmRowAt`, 24/12). Bé đang thức thì chạy ra đứng sau luống cúi chăm cây; bé ngủ thì để bé ngủ, việc vẫn xong.
-  - **Số mới từ 25/12** (Dat: "trồng cây lâu hơn, tùy cây, từ 1 3 5 7 ngày, cây 7 ngày cho tác dụng về chỉ số… cho thấy rõ quá trình lớn lên… phải chăm tưới nước hơn"). Cây lớn theo giờ thật, cả lúc tắt app. Đất ẩm = lớn đúng tốc độ, đất khô = 1/4 tốc độ (`DrySpeed`), nên không cây nào chín sớm hơn số ngày của nó. Mỗi lần tưới ẩm 8 giờ, vơi quá nửa là tưới thêm được; gieo xong là tưới luôn; mưa thì ẩm tới 8 giờ sau khi tạnh. Bí ngô: tưới 3 lần mỗi ngày ~7–8 ngày, 1 lần mỗi ngày ~14 ngày. Khô thì lá rũ dần trong 6 giờ + giọt nước lơ lửng trên luống, không chết. Giờ máy lùi thì cây đứng yên, không tụt.
-  - **7 dáng** (`CropStages`, mốc 0 / 8 / 22 / 40 / 58 / 78 / 100%): hạt, mầm, cây con, cây lớn, ra hoa, quả non, chín; trong mỗi dáng cây vẫn to dần. Chạm luống đang ẩm = thẻ tình trạng (`GardenUi.ShowCrop`).
+  - 3 luống đất trước chòi ăn (góc trái phía trước). Chạm luống = nhờ bé làm (từ 28/12, xem G98): trống = chọn hạt rồi bé ra gieo; có sâu = bé bắt; đang lớn mà đất khô = bé tưới; chín (có ánh lấp lánh) = bé hái. Luống cách nhau 1,25 m, chạm lấy luống gần điểm chạm nhất (`GardenLayout.FarmRowAt`, 24/12).
+  - **Số mới từ 25/12** (Dat: "trồng cây lâu hơn, tùy cây, từ 1 3 5 7 ngày, cây 7 ngày cho tác dụng về chỉ số… cho thấy rõ quá trình lớn lên… phải chăm tưới nước hơn"). Cây lớn theo giờ thật, cả lúc tắt app. Đất ẩm = lớn đúng tốc độ, đất khô = 1/4 tốc độ (`DrySpeed`), nên không cây nào chín sớm hơn số ngày của nó. Mỗi lần tưới ẩm 8 giờ, vơi quá nửa là tưới thêm được; gieo xong bé đi múc nước tưới luôn; mưa thì ẩm tới 8 giờ sau khi tạnh. Bí ngô: tưới 3 lần mỗi ngày ~7–8 ngày, 1 lần mỗi ngày ~14 ngày. Khô thì lá rũ dần trong 6 giờ + giọt nước lơ lửng trên luống, không chết. Giờ máy lùi thì cây đứng yên, không tụt.
+  - **7 dáng** (`CropStages`, mốc 0 / 8 / 22 / 40 / 58 / 78 / 100%): hạt, mầm, cây con, cây lớn, ra hoa, quả non, chín; trong mỗi dáng cây vẫn to dần. Chạm luống đang ẩm = thẻ nhỏ (`GardenUi.ShowCrop`): tên cây, đất còn ẩm bao lâu, tới mấy giờ.
   - Sâu bò tới theo mốc định sẵn của từng vụ (rải từ 20% tới 88% đời cây, tính cả lúc tắt app), chừng mỗi ngày 1 con; có sâu thì lớn chậm một nửa.
   - Luống đang lớn trong file cũ giữ nguyên phần trăm đã lớn, được tưới sẵn 1 lượt (`FarmData.GrowRules` = 2).
 
@@ -968,7 +968,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Gió:** cơn gió (`WindGusts`) làm cây cong + lá xào xạc (tiếng `LoopId.Leaves` to theo gió, lá bay khi gió mạnh). Shader `PawAIBend` / `PawAIBushShake`.
   - **Bụi cỏ:** 6 bụi, bé tự chui vào trốn (tập tính `HideBush`), bụi rung + lá bay khi bé chui qua; bạn chạm bụi đang có bé thì bé nhảy ra (việc "tìm thấy").
   - **Vườn rau:** 3 luống đất cong (không còn 3 ô vuông), 6 cây mỗi luống (bí 3), cây đung đưa theo gió và nghiêng khi bé đi qua, hiệu ứng gieo hạt + mầm nhú. Sâu: 1–7 lần mỗi vụ tùy cây (bảng G24), có sâu thì cây lớn chậm một nửa. Bạn chạm luống có sâu thì bé chạy ra rình rồi vồ (40% vồ hụt lần đầu, sâu búng mình chạy, bé rình lại), còn sâu ở luống khác thì bé bắt luôn; để lâu bé cũng tự để ý. Bé đang bận thì xong việc sẽ ra, đang ngủ thì dậy mới bắt, bé ốm / chưa có bé thì bạn tự nhặt.
-  - **Tưới bằng lá sen:** luống khô quá 150 giây thì bé chạy ra ao, ngậm lá sen múc nước, chạy về nghiêng lá tưới từng luống khô; chạm luống khô cũng gọi bé tưới. Mưa thì không tưới. Bé càng quen việc vườn thì càng sớm làm (`GardenChores`).
+  - **Tưới bằng lá sen:** luống khô quá 150 giây thì bé chạy ra ao, ngậm lá sen múc nước, chạy về nghiêng lá tưới từng luống khô; chạm luống khô là nhờ bé tưới (G98). Mưa thì không tưới. Bé càng quen việc vườn thì càng sớm làm (`GardenChores`).
   - **Đi vệ sinh (`ToiletService`):** mức buồn tăng theo giờ thức (~5 giờ một lần, ngủ chậm hơn). Bé báo bằng cách hít đất + đi vòng. Lúc đầu bé đi trên cỏ; bạn chạm góc cát lúc bé đang báo thì bé ra góc cát. Sau 7 ngày có đi góc cát, bé tự ra góc cát. Mèo / hổ / cáo đào 1 cái hố, ngồi, rồi quay lại cào cát lấp thành ụ. Mặt cát là lưới sống (`SandBed`, 24/12): lõm theo từng nhát cào, in dấu chân, tự phẳng dần. Góc cát sạch thì chạm = bé ra cào chơi rồi lấp lại (`SandPlay`). Góc cát bẩn dần, 5 lần không cào thì bé chê, đi ra cỏ. Bãi trên cỏ để lâu có ruồi, giảm sạch sẽ + vui, không xuống dưới 35, **không bao giờ ốm**. Chạm bãi để dọn, chạm góc cát để cào.
   - **Não bé:** trốn bụi, được tìm thấy, tưới rau, bắt sâu, đi cỏ, đi góc cát đều thành việc bé làm (`PetDeed`) → nhớ theo giờ / thời tiết, ghi nhật ký, góp vào hệ (bóng tối, nước, lửa, thép).
   - **DEV:** Trốn bụi, Tưới rau, Thả sâu, Buồn đi ngay, Đã quen góc cát, Chưa quen.
@@ -1502,12 +1502,30 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | Vuốt ve | chạm 1 cái, hoặc ngay lượt xoa đầu | phải xoa thật; nhấc tay và bé mừng xong |
     | Cho ăn | vừa chọn món, bé chưa ra khay | bé ăn hết tô (20 đến 50 giây) |
     | Tắm | bé vừa chạm nước | lên bờ, lau hoặc tự làm khô xong; bé ngồi chờ khăn thì thẻ chỉ cách lau |
-    | Gieo hạt | vừa chọn hạt | bé chạy ra tới luống |
+    | Gieo hạt | vừa chọn hạt | bé gieo xong 3 hố, đi múc nước tưới xong (28/12); bé ngủ thì thẻ chỉ cách gọi dậy |
 
   - **Chữ đứng đủ lâu:** `ReadTime` = 0,8 giây + 22 ký tự mỗi giây, ít nhất 1,8 giây. Mỗi thẻ nhắc chỉ còn 1 việc, điều đáng nhớ nói lúc chờ bé.
   - **Không bị kẹt:** bé bỏ dở bữa thì chờ bé quay lại ăn nốt, quá 12 giây có nút Tiếp, tô bị dọn thì tự đi tiếp. Bé no hoặc ốm lắc đầu thì nói lý do rồi sang bước. Bé ngủ thì thẻ chỉ cách gọi dậy. Bé làm mãi không xong 60 giây thì có nút Tiếp. Tắt game lúc bé đang làm: mở lại vào bước sau.
   - **Không chồng lên nhau:** thẻ chờ camera lướt xong cảnh mở đầu, ẩn khi mở menu chân mèo, bản đồ săn, sảnh đấu. Điểm battle pass và tin tình thân gom lại, học xong mới báo; điểm danh mở sau cùng. Hỏi bật thông báo đếm 20 giây từ lúc học xong (trước đếm cả lúc học nên hỏi ngay).
   - Mẹo lần đầu săn quái: mỗi câu đứng ít nhất 3,2 giây (trước 1,6).
+- **G98 — Bé làm hết việc vườn rau, bong bóng suy nghĩ không đổ bóng** (28/12/2026, ảnh `Docs/art/68_be_lam_vuon.jpg`, `69_sau_moi.jpg`, `FarmService.Orders`, `Garden/View/GardenHabits.Farm.cs`, `Garden/View/PetTalkView.cs`, `Garden/Scenery/CaterpillarGen.cs`; Dat: "Tưới nước có cây thì bé đi lấy lá tưới, có cây lại k cần là sao. Mọi thao tác nên để bé làm: từ gieo hạt, bắt sâu, tưới nước, thu hoạch")
+  - **Vì sao trước đây lúc có lúc không:** bé chỉ đi múc nước khi đang rảnh; đang ngủ, ăn, chơi hay tưới dở luống khác thì game tự làm ướt luống ngay.
+  - **Giờ:** chạm luống = thêm 1 việc vào hàng chờ, vườn chỉ đổi đúng lúc bé làm tới. Mỗi lần chạm lấy việc gấp nhất chưa nhờ: bắt sâu → hái → tưới. Nhờ nhiều luống thì bé làm lần lượt. Luống đang chờ có dấu chân bé thay giọt nước.
+
+    | Bé đang | Khi bạn nhờ |
+    |---|---|
+    | rảnh, đi dạo, đuổi bướm, phơi nắng, cào cát | bỏ đó ra làm ngay |
+    | ăn, tắm, uống nước, đi vệ sinh, làm việc vườn khác | xong việc đó rồi làm |
+    | ngủ | việc chờ, bé dậy là làm (chạm 2 lần để gọi dậy) |
+    | ốm | việc chờ tới khi khỏe |
+    | bị bạn gọi đi giữa chừng | 1,5 giây sau khi rảnh thì quay lại làm tiếp |
+
+  - **Gieo:** cào 3 hố dọc luống, thả hạt, lấp, rồi tự đi múc nước tưới. **Hái:** hái 3 cụm bỏ lên lá sen, tha ra giỏ cạnh khay ăn. **Tưới, bắt sâu:** như cũ (G54), giờ luống nào cũng vậy.
+  - Rời vườn hay thoát game lúc bé đang thức và khỏe: việc đã nhờ coi như bé làm nốt. Bé ngủ / ốm thì việc lưu trong file game (`FarmData.Orders`). Bé mất thì bỏ.
+  - Nhiệm vụ battle pass "tưới nước" tính lần bạn nhờ; lần bé tự ý đi tưới và lần tưới ngay sau khi gieo không tính.
+  - **Con sâu mới:** 1 thân liền 8 đốt, đầu tròn có mắt, má hồng, 2 râu, chân; bò kiểu cong lưng rồi duỗi, thỉnh thoảng dừng gặm. Bị vồ thì văng ra bãi cỏ.
+  - **Bong bóng suy nghĩ / câu nói:** vẽ trên lớp giao diện (dưới HUD) thay cho khối cầu 3D, nên không đổ bóng xuống cỏ, không bị hậu kỳ kéo trắng thành xám. Giọt nước và dấu chân trên luống cũng không đổ bóng.
+
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
 Cột "Trên model mèo" là thứ người chơi thấy từ 24/12/2026 (G67).

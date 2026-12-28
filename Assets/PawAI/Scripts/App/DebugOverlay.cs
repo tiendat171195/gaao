@@ -496,7 +496,7 @@ namespace PawAI.App
             {
                 int dry = farmDev.DryPlot();
                 if (dry < 0) GardenUi.Toast("Không có luống nào đang lớn mà khô");
-                else if (!habits.WaterPlot(dry)) GardenUi.Toast("Bé chưa làm được (đang ngủ / bận / vườn không có ao)");
+                else GardenUi.Toast("Nhờ bé tưới luống " + (dry + 1) + ": " + habits.AskFarm(dry, FarmJob.Water));
             }
             if (GUILayout.Button("Thả sâu", _button) && S.TryGet(out FarmService farmBug))
             {
