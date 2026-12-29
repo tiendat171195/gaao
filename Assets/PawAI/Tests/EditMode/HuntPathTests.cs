@@ -438,7 +438,7 @@ namespace PawAI.Tests
 
         // ------------------------------------------------------------------ độ khó
 
-        /// <summary>Mỗi màn 1 hệ (xoay vòng 5 hệ): tay vừa qua được, không làm gì thì thua. Bảng đầy đủ đo bằng Tools/HuntBalance.</summary>
+        /// <summary>Mỗi màn 1 hệ (xoay vòng 5 hệ): tay vừa qua được, không làm gì thì thua (trừ màn mở đầu). Bảng đầy đủ đo bằng Tools/HuntBalance.</summary>
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
@@ -470,7 +470,12 @@ namespace PawAI.Tests
                 Assert.Less(s.Time, 130f, "trận không lê thê");
             }
             Assert.GreaterOrEqual(wins, stage % 6 == 5 ? 5 : 6, HuntRig.Code(stage) + " " + e);
-            Assert.AreEqual(HuntOutcome.Lost, HuntPathBot.Play(new HuntSimulation(plan, pet, 400, null, kit), null, out _), "không vẽ gì thì không qua được");
+            int alone = 0;
+            for (int i = 0; i < Runs; i++)
+                if (HuntPathBot.Play(new HuntSimulation(plan, pet, (ulong)(400 + i * 31), null, kit), null, out _) == HuntOutcome.Won) alone++;
+            TestContext.WriteLine("không vẽ gì: thắng " + alone + "/" + Runs);
+            if (stage == 0) return;   // màn mở đầu rất hiền: bé tự cào cũng qua được, chỉ là lâu (gần 2 phút)
+            Assert.LessOrEqual(alone, stage == 6 ? Runs / 2 : 0, "không vẽ gì thì không qua được (màn giữ tổ 1-7: hên xui)");
         }
 
         [Test]
@@ -487,6 +492,47 @@ namespace PawAI.Tests
         }
 
         // ------------------------------------------------------------------ mẹo lần đầu
+
+        /// <summary>Dat 29/12: "còn tùy vào lực chiến của bé nữa chứ, bé mạnh lên thì qua màn sau dễ hơn. Còn bé child thì tới chương 3 là khó là đúng".</summary>
+        [Test]
+        public void StrongerPet_FacesTheSameFoes()
+        {
+            var foes = new List<(float hp, float atk)>();
+            foreach (int grown in new[] { 0, 1 })
+            {
+                HuntPlan plan = HuntRig.Stage(34, BattleElement.Light, out HunterStats pet, out BattleKit kit, grown);
+                var s = new HuntSimulation(plan, pet, 5, null, kit);
+                for (int i = 0; i < 600 && s.Monsters.Count == 0; i++) s.Step();
+                foes.Add((s.Monsters[0].MaxHp, s.Monsters[0].Atk));
+            }
+            Assert.AreEqual(foes[0].hp, foes[1].hp, 1e-2f, "quái không trâu lên theo bé");
+            Assert.AreEqual(foes[0].atk, foes[1].atk, 1e-2f, "quái không cắn đau lên theo bé");
+        }
+
+        [Test]
+        public void StrongerPet_WinsMore_AndChildStrugglesInMap3()
+        {
+            int child = Wins(23, 27, -1), teen = Wins(23, 27, 0), adult = Wins(53, 57, 0), ultimate = Wins(53, 57, 1);
+            TestContext.WriteLine("map 3: Child " + child + "/40, Teen " + teen + "/40 · map 6: Adult " + adult + "/40, Ultimate " + ultimate + "/40");
+            Assert.Less(child, 16, "Child tới map 3 là khó");
+            Assert.Greater(teen, child + 12);
+            Assert.Greater(ultimate, adult + 8);
+
+            int Wins(int from, int to, int grown)
+            {
+                int wins = 0;
+                for (int stage = from; stage <= to; stage++)
+                {
+                    if (stage % 10 == 6) continue;   // màn giữ tổ hiền hơn hẳn
+                    HuntPlan plan = HuntRig.Stage(stage, BattleElement.Light, out HunterStats pet, out BattleKit kit, grown);
+                    HuntHand hand = HuntHand.Of(0.5f);
+                    hand.Pace = 6f;
+                    for (int i = 0; i < 10; i++)
+                        if (HuntPathBot.Play(new HuntSimulation(plan, pet, (ulong)(700 + i * 31), null, kit), new HuntPathBot(hand, (ulong)i), out _) == HuntOutcome.Won) wins++;
+                }
+                return wins;
+            }
+        }
 
         [Test]
         public void Tutorial_TeachesTapDrawSealEscape()

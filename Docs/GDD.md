@@ -1162,7 +1162,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | 1-6 trùm | 50–100% | 100% | |
 
     Không vẽ gì thì thua cả 6 màn. Tay mới thua nhiều hơn G70 là cố ý (màn 1-1…1-5 trước đây ai cũng thắng).
-  - Bé lớn quay lại chương 1 cũng gặp quái mạnh lên theo bé, không còn quét một nét là sạch.
+  - Bé lớn quay lại chương 1 cũng gặp quái mạnh lên theo bé, không còn quét một nét là sạch (bỏ từ 29/12, xem G96).
 - **G72 · Hoạt cảnh cận mặt ở Săn quái (24/12/2026, `Battle/HuntCine.cs`, `Battle/View/{HuntCineStage,HuntCineLook,HuntScene.Cine,HuntFxUlt}.cs`, shader `PawAI/Cine`).** Dat: "Làm thêm các hoạt cảnh zoom cận mặt khi ra skill ultimate ở săn quái nhé. Làm cho nó điện ảnh lên, xem cho thích mắt. Hiệu ứng đẹp nhiều vào". Có ở cả kiểu săn cũ lẫn "Vẽ đường săn".
   - **Khi nào:** tung Tuyệt chiêu (Adult trở lên, đủ Nộ) và mở Bão nét (mọi tuổi). Trận **đứng yên** trong lúc xem, mọi sát thương của khung hình đó được giữ lại và nổ đúng lúc về bãi, nên luật và cân bằng không đổi.
   - **Tuyệt chiêu, 2,1 giây:** (1) máy vào sát mặt, bé nhìn thẳng vào ống kính, mắt lóe sáng; (2) cắt sang góc thấp, bé bung chiêu, tên chiêu đập vào màn; (3) máy lao vào mắt bé, chớp trắng, về bãi. **Bão nét, 1 giây:** mắt lóe rồi 3 vết cào xé ngang màn.
@@ -1465,7 +1465,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | 10. Cổng Sao | Ultimate | 63 đến 75 | Người Đá Sao | Linh Miêu (10-1) |
 
     Map 1–3 giữ cảnh gốc (đồng cỏ có cổng đá, rừng nấm, hồ). **Map 4–10 có cảnh trận riêng theo tranh bản đồ** (Dat 27/12: "Dựng cảnh riêng"; `Garden/Scenery/{HuntLands,HuntLandsParts}.cs`, `HuntMap.Land`, ảnh `Docs/art/65_canh_tran_map_4_10.jpg`): Núi Lửa phun 3 dòng, sông và hồ dung nham; hang tím với cụm pha lê lớn, ao xanh; đồng lúa, cuộn rơm, bù nhìn, phong đỏ; nấm khổng lồ phát sáng, ao soi trăng, đèn lồng; hồ băng nứt, thông tuyết, người tuyết; đảo bay trên biển mây, cầu ván, cối xay gió quay; cổng tròn xoáy sáng giữa trời sao. Hình bãi, vật cản và chỗ chạy nhanh vẫn của `HuntArena` nên độ khó không đổi; Hồ Băng: 3 ụ tuyết là chỗ chạy nhanh, đi trên băng chậm như lội nước. Giữa bãi luôn nền êm, sáng vừa để quái, vệt đỏ, nét vẽ nổi. Mỗi cảnh 26–50 nghìn tam giác (cảnh gốc 98–133 nghìn), không đèn điểm. Quái và trùm map 6–10 dùng lại model cũ, màu và tên khác.
-  - **Độ khó lúc mới làm, khi cả 10 map còn chậm quái lúc vẽ** (số hiện nay ở mục dưới; `Tools/HuntBalance`, 24 trận mỗi ô, hệ Ánh Sáng, bé đúng tuổi, % thắng). Tay mới = máy chơi tay nghề 0,1, vừa = 0,5, giỏi = 0,9:
+  - **Độ khó lúc mới làm, khi cả 10 map còn chậm quái lúc vẽ** (số hiện nay ở mục "Độ khó theo lực chiến"; `Tools/HuntBalance`, 24 trận mỗi ô, hệ Ánh Sáng, bé đúng tuổi, % thắng). Tay mới = máy chơi tay nghề 0,1, vừa = 0,5, giỏi = 0,9:
 
     | Màn | Trước (18 màn cũ): số quái · mới / vừa / giỏi | Nay: số quái · mới / vừa / giỏi |
     |---|---|---|
@@ -1487,24 +1487,49 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chậm quái lúc vẽ chỉ còn ở map 1** (29/12/2026, `HuntPathConfig.SlowDrawMaps`, `HuntSimulation.SlowsWhileDrawing`; Dat: "Làm lại chỉ cho chương 1 là slow motion lúc vẽ thôi. Các chương còn lại giữ nhịp độ bình thường"). Từ map 2, quái, đạn, vùng đỏ và hồi chiêu chạy cùng một nhịp dù bạn đang vẽ, đang lần theo nét sáng của lá bùa, hay bé đang tự đánh.
     - Vẫn làm chậm quái, vì là phần thưởng hoặc tác dụng của chiêu: né chuẩn, Bão nét, Ngưng Đọng, đòn hệ Nước. Leo tháp và 1vs1 từ trước tới giờ không chậm lúc vẽ.
     - Bé học né theo chủ: số mốc đo lại (`HuntPilot.HandOf`), vì quái chạy đúng nhịp thì ai cũng thoát vùng đỏ ít hơn; để số cũ thì bé tưởng chủ không bao giờ né.
-    - **Độ khó đo lại** (`Tools/HuntBalance -- nhịp 24 Light màn`, 24 trận mỗi màn, cả 10 màn mỗi map, bé đúng tuổi, hệ Ánh Sáng; vẽ tính bằng giây thật: người mới 3 m bãi mỗi giây, thường 6 m, giỏi 11,4 m). Ô ghi % thắng trước → nay, trong ngoặc là đề xuất quái cắn nhẹ còn một nửa từ map 2 (**chưa đưa vào game**, chờ Dat chọn):
+    - Bảng đo trước / sau của riêng việc này nằm trong lịch sử file (`40a872c`); số hiện nay ở mục dưới.
+  - **Độ khó theo lực chiến của bé** (29/12/2026; Dat: "còn tùy vào lực chiến của bé nữa chứ, bé mạnh lên thì qua màn sau dễ hơn. Còn bé child thì tới chương 3 là khó là đúng").
+    - **Lực chiến gồm gì:** tuổi (×1 / 1,5 / 2,2 / 3,2 / 4,2), hệ (+25% một chỉ số, Bóng Tối +10 chí mạng), bí ngô (+1% Máu và Công mỗi quả, tối đa 10), đang Mệt −30%. Điểm tập, thói quen, độ no **chưa** cộng vào lực chiến, nên trong cùng một tuổi bé chỉ mạnh thêm được 10%.
+    - **Lỗi luật cũ:** quái mạnh lên theo bé (G71 `MatchHp` 0,8, `MatchAtk` 0,7), nên bé hơn 1 tuổi cũng không thắng nhiều hơn. **Bỏ hẳn**: quái mỗi màn cố định. Bé lớn quay lại map đầu giờ quét rất nhanh.
+    - **Sức cắn map sau** (`AdventureConfig.MapAtk`, đầu map 1…10 + cuối map 10): cũ 0,35 0,6 0,7 0,73 0,78 0,84 0,92 1 1,06 1,12 1,25 → nay giữ 0,73 từ map 4. Quái vẫn mạnh lên theo `MapLevels` và đông dần. Lý do: Ultimate không còn tuổi nào để lớn thêm, mà tay thường thắng 0% ở map 9, 10. Map 1–3 không đổi.
+    - Leo tháp, 1vs1 không dùng các số này, không đổi.
+    - **% thắng trước → nay** (`Tools/HuntBalance -- lực 24`, 24 trận mỗi màn, cả 10 màn mỗi map, hệ Ánh Sáng). Các số đo trước đây đều là bé đúng tuổi, khỏe, chưa ăn bí ngô:
 
-    | Map | Người mới, nắn nót | Tay thường | Tay giỏi | Bé tự đánh (tay thường dạy) | Trúng đòn mỗi trận, tay thường | Trúng đòn, bé tự đánh |
+    Tay thường:
+
+    | Map | Đúng tuổi là | Kém 1 tuổi | Mệt (−30%) | Đúng tuổi | + đủ bí ngô (+10%) | Hơn 1 tuổi |
     |---|---|---|---|---|---|---|
-    | 1 | 100 → 100 (100) | 100 → 100 (100) | 100 → 100 (100) | 100 → 100 (100) | 1,1 → 1,1 | 1,6 → 1,3 |
-    | 2 | 43 → 11 (97) | 100 → 99 (100) | 100 → 100 (100) | 100 → 85 (100) | 2,1 → 10,3 | 3,5 → 12,6 |
-    | 3 | 14 → 4 (80) | 100 → 82 (100) | 100 → 100 (100) | 100 → 48 (100) | 3,0 → 12,2 | 3,6 → 13,6 |
-    | 4 | 10 → 4 (36) | 100 → 53 (100) | 100 → 100 (100) | 99 → 30 (100) | 3,3 → 10,8 | 4,5 → 10,9 |
-    | 5 | 1 → 0 (19) | 99 → 33 (100) | 100 → 100 (100) | 93 → 8 (100) | 4,5 → 12,7 | 7,0 → 12,3 |
-    | 6 | 0 → 0 (10) | 94 → 7 (98) | 100 → 100 (100) | 56 → 3 (83) | 7,2 → 13,9 | 10,2 → 12,4 |
-    | 7 | 0 → 0 (10) | 97 → 18 (100) | 100 → 100 (100) | 83 → 2 (92) | 7,1 → 14,9 | 9,9 → 12,4 |
-    | 8 | 0 → 0 (2) | 85 → 1 (95) | 100 → 98 (100) | 67 → 0 (46) | 8,8 → 10,2 | 8,4 → 8,6 |
-    | 9 | 0 → 0 (0) | 63 → 0 (83) | 100 → 98 (100) | 15 → 0 (9) | 9,3 → 9,2 | 9,1 → 7,5 |
-    | 10 | 0 → 0 (0) | 60 → 0 (67) | 100 → 95 (100) | 6 → 0 (14) | 9,0 → 8,8 | 8,1 → 7,8 |
+    | 1 | Baby rồi Child | 100 → 100 | 100 → 100 | 100 → 100 | 100 → 100 | 100 → 100 |
+    | 2 | Child | 24 → 24 | 35 → 35 | 99 → 99 | 97 → 99 | 99 → 100 |
+    | 3 | Teen | 24 → 24 | 21 → 21 | 82 → 95 | 83 → 100 | 82 → 100 |
+    | 4 | Adult | – | 42 → 58 | 53 → 97 | 56 → 99 | 44 → 100 |
+    | 5 | Adult | – | 4 → 9 | 33 → 82 | 32 → 93 | 43 → 100 |
+    | 6 | Adult | – | 1 → 7 | 7 → 41 | 11 → 64 | 15 → 99 |
+    | 7 | Ultimate | 7 → 60 | 10 → 57 | 18 → 99 | 21 → 100 | – |
+    | 8 | Ultimate | 0 → 14 | 0 → 10 | 1 → 85 | 3 → 93 | – |
+    | 9 | Ultimate | 0 → 1 | 0 → 0 | 0 → 53 | 0 → 73 | – |
+    | 10 | Ultimate | 0 → 7 | 0 → 8 | 0 → 38 | 0 → 56 | – |
 
-    - Bước từ map 1 sang map 2 gắt: tay thường vẫn thắng 99% nhưng máu còn lại từ 95% xuống 52%; người mới nắn nót từ 100% xuống 11%. Người mới vẽ nhanh tay hơn (6,6 m mỗi giây) còn 75% ở map 2, 20% ở map 4, 7% ở map 5; trước đây mốc này nằm ở map 8.
-    - Tự đánh ở map 1 vẫn hiếm khi trúng đòn: tay thường dạy 1,3 đòn mỗi trận, tay giỏi dạy 0,2 đòn (82% số trận không trúng đòn nào).
-    - Hệ Nước giờ nhỉnh hơn với tay thường, hệ Lửa yếu nhất khi săn (map 4–7, máu còn lại trung bình 0,68 so với 0,37). Tay khá trở lên thì các hệ gần nhau.
+    Bé tự đánh (tay thường dạy):
+
+    | Map | Đúng tuổi là | Kém 1 tuổi | Mệt (−30%) | Đúng tuổi | + đủ bí ngô (+10%) | Hơn 1 tuổi |
+    |---|---|---|---|---|---|---|
+    | 1 | Baby rồi Child | 100 → 100 | 100 → 100 | 100 → 100 | 100 → 100 | 100 → 100 |
+    | 2 | Child | 13 → 13 | 18 → 18 | 85 → 88 | 93 → 98 | 93 → 100 |
+    | 3 | Teen | 11 → 11 | 10 → 10 | 48 → 96 | 71 → 94 | 81 → 100 |
+    | 4 | Adult | – | 15 → 34 | 30 → 91 | 30 → 95 | 19 → 100 |
+    | 5 | Adult | – | 0 → 0 | 8 → 80 | 15 → 69 | 19 → 96 |
+    | 6 | Adult | – | 0 → 3 | 3 → 13 | 3 → 13 | 9 → 90 |
+    | 7 | Ultimate | 0 → 19 | 0 → 9 | 2 → 78 | 4 → 88 | – |
+    | 8 | Ultimate | 0 → 1 | 0 → 0 | 0 → 25 | 0 → 45 | – |
+    | 9 | Ultimate | 0 → 0 | 0 → 0 | 0 → 2 | 0 → 23 | – |
+    | 10 | Ultimate | 0 → 0 | 0 → 1 | 0 → 10 | 0 → 10 | – |
+
+    - Tay giỏi thắng 99–100% ở mọi map với bé đúng tuổi. Người mới vẽ rất chậm (chữ V 2 giây): hơn 1 tuổi thì map 2, 3 từ 11%, 8% lên 85%, 91%, map 4 60%; từ map 5 vẫn gần như không qua được, phải vẽ nhanh tay hơn.
+    - Hệ Lửa khó nhất ở cuối game: Ultimate, tay thường, map 8 / 9 / 10 thắng 29 / 1 / 13% (Ánh Sáng 85 / 53 / 38%, Thép 70 / 26 / 23%, Bóng Tối 69 / 28 / 29%, Nước 75 / 35 / 24%).
+    - **Nhịp nuôi:** mỗi tuổi có một map chặn (Child ở map 3, Adult ở map 6), lên tuổi là qua 99–100%. Trong lúc chờ: hết Mệt, ăn bí ngô. Bí ngô: hướng dẫn tặng 1 hạt (3 quả sau 7 ngày), trùm map 3 và quái từ map 4 mới rơi thêm hạt, quầy không bán hạt, nên đủ 10 quả thường là lúc đã Ultimate.
+    - **Chưa có:** thẻ màn chưa báo bé yếu hay khỏe so với màn (`AdventureService.DifficultyOf` có sẵn mà chưa chỗ nào ở Săn quái hiện ra).
+    - Màn 1-1 rất hiền: không vẽ gì bé tự cào cũng thắng, mất gần 2 phút (từ 27/12, không đổi lần này).
   - **Mang 6 chiêu đi 1vs1 và Leo tháp:** chọn ở sảnh 1vs1 (nút "Đổi chiêu") hoặc bản đồ tháp (nút "6 chiêu"). Ô trống tự lấy chiêu nên mang. Hình vẽ giống hệt lúc săn, nên Vồ giờ là chữ V (trước là Z). Mỗi chiêu hồi riêng theo bảng trên. Có bên mang chiêu thêm thì máu cả 2 bên × 1,12 để trận vẫn 27–44 giây. 5 hệ thắng nhau 38–64% (`Tools/DuelBalance -- bo`).
   - **Đối thủ:** người chơi ảo và bé nhiễm bóng chỉ biết chiêu tới cỡ tuổi của mình.
   - **Leo tháp dễ lại ở 30 tầng đầu** (`TowerConfig`, `TowerOdds`; % thắng của tay mới, trước → nay): tầng 1: 93 → 100, 2: 55 → 95, 4: 28 → 90, 5: 5 → 75, 8: 28 → 58, 10: 3 → 25, 12: 0 → 48, 14: 0 → 58, 20: 0 → 13. Tay vừa phải (0,3): tầng 5: 28 → 100, 10: 5 → 88, 20: 5 → 65.

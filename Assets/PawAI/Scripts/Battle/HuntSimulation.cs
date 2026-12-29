@@ -1319,8 +1319,7 @@ namespace PawAI.Battle
         private void HurtWard(float power, float atk, HuntMonster attacker)
         {
             if (!WardAlive || Outcome != HuntOutcome.None) return;
-            // tổ chim không lớn theo bé: quái mạnh lên theo bé (G71 MatchHp / MatchAtk) thì tổ vẫn chịu như ở mức chuẩn của màn
-            float dmg = Damage(power, atk / _matchAtk, _plan.RefDef * _cfg.WardDef) * Vary() / _matchHp;
+            float dmg = Damage(power, atk, _plan.RefDef * _cfg.WardDef) * Vary();
             WardHp -= dmg;
             Emit(HuntEventKind.WardHurt, attacker != null ? attacker.Id : -1, dmg, false, WardX, WardY, 0);
             if (WardHp > 0f) return;

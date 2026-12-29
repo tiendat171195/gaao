@@ -1337,6 +1337,11 @@
   - **Sửa kèm:** nút DEV "Ngày mới" không cho quà lại từ khi có lịch game 26/12 (lịch không lùi nên "hôm qua" vẫn ra hôm nay).
   - **Công cụ:** `GardenShot -show -giftopen=cách,nghiêng,từ,tới,hình/giây`; `Raster` ẩn mặt sau như Cull Back.
   - Test: 1998 logic (5 test mới `GiftBoxTests`), 67 UiTap, 20 GardenTap, 20 server, AsmdefCheck 3 chế độ, NetStandard, compile thường + Android đều qua. Chưa xem trong Unity thật và trên máy: BUILD mục 31.
+- **29/12/2026 — Săn quái: bé mạnh lên thì màn dễ hơn** (Dat: "còn tùy vào lực chiến của bé nữa chứ, bé mạnh lên thì qua màn sau dễ hơn. Còn bé child thì tới chương 3 là khó là đúng"; GDD G96)
+  - Bỏ luật cũ cho quái mạnh lên theo bé; sức cắn giữ nguyên từ map 4 thay vì tăng tới cuối. Leo tháp, 1vs1 không đổi.
+  - Tay thường: map 3 Child 24%, Teen 95%; map 6 Adult 41%, Ultimate 99%; map 10 Ultimate 38%, ăn đủ bí ngô 56%.
+  - `Tools/HuntBalance -- lực` đo % thắng theo lực chiến. `HuntRig.Stage` dựng màn đúng như game; 4 test cách bé học dời sang màn đánh lâu hơn vì quái không còn trâu lên.
+  - Test: 2000 logic, 67 UiTap, 20 GardenTap, AsmdefCheck, NetStandard, compile 3 chế độ đều qua. Chưa xem trong Unity thật và trên máy.
 - **29/12/2026 — Quái chỉ còn chậm lúc vẽ ở map 1** (Dat: "Làm lại chỉ cho chương 1 là slow motion lúc vẽ thôi… Test thử xem khó không"; GDD G96)
   - Một chỗ làm chậm dùng chung cho nét của bạn, nét sáng của lá bùa và bé tự đánh; giờ chỉ bật ở map 1.
   - Bé học né theo chủ: đo lại số mốc theo nhịp mới, không thì bé không bao giờ né.

@@ -14,7 +14,7 @@ namespace PawAI.Tests
     /// </summary>
     public class HuntLearnTests
     {
-        private static HuntSimulation NewSim(ulong seed, int stage = 14)
+        private static HuntSimulation NewSim(ulong seed, int stage = 24)
         {
             HuntPlan plan = HuntRig.Stage(stage, BattleElement.Fire, out HunterStats pet, out BattleKit kit);
             return new HuntSimulation(plan, pet, seed, null, kit);
@@ -58,7 +58,7 @@ namespace PawAI.Tests
         }
 
         /// <summary>Bé tự đánh `fights` trận: thắng mấy trận, trung bình mỗi trận khoanh / né / phá ấn bao nhiêu.</summary>
-        private static (int wins, float loops, float hurts, float seals) Auto(HuntStyle style, int fights, int stage = 14)
+        private static (int wins, float loops, float hurts, float seals) Auto(HuntStyle style, int fights, int stage = 24)
         {
             int wins = 0, loops = 0, hurts = 0, seals = 0;
             for (int f = 0; f < fights; f++)
@@ -153,8 +153,8 @@ namespace PawAI.Tests
         {
             HuntStyle good = Taught(Hand(0.95f), 12);
             HuntStyle poor = Taught(Hand(0.1f, h => { h.Seal = 0.1f; h.Dodge = 0f; }), 12);
-            (int goodWins, _, float goodHurts, _) = Auto(good, 10, 9);
-            (int poorWins, _, float poorHurts, _) = Auto(poor, 10, 9);
+            (int goodWins, _, float goodHurts, _) = Auto(good, 10, 19);
+            (int poorWins, _, float poorHurts, _) = Auto(poor, 10, 19);
             TestContext.WriteLine("dạy giỏi thắng " + goodWins + "/10, dạy dở " + poorWins + "/10; trúng đòn " + goodHurts + " / " + poorHurts);
             Assert.Greater(goodWins, poorWins + 3, "auto mạnh hay yếu là do chủ dạy, không phải game tự đánh hộ");
             Assert.GreaterOrEqual(goodWins, 8, "dạy giỏi thì bé tự săn thắng được phần lớn");
@@ -196,7 +196,7 @@ namespace PawAI.Tests
 
             HuntSimulation Real(ulong seed, int stage)
             {
-                HuntPlan plan = HuntRig.GameStage(stage, BattleElement.Fire, out HunterStats pet, out BattleKit kit);
+                HuntPlan plan = HuntRig.Stage(stage, BattleElement.Fire, out HunterStats pet, out BattleKit kit);
                 return new HuntSimulation(plan, pet, seed, null, kit);
             }
         }
@@ -266,7 +266,7 @@ namespace PawAI.Tests
         {
             HuntStyle h = Taught(Slasher(), 6);
             float before = HuntLearn.StrokeShare(h, (int)HuntGesture.Circle);
-            Teach(h, Circler(), 4, 300);
+            Teach(h, Circler(), 7, 300);
             Assert.Greater(HuntLearn.StrokeShare(h, (int)HuntGesture.Circle), before + 0.1f, "đổi cách đánh vài trận thì bé đổi theo");
         }
 

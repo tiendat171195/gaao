@@ -27,7 +27,7 @@ static class Tempo
 
     public static readonly string[] Names = { "mới, nắn nót", "tay thường", "tay giỏi", "bé tự đánh", "mới, vẽ nhanh", "bé do tay giỏi dạy" };
 
-    private static HuntHand HandOf(int who)
+    public static HuntHand HandOf(int who)
     {
         HuntHand h = HuntHand.Of(who == 0 || who == 4 ? 0.1f : who == 1 || who == 3 ? 0.5f : 0.9f);
         h.Pace = who == 0 ? 3f : who == 1 || who == 3 ? 6f : 0f;
@@ -58,7 +58,7 @@ static class Tempo
 
         HuntSimulation New(int stage, ulong seed, int slowMaps)
         {
-            HuntPlan plan = HuntRig.GameStage(stage, element, out HunterStats pet, out BattleKit kit);
+            HuntPlan plan = HuntRig.Stage(stage, element, out HunterStats pet, out BattleKit kit);
             if (slowMaps == 1 && atk.Length > 0) plan.PathAtk *= atk[stage / 10];
             return new HuntSimulation(plan, pet, seed, Make(slowMaps), kit);
         }

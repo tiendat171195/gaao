@@ -11,7 +11,6 @@ namespace PawAI.Battle
     public sealed partial class HuntSimulation
     {
         private HuntPathConfig _path;
-        private float _matchHp = 1f, _matchAtk = 1f;
 
         /// <summary>Nét đang chờ tới lượt: vẽ nối liền tay được, khỏi đợi bé chạy xong.</summary>
         private sealed class Queued
@@ -82,9 +81,6 @@ namespace PawAI.Battle
         private void StartPath()
         {
             _path = _cfg.Path ?? new HuntPathConfig();
-            float hit = Hunter.Atk / Math.Max(1f, _plan.RefAtk), tank = Hunter.MaxHp / Math.Max(1f, _plan.RefHp * _cfg.HunterHpScale) * (float)Math.Sqrt(Math.Max(1f, Hunter.Def) / Math.Max(1f, _plan.RefDef));
-            _matchHp = 1f + _path.MatchHp * Math.Max(0f, hit - 1f);
-            _matchAtk = 1f + _path.MatchAtk * Math.Max(0f, tank - 1f);
             Ink = _path.InkMax;
             _waveTimer = _path.StartDelay;
         }
@@ -519,8 +515,8 @@ namespace PawAI.Battle
         private void Thin(HuntMonster m)
         {
             m.Def = _path.DefOf(m.Def);
-            m.Hp = m.MaxHp = Math.Max(1f, m.MaxHp * _path.HpOf(m) * _matchHp);
-            m.Atk = Math.Max(1f, m.Atk * (m.Def.Boss ? _path.BossAtk : _path.SwarmAtk) * _plan.PathAtk * _matchAtk);
+            m.Hp = m.MaxHp = Math.Max(1f, m.MaxHp * _path.HpOf(m));
+            m.Atk = Math.Max(1f, m.Atk * (m.Def.Boss ? _path.BossAtk : _path.SwarmAtk) * _plan.PathAtk);
         }
 
         /// <summary>Đông quái nhưng cùng lúc chỉ MaxWindups con lấy đà (trùm, quái cướp tổ không phải chờ).</summary>

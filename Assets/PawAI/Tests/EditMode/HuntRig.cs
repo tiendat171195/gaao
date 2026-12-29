@@ -23,27 +23,16 @@ namespace PawAI.Tests
         /// Màn thật thứ `stage` (0..99 = 1-1..10-10). `grown` = bé lớn hơn (+) / nhỏ hơn (-) tuổi của màn mấy bậc. Bé biết đúng những chiêu học được trước màn đó
         /// (bé chưa có hệ thì chỉ chiêu chung).
         /// </summary>
-        public static HuntPlan Stage(int stage, BattleElement e, out HunterStats pet, out BattleKit kit, int grown = 0)
+        public static HuntPlan Stage(int stage, BattleElement e, out HunterStats pet, out BattleKit kit, int grown = 0, AdventureConfig numbers = null)
         {
             StatsConfig cfg = GameConfig.CreateDefault().Stats;
-            var adv = new AdventureConfig();
+            AdventureConfig adv = numbers ?? new AdventureConfig();
             int r = stage / SkillBook.StagesPerMap, n = stage % SkillBook.StagesPerMap + 1;
             int ps = Math.Max(0, Math.Min(4, (int)AdventureConfig.StageFor(stage) + grown));
             pet = HunterStats.From(StatsRules.Compute((EvolutionStage)ps, ps >= 3 ? (AdultForm)(int)e : AdultForm.None, 1f, cfg));
             kit = Cat(ps, ps >= 3 ? e : BattleElement.None);
             kit = kit.WithMoves(SkillBook.Allowed(SkillBook.Learned(i => i < stage), kit));
-            PetStats m = AdventureService.StatsAt(adv.LevelAt(stage), cfg);
-            m.Atk *= adv.AtkAt(stage, HuntPlan.GoalFor(n, n == 10));
-            return HuntPlan.Create(r, n, n == 10, m);
-        }
-
-        /// <summary>Như <see cref="Stage"/> nhưng sức cắn đặt đúng chỗ như AdventureService.PlanFor. Stage gộp nó vào chỉ số chuẩn nên quái còn trâu thêm, khó hơn game thật một chút.</summary>
-        public static HuntPlan GameStage(int stage, BattleElement e, out HunterStats pet, out BattleKit kit)
-        {
-            Stage(stage, e, out pet, out kit);
-            var adv = new AdventureConfig();
-            int n = stage % SkillBook.StagesPerMap + 1;
-            HuntPlan plan = HuntPlan.Create(stage / SkillBook.StagesPerMap, n, n == 10, AdventureService.StatsAt(adv.LevelAt(stage), GameConfig.CreateDefault().Stats));
+            HuntPlan plan = HuntPlan.Create(r, n, n == 10, AdventureService.StatsAt(adv.LevelAt(stage), cfg));   // như AdventureService.PlanFor
             plan.PathAtk = adv.AtkAt(stage, plan.Goal);
             return plan;
         }

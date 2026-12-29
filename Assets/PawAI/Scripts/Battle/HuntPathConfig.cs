@@ -223,12 +223,7 @@ namespace PawAI.Battle
         /// <summary>Trên bãi cùng lúc tối đa bấy nhiêu con (đủ đông, máy yếu vẫn chạy nổi).</summary>
         public int MaxAlive = 14;
 
-        /// <summary>
-        /// Bé khoẻ hơn mức chuẩn của màn bao nhiêu thì đàn quái trâu / cắn đau theo bấy nhiêu phần (0 = không, 1 = theo kịp hẳn): bé Adult
-        /// quay lại chương 1 vẫn phải vẽ, mà nuôi bé khoẻ vẫn lợi. Bé yếu hơn mức chuẩn thì quái không yếu đi.
-        /// </summary>
-        public float MatchHp = 0.8f;
-        public float MatchAtk = 0.7f;
+        // Quái KHÔNG mạnh lên theo bé (bỏ MatchHp / MatchAtk của G71). Dat 29/12: "còn tùy vào lực chiến của bé nữa chứ, bé mạnh lên thì qua màn sau dễ hơn".
 
         public float SwarmHp = 2.2f;
         public float SwarmAtk = 1.6f;

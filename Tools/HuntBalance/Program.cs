@@ -10,10 +10,17 @@ using PawAI.Battle;
 using PawAI.Core;
 using PawAI.Pet;
 
+//   dotnet run -c Release -- lực [số trận mỗi màn, 12] [hệ, Light] [Số=giá trị ...] [MapAtk=a,b,...] [MapLevels=a,b,...]
+// % thắng từng map theo lực chiến của bé: kém 1 tuổi, đang Mệt (-30%), đúng tuổi, đúng tuổi + đủ bí ngô (+10% Máu, Công), hơn 1 tuổi; tay thường, người mới nắn nót, bé tự đánh.
 static class Program
 {
     static void Main(string[] a)
     {
+        if (a.Length > 0 && a[0] == "lực")
+        {
+            PowerTable.Run(a.Skip(1).ToArray());
+            return;
+        }
         if (a.Length > 0 && a[0] == "nhịp")
         {
             Tempo.Run(a.Skip(1).ToArray());

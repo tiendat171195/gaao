@@ -56,8 +56,11 @@ namespace PawAI.Battle
         /// </summary>
         public float[] MapLevels = { 0f, 0.6f, 1.3f, 2f, 2.7f, 3f, 3.25f, 3.5f, 3.8f, 4.1f, 4.4f };
 
-        /// <summary>Quái cắn mạnh gấp mấy, ở đầu mỗi map + cuối map 10: map 1 hiền, tăng dần.</summary>
-        public float[] MapAtk = { 0.35f, 0.6f, 0.7f, 0.73f, 0.78f, 0.84f, 0.92f, 1f, 1.06f, 1.12f, 1.25f };
+        /// <summary>
+        /// Quái cắn mạnh gấp mấy, ở đầu mỗi map + cuối map 10: map 1 hiền, tăng dần tới map 4 rồi giữ nguyên (29/12, trước tăng tới 1,25): từ đó quái mạnh lên
+        /// chỉ theo <see cref="MapLevels"/>, để bé khỏe nhất game (Ultimate + đủ bí ngô) với tay thường vẫn qua được map 8–10, riêng hệ Lửa còn khó (GDD G96, Tools/HuntBalance -- lực).
+        /// </summary>
+        public float[] MapAtk = { 0.35f, 0.6f, 0.7f, 0.73f, 0.73f, 0.73f, 0.73f, 0.73f, 0.73f, 0.73f, 0.73f };
 
         /// <summary>Tuổi bé thường đi tới màn này (ghi trên thẻ map, đo cân bằng): map 1 Baby rồi Child, map 2 Child, map 3 Teen, map 4–6 Adult, map 7 trở lên Ultimate.</summary>
         public static EvolutionStage StageFor(int index) =>
