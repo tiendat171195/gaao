@@ -283,7 +283,11 @@ namespace PawAI.Pet.View
             for (int k = 0; k < 3; k++)
                 Prim.Make(PrimitiveType.Cylinder, p, new Vector3((k - 1) * 0.045f, 0f, 0.075f), new Vector3(0.035f, 0.003f, 0.035f), mud);
             _prints.Enqueue(p);
-            while (_prints.Count > MaxPrints) Destroy(_prints.Dequeue().gameObject);
+            while (_prints.Count > MaxPrints)
+            {
+                Transform old = _prints.Dequeue();   // dấu cũ thường đã tự mờ và bị hủy ở FadePrint
+                if (old != null) Destroy(old.gameObject);
+            }
             StartCoroutine(FadePrint(p));
         }
 

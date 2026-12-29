@@ -1330,6 +1330,9 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **29/12/2026 — Sửa lỗi NullReferenceException ở dấu chân bùn** (báo lỗi trong game, bản 0.6.0)
+  - Dấu chân tự mờ rồi bị hủy sau 8,5 giây nhưng vẫn nằm trong hàng đợi; bé dơ đi chậm quá 22 dấu thì `PetNeedFx.Print` hủy lại dấu đã mất. Mỗi lần lỗi còn bỏ dở `Update` khung đó và để lại 1 dấu chân không tự mờ.
+  - Test: chạy đúng `PetNeedFx` 3 phút với bộ giả lập nhỏ ngoài repo, bé đi 0,5 m/s: trước 141 lỗi, sau 0. UnityCompileCheck 0 lỗi, AsmdefCheck `--player` đạt (14 asmdef). Rà các chỗ khác giữ vật tự hủy trong danh sách / hàng đợi: không thấy lỗi tương tự. Chưa chạy lại LogicTests, UiTapTests, GardenTapTests, chưa xem trong Unity thật và trên máy.
 - **29/12/2026 — Hộp quà mỗi ngày: sửa lúc mở nắp** (Dat: "Hộp quà mở mỗi ngày vẫn hơi lỗi", "Lúc mở nắp"; GDD G99, ảnh `Docs/art/70_mo_hop_qua.jpg`)
   - **Vì sao lỗi (có từ 18/12):** model là 1 vỏ rỗng bị cắt ngang mặt trên: vành nắp ở lại trên hộp, trong hộp không có thành và đáy, nắp nhìn từ dưới cũng rỗng. Nắp lại là con của hộp, hộp teo thì nắp đang bay bị kéo tụt xuống; hết cảnh trong 0,75 giây.
   - **Sửa model:** `Tools/Blender/gift_box_open.py` cắt lại dưới vành nắp, thêm lòng nắp, cổ hộp, thành trong, đáy. Đóng nắp nhìn ngoài y như cũ. 1.956 tam giác, ngân sách ô nâng 1.500 → 2.000.
