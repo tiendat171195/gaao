@@ -114,6 +114,9 @@ namespace UnityEngine
             }
         }
 
+        /// <summary>Việc chạy ngầm nhiều khung hình: ngoài Unity không chạy.</summary>
+        public object StartCoroutine(System.Collections.IEnumerator routine) => null;
+
         /// <summary>1 khung hình: Start (lần đầu) → Update → LateUpdate.</summary>
         internal void Tick()
         {

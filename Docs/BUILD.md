@@ -599,3 +599,14 @@ Bé cần tình thân từ cấp Thân thiết và đang thức. Bảng DEV ▸ 
 3. Khoảng 2 giây sau, hộp, nắp và xu cùng thu nhỏ tại chỗ rồi mất. Số Coin ghi trên dòng chữ báo quà, xu văng ra chỉ để đẹp.
 4. Chạm lúc hộp đang lắc, và chạm ngay lúc hộp vừa phồng lên: không giật, không teo nhỏ.
 5. Thấy lạ thì quay màn hình đoạn mở nắp.
+
+## 32. Khói mùi lúc bé dơ
+
+Bảng DEV ▸ **Bẩn** là bé bốc mùi ngay.
+
+1. Bé đứng yên: 2, 3 làn khói xanh mềm lượn lên từ lưng rồi tan, không còn vạch xanh rời.
+2. Đổi giờ sang đêm: khói vẫn thấy nhưng không phát sáng.
+3. Chụm / mở zoom hết cỡ 2 đầu: gần thì mềm, xa vẫn nhận ra.
+4. Bé đi, chạy: khói ngả ra sau lưng, không kéo thành vệt dài.
+5. Tắm xong: khói tan dần trong khoảng 2 giây.
+6. Bé đói sôi bụng: nét sóng vàng cạnh bụng là 1 nét liền.

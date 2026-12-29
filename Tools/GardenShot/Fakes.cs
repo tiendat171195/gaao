@@ -115,7 +115,7 @@ namespace PawAI.Pet.View
     /// <summary>Không có tiếng ở đây.</summary>
     public static class PetVoicePlayer
     {
-        public static void Play(PawAI.Pet.VoiceMood mood, float volume = 1f) { }
+        public static void Play(PawAI.Pet.VoiceMood mood, float volume = 1f, float jitter = 0f) { }
         public static void Echo(float volume, float pan) { }
     }
 }

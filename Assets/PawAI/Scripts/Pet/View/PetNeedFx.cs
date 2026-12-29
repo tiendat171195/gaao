@@ -11,10 +11,11 @@ namespace PawAI.Pet.View
     /// <summary>
     /// Phase 24 — hiệu ứng "bé nói nhu cầu" (không chữ, không thanh số), đọc được từ camera trên cao trên điện thoại:
     ///   bong bóng tim vỡ (buồn) · mặt trăng (mệt) · giọt nước (dơ) — thiếu nặng thì to hơn, nhấp nháy + dấu "!" đỏ;
-    ///   bụng sôi: vạch sóng ở bụng + tiếng ọt ọt · thở dài: làn hơi xám · gãi: lông bay + tiếng sột soạt · rũ bụi: đám bụi nâu;
-    ///   buồn nặng: nước mắt rơi · dơ: vệt mùi hôi xanh bốc lên · dơ nặng: dấu chân bùn · ăn: vụn đồ ăn văng · chạy nhanh / phanh: bụi ở chân ·
+    ///   bụng sôi: nét sóng ở bụng + tiếng ọt ọt · thở dài: làn hơi xám · gãi: lông bay + tiếng sột soạt · rũ bụi: đám bụi nâu;
+    ///   buồn nặng: nước mắt rơi · dơ: làn khói mùi xanh bốc lên từ lưng (<see cref="StinkPlume"/>) · dơ nặng: dấu chân bùn · ăn: vụn đồ ăn văng · chạy nhanh / phanh: bụi ở chân ·
     ///   vui: nốt nhạc bay.
-    /// Dựng bằng khối cơ bản, gốc riêng (không làm con của thú) như <see cref="PetMoodFx"/>.
+    /// Dựng bằng khối cơ bản, gốc riêng (không làm con của thú) như <see cref="PetMoodFx"/>. Khói mùi + nét sóng bụng là dải mềm vẽ chung 1 lượt qua
+    /// <see cref="GlowFx"/>, không đổ bóng (29/12: trước ghép từ 4 thanh hộp rời nhau, nhìn như lỗi UI).
     /// </summary>
     public sealed class PetNeedFx : MonoBehaviour
     {
@@ -22,7 +23,7 @@ namespace PawAI.Pet.View
         {
             public Transform T;
             public Vector3 Pos, Vel;
-            public float Age, Life, Size, Spin;
+            public float Age, Life, Size;
             public bool Gravity, Face;
         }
 
@@ -37,7 +38,11 @@ namespace PawAI.Pet.View
         private float _iconT = -1f, _iconHold;
         private bool _iconUrgent;
         private bool _tears, _stink, _mud;
-        private float _tearT, _stinkT, _rumbleT = -1f;
+        private float _tearT, _rumbleT = -1f;
+        private readonly StinkPlume _plume = new StinkPlume();
+        private GlowFx _soft;
+        private readonly List<Vector3> _softPts = new List<Vector3>();
+        private readonly List<Color> _softCols = new List<Color>();
         private Vector3 _lastPrint;
         private bool _printLeft;
 
@@ -66,7 +71,7 @@ namespace PawAI.Pet.View
             _iconHold = urgent ? 2.4f : 1.8f;
         }
 
-        /// <summary>Bụng sôi: vạch sóng nháy ở bụng + tiếng ọt ọt.</summary>
+        /// <summary>Bụng sôi: nét sóng nháy ở bụng + tiếng ọt ọt.</summary>
         public void Rumble()
         {
             if (_root == null) return;
@@ -153,7 +158,7 @@ namespace PawAI.Pet.View
             PetVoicePlayer.Play(VoiceMood.Happy, 0.22f, 0.12f);
         }
 
-        /// <summary>Buồn nặng: nước mắt rơi lã chã · dơ: vệt mùi hôi · dơ nặng: dấu chân bùn.</summary>
+        /// <summary>Buồn nặng: nước mắt rơi lã chã · dơ: khói mùi · dơ nặng: dấu chân bùn.</summary>
         public void SetLasting(bool tears, bool stink, bool mud)
         {
             _tears = tears;
@@ -166,7 +171,7 @@ namespace PawAI.Pet.View
         {
             if (_root == null || _avatar == null) return;
             if (_cam == null) _cam = Camera.main;
-            float dt = Time.deltaTime, time = Time.time;
+            float dt = Time.deltaTime;
             Vector3 head = _avatar.HeadTop;
 
             // ---- bong bóng nhu cầu ----
@@ -190,17 +195,12 @@ namespace PawAI.Pet.View
                 }
             }
 
-            // ---- bụng sôi: 3 vạch sóng nháy cạnh bụng ----
+            // ---- bụng sôi: 3 nét sóng nháy cạnh bụng ----
             if (_rumbleT >= 0f)
             {
                 _rumbleT += dt;
-                if (_rumbleT < 0.9f && Mathf.Repeat(_rumbleT, 0.3f) < dt)
-                {
-                    Vector3 belly = transform.position + Vector3.up * 0.32f + transform.right * (_rumbleT < 0.45f ? 0.32f : -0.32f);
-                    Bit w = Spawn(null, default, belly, Vector3.up * 0.15f, 1f, 0.45f, face: true);
-                    if (w != null) BuildWave(w.T, Prim.Hex("#F4B740"));
-                }
-                if (_rumbleT >= 0.9f) _rumbleT = -1f;
+                if (_rumbleT >= RumbleBeats * RumbleBeat + RumbleLife) _rumbleT = -1f;
+                else DrawRumble();
             }
 
             // ---- nước mắt ----
@@ -215,17 +215,13 @@ namespace PawAI.Pet.View
                 }
             }
 
-            // ---- mùi hôi: vệt xanh ngoằn ngoèo bốc lên từ lưng ----
-            if (_stink)
+            // ---- mùi hôi: làn khói xanh lượn lên từ lưng ----
+            if (_stink || _plume.Alive)
             {
-                _stinkT -= dt;
-                if (_stinkT <= 0f)
-                {
-                    _stinkT = 0.55f;
-                    Vector3 back = transform.position + Vector3.up * 0.7f + transform.right * Random.Range(-0.2f, 0.2f) - Flat(transform.forward) * 0.15f;
-                    Bit w = Spawn(null, default, back, new Vector3(0f, 0.35f, 0f), 1f, 1.6f, face: true, wobble: true);
-                    if (w != null) BuildWave(w.T, Prim.Hex("#9BC46A"), vertical: true);
-                }
+                float tall = Mathf.Max(0.2f, head.y - transform.position.y);
+                Vector3 back = transform.position + Vector3.up * (tall * 0.52f) - Flat(transform.forward) * (tall * 0.18f);
+                _plume.Step(dt, _stink, N(back), N(Flat(transform.right)), N(Flat(transform.forward)), tall / 0.8f);
+                DrawStink();
             }
 
             // ---- dấu chân bùn ----
@@ -265,8 +261,7 @@ namespace PawAI.Pet.View
                     b.Pos.y = 0.02f;
                     b.Vel = Vector3.zero;
                 }
-                float wob = b.Spin != 0f ? Mathf.Sin(time * 5f + b.Spin) * 0.04f : 0f;
-                b.T.position = b.Pos + transform.right * wob;
+                b.T.position = b.Pos;
                 float fade = t > 0.7f ? (1f - t) / 0.3f : 1f;
                 float grow = t < 0.12f ? t / 0.12f : 1f;
                 b.T.localScale = Vector3.one * b.Size * fade * grow;
@@ -305,7 +300,7 @@ namespace PawAI.Pet.View
         }
 
         private Bit Spawn(PrimitiveType? type, Color c, Vector3 pos, Vector3 vel, float size, float life,
-                          bool gravity = false, bool face = false, float delay = 0f, bool stretch = false, bool wobble = false)
+                          bool gravity = false, bool face = false, float delay = 0f, bool stretch = false)
         {
             if (_bits.Count >= MaxBits) return null;
             Transform t;
@@ -318,7 +313,7 @@ namespace PawAI.Pet.View
             else t = Prim.Group(_root, "Glyph");
             t.position = pos;
             t.localScale = Vector3.zero;
-            var b = new Bit { T = t, Pos = pos, Vel = vel, Life = life, Size = size, Gravity = gravity, Face = face, Age = -delay, Spin = wobble ? Random.Range(0.1f, 6f) : 0f };
+            var b = new Bit { T = t, Pos = pos, Vel = vel, Life = life, Size = size, Gravity = gravity, Face = face, Age = -delay };
             _bits.Add(b);
             return b;
         }
@@ -377,16 +372,111 @@ namespace PawAI.Pet.View
             return a;
         }
 
-        private static void BuildWave(Transform t, Color c, bool vertical = false)
+        // ------------------------------------------------------------------ dải mềm (khói mùi, nét sóng bụng)
+
+        private const int SoftCols = 7, RumbleBeats = 3;
+        private const float RumbleBeat = 0.3f, RumbleLife = 0.45f;
+
+        /// <summary>Màu tuyến tính. Hạt sáng không nhận nắng nên đêm phải tự dịu, không thì khói phát sáng như ma trơi.</summary>
+        private static readonly Color StinkDay = new Color(0.38f, 0.55f, 0.17f), StinkNight = new Color(0.095f, 0.155f, 0.065f),
+                                      RumbleDay = new Color(0.9f, 0.46f, 0.05f), RumbleNight = new Color(0.42f, 0.22f, 0.04f);
+
+        private bool SoftReady()
         {
-            for (int i = 0; i < 4; i++)
+            if (_soft == null) _soft = GlowFx.Create(_root, 128);
+            return _soft.Ready && _cam != null;
+        }
+
+        /// <summary>0 = đêm, 1 = trưa: theo ánh trời của vườn nên chiều tà, trời mưa cũng dịu đúng.</summary>
+        private static float DayNow
+        {
+            get
             {
-                float s = (i % 2 == 0 ? 1f : -1f) * 0.025f;
-                Vector3 p = vertical ? new Vector3(s, i * 0.05f, 0f) : new Vector3(i * 0.05f - 0.075f, s, 0f);
-                Prim.Make(PrimitiveType.Cube, t, p, new Vector3(0.055f, 0.016f, 0.01f), c,
-                          rotation: Quaternion.Euler(0f, 0f, (vertical ? 90f : 0f) + (i % 2 == 0 ? 40f : -40f)));
+                Color sky = RenderSettings.ambientSkyColor.linear, side = RenderSettings.ambientEquatorColor.linear;
+                float k = Mathf.Clamp01(((sky.g + side.g) / 0.74f - 0.16f) / 0.84f);
+                return Mathf.Pow(k, 1.6f);
             }
         }
+
+        private void DrawStink()
+        {
+            if (!SoftReady()) return;
+            float day = DayNow, thick = Mathf.Lerp(1f, 1.2f, day);   // nền trưa sáng: khói đậm hơn chút mới thấy
+            Color c = Color.Lerp(StinkNight, StinkDay, day);
+            Vector3 fwd = _cam.transform.forward, eye = _cam.transform.position;
+            // máy quay lùi xa thì khói to thêm chút cho còn đọc được
+            float far = Mathf.Clamp((transform.position - eye).magnitude / 12.5f, 1f, 1.45f);
+            for (int s = 0; s < StinkPlume.Strands; s++)
+            {
+                int n = _plume.Count(s);
+                if (n < 3) continue;
+                _softPts.Clear();
+                _softCols.Clear();
+                System.Numerics.Vector3 lean = _plume.Lean(s);
+                Vector3 across = Vector3.Cross(new Vector3(lean.X, lean.Y, lean.Z), fwd);
+                across = across.sqrMagnitude > 1e-8f ? across.normalized : _cam.transform.right;
+                Vector3 prev = StinkAt(s, 0, across, far, out float width, out float alpha), at = prev;
+                for (int k = 0; k < n; k++)
+                {
+                    float w = 0f, a = 0f;
+                    Vector3 next = k + 1 < n ? StinkAt(s, k + 1, across, far, out w, out a) : at;
+                    AddSoft(at, next - prev, width * far, c, alpha * 0.42f * thick, eye);   // sợi giữa: mắt đọc ra 1 làn liền
+                    if (alpha > 0.02f)   // bông khói xù bọc ngoài sợi
+                        _soft.Draw(new Glow { Pos = at, Size = width * far * 1.9f, Color = new Color(c.r, c.g, c.b, alpha * 0.2f * thick), Opacity = 1f, Shape = GlowShape.Smoke, Angle = _plume.Twist(s, k) });
+                    prev = at;
+                    at = next;
+                    width = w;
+                    alpha = a;
+                }
+                _soft.DrawSheet(_softPts, _softCols, SoftCols, 1f);
+            }
+        }
+
+        private Vector3 StinkAt(int strand, int k, Vector3 across, float far, out float width, out float alpha)
+        {
+            _plume.Sample(strand, k, out System.Numerics.Vector3 p, out float sway, out width, out alpha);
+            return new Vector3(p.X, p.Y, p.Z) + across * (sway * far);
+        }
+
+        /// <summary>Bụng sôi: từng nét sóng nằm ngang 1 hơi liền, bên phải rồi bên trái bụng, trôi nhẹ lên và tắt.</summary>
+        private void DrawRumble()
+        {
+            if (!SoftReady()) return;
+            Color c = Color.Lerp(RumbleNight, RumbleDay, DayNow);
+            Vector3 right = _cam.transform.right, up = _cam.transform.up, eye = _cam.transform.position;
+            for (int i = 0; i < RumbleBeats; i++)
+            {
+                float t = (_rumbleT - i * RumbleBeat) / RumbleLife;
+                if (t <= 0f || t >= 1f) continue;
+                Vector3 mid = transform.position + Vector3.up * (0.32f + 0.07f * t) + transform.right * (i % 2 == 0 ? 0.32f : -0.32f);
+                float show = Mathf.Clamp01(t / 0.15f) * Mathf.Clamp01((1f - t) / 0.35f);
+                _softPts.Clear();
+                _softCols.Clear();
+                const int n = 21;
+                for (int k = 0; k < n; k++)
+                {
+                    float u = k / (n - 1f), turn = u * Mathf.PI * 4f + t * 5f, ends = Mathf.Clamp01(Mathf.Min(u, 1f - u) * 5f);
+                    Vector3 at = mid + right * ((u - 0.5f) * 0.26f) + up * (Mathf.Sin(turn) * 0.024f);
+                    AddSoft(at, right * 0.26f + up * (Mathf.Cos(turn) * 0.024f * Mathf.PI * 4f), 0.034f * (0.5f + 0.5f * ends), c, show * ends, eye);
+                }
+                _soft.DrawSheet(_softPts, _softCols, SoftCols, 1f);
+            }
+        }
+
+        /// <summary>1 hàng ngang của dải: giữa đặc, 2 mép tan dần, mặt dải quay về máy quay.</summary>
+        private void AddSoft(Vector3 at, Vector3 along, float width, Color c, float alpha, Vector3 eye)
+        {
+            Vector3 side = Vector3.Cross(at - eye, along);
+            side = side.sqrMagnitude > 1e-10f ? side.normalized * (width * 0.5f) : Vector3.zero;
+            for (int x = 0; x < SoftCols; x++)
+            {
+                float v = x / (SoftCols - 1f) * 2f - 1f, soft = 1f - v * v;
+                _softPts.Add(at + side * v);
+                _softCols.Add(new Color(c.r, c.g, c.b, alpha * soft * soft));
+            }
+        }
+
+        private static System.Numerics.Vector3 N(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
 
         private static void BuildNote(Transform t, Color c)
         {

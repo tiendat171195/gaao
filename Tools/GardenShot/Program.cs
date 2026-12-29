@@ -219,6 +219,13 @@ namespace GardenShot
                     EvolvePreview.Run(args[1], a, evolve.Substring(8), parent, cam, layout, cat);
                     continue;
                 }
+                string stink = args.FirstOrDefault(q => q.StartsWith("-stink="));   // bé dơ: khói mùi (xem StinkPreview), -face= hướng mặt bé (độ)
+                if (stink != null)
+                {
+                    string face = args.FirstOrDefault(q => q.StartsWith("-face="));
+                    if (face != null) cat.transform.rotation = Quaternion.Euler(0f, float.Parse(face.Substring(6), CultureInfo.InvariantCulture), 0f);
+                    StinkPreview.Run(cat.transform, stink.Substring(7), args.FirstOrDefault(q => q.StartsWith("-rumble="))?.Substring(8));
+                }
                 if (Has("-rainbow"))   // cầu vồng sau mưa: đứng yên trong vườn, đổi góc máy để soi
                 {
                     bowFx ??= GlowFx.Create(parent.transform, 200);

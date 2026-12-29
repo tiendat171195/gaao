@@ -1330,6 +1330,14 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **29/12/2026 — Mùi hôi lúc bé dơ thành làn khói mềm** (Dat: "Lỗi UI thì phải, có mấy cái màu xanh bay lơ lửng"; ảnh `Docs/art/71_mui_hoi.jpg`)
+  - **Vì sao nhìn như lỗi:** mỗi "vệt mùi" ghép từ 4 thanh hộp, đầu các thanh không chạm nhau nên thành mấy vạch rời; lại đặt cứng cao 0,7 m nên với bé nhỏ thì lơ lửng trên đầu.
+  - **Mới:** `StinkPlume` (C# thuần) nhả 3 làn khói so le từ lưng, lượn chữ S, càng cao càng xòe rồi tan; bé đi thì khói ngả ra sau; chỗ bốc khói theo chiều cao thật của bé. `PetNeedFx` vẽ bằng `GlowFx` (sợi giữa + bông khói): 1 lượt vẽ cho cả đám, trước là 4 khối mỗi vệt, 2 đến 3 vệt cùng lúc; không đổ bóng.
+  - Màu theo ánh trời của vườn (`DayNow`): đêm, chiều tà, mưa đều dịu xuống, không phát sáng. Máy quay lùi xa thì khói to thêm tới 1,45 lần.
+  - **Sửa kèm:** nét sóng lúc bụng sôi (vàng cam) cũng rời khúc y như vậy, giờ là 1 nét liền.
+  - Lúc nào bốc mùi (độ dơ từ 0,3) giữ nguyên.
+  - **Công cụ:** `GardenShot -stink=<cao>,<giây>,<tốc độ>,<giây chạy trước> [-rumble=] [-face=]` chạy đúng `PetNeedFx`.
+  - Test: 7 ca mới `StinkPlumeTests` qua (chạy bằng bộ thay NUnit nhỏ ngoài repo); UnityCompileCheck thường + Android 0 lỗi, AsmdefCheck `--player` đạt. Chưa chạy LogicTests, UiTapTests, GardenTapTests, NetStandardCheck (cần gói NuGet). Chưa xem trong Unity thật và trên máy: BUILD mục 32.
 - **29/12/2026 — Sửa lỗi NullReferenceException ở dấu chân bùn** (báo lỗi trong game, bản 0.6.0)
   - Dấu chân tự mờ rồi bị hủy sau 8,5 giây nhưng vẫn nằm trong hàng đợi; bé dơ đi chậm quá 22 dấu thì `PetNeedFx.Print` hủy lại dấu đã mất. Mỗi lần lỗi còn bỏ dở `Update` khung đó và để lại 1 dấu chân không tự mờ.
   - Test: chạy đúng `PetNeedFx` 3 phút với bộ giả lập nhỏ ngoài repo, bé đi 0,5 m/s: trước 141 lỗi, sau 0. UnityCompileCheck 0 lỗi, AsmdefCheck `--player` đạt (14 asmdef). Rà các chỗ khác giữ vật tự hủy trong danh sách / hàng đợi: không thấy lỗi tương tự. Chưa chạy lại LogicTests, UiTapTests, GardenTapTests, chưa xem trong Unity thật và trên máy.

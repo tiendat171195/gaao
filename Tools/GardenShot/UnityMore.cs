@@ -47,6 +47,8 @@ namespace UnityEngine
 
     public enum LODFadeMode { None, CrossFade, SpeedTree }
 
+    public sealed class WaitForSeconds { public WaitForSeconds(float seconds) { } }
+
     public static class StaticBatchingUtility { public static void Combine(GameObject root) { } public static void Combine(GameObject[] all, GameObject root) { } }
 
     public readonly struct Plane
