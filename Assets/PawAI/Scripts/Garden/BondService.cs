@@ -332,7 +332,7 @@ namespace PawAI.Garden
         {
             BondData b = Data;
             if (b == null) return;
-            string yesterday = DayKey(_time.UtcNow.AddDays(-1));
+            string yesterday = GameDay.Key(GameDay.Parse(Today) - 1);   // lùi theo khóa ngày: lịch game không bao giờ lùi, hỏi "hôm qua" thì nó vẫn trả hôm nay
             b.Day = yesterday;
             b.LastCareDay = yesterday;
             b.GreetDay = yesterday;

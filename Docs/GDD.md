@@ -687,7 +687,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Mỗi ngày đổi được 1 nhiệm vụ chưa xong (hòm thư gợi ý đổi nhiệm vụ đấu) sang 1 việc chăm chưa có trong danh sách: người không thích đánh nhau vẫn xong đủ 3 nhiệm vụ.
 - **Hình (Phase 12.5).**
   - Vườn: sổ tay của bé đặt trên gốc cây bên trái ổ ngủ, trái tim trên sổ đập rộn ràng khi có quà / kỷ niệm mới. Sổ tay cuộn được, 5 thẻ: Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo.
-  - Hộp quà nơ xanh trước ổ ngủ (lắc lư gọi bạn), chạm = mở quà.
+  - Hộp quà xanh nơ vàng trên bãi cỏ (lắc lư gọi bạn), chạm = mở quà (cảnh mở nắp: G99).
   - Lần đầu vào vườn mỗi ngày (từ Quen thuộc) bé chạy về phía bạn, nhảy cẫng lên + tim bay ("Bé nhớ bạn lắm" nếu bạn vắng mấy ngày).
   - Lên cấp tình thân / sinh nhật: thẻ chúc mừng + bé mừng rỡ. Món khoái, kỷ niệm "lần đầu": dòng báo nhanh lần lượt.
   - Dạy trò: dải trên ghi trò + cách dạy, dải dưới hiện chuỗi mũi tên to (vuốt đúng sáng xanh, sai lắc đỏ), giữa màn để thấy bé làm trò.
@@ -1546,6 +1546,10 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Nhiệm vụ battle pass "tưới nước" tính lần bạn nhờ; lần bé tự ý đi tưới và lần tưới ngay sau khi gieo không tính.
   - **Con sâu mới:** 1 thân liền 8 đốt, đầu tròn có mắt, má hồng, 2 râu, chân; bò kiểu cong lưng rồi duỗi, thỉnh thoảng dừng gặm. Bị vồ thì văng ra bãi cỏ.
   - **Bong bóng suy nghĩ / câu nói:** vẽ trên lớp giao diện (dưới HUD) thay cho khối cầu 3D, nên không đổ bóng xuống cỏ, không bị hậu kỳ kéo trắng thành xám. Giọt nước và dấu chân trên luống cũng không đổ bóng.
+- **G99 — Mở hộp quà bé tặng** (29/12/2026, `Garden/Scenery/GiftBoxMotion.cs`, `Garden/View/BondViews.cs`, `Tools/Blender/gift_box_open.py`, ảnh `Docs/art/70_mo_hop_qua.jpg`; Dat: "Hộp quà mở mỗi ngày vẫn hơi lỗi", "Lúc mở nắp")
+  - Hộp nhún, nắp bật lên khỏi cổ hộp, lộn 1 vòng sang phải, rơi xuống cỏ, nằm ngửa mặt nơ lên. 5 xu và sao văng ra, hộp mở 1 lúc rồi cùng thu nhỏ. Cả cảnh 2,65 giây.
+  - Model: nắp gồm cả vành; hộp có cổ, 4 thành trong, đáy giấy vàng cao hơn ngọn cỏ.
+  - Luật quà, số Coin, hạt giống giữ nguyên. Quà theo ngày game 6 giờ sáng GMT+7, múi giờ của máy không ảnh hưởng.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

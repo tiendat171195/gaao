@@ -1330,6 +1330,13 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **29/12/2026 — Hộp quà mỗi ngày: sửa lúc mở nắp** (Dat: "Hộp quà mở mỗi ngày vẫn hơi lỗi", "Lúc mở nắp"; GDD G99, ảnh `Docs/art/70_mo_hop_qua.jpg`)
+  - **Vì sao lỗi (có từ 18/12):** model là 1 vỏ rỗng bị cắt ngang mặt trên: vành nắp ở lại trên hộp, trong hộp không có thành và đáy, nắp nhìn từ dưới cũng rỗng. Nắp lại là con của hộp, hộp teo thì nắp đang bay bị kéo tụt xuống; hết cảnh trong 0,75 giây.
+  - **Sửa model:** `Tools/Blender/gift_box_open.py` cắt lại dưới vành nắp, thêm lòng nắp, cổ hộp, thành trong, đáy. Đóng nắp nhìn ngoài y như cũ. 1.956 tam giác, ngân sách ô nâng 1.500 → 2.000.
+  - **Sửa cảnh mở:** `GiftBoxMotion` (C# thuần) + `GiftBoxView`; nắp rời hẳn khỏi hộp lúc bật. Bỏ `TapBounce` trên hộp (giành cỡ hộp với lúc phồng lên), hết 1 hình nháy nguyên cỡ lúc hộp mới hiện.
+  - **Sửa kèm:** nút DEV "Ngày mới" không cho quà lại từ khi có lịch game 26/12 (lịch không lùi nên "hôm qua" vẫn ra hôm nay).
+  - **Công cụ:** `GardenShot -show -giftopen=cách,nghiêng,từ,tới,hình/giây`; `Raster` ẩn mặt sau như Cull Back.
+  - Test: 1998 logic (5 test mới `GiftBoxTests`), 67 UiTap, 20 GardenTap, 20 server, AsmdefCheck 3 chế độ, NetStandard, compile thường + Android đều qua. Chưa xem trong Unity thật và trên máy: BUILD mục 31.
 - **29/12/2026 — Quái chỉ còn chậm lúc vẽ ở map 1** (Dat: "Làm lại chỉ cho chương 1 là slow motion lúc vẽ thôi… Test thử xem khó không"; GDD G96)
   - Một chỗ làm chậm dùng chung cho nét của bạn, nét sáng của lá bùa và bé tự đánh; giờ chỉ bật ở map 1.
   - Bé học né theo chủ: đo lại số mốc theo nhịp mới, không thì bé không bao giờ né.

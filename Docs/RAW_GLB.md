@@ -117,7 +117,7 @@ Cột cuối là tham số `--split` mới: tách phần theo độ cao / trục
 | 14 | `Art/RawGlb/Crop_Strawberry.glb` | `20261218171729_6c6d0f2a.glb` | `Garden/Props/Crop_Strawberry.fbx` |  |
 | 15 | `Art/RawGlb/Crop_Sprout.glb` | `20261218171956_054d1565.glb` | `Garden/Props/Crop_Sprout.fbx` |  |
 | 16 | `Art/RawGlb/Crop_Seeds.glb` | `20261218172110_8235a71a.glb` | `Garden/Props/Crop_Seeds.fbx` |  |
-| 17 | `Art/RawGlb/GiftBox.glb` | `20261218175846_a61f85c6.glb` | `Garden/Props/GiftBox.fbx` | `top:Lid:0.72` (nắp) |
+| 17 | `Art/RawGlb/GiftBox.glb` | `20261218175846_a61f85c6.glb` | `Garden/Props/GiftBox.fbx` | `top:Lid:0.72`, rồi chạy `gift_box_open.py` (29/12: vành nắp, lòng hộp) |
 | 18 | `Art/RawGlb/Prop_Cookies.glb` | `20261218175950_15ff8b1e.glb` | `Garden/Props/Prop_Cookies.fbx` |  |
 | 19 | `Art/RawGlb/Prop_MilkSaucer.glb` | `20261218180842_25fe8d61.glb` | `Garden/Props/Prop_MilkSaucer.fbx` | `inner:Milk:0.75:0.3` (mặt sữa) |
 | 20 | `Art/RawGlb/FarmBed.glb` | `20261218181048_042972cb.glb` | `Garden/Props/FarmBed.fbx` |  |

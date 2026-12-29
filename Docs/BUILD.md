@@ -588,3 +588,13 @@ Bảng DEV ▸ xóa hết, chơi lại từ đầu, rồi đi hết hướng d�
 7. **Thẻ cây:** chạm luống còn ẩm: chỉ có tên cây, đất còn ẩm bao lâu, tới mấy giờ.
 8. **Thoát game ngay sau khi chạm** (bé đang thức): mở lại thấy việc đã xong. Lúc bé ngủ: mở lại dấu chân còn đó.
 9. **Người chơi mới:** bước Trồng cây chờ bé gieo và tưới xong mới sang bước cuối.
+
+## 31. Mở hộp quà mỗi ngày (GDD G99)
+
+Bé cần tình thân từ cấp Thân thiết và đang thức. Bảng DEV ▸ **Ngày mới** (nhóm tình thân) là có hộp quà lại để thử nhiều lần.
+
+1. Chạm hộp: hộp nhún, nắp bật thẳng lên rồi lộn sang phải, rơi xuống cỏ, nằm yên với cái nơ ở trên. Vành nắp đi theo nắp, không còn dính lại trên hộp.
+2. Lúc mở, nhìn từ trên và xoay camera một vòng: hộp có 4 thành và đáy vàng, không nhìn xuyên ra cỏ. Mặt dưới nắp lúc lộn cũng kín.
+3. Khoảng 2 giây sau, hộp, nắp và xu cùng thu nhỏ tại chỗ rồi mất. Số Coin ghi trên dòng chữ báo quà, xu văng ra chỉ để đẹp.
+4. Chạm lúc hộp đang lắc, và chạm ngay lúc hộp vừa phồng lên: không giật, không teo nhỏ.
+5. Thấy lạ thì quay màn hình đoạn mở nắp.

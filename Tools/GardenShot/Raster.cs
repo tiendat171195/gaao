@@ -106,7 +106,7 @@ namespace GardenShot
             public Tex Tex;
             public Color Tint;
             public float Glow;
-            public bool TwoSided;
+            public bool TwoSided, HideBack;
             public int Mode;
             public Color A, B, C;
             public float Scale, Level;
@@ -232,6 +232,7 @@ namespace GardenShot
             if (shader == "PawAI/Model" || shader.StartsWith("Universal")) b.Tint = o.mat.color.linear;
             if (o.k == Kind.Unlit && o.mat.GetTexture("_BaseMap") == null) b.Tint = o.mat.color;
             if (shader == "PawAI/Model") b.Glow = o.mat.GetFloat("_Glow");
+            b.HideBack = shader == "PawAI/Model" && o.mat.GetFloat("_Cull") == 2f;   // như Cull Back: vỏ hở nhìn từ trong ra thì thấy xuyên qua
             bool water = shader == "PawAI/Water";
             var vs = new V[m.Verts.Count];
             Color waterC = Color.black;
@@ -335,7 +336,7 @@ namespace GardenShot
             float minX = MathF.Min(a.X, MathF.Min(b.X, c.X)), maxX = MathF.Max(a.X, MathF.Max(b.X, c.X));
             if (maxX < 0f || minX > _w) return;
             float area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
-            if (MathF.Abs(area) < 1e-6f) return;
+            if (MathF.Abs(area) < 1e-6f || q.HideBack && area < 0f) return;
             int x0 = Math.Max(0, (int)minX), x1 = Math.Min(_w - 1, (int)maxX), y0 = Math.Max(by0, (int)minY), y1 = Math.Min(by1, (int)maxY);
             float inv = 1f / area;
             for (int y = y0; y <= y1; y++)

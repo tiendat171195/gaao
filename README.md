@@ -49,7 +49,7 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chân mèo ▸ **Cài đặt** | bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
 | Chạm vào **cổng thi đấu** (huy hiệu 2 kiếm, thảm đỏ, 2 chậu lửa ở sân sau) | 2 ô chọn: **1vs1** (bậc, Elo, Tìm trận, Đấu tập) · **Leo tháp** |
 | Chạm **cuốn sổ trên gốc cây** (bên trái ổ ngủ) | Sổ tay của bé: Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo / Nhật ký. Trái tim trên sổ đập là có quà / kỷ niệm / trang nhật ký mới (Phase 12–13) |
-| Chạm **hộp quà** trước ổ ngủ | Mở quà bé tặng hôm nay (từ tình thân Thân thiết) |
+| Chạm **hộp quà** trên bãi cỏ | Mở quà bé tặng hôm nay (từ tình thân Thân thiết) |
 | Chạm **biển gỗ** góc sau bên trái vườn | Chọn **Đi dạo cùng bé** (không có quái) hoặc **Săn quái** (Thám hiểm) |
 
 Thú tự làm khi rảnh: đi lang thang; đói thì tới chòi ăn đứng chờ; buồn ngủ thì nằm ngủ ngay trong vườn: bãi cỏ, bóng cây, ghế gỗ, tùy bé thích (ban đêm buồn ngủ sớm hơn, ngủ một mạch tới sáng); hơi mệt thì ra ghế gỗ ngồi (nếu có); chán thì tự đẩy bóng chơi (nếu có bóng); bướm ở vòm hoa bay tới thì đuổi theo. Thân với bạn rồi thì mỗi ngày chạy ra chào bạn, tặng quà, và lúc vui tự làm trò cho bạn xem (Phase 12). Bé còn nói chuyện bằng bong bóng trên đầu, thỉnh thoảng nghĩ ra 1 điều muốn bạn làm, và phản ứng với mưa / cầu vồng (Phase 13).

@@ -50,6 +50,8 @@ namespace GardenShot
                 _cat.transform.position = GardenGround.Snap(at + yaw * new Vector3(0.7f, 0f, -1.2f));
                 Shoot(Path.Combine(args[1], "look_" + p[0].Replace(',', '_') + "_" + p[1] + ".ppm"));
             }
+            string gift = args.FirstOrDefault(a => a.StartsWith("-giftopen="));
+            if (gift != null) Gift(args[1], gift.Substring(10).Split(',').Select(x => float.Parse(x, Inv)).ToArray());
             string film = args.FirstOrDefault(a => a.StartsWith("-film="));
             if (film != null) Film(args[1], film.Substring(6).Split(','), args.FirstOrDefault(a => a.StartsWith("-wish="))?.Substring(6) ?? "");
             return 0;
@@ -93,6 +95,28 @@ namespace GardenShot
             }
             File.WriteAllLines(Path.Combine(dir, "lines.txt"), show.GetComponentsInChildren<TextMesh>(true).Select(t => t.text));   // raster_tex.py viết sẵn các dòng này
             Console.WriteLine(good + ": dài " + show.Seconds.ToString("0.0") + " giây, đông nhất " + most + " đỉnh hạt sáng trong 1 hình");
+        }
+
+        /// <summary>-giftopen=cách,nghiêng,từ giây,tới giây,hình/giây: chạm mở hộp quà bằng mã thật (GiftBoxView), giây 0 = lúc chạm.</summary>
+        private static void Gift(string dir, float[] v)
+        {
+            Hour(10f);
+            _cat.transform.position = new NVec2(0.45f, -0.75f).ToGarden();
+            _cat.transform.rotation = Quaternion.Euler(0f, 130f, 0f);
+            Vector3 at = GiftBoxView.Spot.ToGarden() + new Vector3(0.22f, 0.3f, 0f);
+            _cam.transform.rotation = Quaternion.Euler(v[1], 0f, 0f);
+            _cam.transform.position = at - _cam.transform.forward * v[0];
+            Raster.ShadowAt = at;
+            UnityEngine.Random.InitState(5);
+            GiftBoxView box = GiftBoxView.Create(_root.transform, () => { });
+            for (int i = 0; i < 48; i++) Tick(1f / 30f);
+            int fps = (int)v[4], sub = 4;
+            for (int f = (int)(v[2] * fps); f <= v[3] * fps; f++)
+            {
+                if (f == 0) box.Open();
+                Shoot(Path.Combine(dir, "g" + (f + 100).ToString("000") + ".ppm"));
+                for (int k = 0; k < sub; k++) Tick(1f / (fps * sub));
+            }
         }
 
         private static int ShowRulesRockets(ShopGood g) => PawAI.Economy.ShowRules.RocketsOf(g);

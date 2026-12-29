@@ -140,7 +140,7 @@ namespace PawAI.Core
             new PropSlot("FarmBed", "Luống rau (sống luống dài, 3 luống dùng chung; game giãn về đúng cỡ luống)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom,
                          V(3.3f, 0.18f, 0.8f), 1500, 'X'),
             new PropSlot("GiftBox", "Hộp quà bạn bè (phần nắp + nơ tách tên Lid, bật lên khi mở)", PropGroup.Zone, PropFit.Height, PropPivot.Bottom,
-                         V(0.42f, 0.5f, 0.42f), 1500, null, "Lid"),
+                         V(0.42f, 0.5f, 0.42f), 2000, null, "Lid"),
 
             // ---- đồ chăm bé đặt trong vườn
             new PropSlot("Prop_FruitBasket", "Giỏ quả", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.6f, 0.52f, 0.6f), 1500),
