@@ -55,6 +55,23 @@ namespace PawAI.Tests
             Assert.AreEqual(0f, TowerOdds.Chance(1, 0f), "không có bé / lực chiến 0");
         }
 
+        /// <summary>30/12: tập đầy thì tháp dễ hơn hẳn, chưa tập thì khó hơn, và bé tập đầy ở tầng cuối vẫn phải đánh.</summary>
+        [Test]
+        public void TrainedPet_WinsMore()
+        {
+            var c = new StatsConfig();
+            int none = 0, full = 0, n = 0;
+            foreach (int floor in new[] { 35, 45, 65, 75, 95, 99 })
+                for (int i = 0; i < 20; i++, n++)
+                {
+                    if (TowerReference.Play(floor, i, TowerReference.Skill, null, 0f).Outcome == BattleOutcome.Win0) none++;
+                    if (TowerReference.Play(floor, i, TowerReference.Skill, null, c.TrainingFull).Outcome == BattleOutcome.Win0) full++;
+                }
+            TestContext.WriteLine($"chưa tập {none}/{n}, tập đầy {full}/{n}");
+            Assert.Greater(full, none + n / 4);
+            Assert.Less(full, n, "tay chơi vẫn quyết định");
+        }
+
         [Test]
         public void Bosses_GetHarder_WithinAStage()
         {

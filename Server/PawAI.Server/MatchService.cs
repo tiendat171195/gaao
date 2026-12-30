@@ -39,10 +39,11 @@ namespace PawAI.Server
             }
             StatsConfig c = cfg.Stats;
             FighterStats s = t.Stats.ToStats();
-            // trần = giai đoạn đó + dạng mạnh nhất (+25%) + dư 5%; bệnh chỉ làm giảm nên không có sàn trên 0
-            float k = c.StageMultiplier[Math.Min(t.Stage, c.StageMultiplier.Length - 1)] * (1f + c.FormBonus) * 1.05f;
-            if (Bad(s.Hp, c.BaseHp * k) || s.Hp <= 0f || Bad(s.Atk, c.BaseAtk * k) || Bad(s.Def, c.BaseDef * k) || Bad(s.Spd, c.BaseSpd * k) ||
-                Bad(s.Crit, c.BaseCrit + c.ShadowCritBonus + 1f))
+            // trần = giai đoạn đó + dạng mạnh nhất (+25%) + đủ bí ngô (+10%) + tập đầy (+20%) + dư 5%; bệnh chỉ làm giảm nên không có sàn trên 0
+            PetStats top = StatsRules.Ceiling((EvolutionStage)t.Stage, c);
+            const float slack = 1.05f;
+            if (Bad(s.Hp, top.Hp * slack) || s.Hp <= 0f || Bad(s.Atk, top.Atk * slack) || Bad(s.Def, top.Def * slack) || Bad(s.Spd, top.Spd * slack) ||
+                Bad(s.Crit, top.Crit + 1f))
             {
                 error = "Chỉ số thú không hợp lệ";
                 return false;

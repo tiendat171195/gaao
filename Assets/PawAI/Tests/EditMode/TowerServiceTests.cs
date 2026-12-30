@@ -196,7 +196,7 @@ namespace PawAI.Tests
                 Assert.GreaterOrEqual(p, prev, "boss khối " + b);
                 prev = p;
             }
-            PetStats baby = StatsRules.Compute(EvolutionStage.Baby, AdultForm.None, 1f, _cfg.Stats);
+            PetStats baby = StatsRules.Normal(EvolutionStage.Baby, AdultForm.None, _cfg.Stats);
             PetStats f1 = _tower.FoeStats(1);
             Assert.AreEqual(baby.Atk * TowerBook.Get(1).StatFactor, f1.Atk, 1e-3f);
             Assert.Less(_tower.RecommendedPower(1), _tower.RecommendedPower(20));   // mấy tầng đầu đều dễ như nhau (G96)

@@ -330,7 +330,10 @@ namespace PawAI.Pet
         public GrowthLook Look => _pets.HasPet ? EvolutionRules.Look(_pets.Current, _time.UtcNow, _cfg.Evolution) : new GrowthLook();
 
         /// <summary>Chỉ số hiện tại (đã nhân hệ số bệnh).</summary>
-        public PetStats Stats => StatsRules.Compute(Stage, Form, _pets.HasPet ? _health.StatFactor : 0f, _cfg.Stats, Growth?.Tonic ?? 0);
+        public PetStats Stats => StatsRules.Compute(Stage, Form, _pets.HasPet ? _health.StatFactor : 0f, _cfg.Stats, Growth?.Tonic ?? 0, Growth?.Training?.Trained ?? 0f);
+
+        /// <summary>Điểm tập đang cộng bao nhiêu phần vào chỉ số (0 … StatsConfig.TrainingMax).</summary>
+        public float TrainedBonus => StatsRules.TrainingBoost(Growth?.Training?.Trained ?? 0f, _cfg.Stats) - 1f;
 
         public float Power => Stats.Power;
 

@@ -370,7 +370,7 @@ namespace PawAI.App
                 GUILayout.Label("L/N/S/T/B · tổng " + Row(eb.Total), _label);
                 GUILayout.Label("tập " + Row(eb.Training) + " · tập tính " + Row(eb.Habit) + " · bé muốn " + Row(eb.Desire), _small);
             }
-            GUILayout.Label("Điểm tập: " + evo.Training, _small);
+            GUILayout.Label("Điểm tập: " + evo.Training + $" · chỉ số +{evo.TrainedBonus:P0}", _small);
             GUILayout.Label("Phong cách: " + evo.Look.Style + (PetStyleRules.Force.HasValue ? " (ép)" : ""), _small);
             GUILayout.BeginHorizontal();   // xem 2 hướng hình ảnh ngay, không phải nuôi vài ngày
             if (GUILayout.Button("Theo cách nuôi", _button)) PetStyleRules.Force = null;

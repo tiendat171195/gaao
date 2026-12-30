@@ -540,7 +540,7 @@ Thử trên điện thoại:
 
 ## 27. Săn quái 10 map, 20 chiêu, chọn 6 chiêu (GDD G96)
 
-**Máy chủ:** đưa bản máy chủ mới lên cùng lúc với bản game này (bản mạng 9). Máy chủ cũ sẽ báo bản game không hợp.
+**Máy chủ:** đưa bản máy chủ mới lên cùng lúc với bản game này (bản mạng 10 từ 30/12). Máy chủ cũ sẽ báo bản game không hợp.
 
 1. File lưu đang chơi: mở **Săn quái**, sao cũ còn nguyên (chương 1 → map 1, chương 2 → map 2 và 3, chương 3 → map 4). Bé đã có hệ vẫn còn Khiên hệ, Chiêu hệ, Tuyệt chiêu.
 2. Bảng DEV ▸ xóa hết, chơi bé mới: màn 1-1 có 9 quái, chỉ 1 lá bùa chữ V. Sang 1-2 có thêm lá "MỚI" chữ Z; thắng xong thẻ kết quả ghi học được Tia Sét.
@@ -556,6 +556,7 @@ Thử trên điện thoại:
 8. **Nhịp quái lúc vẽ** (bảng DEV mở map): vào 1-3 rồi 2-3, giữ ngón tay vẽ thật chậm. Map 1 quái chậm lại; từ map 2 quái đi, lấy đà, bắn vẫn đúng nhịp. Chạm lá bùa lần theo nét sáng và bật **Tự đánh** ở 2-3, 4-3 cũng vậy, bé phải có lúc trúng đòn.
    - Ghi lại từ map mấy bạn bắt đầu thua, và map 2 có thấy khó đột ngột sau map 1 không (bảng đo ở GDD G96).
    - **Theo lực chiến:** bảng DEV đổi tuổi bé rồi đánh cùng một màn: 3-1 bằng Child rồi Teen, 6-1 bằng Adult rồi Ultimate. Bé lớn hơn phải thấy dễ hơn hẳn. Ultimate vào 1-1: quét rất nhanh là đúng.
+   - **Theo điểm tập (G100):** bảng DEV ▸ Lớn, bấm "+10 Sức" nhiều lần: dòng điểm tập ghi "chỉ số +x%", tăng chậm dần rồi dừng ở +20%. Mở sảnh 1vs1 và bản đồ tháp: số lực chiến tăng theo. Đánh lại 6-1 và một tầng tháp đang khó: phải thấy dễ hơn.
 9. 1vs1 giữa 2 máy: mỗi bên mang bộ khác nhau, đặt bẫy, hồi máu; 2 máy thấy cùng máu, cùng kết quả.
 
 ## 28. Hướng dẫn đầu game (GDD G97)

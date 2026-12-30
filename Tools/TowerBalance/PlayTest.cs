@@ -207,6 +207,26 @@ static class PlayTest
         for (int b = 0; b < 10; b++) Console.WriteLine("            " + string.Join(", ", rate.Skip(b * 10).Take(10)) + ",");
     }
 
+    /// <summary>tap [n = 40] [tay nghề = 0.6]: % thắng từng khối 10 tầng khi bé chưa tập, nuôi vừa phải, tập đầy, tập đầy + đủ bí ngô (30/12/2026).</summary>
+    public static void Trained(string[] args)
+    {
+        int n = args.Length > 0 ? int.Parse(args[0]) : 40;
+        float skill = args.Length > 1 ? float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : TowerReference.Skill;
+        var c = new StatsConfig();
+        (string name, float points, int tonic)[] pets = { ("chưa tập", 0f, 0), ("vừa phải", -1f, 0), ("tập đầy", c.TrainingFull, 0), ("đầy + bí ngô", c.TrainingFull, c.TonicMax) };
+        TowerBook.Rebuild();
+        var wins = new int[pets.Length, TowerConfig.Floors];
+        System.Threading.Tasks.Parallel.For(0, pets.Length * TowerConfig.Floors, job =>
+        {
+            int p = job / TowerConfig.Floors, f = job % TowerConfig.Floors;
+            for (int i = 0; i < n; i++)
+                if (TowerReference.Play(f + 1, i, skill, null, pets[p].points, pets[p].tonic).Outcome == BattleOutcome.Win0) wins[p, f]++;
+        });
+        Console.WriteLine($"% thắng, tay nghề {skill:0.0}: " + string.Join(" | ", pets.Select(p => p.name)));
+        for (int b = 0; b < 10; b++)
+            Console.WriteLine($"tầng {b * 10 + 1,2}-{b * 10 + 10,3}: " + string.Join(" | ", Enumerable.Range(0, pets.Length).Select(p => $"{Enumerable.Range(b * 10, 10).Sum(f => wins[p, f]) * 10f / n,4:0}")));
+    }
+
     /// <summary>chinh [n = 120] [vòng = 7]: chia đôi khoảng (theo log) sức đánh đối thủ ở từng tầng tới khi bé chuẩn thắng đúng TowerConfig.TargetWin.</summary>
     public static void Fit(string[] args)
     {

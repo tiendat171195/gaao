@@ -14,9 +14,11 @@ using PawAI.Tests;
 /// </summary>
 static class PowerTable
 {
-    private static readonly (string name, int grown, float k, int tonic)[] Pets =
+    private static readonly (string name, int grown, float k, int tonic, float trained)[] Pets =
     {
-        ("kém 1 tuổi", -1, 1f, 0), ("đúng tuổi, mệt", 0, 0.7f, 0), ("đúng tuổi", 0, 1f, 0), ("đúng tuổi +10%", 0, 1f, 10), ("hơn 1 tuổi", 1, 1f, 0),
+        // điểm tập: 0 = chưa tập, -1 = nuôi vừa phải ở tuổi đó (StatsConfig.TrainingNormal), 600 = đầy
+        ("kém 1 tuổi", -1, 1f, 0, -1f), ("đúng tuổi, chưa tập", 0, 1f, 0, 0f), ("đúng tuổi, vừa phải", 0, 1f, 0, -1f), ("đúng tuổi, tập đầy", 0, 1f, 0, 600f),
+        ("tập đầy + bí ngô", 0, 1f, 10, 600f), ("hơn 1 tuổi", 1, 1f, 0, -1f),
     };
 
     private static readonly (string name, int hand, bool auto)[] Hands = { ("tay thường", 1, false), ("người mới, nắn nót", 0, false), ("bé tự đánh", 3, true) };
@@ -52,7 +54,8 @@ static class PowerTable
         {
             HuntPlan plan = HuntRig.Stage(stage, e, out _, out BattleKit kit, Pets[pet].grown, adv);
             int age = (int)AdventureConfig.StageFor(stage) + Pets[pet].grown;
-            PetStats s = StatsRules.Compute((EvolutionStage)age, age >= 3 ? (AdultForm)(int)e : AdultForm.None, Pets[pet].k, stats, Pets[pet].tonic);
+            PetStats s = StatsRules.Compute((EvolutionStage)age, age >= 3 ? (AdultForm)(int)e : AdultForm.None, Pets[pet].k, stats, Pets[pet].tonic,
+                                          Pets[pet].trained < 0f ? stats.TrainingNormal[age] : Pets[pet].trained);
             return new HuntSimulation(plan, HunterStats.From(s), seed, Cfg(), kit);
         }
 

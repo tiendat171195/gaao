@@ -1489,7 +1489,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - Bé học né theo chủ: số mốc đo lại (`HuntPilot.HandOf`), vì quái chạy đúng nhịp thì ai cũng thoát vùng đỏ ít hơn; để số cũ thì bé tưởng chủ không bao giờ né.
     - Bảng đo trước / sau của riêng việc này nằm trong lịch sử file (`40a872c`); số hiện nay ở mục dưới.
   - **Độ khó theo lực chiến của bé** (29/12/2026; Dat: "còn tùy vào lực chiến của bé nữa chứ, bé mạnh lên thì qua màn sau dễ hơn. Còn bé child thì tới chương 3 là khó là đúng").
-    - **Lực chiến gồm gì:** tuổi (×1 / 1,5 / 2,2 / 3,2 / 4,2), hệ (+25% một chỉ số, Bóng Tối +10 chí mạng), bí ngô (+1% Máu và Công mỗi quả, tối đa 10), đang Mệt −30%. Điểm tập, thói quen, độ no **chưa** cộng vào lực chiến, nên trong cùng một tuổi bé chỉ mạnh thêm được 10%.
+    - **Lực chiến gồm gì:** tuổi (×1 / 1,5 / 2,2 / 3,2 / 4,2), hệ (+25% một chỉ số, Bóng Tối +10 chí mạng), bí ngô (+1% Máu và Công mỗi quả, tối đa 10), đang Mệt −30%. Từ 30/12 điểm tập cũng cộng, tối đa 20% chỉ số (**G100**); thói quen, độ no không cộng. Bảng dưới đo lúc chưa có điểm tập.
     - **Lỗi luật cũ:** quái mạnh lên theo bé (G71 `MatchHp` 0,8, `MatchAtk` 0,7), nên bé hơn 1 tuổi cũng không thắng nhiều hơn. **Bỏ hẳn**: quái mỗi màn cố định. Bé lớn quay lại map đầu giờ quét rất nhanh.
     - **Sức cắn map sau** (`AdventureConfig.MapAtk`, đầu map 1…10 + cuối map 10): cũ 0,35 0,6 0,7 0,73 0,78 0,84 0,92 1 1,06 1,12 1,25 → nay giữ 0,73 từ map 4. Quái vẫn mạnh lên theo `MapLevels` và đông dần. Lý do: Ultimate không còn tuổi nào để lớn thêm, mà tay thường thắng 0% ở map 9, 10. Map 1–3 không đổi.
     - Leo tháp, 1vs1 không dùng các số này, không đổi.
@@ -1535,7 +1535,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Leo tháp dễ lại ở 30 tầng đầu** (`TowerConfig`, `TowerOdds`; % thắng của tay mới, trước → nay): tầng 1: 93 → 100, 2: 55 → 95, 4: 28 → 90, 5: 5 → 75, 8: 28 → 58, 10: 3 → 25, 12: 0 → 48, 14: 0 → 58, 20: 0 → 13. Tay vừa phải (0,3): tầng 5: 28 → 100, 10: 5 → 88, 20: 5 → 65.
   - **Máy đọc nét** (`RuneReader`): vẽ cẩn thận đúng 97–100% mỗi hình (trung bình 99,8%), vẽ rất ẩu trung bình 94,6%, tệ nhất là hình vuông 62% (bị đọc thành vòng tròn). Chỉ đọc ra hình bé đã học hoặc đang được dạy.
   - **File lưu cũ:** chương 1 → map 1, chương 2 → map 2 và 3, chương 3 → map 4; giữ sao, không trả Coin lần nữa. Bé Adult trở lên giữ Khiên hệ, Chiêu hệ, Tuyệt chiêu đang có (`AdventureData.KeptSkills`). Bé mất thì bé mới học lại từ chữ V.
-  - **Bản mạng 9** (`NetProto.Version`): lệnh có thêm mã chiêu, gói bé có thêm bộ chiêu. Game và máy chủ phải lên cùng lúc; bản lệch bị từ chối.
+  - **Bản mạng 9** (`NetProto.Version`, từ G100 là 10): lệnh có thêm mã chiêu, gói bé có thêm bộ chiêu. Game và máy chủ phải lên cùng lúc; bản lệch bị từ chối.
 - **G97 — Hướng dẫn đầu game chờ bé làm xong hẳn** (27/12/2026, `Garden/TutorialService.cs`, `Garden/View/TutorialView.cs`, `PetBrain.Doing`, `PetController.Doing`, `Core/ReadTime.cs`; Dat: "phần hướng dẫn đầu game đang bị gấp quá, ví dụ cho ăn thì phải chờ ăn xong")
   - **3 nhịp mỗi bước:** nhắc bạn làm → bạn làm rồi thì chờ bé (thẻ thu nhỏ, cất bàn tay, camera theo bé) → bé xong 0,8 giây thì hiện dấu tích + 1 câu, đọc xong mới sang bước sau.
   - **Lúc nào sang bước:**
@@ -1575,6 +1575,47 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Hộp nhún, nắp bật lên khỏi cổ hộp, lộn 1 vòng sang phải, rơi xuống cỏ, nằm ngửa mặt nơ lên. 5 xu và sao văng ra, hộp mở 1 lúc rồi cùng thu nhỏ. Cả cảnh 2,65 giây.
   - Model: nắp gồm cả vành; hộp có cổ, 4 thành trong, đáy giấy vàng cao hơn ngọn cỏ.
   - Luật quà, số Coin, hạt giống giữ nguyên. Quà theo ngày game 6 giờ sáng GMT+7, múi giờ của máy không ảnh hưởng.
+- **G100 — Điểm tập cộng vào mọi lực chiến, có trần** (30/12/2026, `StatsConfig.TrainingMax / TrainingFull / TrainingNormal`, `StatsRules.{TrainingBoost,Normal,Ceiling}`, `TrainingVector.Trained`; Dat: "Có cộng chỉ số phụ này vào mọi lực chiến. Tuy nhiên có giới hạn trần, ko phải càng tập càng mạnh. Chỉ chiếm tối đa khoảng 20% thôi")
+  - **Luật:** Sức mạnh + Tốc độ + Chăm sóc cộng lại, nhân vào Máu, Công, Thủ, Tốc độ của bé. Không cộng chí mạng, nên lực chiến hiện trên thẻ tăng tối đa 14–17% từ Child trở lên, Baby 12%, hệ Bóng Tối 12–14%. Điểm Bóng tối là do bé bị bỏ bê nên không tính.
+  - **Càng về sau càng chậm:** `20% × √(điểm / 600)`, từ 600 điểm trở lên là đầy.
+
+    | Điểm tập | 25 | 50 | 100 | 200 | 300 | 400 | 600 trở lên |
+    |---|---|---|---|---|---|---|---|
+    | Cộng | 4% | 6% | 8% | 12% | 14% | 16% | 20% |
+
+  - **Nhịp:** mỗi hướng vẫn tối đa 30 điểm một ngày tuổi (`DailyTrainingCap`), nên cày cả ngày cũng không đầy được trước Adult. Ước lượng (chưa có số liệu người chơi thật): nuôi kỹ khoảng 50 điểm một ngày thì đầy quanh ngày 12, nuôi vừa phải khoảng 20–27 điểm một ngày thì tới Ultimate còn 16%.
+  - **File lưu cũ:** dùng luôn điểm tập bé đã tích từ trước. Bé mất thì bé mới tính lại từ đầu. Điểm tập vẫn dùng để chọn hệ như cũ.
+  - **Leo tháp cân lại:** đối thủ mạnh thêm đúng bằng một bé nuôi vừa phải ở giai đoạn đó (`TrainingNormal` 10 / 40 / 100 / 220 / 400 điểm, tức 3 / 5 / 8 / 12 / 16%). Bé nuôi vừa phải thắng y như trước nên bảng `TowerOdds` không đổi; lực chiến đề nghị nhích lên theo. % thắng tay nghề 0,6 (`Tools/TowerBalance -- tap 20`):
+
+    | Tầng | Chưa tập điểm nào | Vừa phải (như trước) | Tập đầy | Đầy + 10 bí ngô |
+    |---|---|---|---|---|
+    | 1–10 | 92 | 99 | 100 | 100 |
+    | 11–20 | 81 | 92 | 100 | 100 |
+    | 21–30 | 54 | 89 | 99 | 100 |
+    | 31–40 | 34 | 68 | 97 | 100 |
+    | 41–50 | 47 | 77 | 90 | 94 |
+    | 51–60 | 43 | 76 | 92 | 95 |
+    | 61–70 | 37 | 67 | 85 | 97 |
+    | 71–80 | 27 | 67 | 86 | 96 |
+    | 81–90 | 39 | 81 | 86 | 97 |
+    | 91–100 | 18 | 56 | 67 | 82 |
+
+  - **1vs1:** không phải chỉnh số nào. Ghép trận theo lực chiến (±10%) nên bé tập nhiều gặp đối thủ mạnh tương đương, người chơi ảo cũng theo lực chiến của bé. Hai bên cùng tập đầy thì độ dài trận và tỉ lệ thắng 5 hệ lệch không quá 2 điểm so với cùng chưa tập (`DUEL_TRAIN=600 Tools/DuelBalance`).
+  - **Săn quái:** quái không đổi, nên bé được nuôi kỹ săn dễ hơn thật. % thắng của tay thường, hệ Ánh Sáng, 12 trận mỗi màn (`Tools/HuntBalance -- lực 12`). Mức "vừa phải" theo tuổi của bé:
+
+    | Map | Kém 1 tuổi, vừa phải | Đúng tuổi, chưa tập | Vừa phải | Tập đầy | Đầy + 10 bí ngô | Hơn 1 tuổi, vừa phải |
+    |---|---|---|---|---|---|---|
+    | 2 (Child) | 31 | 100 | 98 | 100 | 100 | 100 |
+    | 3 (Teen; kém 1 tuổi là Child) | 31 | 94 | 97 | 99 | 100 | 100 |
+    | 5 (Adult) | – | 83 | 98 | 99 | 100 | 100 |
+    | 6 (Adult) | – | 41 | 71 | 90 | 98 | 100 |
+    | 8 (Ultimate) | 36 | 83 | 100 | 99 | 100 | – |
+    | 9 (Ultimate) | 8 | 54 | 83 | 86 | 93 | – |
+    | 10 (Ultimate) | 12 | 38 | 80 | 80 | 93 | – |
+
+    Hệ Lửa vẫn yếu nhất cuối game nhưng hết bị tường chặn: map 9 từ 2% lên 22% (vừa phải), 32% (đầy), 55% (đầy + bí ngô); đo 6 trận mỗi màn.
+  - **Máy chủ:** trần chỉ số trong vé tính thêm điểm tập và bí ngô (`StatsRules.Ceiling`). Trước đó quên bí ngô: bé Ánh Sáng hoặc Lửa ăn trên 5 quả bị báo "Chỉ số thú không hợp lệ". **Bản mạng 10**, game và máy chủ phải lên cùng lúc.
+  - Bảng DEV ▸ Lớn ghi thêm "chỉ số +x%" cạnh điểm tập. Màn chơi thường chưa có chỗ nào ghi phần cộng này, chỉ thấy qua số lực chiến ở sảnh 1vs1 và bản đồ tháp.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

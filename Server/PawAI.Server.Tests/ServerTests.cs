@@ -563,6 +563,29 @@ namespace PawAI.Server.Tests
             }
         }
 
+        /// <summary>30/12: bé mạnh nhất có thể (đúng hệ, đủ bí ngô, tập đầy) phải vào đấu được; quá trần thì bị chê.</summary>
+        [Test]
+        public void Ticket_StrongestRealPet_IsAccepted_CheatersAreNot()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            StatsConfig c = cfg.Stats;
+            bool Ok(EvolutionStage stage, AdultForm form, float k)
+            {
+                PetStats st = StatsRules.Compute(stage, form, 1f, c, c.TonicMax, c.TrainingFull * 3f);
+                return TicketRules.Validate(new NetTicket
+                {
+                    PetName = "Kem", Stage = (int)stage, Form = (int)form,
+                    Stats = NetStats.From(new FighterStats(st.Hp * k, st.Atk * k, st.Def * k, st.Spd * k, st.Crit)),
+                }, cfg, out _, out _, out _);
+            }
+            for (int stage = 0; stage < 5; stage++)
+                foreach (AdultForm f in EvolutionRules.Forms)
+                {
+                    Assert.IsTrue(Ok((EvolutionStage)stage, stage >= 3 ? f : AdultForm.None, 1f), stage + " " + f);
+                    Assert.IsFalse(Ok((EvolutionStage)stage, stage >= 3 ? f : AdultForm.None, 1.4f), "gian lận " + stage + " " + f);
+                }
+        }
+
         [Test]
         public void Ticket_DnaCode_MustDecode_SpeciesKitFromDna()
         {

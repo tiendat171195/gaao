@@ -30,6 +30,7 @@ int n = args.Length > 0 && args[0] != "nguon" ? int.Parse(args[0]) : tune ? 40 :
 DuelConfig tuned = null;   // số đang dò
 bool matrix = args.Length > 1 && args[1] == "matrix";
 var stats = new StatsConfig();
+float trainedPoints = Env("DUEL_TRAIN", new[] { 0f })[0];   // điểm tập của cả 2 bên (600 = đầy)
 // thử số mới không cần sửa code: DUEL_MELEE / DUEL_SKILL / DUEL_SHIELD / DUEL_GUARDCD / DUEL_GUARDCUT = "6 số theo BattleElement", DUEL_PIERCE = 1 số
 float[] Env(string name, float[] def)
 {
@@ -79,7 +80,7 @@ var elements = new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Li
 string[] stageNames = { "Baby", "Child", "Teen", "Adult", "Ultimate" };
 
 HunterStats StatsAt(int stage, BattleElement e) =>
-    HunterStats.From(StatsRules.Compute((EvolutionStage)stage, stage >= 3 ? (AdultForm)(int)e : AdultForm.None, 1f, stats));
+    HunterStats.From(StatsRules.Compute((EvolutionStage)stage, stage >= 3 ? (AdultForm)(int)e : AdultForm.None, 1f, stats, 0, trainedPoints));
 
 (BattleOutcome outcome, float seconds, string reason) Play(int stage, BattleElement a, BattleElement b, ulong seed, Func<ulong, IDuelController> pa, Func<ulong, IDuelController> pb)
 {

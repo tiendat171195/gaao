@@ -183,7 +183,8 @@ namespace PawAI.Battle
         public static PetStats FoeStatsFor(TowerFloor f, StatsConfig c)
         {
             // không cộng chỉ số dạng hệ (dạng Nước +SPD, Lửa +ATK làm vài tầng khó vọt) — hệ chỉ đổi bộ chiêu
-            PetStats p = StatsRules.Compute(f.Stage, AdultForm.None, 1f, c);
+            // 30/12: bé mình có điểm tập cộng vào chỉ số nên đối thủ cũng mạnh như bé được nuôi vừa phải (StatsConfig.TrainingNormal)
+            PetStats p = StatsRules.Normal(f.Stage, AdultForm.None, c);
             p.Hp *= f.StatFactor * f.HpFactor;   // tốc độ không nhân: SPD đổi nhịp đánh, làm trận nhạy quá (đo bằng Tools/TowerBalance)
             p.Atk *= f.StatFactor;
             p.Def *= f.StatFactor;
@@ -199,8 +200,8 @@ namespace PawAI.Battle
             TowerFights.Build(TowerBook.Get(floor), HunterStats.From(_evo.Stats), MyKit?.Invoke() ?? BattleSession.KitOf(_evo), FoeStats(floor), seed, cfg,
                               TowerBook.Config, Features.AllSpecies);
 
-        /// <summary>Lực chiến của bé khỏe mạnh đúng giai đoạn của tầng, cùng dạng hệ với bé hiện tại (dạng hệ không làm nhãn nhảy).</summary>
-        private float StandardPower(TowerFloor f) => StatsRules.Compute(f.Stage, _evo.Form, 1f, _pets.Config.Stats).Power;
+        /// <summary>Lực chiến của bé khỏe mạnh, nuôi vừa phải, đúng giai đoạn của tầng, cùng dạng hệ với bé hiện tại (dạng hệ không làm nhãn nhảy).</summary>
+        private float StandardPower(TowerFloor f) => StatsRules.Normal(f.Stage, _evo.Form, _pets.Config.Stats).Power;
 
         /// <summary>Lực chiến đề nghị (thẻ tầng): đủ mức này thì tầng ít nhất là "Vừa sức" với bé (<see cref="TowerOdds"/>).</summary>
         public float RecommendedPower(int floor) => StandardPower(TowerBook.Get(floor)) * TowerOdds.RecommendedRatio(floor);

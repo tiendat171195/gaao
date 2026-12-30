@@ -399,6 +399,62 @@ namespace PawAI.Tests
             Assert.AreEqual(5f, sick.Crit, "bệnh không giảm chí mạng");
         }
 
+        // 30/12/2026 (Dat): điểm tập cộng vào mọi lực chiến, có trần khoảng 20%, không phải càng tập càng mạnh.
+        [Test]
+        public void Training_RaisesStats_WithDiminishingReturns_AndACap()
+        {
+            StatsConfig c = _cfg.Stats;
+            PetStats At(float trained) => StatsRules.Compute(EvolutionStage.Adult, AdultForm.Fire, 1f, c, 0, trained);
+            PetStats none = At(0f), full = At(c.TrainingFull);
+            Assert.AreEqual(none.Hp * 1.2f, full.Hp, 1e-2f);
+            Assert.AreEqual(none.Atk * 1.2f, full.Atk, 1e-3f);
+            Assert.AreEqual(none.Def * 1.2f, full.Def, 1e-3f);
+            Assert.AreEqual(none.Spd * 1.2f, full.Spd, 1e-3f);
+            Assert.AreEqual(none.Crit, full.Crit, "không cộng chí mạng");
+            Assert.AreEqual(full.Power, At(c.TrainingFull * 50f).Power, 1e-3f, "đầy rồi thì tập thêm không mạnh hơn");
+            for (int st = 0; st < 5; st++)
+                foreach (AdultForm f in EvolutionRules.Forms)
+                    Assert.LessOrEqual(StatsRules.Compute((EvolutionStage)st, f, 1f, c, 0, 1e6f).Power / StatsRules.Compute((EvolutionStage)st, f, 1f, c).Power, 1.2f, "lực chiến không cộng quá 20%");
+            float last = float.MaxValue;
+            for (int p = 100; p <= 600; p += 100)
+            {
+                float gain = At(p).Power - At(p - 100).Power;
+                Assert.Greater(gain, 0f);
+                Assert.Less(gain, last, "càng về sau càng chậm");
+                last = gain;
+            }
+            Assert.AreEqual(none.Power, At(-5f).Power);
+            Assert.AreEqual(none.Power, At(float.NaN).Power, "file lưu hỏng thì coi như chưa tập");
+        }
+
+        [Test]
+        public void Training_CountsPlayAndCare_NotNeglect()
+        {
+            PetGrowth g = _pets.Current.Growth;
+            g.Training.Clear();
+            float before = _evo.Power;
+            g.Training.Shadow = 500f;
+            Assert.AreEqual(before, _evo.Power, 1e-3f, "bị bỏ bê không làm bé mạnh lên");
+            Assert.AreEqual(0f, _evo.TrainedBonus, 1e-5f);
+            Assert.Greater(_evo.AddTraining(TrainingAxis.Care, 10f), 0f);
+            float cared = _evo.Power;
+            Assert.Greater(cared, before, "chăm");
+            Assert.Greater(_evo.AddTraining(TrainingAxis.Strength, 10f), 0f);
+            Assert.Greater(_evo.Power, cared, "săn");
+            Assert.Less(_evo.TrainedBonus, _cfg.Stats.TrainingMax);
+        }
+
+        /// <summary>Khớp nhịp lớn: trần điểm mỗi ngày không cho đầy trước Adult, mà nuôi đều thì đầy trước Ultimate.</summary>
+        [Test]
+        public void Training_CannotBeFull_BeforeAdult()
+        {
+            float bestPerDay = 3f * _cfg.Evolution.DailyTrainingCap;
+            Assert.Less(bestPerDay * _cfg.Evolution.TeenAtDays, _cfg.Stats.TrainingFull * 0.5f);
+            Assert.Greater(bestPerDay * _cfg.Evolution.UltimateAtDays, _cfg.Stats.TrainingFull);
+            for (int i = 1; i < 5; i++) Assert.Greater(_cfg.Stats.TrainingNormal[i], _cfg.Stats.TrainingNormal[i - 1]);
+            Assert.Less(_cfg.Stats.TrainingNormal[4], _cfg.Stats.TrainingFull);
+        }
+
         [Test]
         public void ServiceStats_UseHealthFactor()
         {

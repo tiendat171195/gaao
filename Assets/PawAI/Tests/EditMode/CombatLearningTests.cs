@@ -210,10 +210,11 @@ namespace PawAI.Tests
         {
             CombatMemory careful = Teach(BotStyle.Defensive, 5);
             CombatMemory rush = Teach(BotStyle.Aggressive, 5);
+            const int fights = 24;   // 4 trận thì chênh nhau 1 cái đỡ, may rủi (30/12: đo 48 trận ra 247 với 141)
             int GuardsPerFight(CombatMemory m)
             {
                 int guards = 0;
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < fights; i++)
                 {
                     BattleSession s = NewFight(900 + (ulong)i);
                     s.AttachBrain(m, new BattlePlan(), null, "Hình nộm", 0, "2026-11-27");
@@ -225,8 +226,8 @@ namespace PawAI.Tests
                 }
                 return guards;
             }
-            Assert.Greater(GuardsPerFight(careful), GuardsPerFight(rush), "bé học bạn hay đỡ thì tự đánh cũng hay đỡ");
-            Assert.AreEqual(4, careful.AutoFights);
+            Assert.Greater(GuardsPerFight(careful), GuardsPerFight(rush) * 1.25f, "bé học bạn hay đỡ thì tự đánh cũng hay đỡ");
+            Assert.AreEqual(fights, careful.AutoFights);
         }
 
         [Test]

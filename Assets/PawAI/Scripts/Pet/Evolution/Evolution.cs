@@ -51,6 +51,9 @@ namespace PawAI.Pet
 
         public float Sum => Strength + Speed + Care + Shadow;
 
+        /// <summary>Điểm tập thật (săn, chơi, chăm): tính vào lực chiến. Bóng tối là do bé bị bỏ bê nên không tính.</summary>
+        public float Trained => Math.Max(0f, Strength) + Math.Max(0f, Speed) + Math.Max(0f, Care);
+
         public void Clear() => Strength = Speed = Care = Shadow = 0f;
 
         public override string ToString() =>
@@ -634,7 +637,8 @@ namespace PawAI.Pet
     public static class StatsRules
     {
         /// <param name="tonic">Số quả bổ bé đã ăn (PetGrowth.Tonic): mỗi quả +TonicStep Máu và Công, có trần.</param>
-        public static PetStats Compute(EvolutionStage stage, AdultForm form, float healthFactor, StatsConfig c, int tonic = 0)
+        /// <param name="trained">Điểm tập của bé (TrainingVector.Trained): cộng tối đa TrainingMax vào Máu, Công, Thủ, Tốc độ.</param>
+        public static PetStats Compute(EvolutionStage stage, AdultForm form, float healthFactor, StatsConfig c, int tonic = 0, float trained = 0f)
         {
             int si = Math.Max(0, Math.Min(c.StageMultiplier.Length - 1, (int)stage));
             float k = c.StageMultiplier[si];
@@ -654,15 +658,41 @@ namespace PawAI.Pet
             s.Hp *= boost;
             s.Atk *= boost;
             // bệnh: -30 / -40 / -60% (HealthService.StatFactor)
-            s.Hp *= healthFactor;
-            s.Atk *= healthFactor;
-            s.Def *= healthFactor;
-            s.Spd *= healthFactor;
+            float all = healthFactor * TrainingBoost(trained, c);
+            s.Hp *= all;
+            s.Atk *= all;
+            s.Def *= all;
+            s.Spd *= all;
             s.Power = Power(s, c);
             return s;
         }
 
         public static float TonicBoost(int tonic, StatsConfig c) => 1f + c.TonicStep * Math.Max(0, Math.Min(c.TonicMax, tonic));
+
+        /// <summary>Hệ số do điểm tập: 1 … 1 + TrainingMax, tăng nhanh lúc đầu rồi chậm dần, đầy ở TrainingFull điểm.</summary>
+        public static float TrainingBoost(float trained, StatsConfig c)
+        {
+            if (!(trained > 0f)) return 1f;   // cả NaN từ file lưu hỏng
+            return 1f + c.TrainingMax * (float)Math.Sqrt(Math.Min(1f, trained / c.TrainingFull));
+        }
+
+        /// <summary>Bé khỏe được nuôi vừa phải ở giai đoạn đó (chưa ăn bí ngô): mốc để cân Leo tháp.</summary>
+        public static PetStats Normal(EvolutionStage stage, AdultForm form, StatsConfig c) =>
+            Compute(stage, form, 1f, c, 0, c.TrainingNormal[Math.Max(0, Math.Min(c.TrainingNormal.Length - 1, (int)stage))]);
+
+        /// <summary>Chỉ số cao nhất 1 bé có thể có ở giai đoạn đó (mọi dạng hệ, đủ bí ngô, tập đầy): máy chủ dùng để chặn vé gian lận.</summary>
+        public static PetStats Ceiling(EvolutionStage stage, StatsConfig c)
+        {
+            PetStats s = Compute(stage, AdultForm.None, 1f, c, c.TonicMax, c.TrainingFull);
+            float form = 1f + c.FormBonus;
+            s.Hp *= form;
+            s.Atk *= form;
+            s.Def *= form;
+            s.Spd *= form;
+            s.Crit += c.ShadowCritBonus;
+            s.Power = Power(s, c);
+            return s;
+        }
 
         /// <summary>Lực chiến = 0.25·HP + 2·ATK + 1.5·DEF + 1.5·SPD + 10·Crit%.</summary>
         public static float Power(PetStats s, StatsConfig c) =>

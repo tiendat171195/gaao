@@ -273,6 +273,7 @@ namespace PawAI.Tests
             StatsConfig c = _f.Pets.Config.Stats;
             _farm.AddFruitForDebug(15);
             PetStats before = _f.Evo.Stats;
+            float trained = 1f + _f.Evo.TrainedBonus;
             for (int i = 1; i <= 12; i++)
             {
                 _f.Pets.SetNeedForDebug(NeedType.Satiety, 30f);
@@ -280,17 +281,19 @@ namespace PawAI.Tests
                 Assert.AreEqual(Math.Min(i, 10), _farm.TonicPercent);
             }
             PetStats after = _f.Evo.Stats;
-            Assert.AreEqual(before.Hp * 1.1f, after.Hp, 0.01f, "Máu +10% là trần");
-            Assert.AreEqual(before.Atk * 1.1f, after.Atk, 0.01f);
-            Assert.AreEqual(before.Def, after.Def, 0.01f);
-            Assert.AreEqual(before.Spd, after.Spd, 0.01f);
+            trained = (1f + _f.Evo.TrainedBonus) / trained;   // ăn cũng được điểm tập (G100), tách ra để đo riêng phần bí ngô
+            Assert.AreEqual(before.Hp * 1.1f * trained, after.Hp, 0.01f, "Máu +10% là trần");
+            Assert.AreEqual(before.Atk * 1.1f * trained, after.Atk, 0.01f);
+            Assert.AreEqual(before.Def * trained, after.Def, 0.01f);
+            Assert.AreEqual(before.Spd * trained, after.Spd, 0.01f);
             Assert.Greater(after.Power, before.Power);
             Assert.IsTrue(_farm.TonicFull);
             Assert.AreEqual(c.TonicMax, _f.Pets.Current.Growth.Tonic, "không cộng quá trần");
             Assert.Less(c.TonicStep * c.TonicMax, c.FormBonus * 0.5f, "chăm vườn có lợi nhưng không át dạng Adult");
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 30f);
+            trained = 1f + _f.Evo.TrainedBonus;
             _farm.Eat(CropKind.Strawberry);
-            Assert.AreEqual(after.Hp, _f.Evo.Stats.Hp, 0.01f, "quả khác không tăng chỉ số");
+            Assert.AreEqual(after.Hp * (1f + _f.Evo.TrainedBonus) / trained, _f.Evo.Stats.Hp, 0.01f, "quả khác không tăng chỉ số (ngoài điểm tập)");
         }
 
         [Test]

@@ -359,6 +359,15 @@ namespace PawAI.Core
         public float TonicStep = 0.01f;
         public int TonicMax = 10;
 
+        /// <summary>30/12 (Dat: "có cộng chỉ số phụ này vào mọi lực chiến… có giới hạn trần, ko phải càng tập càng mạnh. Chỉ chiếm tối đa khoảng 20% thôi"):
+        /// điểm tập (Sức mạnh + Tốc độ + Chăm sóc) cộng tối đa bấy nhiêu phần vào Máu, Công, Thủ, Tốc độ. Lúc đầu tăng nhanh, càng về sau càng chậm
+        /// (căn bậc hai), tới TrainingFull điểm thì đầy, tập thêm không mạnh hơn nữa.</summary>
+        public float TrainingMax = 0.2f;
+        public float TrainingFull = 600f;
+
+        /// <summary>Điểm tập của bé được nuôi vừa phải ở giữa mỗi giai đoạn (Baby … Ultimate): đối thủ Leo tháp và lực chiến đề nghị tính theo mức này.</summary>
+        public float[] TrainingNormal = { 10f, 40f, 100f, 220f, 400f };
+
         // Lực chiến = 0.25·HP + 2·ATK + 1.5·DEF + 1.5·SPD + 10·Crit%
         public float PowerHp = 0.25f;
         public float PowerAtk = 2f;

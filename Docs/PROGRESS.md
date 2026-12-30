@@ -1330,6 +1330,11 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **30/12/2026 — Điểm tập cộng vào mọi lực chiến, trần 20%** (Dat: "Có cộng chỉ số phụ này vào mọi lực chiến. Tuy nhiên có giới hạn trần… tối đa khoảng 20% thôi"; GDD **G100**)
+  - `StatsRules.Compute` thêm điểm tập (Sức mạnh + Tốc độ + Chăm sóc): Máu, Công, Thủ, Tốc độ × tới 1,2, tăng chậm dần, đầy ở 600 điểm. Dùng chung cho Săn quái, 1vs1, Leo tháp.
+  - Leo tháp: đối thủ và lực chiến đề nghị tính theo bé nuôi vừa phải, bảng `TowerOdds` giữ nguyên. Săn quái, 1vs1 không đổi số nào.
+  - Máy chủ: trần chỉ số mới (sửa luôn lỗi chê vé của bé Ánh Sáng / Lửa ăn trên 5 bí ngô), bản mạng 10.
+  - Test thêm: `Training_*` (3), `TrainedPet_WinsMore`, `Ticket_StrongestRealPet_IsAccepted_CheatersAreNot`. Đo: `Tools/TowerBalance -- tap`, `Tools/HuntBalance -- lực`, `DUEL_TRAIN` ở `Tools/DuelBalance`. Chưa xem trong Unity thật.
 - **29/12/2026 — Mùi hôi lúc bé dơ thành làn khói mềm** (Dat: "Lỗi UI thì phải, có mấy cái màu xanh bay lơ lửng"; ảnh `Docs/art/71_mui_hoi.jpg`)
   - **Vì sao nhìn như lỗi:** mỗi "vệt mùi" ghép từ 4 thanh hộp, đầu các thanh không chạm nhau nên thành mấy vạch rời; lại đặt cứng cao 0,7 m nên với bé nhỏ thì lơ lửng trên đầu.
   - **Mới:** `StinkPlume` (C# thuần) nhả 3 làn khói so le từ lưng, lượn chữ S, càng cao càng xòe rồi tan; bé đi thì khói ngả ra sau; chỗ bốc khói theo chiều cao thật của bé. `PetNeedFx` vẽ bằng `GlowFx` (sợi giữa + bông khói): 1 lượt vẽ cho cả đám, trước là 4 khối mỗi vệt, 2 đến 3 vệt cùng lúc; không đổ bóng.

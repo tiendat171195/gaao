@@ -21,7 +21,7 @@ namespace PawAI.Online
         /// Đổi luật trận / tin nhắn thì tăng số này: máy chủ từ chối bản game cũ (báo cập nhật).
         /// 2 = Phase 7.1: bộ đệm vuốt, nhịp nhanh hơn, combo, thanh Nộ cho Tuyệt chiêu.
         /// </summary>
-        public const int Version = 9;   // 3 = Phase 11: chiêu theo hệ; 4 = Phase 16: nhảy / né / bổ xuống / vẽ hình, 7 đòn, máu ×2,65; 5 = Phase 19–20: đánh theo loài + bộ chiêu riêng từng dạng Loài × Hệ; 6 = đấu 1vs1 bằng bộ đòn Săn quái (DuelMatch, lệnh "cmd"); 7 = cân lại 5 hệ 1vs1 (22/12/2026: DuelConfig đổi số); 8 = đánh nhanh G69 (24/12/2026: bé tự di chuyển, lệnh chỉ còn vuốt né + hình vẽ); 9 = mỗi bé mang 6 chiêu tự chọn (27/12/2026, G96: vé + tin ghép trận có Moves, mã thao tác 16 + SkillId)
+        public const int Version = 10;   // 3 = Phase 11: chiêu theo hệ; 4 = Phase 16: nhảy / né / bổ xuống / vẽ hình, 7 đòn, máu ×2,65; 5 = Phase 19–20: đánh theo loài + bộ chiêu riêng từng dạng Loài × Hệ; 6 = đấu 1vs1 bằng bộ đòn Săn quái (DuelMatch, lệnh "cmd"); 7 = cân lại 5 hệ 1vs1 (22/12/2026: DuelConfig đổi số); 8 = đánh nhanh G69 (24/12/2026: bé tự di chuyển, lệnh chỉ còn vuốt né + hình vẽ); 9 = mỗi bé mang 6 chiêu tự chọn (27/12/2026, G96: vé + tin ghép trận có Moves, mã thao tác 16 + SkillId); 10 = điểm tập cộng vào chỉ số (30/12/2026, G100: máy chủ cũ sẽ chê vé của bé tập nhiều)
 
         /// <summary>Tin nhắn WebSocket dài nhất (byte). Dài hơn = hỏng / phá, cắt kết nối.</summary>
         public const int MaxMessageBytes = 16 * 1024;

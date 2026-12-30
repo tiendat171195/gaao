@@ -12,6 +12,7 @@ using PawAI.Tests;
 // Tham số: [n = 20] [skill = 0.6] [from = 1] [to = 100]; TOWER_MONHP / TOWER_MONATK = hệ số máu / công quái, TOWER_VATK = công bé nhiễm bóng.
 // `play [n] [from] [to] [né] [từng tầng 0/1] [kiểu 0/1/2]`: người chơi giả đánh thử, đo lúc đối thủ không đánh trả (PlayTest.cs).
 // `chinh [n = 120] [vòng = 7]`: tự dò sức đánh đối thủ từng tầng cho đúng cửa thắng mong muốn, in bảng để dán vào TowerConfig.FloorAtk (rồi chạy lại `rates`).
+// `tap [n = 40] [skill = 0.6]`: % thắng từng khối tầng theo điểm tập của bé (chưa tập / vừa phải / đầy / đầy + bí ngô).
 // `rates [n = 400]`: in bảng tỉ lệ thắng 100 tầng để dán vào TowerOdds.Rates (nhãn Dễ / Vừa sức / Khó + lực chiến đề nghị trên thẻ tầng).
 if (args.Length > 0 && args[0] == "play")
 {
@@ -31,6 +32,11 @@ if (args.Length > 0 && args[0] == "pvp")
 if (args.Length > 0 && args[0] == "rates")
 {
     PlayTest.Rates(args[1..]);
+    return;
+}
+if (args.Length > 0 && args[0] == "tap")
+{
+    PlayTest.Trained(args[1..]);
     return;
 }
 if (args.Length > 0 && args[0] == "chinh")
@@ -77,8 +83,8 @@ if (grid)   // lưới: bé chuẩn (tay nghề `skill`, dưới Adult chưa có
                 {
                     BattleElement e = st < 3 ? BattleElement.None : elements[i % 5], fe = st == 0 ? BattleElement.None : elements[(i / 5 + i) % 5];
                     AdultForm form = st >= 3 ? (AdultForm)(int)e : AdultForm.None, ff = st >= 3 ? (AdultForm)(int)fe : AdultForm.None;
-                    HunterStats me = HunterStats.From(StatsRules.Compute((EvolutionStage)st, form, 1f, stats));
-                    PetStats foe = StatsRules.Compute((EvolutionStage)st, ff, 1f, stats);
+                    HunterStats me = HunterStats.From(StatsRules.Normal((EvolutionStage)st, form, stats));
+                    PetStats foe = StatsRules.Normal((EvolutionStage)st, ff, stats);
                     foe.Hp *= fk; foe.Atk *= fk; foe.Def *= fk;
                     ulong seed = (ulong)(st * 100000 + i * 31 + 7);
                     var sim = new DuelSimulation(me, HunterStats.From(foe), new BattleKit(e, st, (int)Species.Cat, 0), new BattleKit(fe, st, (int)Species.Cat, 0), seed);
