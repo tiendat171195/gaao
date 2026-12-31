@@ -224,7 +224,10 @@ namespace PawAI.Core
         /// <summary>Ăn quả vườn / món nấu được thêm (cộng với lần cho ăn): quả 5 + 5 = 10 phút, món 5 + 10 = 15 phút.</summary>
         public float GrowFruitExtraMinutes = 5f;
         public float GrowDishExtraMinutes = 10f;
+        /// <summary>Tắm: lâu không tắm mới được cộng, tức cách lần tắm ĐƯỢC CỘNG trước ít nhất GrowBathGapHours giờ (Dat 31/12, GDD G101).
+        /// 20 giờ = bé sạch 100 tụt tới lúc trông thấy bẩn (sạch dưới 40, hao 3 / giờ), nên tắm mỗi ngày 1 lần vẫn đủ thưởng.</summary>
         public float GrowBathMinutes = 15f;
+        public float GrowBathGapHours = 20f;
         public float GrowSleepMinutes = 15f;
         /// <summary>Vuốt ve: mỗi lần xoa cách lần được thưởng trước ≥ GrowStrokeGapSeconds giây thì +3 phút, tối đa 20 phút / ngày.</summary>
         public float GrowStrokeMinutes = 3f;

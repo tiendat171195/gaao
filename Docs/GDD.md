@@ -867,7 +867,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 
 - **G48 · Nhịp lớn mấy ngày đầu (Phase 23, `Docs/PACING_PROPOSAL.md` mục 10, `EvolutionService` + `Garden/GrowthService` + `EvolutionConfig`).** Bạn chốt: "Child: trong 3 ngày / Teen: từ D3 / Adult: từ D7 / Ultimate: từ D15 ... có thể tăng tốc dựa vào việc chăm sóc, cho ăn, đi đánh quái", rồi "Giữ 1/3, sửa code".
   - **Giờ lớn:** mỗi giờ thật cộng giờ lớn theo sức khỏe (khỏe ×1, mệt ×0,5, ốm / nguy kịch ×0). Ngưỡng: Child 24 · Teen 72 · Adult 168 · Ultimate 360 giờ lớn (D1 / D3 / D7 / D15 nếu bé khỏe).
-  - **Tăng tốc:** cho ăn, trái cây, món nấu, tắm, ngủ ổ, vuốt ve (cách nhau), đồ chơi, điều ước, đi dạo, thắng săn quái (lần đầu thêm), tập, học chiêu, nhiệm vụ ngày, xong hướng dẫn: mỗi việc cộng vài phút. Tối đa **8 giờ lớn thưởng / ngày** (= nhanh nhất 1/3): Child sớm nhất ~18 giờ, Teen ~2,3 ngày, Adult ~5,3 ngày, Ultimate ~11,3 ngày. Ốm không được thưởng. PvP không cộng.
+  - **Tăng tốc:** cho ăn, trái cây, món nấu, tắm, ngủ ổ, vuốt ve (cách nhau), đồ chơi, điều ước, đi dạo, thắng săn quái (lần đầu thêm), tập, học chiêu, nhiệm vụ ngày, xong hướng dẫn: mỗi việc cộng vài phút (tắm chỉ khi đã lâu không tắm, xem G101). Tối đa **8 giờ lớn thưởng / ngày** (= nhanh nhất 1/3): Child sớm nhất ~18 giờ, Teen ~2,3 ngày, Adult ~5,3 ngày, Ultimate ~11,3 ngày. Ốm không được thưởng. PvP không cộng.
   - **Lễ tiến hóa:** đủ giờ lớn thì vòng phép sáng nhẹ hiện dưới chân bé (từ 26/12 không còn kén / quả cầu, xem G86), báo "Kem đủ lớn rồi! Chạm vào bé…"; chạm bé mới lớn (`EvolveOnTap`). Ultimate: 1 sao mỗi 96 giờ lớn, tối đa 5 (chỉ là hình).
   - **Quà mỗi giai đoạn** (Coin tính lại 26/12)**:** Child 20 Coin · Teen 40 Coin + 2 hạt việt quất · Adult 70 Coin + 1 đồ trang trí theo hệ (Nước, Thép cối xay gió, còn lại dây đèn lồng; ghế gỗ và vòm hồng vườn nào cũng có sẵn nên không tặng) · Ultimate 200 Coin + vương miện (đã có thì đổi ra Coin; 22/12 phụ kiện đang ẩn: +120 Coin thay vương miện). Thẻ mừng báo giai đoạn sau còn bao lâu.
   - **Lưới an toàn người mới:** 72 giờ đầu nhu cầu hao ×0,75; thuốc đầu tiên miễn phí; bé mất khi vắng nhà thì trứng nở ngay khi quay lại; chuỗi điểm danh lỡ ngày chỉ lùi 1 bậc mỗi ngày (không về 0); ngày 7 chuỗi = 150 Coin.
@@ -1616,6 +1616,13 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     Hệ Lửa vẫn yếu nhất cuối game nhưng hết bị tường chặn: map 9 từ 2% lên 22% (vừa phải), 32% (đầy), 55% (đầy + bí ngô); đo 6 trận mỗi màn.
   - **Máy chủ:** trần chỉ số trong vé tính thêm điểm tập và bí ngô (`StatsRules.Ceiling`). Trước đó quên bí ngô: bé Ánh Sáng hoặc Lửa ăn trên 5 quả bị báo "Chỉ số thú không hợp lệ". **Bản mạng 10**, game và máy chủ phải lên cùng lúc.
   - Bảng DEV ▸ Lớn ghi thêm "chỉ số +x%" cạnh điểm tập. Màn chơi thường chưa có chỗ nào ghi phần cộng này, chỉ thấy qua số lực chiến ở sảnh 1vs1 và bản đồ tháp.
+- **G101 — Tắm liên tục không cộng giờ lớn** (31/12/2026, `EvolutionConfig.GrowBathGapHours`, `PetGrowth.LastBathGrowthUtc`, `EvolutionService.BathGrowthHoursLeft`; Dat: "Chặn việc cho tắm liên tục thì +15 phút lớn. Chỉ cộng khi lâu không tắm thôi. Đang cộng liên tục, người chơi có thể spam")
+  - **Luật:** tắm cộng 15 phút lớn khi lần tắm được cộng trước đã cách ít nhất **20 giờ**. Trước đây lần nào cũng cộng, tắm 32 lần là đầy trần 8 giờ của ngày.
+  - **Vì sao 20 giờ:** bé sạch 100 hao 3 mỗi giờ nên khoảng 20 giờ thì xuống dưới 40, lúc nhìn thấy bẩn. Bảng nhịp lớn cũng tính mỗi ngày tắm 1 lần, nên tắm mỗi ngày với giờ giấc xê dịch vẫn đủ thưởng.
+  - **Đếm từ lần được cộng**, không phải lần tắm gần nhất: điều ước đòi tắm ngay khi sạch dưới 85 (khoảng 5 giờ), chiều bé mà mất thưởng hôm sau thì oan.
+  - **Lần tắm không được cộng:** bé vẫn sạch, vui, tình thân, nhiệm vụ như cũ; không hiện chữ "+15 phút lớn", không báo gì.
+  - **Lưu cùng bé:** tắt mở game không tắm lại lấy thưởng được. Bé mới và file lưu cũ thì lần tắm đầu được cộng. Chỉnh giờ máy lùi lại thì chờ nhiều nhất 20 giờ.
+  - Điểm tập Chăm sóc của tắm (3 điểm / lần, chung trần 30 / ngày tuổi) giữ nguyên.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

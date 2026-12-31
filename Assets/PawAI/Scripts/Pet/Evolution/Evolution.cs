@@ -124,6 +124,9 @@ namespace PawAI.Pet
         public double StrokeMinutesToday;
         public double ToyMinutesToday;
 
+        /// <summary>Lần tắm gần nhất ĐƯỢC cộng giờ lớn (lưu lại: tắt mở game không tắm lại lấy thưởng được). File lưu cũ / bé mới: null = lần tắm tới được cộng.</summary>
+        public DateTime? LastBathGrowthUtc;
+
         /// <summary>Đủ giờ lớn lên giai đoạn sau, bé đang chờ trong kén sáng tới khi bạn chạm (lễ tiến hóa).</summary>
         public bool EvolutionPending;
 

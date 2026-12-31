@@ -344,6 +344,7 @@ namespace PawAI.App
             GUILayout.Label($"{evo.Stage} · {age:0.0} ngày · {evo.GrowthHours:0.0} giờ lớn (còn {evo.HoursToNext:0.0}, thưởng hôm nay còn {evo.BonusHoursLeftToday:0.0})" +
                             (evo.IsEvolutionPending ? " · ĐANG CHỜ CHẠM KÉN" : "") + $" · {form} · CareScore {evo.CareScore:0} · chiêu {evo.LearnedSkills}/4" +
                             (evo.CanUltimate ? " · đủ điều kiện Ultimate" : ""), _label);
+            GUILayout.Label(evo.BathGrowthHoursLeft > 0.0 ? $"Tắm: {evo.BathGrowthHoursLeft:0.0} giờ nữa mới lại được cộng giờ lớn" : "Tắm: lần tới được cộng giờ lớn", _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("+1 ngày tuổi", _button)) pets.AgeForDebug(1);
             if (GUILayout.Button("+24 giờ lớn", _button)) evo.AddGrowthHoursForDebug(24);
