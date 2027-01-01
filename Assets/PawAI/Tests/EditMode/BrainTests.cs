@@ -245,7 +245,7 @@ namespace PawAI.Tests
             B.Thoughts.Add(new BrainThought { Cue = (int)MindCue.Greeted, Text = "Bạn tới đúng giờ ghê" });
             _f.Time.UtcNow = GardenFixture.T0.Date.AddDays(9).AddHours(20.3);   // hôm sau lại đúng giờ quen
             _brain.BeginVisit();
-            Assert.AreEqual("Bạn tới đúng giờ ghê", _brain.TakeLine()?.Text, "có câu bộ não LLM viết sẵn thì nói câu đó");
+            Assert.AreEqual("Ba mẹ tới đúng giờ ghê", _brain.TakeLine()?.Text, "có câu bộ não LLM viết sẵn thì nói câu đó");
             _f.Time.UtcNow = GardenFixture.T0.Date.AddDays(9).AddHours(20.6);   // ra vào lại ngay: thôi
             _brain.BeginVisit();
             Assert.IsNull(_brain.TakeLine());
@@ -313,7 +313,7 @@ namespace PawAI.Tests
             Assert.IsTrue(B.Memories.Exists(m => m.Text == "Bạn hay cho mình ăn buổi sáng"));
             Assert.AreEqual(clingy + MindRules.MaxNudge, BrainRules.Trait(B, TraitKind.Clingy), 0.02f, "đổi tính nết có giới hạn");
             Assert.AreEqual("2026-11-26", B.ReflectDay);
-            Assert.AreEqual("Bạn ơi, nắng đẹp ghê!", _brain.TakeThought(MindCue.Idle));
+            Assert.AreEqual("Ba mẹ ơi, nắng đẹp ghê!", _brain.TakeThought(MindCue.Idle));
             Assert.IsNull(_brain.TakeThought(MindCue.Idle), "câu đã nói thì bỏ");
             Assert.AreEqual(MindKind.Reflect, _updates[0].Kind);
             Assert.IsFalse(_brain.ReflectPending);
@@ -486,7 +486,7 @@ namespace PawAI.Tests
             Assert.IsFalse(hungry.Spoken, "đói: kêu đòi ăn trước, không nói chuyện vu vơ");
             Assert.AreEqual(VoiceMood.Ask, hungry.Mood);
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 90f);
-            Assert.AreEqual("Hôm nay mình nghĩ về bạn", chat.Say(ChatterCue.Idle)?.Text);
+            Assert.AreEqual("Hôm nay con nghĩ về ba mẹ", chat.Say(ChatterCue.Idle)?.Text);
             Assert.AreEqual("Món này ngon nhất trần đời", chat.Say(ChatterCue.Fed)?.Text);
             PetLine none = chat.Say(ChatterCue.Idle).Value;
             Assert.IsFalse(none.Spoken, "hết câu nghĩ sẵn: bé chỉ kêu (không còn câu mẫu)");

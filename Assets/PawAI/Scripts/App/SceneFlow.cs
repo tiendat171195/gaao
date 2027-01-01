@@ -971,6 +971,12 @@ namespace PawAI.App
                         else EnableNotifications(notify);
                     },
                 });
+            if (_services.TryGet(out BrainService calls) && calls.Data != null)   // G106
+                rows.Add(new GardenUi.Setting
+                {
+                    Label = "Bé gọi bạn là", Icon = UiIcon.Heart, Act = () => AskCall(calls),
+                    Sub = () => Kinship.Title(calls.OwnerCall) + ", bé xưng " + Kinship.SelfOf(calls.OwnerCall),
+                });
             rows.Add(new GardenUi.Setting   // Dat 25/12: người chơi chọn nút chụp lúc đi dạo có lưu ra ngoài hay không; album trong game thì luôn có
             {
                 Label = "Lưu ảnh đi dạo ra máy", Icon = UiIcon.Camera, On = () => settings.WalkPhotosToGallery, Act = () => settings.SetWalkPhotosToGallery(!settings.WalkPhotosToGallery),
@@ -1169,6 +1175,29 @@ namespace PawAI.App
                 GardenUi.ShowChoice("Máy đang chặn thông báo", "Mở Cài đặt của máy để cho PawAI gửi thông báo?",
                                     new[] { "Mở Cài đặt", "Thôi" }, i => { if (i == 0) notify.OpenSystemSettings(); });
             });
+        }
+
+        /// <summary>G106: lúc rảnh trong vườn (sau hướng dẫn, sau điểm danh) hỏi 1 lần bé gọi người chơi là gì. Đóng thẻ thì bé gọi "ba mẹ".</summary>
+        private static void TickCall()
+        {
+            if (!_services.TryGet(out BrainService brain) || !brain.ShouldAskCall) return;
+            var pets = _services.Get<PetService>();
+            if (!pets.HasPet || GardenUi.IsOpen || ActionMenu.IsOpen || _inCeremony || Garden.InOpeningHatch || pets.IsEggReady || Guiding) return;
+            if (_services.TryGet(out DailyService daily) && daily.ShouldShow) return;
+            brain.CallAsked();
+            AskCall(brain);
+        }
+
+        private static void AskCall(BrainService brain)
+        {
+            string pet = _services.Get<PetService>().Current.Name;
+            string[] words = Kinship.Choices;
+            GardenUi.ShowChoice(pet + " gọi bạn là gì?", "Ba, bố, mẹ thì " + pet + " xưng con. Anh, chị thì " + pet + " xưng em. Đổi lúc nào cũng được ở Cài đặt, hoặc dặn bé lúc trò chuyện: \"gọi mẹ đi\".",
+                                Array.ConvertAll(words, Kinship.Title), i =>
+                                {
+                                    brain.SetOwnerCall(words[i]);
+                                    GardenUi.Toast("Từ giờ " + pet + " gọi bạn là " + words[i] + ", xưng " + Kinship.SelfOf(words[i]), 3.5f);
+                                });
         }
 
         private static void AskNickname(OnlineService online)

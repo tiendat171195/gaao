@@ -283,6 +283,10 @@ namespace PawAI.Pet
         /// <summary>Tên chủ (chủ tự giới thiệu khi chat; null = bé chưa biết).</summary>
         public string OwnerName;
 
+        /// <summary>G106: bé gọi người chơi là gì (null = chưa chọn, xem <see cref="Kinship"/>) + đã hỏi người chơi chưa.</summary>
+        public string OwnerCall;
+        public bool CallAsked;
+
         /// <summary>Số câu LLM trả lời chat hôm nay (lượt riêng, không ăn vào lượt nghĩ ngầm).</summary>
         public string ChatDay;
         public int ChatsToday;

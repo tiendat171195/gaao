@@ -120,6 +120,7 @@ namespace PawAI.App
             PassWaiting(out bool pass);
             _hud.SetMailBadge(pass || MailWaiting);
             TickCheckIn();
+            TickCall();
             if (_services.TryGet(out MindHost mind) && mind.Download.Busy)
                 _hud.SetAi("Đang tải bộ não AI " + Mathf.RoundToInt(mind.Download.Progress * 100f) + "%", mind.Download.Progress);
             else _hud.SetAi(null, -1f);

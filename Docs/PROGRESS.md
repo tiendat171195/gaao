@@ -1330,6 +1330,10 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Bé xưng con gọi ba mẹ, xưng em gọi anh chị** (Dat: "Bé xưng như nào cho thân thương hơn. Bạn tôi nghe chán"; GDD G106, ảnh `Docs/art/73_be_xung_ho.jpg`)
+  - Dữ kiện trong game vẫn viết trung tính "bạn" / "mình"; `Kinship.Dress` đổi ở 1 chỗ duy nhất, `LocalMindLink.Ask`: lời nhắc gửi đi và câu AI viết ra. Câu người chơi gõ thì "mình" là người chơi (`Kinship.FromOwner`).
+  - Thẻ hỏi 1 lần, dòng trong Cài đặt, dặn bé lúc trò chuyện. Lưu trong não của bé.
+  - Test: 2.091 logic (bộ mới `KinshipTests`), 71 UiTap, 20 GardenTap, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck đều qua; 60 server có `Pvp_OnlyAcceptsThePetTheServerHasChecked` (G105) lúc qua lúc quá giờ 10 giây, trên bản trước thay đổi này cũng vậy. Chưa chạy trong Unity thật và với model thật; kiểm trên máy: BUILD mục 37.
 - **02/01/2027 — Máy chủ kiểm dữ liệu chơi, vẫn chơi được không mạng** (Dat: "Data phải qua server để verify, vẫn có mode offline nhưng sẽ gửi lên server để verify data sau"; GDD **G105**)
   - **Xong:** sổ thu chi trong file lưu, máy chủ tính lại Coin / Ngọc / túi / battle pass / giờ lớn / sao, chỉ kéo phần sai về, thư báo; Ngọc và 1vs1 cần mạng; khôi phục bản sao lưu cũ không còn đè bản mới. Lệnh `audit` cho Dat, nút lùi `PAWAI_VERIFY=Observe`.
   - **Không đổi** `NetProto.Version` (10) và `GameSave.CurrentVersion` (16). Máy chủ lên trước hoặc cùng lúc với game.

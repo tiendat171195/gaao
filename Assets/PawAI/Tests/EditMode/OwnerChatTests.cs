@@ -208,7 +208,7 @@ namespace PawAI.Tests
             Assert.AreEqual((int)MindKind.Chat, last.Kind);
             Assert.AreEqual("Đạt", last.Pet.Owner);
             Assert.AreEqual("đi chơi không?", last.Said);
-            Assert.IsTrue(last.Talk.Any(t => t.Contains("mình tên là Đạt")), "đoạn chat trước vào lời nhắc");
+            Assert.IsTrue(last.Talk.Any(t => t.Contains("bạn tên là Đạt")), "G106: \"mình\" của chủ là chủ; đoạn chat trước vào lời nhắc");
             Assert.IsTrue(last.Talk.Any(t => t.Contains("Chào bạn Đạt")), "câu bé đã trả lời cũng vào");
         }
 

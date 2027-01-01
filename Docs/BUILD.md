@@ -659,3 +659,10 @@ Cần máy chủ đã lên bản mới (`Server/README.md` mục 8). Thử trên
 5. Bật `PawAI__AllowDev=true` ở máy chủ thử rồi làm lại bước 4: Coin giữ nguyên.
 6. Vừa chăm bé xong bấm **Tìm trận**: có thể thấy "ĐANG GỬI DỮ LIỆU BÉ" 1 thoáng rồi tìm trận như thường.
 7. Lấy mã chuyển máy sang máy thứ 2: bé, Coin, Ngọc sang đủ, không có thư báo chỉnh.
+
+## 37. Bé xưng con, xưng em (GDD G106)
+
+1. Mở game với bé đang nuôi: sau điểm danh có thẻ "… gọi bạn là gì?" hiện đúng 1 lần. Đóng lại thì không hỏi nữa, bé gọi "ba mẹ".
+2. Cài đặt ▸ **Bé gọi bạn là**: chọn Mẹ, rồi DEV ▸ Vườn ▸ **Nghĩ ngay** và chat vài câu. Bé phải xưng con, gọi mẹ. Đổi sang Anh: bé xưng em.
+3. Chat "gọi ba đi": từ câu trả lời đó bé gọi ba.
+4. Đọc chừng 20 câu AI viết: còn câu nào xưng "mình", gọi "bạn" hay nghe ngang tai không.

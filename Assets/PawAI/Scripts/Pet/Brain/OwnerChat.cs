@@ -39,6 +39,10 @@ namespace PawAI.Pet
         public bool CalledPet;
         public string OwnerName;
 
+        /// <summary>G106: người chơi dặn bé gọi mình là gì; CallHint = mới tự xưng như vậy (chỉ nghe theo khi chưa chọn).</summary>
+        public string OwnerCall;
+        public bool CallHint;
+
         /// <summary>Bé đã hiểu ý chính chưa (nghe đủ số lần) + đã nhận ra tên mình chưa.</summary>
         public bool Understood;
         public bool KnowsName;
@@ -89,7 +93,8 @@ namespace PawAI.Pet
             string fold = Fold(low);
             string pet = string.IsNullOrWhiteSpace(petName) ? null : Words(petName.ToLowerInvariant());
             s.CalledPet = pet != null && pet.Trim().Length > 0 && (low.Contains(pet) || fold.Contains(Fold(pet)));
-            s.OwnerName = NameAfter(s.Text, low, fold);
+            s.OwnerCall = Kinship.Heard(low, out s.CallHint);
+            s.OwnerName = s.OwnerCall != null && !s.CallHint ? null : NameAfter(s.Text, low, fold);   // "gọi mình là ba" không phải tên "Ba"
             bool question = s.Text.TrimEnd().EndsWith("?", StringComparison.Ordinal) || EndsWithAny(low, Asks);
             s.Command = Any(low, fold, Comes) ? ChatCommand.Come
                       : Any(low, fold, Sits) ? ChatCommand.Sit
@@ -216,7 +221,8 @@ namespace PawAI.Pet
         {
             var sb = new StringBuilder();
             if (s.CalledPet) sb.Append(s.KnowsName ? "Bé nghe bạn gọi tên mình. " : "Bé chưa nhận ra tên mình. ");
-            if (s.Intent == ChatIntent.Introduce) sb.Append("Bạn vừa cho bé biết tên bạn là ").Append(s.OwnerName).Append(". ");
+            if (s.OwnerCall != null && !s.CallHint) sb.Append("Bé vừa được dặn gọi là bạn, bé thích lắm. ");
+            else if (s.Intent == ChatIntent.Introduce) sb.Append("Bạn vừa cho bé biết tên bạn là ").Append(s.OwnerName).Append(". ");
             else if (KeyOf(s) == null) sb.Append("Bé chỉ hiểu đại khái qua giọng bạn. ");
             else if (!s.Understood) sb.Append("Bé chưa hiểu lời này, chỉ thấy bạn đang nói với mình. ");
             else sb.Append("Bé hiểu: ").Append(Meaning(s)).Append(". ");
@@ -336,7 +342,7 @@ namespace PawAI.Pet
         }
 
         /// <summary>n dòng chat gần nhất dạng "Bạn: ..." / "Kem: ..." (bé chỉ kêu thì "Kem: (kêu meo)").</summary>
-        public static List<string> Recent(BrainData b, int n, string petName, string ownerName = null)
+        public static List<string> Recent(BrainData b, int n, string petName, string ownerName = null)   // G106: lời nhắc gọi "Bạn:" rồi đổi theo cách gọi
         {
             var list = new List<string>();
             if (b?.Chat == null) return list;
@@ -360,6 +366,7 @@ namespace PawAI.Pet
             while (b.Heard.Count > MaxHeard) b.Heard.RemoveAt(0);
             foreach (ChatLine c in b.Chat) c.Text = Clean(c.Text);
             if (b.OwnerName != null) b.OwnerName = CleanName(b.OwnerName);
+            b.OwnerCall = Kinship.Clean(b.OwnerCall);
         }
 
         /// <summary>Câu chủ gõ: 1 dòng, bỏ ký tự điều khiển, tối đa MaxSaidChars.</summary>

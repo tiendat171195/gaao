@@ -155,7 +155,7 @@ namespace PawAI.Pet
         /// <summary>Lời nhắc hệ thống (cố định: model giữ sẵn trong bộ nhớ đệm, mỗi lần nhờ chỉ tính thêm phần mới).</summary>
         public const string System =
             "Bạn là bộ não của một chú thú cưng ảo dễ thương trong trò chơi PawAI. Luôn viết tiếng Việt có dấu, câu ngắn, " +
-            "vui vẻ, ấm áp, hợp với trẻ em. Bé xưng bằng tên của mình hoặc \"mình\", gọi người chơi là \"bạn\". " +
+            "vui vẻ, ấm áp, hợp với trẻ em. Bé nói với người nuôi bé như con cái trong nhà, xưng hô đúng như lời nhắc dặn. " +
             "Không nói về đời thực, không nhắc tới AI, máy tính hay trò chơi, không dùng tiếng Anh, không dùng biểu tượng cảm xúc. " +
             "Chỉ kể những việc có trong hồ sơ, không bịa thêm.";
 
@@ -307,7 +307,7 @@ namespace PawAI.Pet
             var sb = new StringBuilder(PetCard(pet));
             if (!string.IsNullOrEmpty(weather)) sb.Append("Trời hôm nay: ").Append(weather.ToLowerInvariant()).Append('\n');
             string p0 = pet.Stage == (int)EvolutionStage.Baby ? "1 đến 4" : pet.Stage == (int)EvolutionStage.Child ? "2 đến 7" : "3 đến 8";
-            sb.Append("\nViết 1 câu cảm thán ngắn ").Append(pet.Name).Append(" tự nói (").Append(p0).Append(" chữ, xưng \"mình\" hoặc tên, khác nhau, đúng tính nết; không kể chuyện, không dấu hai chấm, không ngoặc kép) cho từng lúc:\n");
+            sb.Append("\nViết 1 câu cảm thán ngắn ").Append(pet.Name).Append(" tự nói (").Append(p0).Append(" chữ, xưng \"mình\" hoặc tên, gọi \"bạn\", khác nhau, đúng tính nết; không kể chuyện, không dấu hai chấm, không ngoặc kép) cho từng lúc:\n");
             for (int i = 0; i < cues.Count; i++) sb.Append(i + 1).Append(". ").Append(CueName(cues[i])).Append('\n');
             var g = new StringBuilder("root ::= ");
             for (int i = 0; i < cues.Count; i++) g.Append(i == 0 ? "" : " \"\\n\" ").Append('"').Append(i + 1).Append(". \" line");
@@ -432,7 +432,7 @@ namespace PawAI.Pet
             int n = Math.Max(1, Math.Min(MindRules.MaxOptions, r.Options?.Count ?? 0));
             sb.Append("\nHôm nay ").Append(r.Pet.Name).Append(" muốn làm gì nhất cùng bạn? Chọn 1 việc hợp tính nết của bé:\n");
             for (int i = 0; i < n && r.Options != null && i < r.Options.Count; i++) sb.Append(i + 1).Append(". ").Append(r.Options[i]).Append('\n');
-            sb.Append("Rồi viết ").Append(Short(r.Pet, 15)).Append(' ').Append(r.Pet.Name).Append(" nói với bạn vì sao, xưng \"mình\".");
+            sb.Append("Rồi viết ").Append(Short(r.Pet, 15)).Append(' ').Append(r.Pet.Name).Append(" nói với bạn vì sao, xưng \"mình\", gọi \"bạn\".");
             return new LlmCall
             {
                 User = sb.ToString(),
@@ -454,7 +454,7 @@ namespace PawAI.Pet
             int n = Math.Max(1, Math.Min(MindRules.MaxOptions, r.Options?.Count ?? 0));
             sb.Append("\nLúc này ").Append(r.Pet.Name).Append(" thấy thế nào? Chọn 1 điều đúng nhất với bé:\n");
             for (int i = 0; i < n && r.Options != null && i < r.Options.Count; i++) sb.Append(i + 1).Append(". ").Append(r.Options[i]).Append('\n');
-            sb.Append("Rồi viết ").Append(Short(r.Pet, 15)).Append(' ').Append(r.Pet.Name).Append(" nói với bạn lúc này, xưng \"mình\".");
+            sb.Append("Rồi viết ").Append(Short(r.Pet, 15)).Append(' ').Append(r.Pet.Name).Append(" nói với bạn lúc này, xưng \"mình\", gọi \"bạn\".");
             return new LlmCall
             {
                 User = sb.ToString(),
@@ -510,7 +510,7 @@ namespace PawAI.Pet
             var sb = new StringBuilder(PetCard(r.Pet, true));
             if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
             sb.Append("\nCHUYỆN LÚC NÀY: ").Append(BrainRules.Clean(r.DayFacts, SayFactsChars)).Append('\n');
-            sb.Append("\nViết ").Append(Short(r.Pet, 18)).Append(' ').Append(r.Pet.Name).Append(" tự nói với bạn lúc này, xưng \"mình\", gọi \"bạn\", giọng ")
+            sb.Append("\nViết ").Append(Short(r.Pet, 18)).Append(' ').Append(r.Pet.Name).Append(" tự nói với bạn lúc này, xưng \"mình\", gọi \"bạn\", gọi \"bạn\", giọng ")
               .Append(Voice(r.Pet.Personality)).Append(". Đúng cảm xúc trong chuyện trên, chỉ kể chuyện trên, không bịa thêm, không giảng giải.");
             return new LlmCall { User = sb.ToString(), Grammar = OneLine(r.Pet), MaxTokens = 44, Temperature = 0.85f };
         }
@@ -542,7 +542,7 @@ namespace PawAI.Pet
             sb.Append("\nBé đang phân vân giữa mấy việc:\n");
             for (int i = 0; i < n && r.Options != null && i < r.Options.Count; i++) sb.Append(i + 1).Append(". ").Append(r.Options[i]).Append('\n');
             sb.Append("Chọn 1 việc hợp tính nết và chuyện của bé nhất. Rồi viết ").Append(Short(r.Pet, 16)).Append(' ').Append(r.Pet.Name)
-              .Append(" nghĩ thầm vì sao chọn việc đó, xưng \"mình\", giọng ").Append(Voice(r.Pet.Personality)).Append('.');
+              .Append(" nghĩ thầm vì sao chọn việc đó, xưng \"mình\", gọi \"bạn\", giọng ").Append(Voice(r.Pet.Personality)).Append('.');
             return new LlmCall
             {
                 User = sb.ToString(),
@@ -790,13 +790,20 @@ namespace PawAI.Pet
             }
         }
 
+        /// <summary>Mọi lần nhờ LLM đều qua đây: lời nhắc và câu viết ra đổi sang cách xưng hô của nhà này (G106).</summary>
+        private void Ask(MindPet pet, LlmCall call, Action<string> done)
+        {
+            call.User = Kinship.Dress(call.User, pet.Call, pet.Owner);
+            _llm.Generate(call, text => done(Kinship.Dress(text, pet.Call, pet.Owner)));
+        }
+
         private void Reflect(MindRequest r, MindReply reply, int job, Action<MindReply, string> finish)
         {
-            _llm.Generate(MindPrompts.Diary(r), diaryText =>
+            Ask(r.Pet, MindPrompts.Diary(r), diaryText =>
             {
                 if (job != _job) return;
                 reply.Diary = MindPrompts.CleanDiary(diaryText, r.Pet.Name);
-                _llm.Generate(MindPrompts.Self(r, reply.Diary), selfText =>
+                Ask(r.Pet, MindPrompts.Self(r, reply.Diary), selfText =>
                 {
                     if (job != _job) return;
                     MindPrompts.ParseSelf(selfText, r.Pet.Name, out string summary, reply.Memories);
@@ -817,7 +824,7 @@ namespace PawAI.Pet
                 return;
             }
             List<int> batch = cues.GetRange(from, Math.Min(MindPrompts.ThoughtsPerCall, cues.Count - from));
-            _llm.Generate(MindPrompts.Thoughts(r.Pet, batch, r.Weather), text =>
+            Ask(r.Pet, MindPrompts.Thoughts(r.Pet, batch, r.Weather), text =>
             {
                 if (job != _job) return;
                 reply.Thoughts.AddRange(MindPrompts.ParseThoughts(text, batch, r.Pet.Name));
@@ -833,7 +840,7 @@ namespace PawAI.Pet
                 finish(null, "empty");
                 return;
             }
-            _llm.Generate(r.Kind == (int)MindKind.Decide ? MindPrompts.Decide(r) : r.Kind == (int)MindKind.Ponder ? MindPrompts.Ponder(r) : MindPrompts.Intent(r), text =>
+            Ask(r.Pet, r.Kind == (int)MindKind.Decide ? MindPrompts.Decide(r) : r.Kind == (int)MindKind.Ponder ? MindPrompts.Ponder(r) : MindPrompts.Intent(r), text =>
             {
                 if (job != _job) return;
                 int choice = MindPrompts.ParseIntent(text, count, r.Pet.Name, out string reason);
@@ -844,7 +851,7 @@ namespace PawAI.Pet
 
         private void Chat(MindRequest r, LlmCall call, int job, Action<MindReply, string> finish)
         {
-            _llm.Generate(call, text =>
+            Ask(r.Pet, call, text =>
             {
                 if (job != _job) return;
                 string answer = ThoughtRules.Fit(MindPrompts.ParseAnswer(text, r.Pet.Name), r.Pet.Stage);
@@ -861,7 +868,7 @@ namespace PawAI.Pet
                 BrainRules.Fix(brain);
                 local = BrainRules.LocalPlan(brain, r.Foe);
             }
-            _llm.Generate(MindPrompts.Plan(r, local), text =>
+            Ask(r.Pet, MindPrompts.Plan(r, local), text =>
             {
                 if (job != _job) return;
                 BattlePlan plan = MindPrompts.ParsePlan(text, local, r.Pet.Name);

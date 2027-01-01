@@ -125,8 +125,8 @@ namespace PawAI.Tests
             Assert.IsNotNull(got);
             Assert.AreEqual(2 + 2, llm.Calls.Count, "nhật ký + tự giới thiệu + 2 lượt câu nói (11 câu, 8 câu mỗi lượt)");
             StringAssert.StartsWith("Hôm nay mưa phùn", got.Diary);
-            Assert.AreEqual("Mình là Kem, ham chơi và mê dâu tây.", got.Summary);
-            CollectionAssert.AreEqual(new[] { "Đi dạo ở Đồi Cỏ Gió", "Bạn cho mình ăn no" }, got.Memories);
+            Assert.AreEqual("Con là Kem, ham chơi và mê dâu tây.", got.Summary);
+            CollectionAssert.AreEqual(new[] { "Đi dạo ở Đồi Cỏ Gió", "Ba mẹ cho con ăn no" }, got.Memories);
             Assert.AreEqual(11, got.Thoughts.Count);
             Assert.AreEqual((int)MindCue.Win, got.Thoughts[10].Cue);
             Assert.IsFalse(link.Busy);
@@ -156,7 +156,7 @@ namespace PawAI.Tests
             new LocalMindLink(llm).Think(Reflect(), (r, e) => got = r);
             Assert.IsNotNull(got);
             Assert.IsNull(got.Diary, "nhật ký tiếng Anh: bỏ, giữ trang luật viết");
-            Assert.AreEqual("Mình là Kem nè", got.Summary);
+            Assert.AreEqual("Con là Kem nè", got.Summary);
             Assert.AreEqual(0, got.Thoughts.Count);
             llm.Answer = c => "the quick brown fox and you";
             string error = null;

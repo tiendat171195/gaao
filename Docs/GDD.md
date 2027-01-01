@@ -1669,6 +1669,12 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Bản Dev** nối máy chủ thật cũng bị chỉnh lại khi dùng bảng DEV, trừ khi máy chủ bật `AllowDev`.
   - **Thêm chỗ cho Coin mới** thì thêm nguồn ở `CoinReasons` và trần ở `CoinLimits.cs` (`TradeBookTests` quét mã nguồn, quên là báo lỗi). Thêm món mới vào túi thì đi qua `ShopService` để sổ tự ghi.
   - **Còn làm được:** khai khống trong mức 1 ngày, khai qua màn vừa tầm bé, tạo tài khoản mới với file cũ giả (`Server/README.md` mục 8).
+- **G106 — Bé xưng hô như người nhà** (02/01/2027, `Kinship.cs`, `BrainService.SetOwnerCall`, test `KinshipTests`, ảnh `Docs/art/73_be_xung_ho.jpg`; Dat: "Bé xưng như nào cho thân thương hơn. Bạn tôi nghe chán")
+  - **Cách gọi:** người chơi chọn bé gọi mình là ba, bố, mẹ (bé xưng **con**) hoặc anh, chị (bé xưng **em**). Chưa chọn thì bé xưng con, gọi "ba mẹ", không đoán người chơi là nam hay nữ.
+  - **Chọn ở đâu:** thẻ hỏi 1 lần trong vườn, sau hướng dẫn và điểm danh, đóng lại cũng được; Cài đặt ▸ "Bé gọi bạn là"; hoặc dặn lúc trò chuyện ("gọi mẹ đi", "gọi mình là ba nhé", nhận thêm má, cô, chú, dì, cậu, ông, bà). Người chơi tự xưng ("mẹ về rồi nè") thì bé bắt chước, nếu chưa chọn.
+  - **Áp cho mọi câu AI viết:** mây suy nghĩ, chat, chào, mong muốn, câu nghĩ sẵn, nhật ký. Lời nhắc dặn cách xưng hô, rồi câu AI viết ra còn được sửa lại nếu model lỡ nói "mình", "bạn". "Một mình", "giật mình", "bạn thỏ", "kết bạn", "bạn Bông" giữ nguyên.
+  - **Lưu cùng bé:** bé mới thì hỏi lại. Đổi cách gọi thì bỏ các câu nghĩ sẵn theo cách cũ. Trang nhật ký đã viết giữ nguyên.
+  - Chữ của game nói với người chơi (nút, mẹo, báo) vẫn gọi "bạn".
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

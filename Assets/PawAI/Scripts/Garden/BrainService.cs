@@ -488,6 +488,7 @@ namespace PawAI.Garden
             day.Talks++;
             if (day.Talks <= _cfg.TalksThatCount) Feel(b, said, today);
             if (said.Intent == ChatIntent.Introduce && said.OwnerName != null) b.OwnerName = said.OwnerName;
+            if (said.OwnerCall != null && (!said.CallHint || b.OwnerCall == null)) SetOwnerCall(said.OwnerCall);
             string memory = ChatRules.MemoryOf(said, BrainRules.Clean(p.Name, MindRules.MaxNameChars));
             if (memory != null) BrainRules.Remember(b, memory, today, 3);
             VoiceMood mood = ChatRules.MoodOf(said);
@@ -808,13 +809,13 @@ namespace PawAI.Garden
             {
                 Kind = (int)MindKind.Chat,
                 Pet = pet,
-                Said = said.Text,
+                Said = Kinship.FromOwner(said.Text),   // "mình" của người chơi không phải "mình" của bé (G106)
                 DayFacts = BrainRules.Clean(ChatRules.Gist(said, b.OwnerName), MindRules.MaxFactsChars),
                 Weather = BrainRules.Clean(WeatherOf?.Invoke(Today), 40),
             };
             List<string> talk = ChatRules.Recent(b, MindRules.MaxTalkLines + 1, pet.Name, b.OwnerName);
             if (talk.Count > 0) talk.RemoveAt(talk.Count - 1);   // câu vừa gõ đã ở Said
-            foreach (string t in talk) req.Talk.Add(BrainRules.Clean(t, MindRules.MaxTalkChars));
+            foreach (string t in talk) req.Talk.Add(BrainRules.Clean(t.StartsWith(pet.Name + ":", StringComparison.Ordinal) ? t : "Bạn:" + Kinship.FromOwner(t.Substring(t.IndexOf(':') + 1)), MindRules.MaxTalkChars));
             _chatMood = mood;
             int ticket = _ticket;
             Send(req, MindKind.Chat);
@@ -1127,7 +1128,7 @@ namespace PawAI.Garden
                 string t = BrainRules.CleanThought(b.Thoughts[i].Text);   // câu cũ đã lưu trước bản lọc mới cũng qua lọc
                 b.Thoughts.RemoveAt(i);
                 if (t == null) { i--; continue; }
-                return t;
+                return Kinship.Dress(t, b.OwnerCall);   // câu lưu từ bản trước còn "bạn", "mình" (G106)
             }
             return null;
         }
@@ -1552,6 +1553,37 @@ namespace PawAI.Garden
         // ---- dựng yêu cầu ----
 
         /// <summary>Hồ sơ bé gửi kèm mọi lần hỏi (chỉ dữ liệu trong game).</summary>
+        /// <summary>G106: bé gọi người chơi là gì ("ba mẹ" khi chưa chọn).</summary>
+        public string OwnerCall => Kinship.CallOf(Data?.OwnerCall);
+
+        /// <summary>Người chơi chọn cách gọi (thẻ hỏi, Cài đặt) hoặc dặn bé lúc trò chuyện. Câu nghĩ sẵn theo cách cũ thì bỏ, bé nghĩ lại.</summary>
+        public void SetOwnerCall(string call)
+        {
+            BrainData b = Data;
+            string c = Kinship.Clean(call);
+            if (b == null || c == null) return;
+            b.CallAsked = true;
+            if (b.OwnerCall != c)
+            {
+                b.SelfSummary = Kinship.Undress(b.SelfSummary, b.OwnerCall);
+                foreach (BrainMemory m in b.Memories) m.Text = Kinship.Undress(m.Text, b.OwnerCall);
+                b.Thoughts.Clear();
+                b.OwnerCall = c;
+            }
+            _pets.Save();
+        }
+
+        /// <summary>Chưa hỏi người chơi bao giờ: App hỏi 1 lần.</summary>
+        public bool ShouldAskCall => Data != null && Data.OwnerCall == null && !Data.CallAsked;
+
+        /// <summary>Đã hỏi (chọn hay đóng thẻ đều tính), không hỏi lại.</summary>
+        public void CallAsked()
+        {
+            if (Data == null) return;
+            Data.CallAsked = true;
+            _pets.Save();
+        }
+
         public MindPet Sketch()
         {
             PetData p = _pets.Current;
@@ -1569,6 +1601,7 @@ namespace PawAI.Garden
                 Summary = BrainRules.Clean(b.SelfSummary, BrainRules.MaxSummaryChars),
                 Habits = BrainRules.HabitLines(b),
                 Owner = ChatRules.CleanName(b.OwnerName),
+                Call = b.OwnerCall,
             };
             for (int i = 0; i < s.Traits.Count; i++) s.Traits[i] = (float)Math.Round(s.Traits[i], 2);
             foreach (BrainMemory m in b.Memories)

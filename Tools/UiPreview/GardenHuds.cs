@@ -208,15 +208,15 @@ namespace UiPreview
                 v.Think(t, busy);
                 v.Cloud.RevealForPreview(time);
             }, "3d/" + back + ".png");
-            Shot("nghi_toi_a", "be_a", teal, Personality.Playful, Want(water, PetDrive.VisitPond, 3, "Tối nào mình cũng ra hồ, nhớ bữa bạn tắm cho mình ghê"), false);
-            Shot("nghi_toi_b", "be_b", amber, Personality.Proud, Want(night, PetDrive.Prowl, 3, "Trời tối mình mới tỉnh, để mình đi rình một vòng"), false);
-            Shot("nghi_tam_a", "be_a", teal, Personality.Playful, Say(ThoughtRules.Feel(Stimulus.Bathed, 0.9f, RecallRules.Bond(water.Recall, "act:bath"), 3), "Nước mát quá, tắm nữa đi bạn"), false);
-            Shot("nghi_tam_b", "be_b", amber, Personality.Proud, Say(ThoughtRules.Feel(Stimulus.Bathed, -0.8f, RecallRules.Bond(night.Recall, "act:bath"), 3), "Lại ướt hết lông, mình giận thiệt đó"), false);
+            Shot("nghi_toi_a", "be_a", teal, Personality.Playful, Want(water, PetDrive.VisitPond, 3, "Tối nào con cũng ra hồ, nhớ bữa mẹ tắm cho con ghê"), false);
+            Shot("nghi_toi_b", "be_b", amber, Personality.Proud, Want(night, PetDrive.Prowl, 3, "Trời tối em mới tỉnh, để em đi rình một vòng nha anh"), false);
+            Shot("nghi_tam_a", "be_a", teal, Personality.Playful, Say(ThoughtRules.Feel(Stimulus.Bathed, 0.9f, RecallRules.Bond(water.Recall, "act:bath"), 3), "Nước mát quá, tắm nữa đi mẹ"), false);
+            Shot("nghi_tam_b", "be_b", amber, Personality.Proud, Say(ThoughtRules.Feel(Stimulus.Bathed, -0.8f, RecallRules.Bond(night.Recall, "act:bath"), 3), "Lại ướt hết lông, em giận anh thiệt đó"), false);
             var choose = new PetThought { Key = "ponder" };
             choose.Options.AddRange(new[] { ThoughtRules.PicOf(PetDrive.VisitPond), ThoughtRules.PicOf(PetDrive.WatchPlayer), ThoughtRules.PicOf(PetDrive.VisitFarm) });
             Shot("nghi_phanvan", "be_a", teal, Personality.Playful, choose, true);
-            Shot("nghi_chon", "be_a", teal, Personality.Playful, new PetThought { Key = "ponder", Options = choose.Options, Pick = 1, Words = "Hồ nước để mai, giờ mình muốn ngồi cạnh bạn" }, false);
-            Shot("nghi_baby", "be_0", teal, Personality.Playful, new PetThought { Key = "first", First = true, Pics = { ThoughtPic.Owner }, Words = "Bạn ơi" }, false);
+            Shot("nghi_chon", "be_a", teal, Personality.Playful, new PetThought { Key = "ponder", Options = choose.Options, Pick = 1, Words = "Hồ nước để mai, giờ con muốn ngồi cạnh mẹ" }, false);
+            Shot("nghi_baby", "be_0", teal, Personality.Playful, new PetThought { Key = "first", First = true, Pics = { ThoughtPic.Owner }, Words = "Mẹ ơi" }, false);
             Shot("nghi_hinh", "be_a", teal, Personality.Playful, Want(water, PetDrive.VisitPond, 3, null), false);
         }
 

@@ -42,6 +42,9 @@ namespace PawAI.Pet
 
         /// <summary>Mốc 5: tên chủ (chủ tự giới thiệu khi chat; null = bé chưa biết).</summary>
         public string Owner;
+
+        /// <summary>G106: bé gọi người chơi là gì ("mẹ", "anh"...; null = chưa chọn).</summary>
+        public string Call;
     }
 
     /// <summary>Đối thủ sắp đấu (để lập chiến thuật).</summary>
