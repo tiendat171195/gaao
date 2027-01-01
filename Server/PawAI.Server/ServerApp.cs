@@ -66,6 +66,12 @@ namespace PawAI.Server
         /// <summary>Mỗi IP gửi tối đa bấy nhiêu biên lai mỗi giờ.</summary>
         public int PurchasesPerHourPerIp = 240;
 
+        /// <summary>Mỗi IP nhập mã kết bạn tối đa bấy nhiêu lần mỗi giờ (không cho dò mã).</summary>
+        public int FriendAddsPerHourPerIp = 60;
+
+        /// <summary>Lời khiêu chiến chờ bấy nhiêu giây.</summary>
+        public double ChallengeSeconds = FriendRules.ChallengeSeconds;
+
         /// <summary>Người chơi ảo (cùng số liệu với mạng giả lập trên máy).</summary>
         public LocalNetworkConfig Ghosts = new LocalNetworkConfig();
     }
@@ -96,6 +102,7 @@ namespace PawAI.Server
                 o.AddPolicy("guest", ctx => PerIp(ctx, opt.GuestPerHourPerIp));
                 o.AddPolicy("redeem", ctx => PerIp(ctx, opt.RedeemPerHourPerIp));
                 o.AddPolicy("purchase", ctx => PerIp(ctx, opt.PurchasesPerHourPerIp));
+                o.AddPolicy("friend", ctx => PerIp(ctx, opt.FriendAddsPerHourPerIp));
             });
             builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = Math.Max(64 * 1024, opt.MaxSaveBytes * 2 + 4096));
             // cổng mặc định 5080 (mọi địa chỉ mạng); đổi bằng --urls hoặc biến ASPNETCORE_URLS

@@ -148,6 +148,14 @@ namespace PawAI.Server
 
         public int OnlineCount => _online.Count;
 
+        public bool IsOnline(string playerId) => playerId != null && _online.ContainsKey(playerId);
+
+        /// <summary>Gửi 1 tin tới người chơi nếu họ đang mở game (vắng thì thôi: lần sau mở danh sách bạn sẽ thấy).</summary>
+        public void Push(string playerId, NetMsg m)
+        {
+            if (playerId != null && _online.TryGetValue(playerId, out PvpConnection c)) c.Send(m);
+        }
+
         /// <summary>Cắt kết nối PvP của tài khoản (vd vừa chuyển sang máy khác).</summary>
         public void Kick(string playerId)
         {
@@ -257,6 +265,15 @@ namespace PawAI.Server
                 case MsgType.Leave:
                     _match.Post(() => _match.OnLeave(conn));
                     break;
+                case MsgType.DuelAsk:
+                case MsgType.DuelYes:
+                case MsgType.DuelNo:
+                case MsgType.DuelStop:
+                    {
+                        DuelAskMsg m = Read<DuelAskMsg>(text);
+                        if (m != null) _match.Post(() => _match.OnChallenge(conn, m));
+                        break;
+                    }
                 case MsgType.Ping:
                     {
                         PingMsg m = Read<PingMsg>(text);

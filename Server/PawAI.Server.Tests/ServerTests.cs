@@ -129,7 +129,7 @@ namespace PawAI.Server.Tests
         };
     }
 
-    public class ServerTests
+    public partial class ServerTests
     {
         private static void PumpUntil(Func<bool> done, double seconds, params Action[] pumps)
         {

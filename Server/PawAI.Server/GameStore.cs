@@ -32,7 +32,7 @@ namespace PawAI.Server
     /// Dữ liệu máy chủ trên SQLite (1 file, sao lưu = chép file). Mã đăng nhập chỉ lưu bản băm SHA-256:
     /// lộ file dữ liệu cũng không đăng nhập thay người khác được. Mọi lệnh đi qua 1 khóa (máy chủ nhỏ, đủ nhanh).
     /// </summary>
-    public sealed class GameStore
+    public sealed partial class GameStore
     {
         private const string Schema = @"
 CREATE TABLE IF NOT EXISTS players (
@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS refunds (
                 {
                     Exec(db, "PRAGMA journal_mode=WAL;");
                     Exec(db, Schema);
+                    Exec(db, FriendSchema);
                 }
             }
         }

@@ -64,7 +64,7 @@ namespace PawAI.Server
     ///    (<see cref="GhostSearch"/>, như mạng giả lập), người chơi ảo đánh ngay trên máy chủ bằng BotController.
     ///  * Mỗi trận là 1 <see cref="DuelMatch"/> (đấu 1vs1 bằng bộ đòn Săn quái), chạy 30 bước / giây, gửi nhịp trận cho 2 máy; hết trận tính Elo bằng RankRules.
     /// </summary>
-    public sealed class MatchService : BackgroundService
+    public sealed partial class MatchService : BackgroundService
     {
         private sealed class Seat
         {
@@ -74,6 +74,7 @@ namespace PawAI.Server
             public GhostSearch Ghosts;
             public Room Room;
             public int Side;
+            public Challenge Ask;   // lời khiêu chiến mình vừa gửi, đang chờ bạn trả lời
         }
 
         private sealed class Room
@@ -86,6 +87,7 @@ namespace PawAI.Server
             public readonly string[] Ids = new string[2];
             public readonly bool[] Human = new bool[2];
             public bool Started;
+            public bool Friendly;   // khiêu chiến với bạn: không Elo, không Coin
             public double CreatedAt;
             public double Accum;
             public DateTime StartedUtc;
@@ -224,13 +226,22 @@ namespace PawAI.Server
                 return;
             }
             DateTime utc = _time.UtcNow;
+            StopSearch(s);
+            EndAsk(s, DuelAskMsg.Stop);
+            s.Ticket = TicketOf(s, t, stats, power, utc);
+            _humans.Enqueue(s.Ticket);
+            s.Ghosts.Start(s.Ticket, utc, _opt.BotDelaySeconds);
+            conn.Send(new QueuedMsg { T = MsgType.Queued, Elo = s.Ticket.Elo });
+        }
+
+        private MatchTicket TicketOf(Seat s, NetTicket t, FighterStats stats, float power, DateTime utc)
+        {
             RankData rank = _store.GetRank(s.PlayerId, utc);
             PlayerRow p = _store.GetPlayer(s.PlayerId);
-            StopSearch(s);
-            s.Ticket = new MatchTicket
+            return new MatchTicket
             {
                 PlayerId = s.PlayerId,
-                Name = p?.Name ?? conn.Player.Name,
+                Name = p?.Name ?? s.Conn.Player.Name,
                 PetName = NetProto.CleanName(t.PetName) ?? "Thú",
                 DnaCode = DnaCodec.TryDecode(t.DnaCode, out _) ? t.DnaCode : null,
                 Elo = rank?.Elo ?? _cfg.Rank.StartElo,
@@ -243,9 +254,6 @@ namespace PawAI.Server
                 Moves = SkillBook.Safe(t.Moves, BattleKit.For(t.Stage, FeedSides.Clamp(t.Form, 0, (int)AdultForm.Shadow))),
                 QueuedUtc = utc,
             };
-            _humans.Enqueue(s.Ticket);
-            s.Ghosts.Start(s.Ticket, utc, _opt.BotDelaySeconds);
-            conn.Send(new QueuedMsg { T = MsgType.Queued, Elo = s.Ticket.Elo });
         }
 
         internal void OnCancel(PvpConnection conn)
@@ -277,6 +285,7 @@ namespace PawAI.Server
             _seats.Remove(s.Conn.Id);
             if (_byPlayer.TryGetValue(s.PlayerId, out Seat cur) && cur == s) _byPlayer.Remove(s.PlayerId);
             StopSearch(s);
+            EndAsk(s, DuelAskMsg.Stop);
             LeaveRoom(s);
         }
 
@@ -300,6 +309,7 @@ namespace PawAI.Server
         private void Matchmake(double now)
         {
             DateTime utc = _time.UtcNow;
+            ExpireAsks(now);
             foreach (MatchPair pair in _humans.Tick(utc))   // người thật với nhau trước
             {
                 if (!_byPlayer.TryGetValue(pair.A.PlayerId, out Seat a) || !_byPlayer.TryGetValue(pair.B.PlayerId, out Seat b)) continue;
@@ -321,9 +331,9 @@ namespace PawAI.Server
             }
         }
 
-        private void CreateRoom(Seat a, MatchTicket ta, Seat b, MatchTicket tb, OpponentInfo ghost, double now)
+        private void CreateRoom(Seat a, MatchTicket ta, Seat b, MatchTicket tb, OpponentInfo ghost, double now, bool friendly = false)
         {
-            var room = new Room { Id = "m" + _rng.NextUInt().ToString("x8") + _rng.NextUInt().ToString("x8"), CreatedAt = now };
+            var room = new Room { Friendly = friendly, Id = "m" + _rng.NextUInt().ToString("x8") + _rng.NextUInt().ToString("x8"), CreatedAt = now };
             ulong seed = ((ulong)_rng.NextUInt() << 32) | _rng.NextUInt();
             int sideA = _rng.Next(2);   // ai bên 0 cũng được: máy nào cũng thấy mình đứng bên trái
             var players = new NetPlayer[2];
@@ -371,7 +381,7 @@ namespace PawAI.Server
             _rooms.Add(room);
             var found = new FoundMsg
             {
-                T = MsgType.Found, MatchId = room.Id, Seed = seed, DurationMs = (int)Math.Round(_opt.BattleSeconds * 1000f), Players = players,
+                T = MsgType.Found, MatchId = room.Id, Seed = seed, DurationMs = (int)Math.Round(_opt.BattleSeconds * 1000f), Players = players, Friendly = friendly,
             };
             for (int side = 0; side < 2; side++)
             {
@@ -380,7 +390,7 @@ namespace PawAI.Server
                 room.Seats[side].Conn.Send(NetProto.Write(found));
             }
             _log.LogInformation("Trận {Id}: {A} (Elo {EA}) vs {B} (Elo {EB}){Bot}", room.Id, players[0].Name, players[0].Elo, players[1].Name,
-                                players[1].Elo, b == null ? " · người chơi ảo" : "");
+                                players[1].Elo, b == null ? " · người chơi ảo" : friendly ? " · khiêu chiến bạn" : "");
         }
 
         private void Advance(Room room, double dt, double now)
@@ -423,7 +433,7 @@ namespace PawAI.Server
             for (int side = 0; side < 2; side++)
             {
                 before[side] = room.EloBefore[side];
-                if (!room.Human[side]) continue;
+                if (!room.Human[side] || room.Friendly) continue;
                 RankData rank = _store.GetRank(room.Ids[side], utc);
                 if (rank == null) continue;
                 double score = RankRules.Score(m.Outcome, side);
@@ -455,6 +465,7 @@ namespace PawAI.Server
             {
                 _log.LogError(e, "Không ghi được kết quả trận {Id}", room.Id);
             }
+            if (room.Friendly) NoteDuel(room, m.Outcome, utc);
             for (int side = 0; side < 2; side++)
             {
                 Seat s = room.Seats[side];

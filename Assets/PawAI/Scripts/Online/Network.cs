@@ -65,6 +65,9 @@ namespace PawAI.Online
         /// đối thủ là người chơi ảo chạy ngay trên máy (BotController).
         /// </summary>
         public NetMatchFeed Feed;
+
+        /// <summary>Trận khiêu chiến với bạn (G102): không tính Elo.</summary>
+        public bool Friendly;
     }
 
     /// <summary>
