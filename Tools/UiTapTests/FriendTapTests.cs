@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace UiPreview.Tests
 {
-    /// <summary>Bạn bè (GDD G102): chạm thật từng nút trên 4 cỡ màn.</summary>
+    /// <summary>Bạn bè (GDD G103): chạm thật từng nút trên 4 cỡ màn.</summary>
     [NonParallelizable]
     public sealed class FriendTapTests
     {

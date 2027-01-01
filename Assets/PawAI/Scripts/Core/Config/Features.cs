@@ -109,7 +109,7 @@ namespace PawAI.Core
         public static bool RealMoney;
 
         /// <summary>
-        /// Bạn bè (GDD G102): kết bạn bằng mã, nhắn tin, khiêu chiến, qua thăm nhà bạn cho 2 bé chơi với nhau. Chưa có máy chủ thì bạn là hàng xóm của game.
+        /// Bạn bè (GDD G103): kết bạn bằng mã, nhắn tin, khiêu chiến, qua thăm nhà bạn cho 2 bé chơi với nhau. Chưa có máy chủ thì bạn là hàng xóm của game.
         /// </summary>
         public static bool Friends;
 

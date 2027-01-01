@@ -8,7 +8,7 @@ using PawAI.Garden.Scenery;
 
 namespace PawAI.Tests
 {
-    /// <summary>2 bé chơi với nhau ở vườn nhà bạn (G102): chạy buổi chơi với bước đi đơn giản (thẳng tới đích).</summary>
+    /// <summary>2 bé chơi với nhau ở vườn nhà bạn (G103): chạy buổi chơi với bước đi đơn giản (thẳng tới đích).</summary>
     public class PlayDateTests
     {
         private sealed class Stage

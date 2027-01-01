@@ -125,7 +125,7 @@ namespace PawAI.Garden.View
 
         public int RowCount => _plots.Count;
 
-        /// <summary>Qua thăm nhà bạn (G102): cất cây rau của mình, chỉ còn luống đất trống.</summary>
+        /// <summary>Qua thăm nhà bạn (G103): cất cây rau của mình, chỉ còn luống đất trống.</summary>
         public void ShowCrops(bool on)
         {
             foreach (PlotView p in _plots)

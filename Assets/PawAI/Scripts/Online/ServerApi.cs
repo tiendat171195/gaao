@@ -88,7 +88,7 @@ namespace PawAI.Online
         /// <summary>Mọi đơn đã trả tiền của tài khoản + cửa hàng nào máy chủ kiểm được.</summary>
         public void Purchases(Action<ApiResult<PurchasesReply>> done) => Call("GET", "/v1/purchases", null, done);
 
-        // ---- bạn bè (G102) ----
+        // ---- bạn bè (G103) ----
 
         public void Friends(Action<ApiResult<FriendsReply>> done) => Call("GET", "/v1/friends", null, done);
 

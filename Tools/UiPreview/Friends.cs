@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace UiPreview
 {
-    /// <summary>Bạn bè (GDD G102): danh sách, 1 người bạn, thêm bạn, nhắn tin, khiêu chiến, nút bấm lúc ở nhà bạn. Chữ chép theo SceneFlowFriends.</summary>
+    /// <summary>Bạn bè (GDD G103): danh sách, 1 người bạn, thêm bạn, nhắn tin, khiêu chiến, nút bấm lúc ở nhà bạn. Chữ chép theo SceneFlowFriends.</summary>
     public static partial class Program
     {
         public static FriendsPage SampleFriends(bool live) => new FriendsPage

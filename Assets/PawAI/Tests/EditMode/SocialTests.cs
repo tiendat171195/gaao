@@ -8,7 +8,7 @@ using PawAI.Pet;
 
 namespace PawAI.Tests
 {
-    /// <summary>Bạn bè phía máy khách (G102): hàng xóm lúc không mạng, chưa đọc, điểm thân, đối thủ dựng từ thẻ bé của bạn.</summary>
+    /// <summary>Bạn bè phía máy khách (G103): hàng xóm lúc không mạng, chưa đọc, điểm thân, đối thủ dựng từ thẻ bé của bạn.</summary>
     public sealed class SocialTests
     {
         private InMemorySaveService _save;

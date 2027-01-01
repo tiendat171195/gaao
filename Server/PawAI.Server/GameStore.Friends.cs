@@ -11,7 +11,7 @@ namespace PawAI.Server
     public enum AddFriendResult { Ok, AlreadyFriends, Self, NotFound, Full, TooManySent }
 
     /// <summary>
-    /// Bạn bè trên SQLite (G102): mã kết bạn, lời mời, cặp bạn + điểm thân, tin nhắn, bé của mỗi người (để bạn qua thăm lúc vắng).
+    /// Bạn bè trên SQLite (G103): mã kết bạn, lời mời, cặp bạn + điểm thân, tin nhắn, bé của mỗi người (để bạn qua thăm lúc vắng).
     /// Cặp bạn lưu 1 dòng với a &lt; b. Hủy bạn / chặn là xóa luôn tin nhắn của 2 người.
     /// </summary>
     public sealed partial class GameStore

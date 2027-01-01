@@ -23,7 +23,7 @@ namespace PawAI.App
         private PetService _pets;
         private INetworkManager _net;
         private OnlineService _online;
-        private SocialService _social;   // bạn bè (GDD G102)
+        private SocialService _social;   // bạn bè (GDD G103)
         private TipService _tips;
         private TutorialService _tutorial;
         private MobileNotificationScheduler _notifyOs;

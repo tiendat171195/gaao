@@ -8,7 +8,7 @@ using UnityEngine;
 namespace PawAI.Garden.View
 {
     /// <summary>
-    /// Qua thăm nhà bạn (G102). Vườn nào cũng chung 1 khung cảnh nên nhà bạn = chính cảnh này, cất bé + đồ đạc của mình đi, bày đồ trang trí
+    /// Qua thăm nhà bạn (G103). Vườn nào cũng chung 1 khung cảnh nên nhà bạn = chính cảnh này, cất bé + đồ đạc của mình đi, bày đồ trang trí
     /// của bạn ra; ngày đêm, gió, hồ nước vẫn chạy. Về nhà thì bày lại đúng như cũ, không dựng lại vườn.
     /// </summary>
     public sealed partial class GardenScene

@@ -7,7 +7,7 @@ using PawAI.Pet;
 
 namespace PawAI.Garden
 {
-    /// <summary>Trò 2 bé chơi với nhau lúc qua nhà bạn (G102).</summary>
+    /// <summary>Trò 2 bé chơi với nhau lúc qua nhà bạn (G103).</summary>
     public enum MeetAct { Greet = 0, Chase = 1, Spar = 2, Lick = 3, Cuddle = 4, Romp = 5, Sing = 6, Rest = 7 }
 
     /// <summary>Dáng giữ lâu của 1 bé (View diễn).</summary>
@@ -63,7 +63,7 @@ namespace PawAI.Garden
     }
 
     /// <summary>
-    /// Buổi 2 bé gặp nhau ở vườn nhà bạn (G102, C# thuần để test): lại gần hít mũi chào, rồi tự rủ nhau rượt đuổi, đánh nhau đùa, liếm lông,
+    /// Buổi 2 bé gặp nhau ở vườn nhà bạn (G103, C# thuần để test): lại gần hít mũi chào, rồi tự rủ nhau rượt đuổi, đánh nhau đùa, liếm lông,
     /// nằm ngủ cạnh nhau, nhảy nhót, hát đối; người chơi bấm nút thì chuyển sang trò đó. Chưa quen thì còn ngại, không cho liếm / nằm cạnh:
     /// chơi với nhau một lúc mới chịu (<see cref="Warmth"/>). Chơi nhiều thì mệt, tự tìm chỗ nằm nghỉ.
     /// Đường đi, hình, tiếng do View lo; ở đây chỉ quyết ai làm gì, lúc nào.

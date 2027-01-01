@@ -1623,7 +1623,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Lần tắm không được cộng:** bé vẫn sạch, vui, tình thân, nhiệm vụ như cũ; không hiện chữ "+15 phút lớn", không báo gì.
   - **Lưu cùng bé:** tắt mở game không tắm lại lấy thưởng được. Bé mới và file lưu cũ thì lần tắm đầu được cộng. Chỉnh giờ máy lùi lại thì chờ nhiều nhất 20 giờ.
   - Điểm tập Chăm sóc của tắm (3 điểm / lần, chung trần 30 / ngày tuổi) giữ nguyên.
-- **G102 — Bạn bè: kết bạn, nhắn tin, khiêu chiến, qua thăm nhà** (1/1/2027, `Online/Friends.cs`, `SocialService`, `LocalFriends`, `Garden/PlayDate.cs`, `VisitView`, `SceneFlowFriends`; người dùng: "làm thêm phần kết bạn, nhắn tin cho bạn, khiêu chiến với bạn, qua thăm nhà bạn, 2 bé gặp nhau ở vườn nhà bạn, có thể tương tác với nhau như rượt đuổi, đánh nhau, liếm nhau...")
+- **G103 — Bạn bè: kết bạn, nhắn tin, khiêu chiến, qua thăm nhà** (1/1/2027, `Online/Friends.cs`, `SocialService`, `LocalFriends`, `Garden/PlayDate.cs`, `VisitView`, `SceneFlowFriends`; người dùng: "làm thêm phần kết bạn, nhắn tin cho bạn, khiêu chiến với bạn, qua thăm nhà bạn, 2 bé gặp nhau ở vườn nhà bạn, có thể tương tác với nhau như rượt đuổi, đánh nhau, liếm nhau...")
   - **Lối vào:** chân mèo ▸ Bạn bè. Chấm đỏ khi có lời mời hoặc tin chưa đọc.
   - **Kết bạn:** mỗi người có mã 8 ký tự; nhập mã là gửi lời mời, bên kia nhận mới thành bạn. Tối đa 50 bạn, 20 lời mời chờ. Hủy bạn được, chặn được.
   - **Nhắn tin:** tối đa 160 chữ, 20 tin / phút, giữ 200 tin gần nhất mỗi cặp. Kết quả trận khiêu chiến và chuyến thăm cũng ghi vào khung chat.

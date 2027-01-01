@@ -98,7 +98,7 @@ namespace PawAI.App
             BuildHud();   // thanh nhỏ trên cùng: tên bé, Coin, hòm thư, tải AI (Phase 18)
             bool picking = PickStarter();   // người mới: chọn 1 trong 4 mẫu mèo trước, rồi mới tới trứng nở (26/12)
             if (!picking) StartTutorial();   // lần đầu chơi: hướng dẫn từng bước (Phase 18)
-            HookFriends();   // bạn bè (GDD G102)
+            HookFriends();   // bạn bè (GDD G103)
             HookPass();   // battle pass, điểm danh, hòm thư (GDD G92, G93)
             services.Get<EventBus>().Subscribe<PetEvolved>(e => OnEvolved(services));   // lên giai đoạn: báo chiêu mới mở (Phase 11)
             _inCeremony = false;

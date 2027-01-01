@@ -31,7 +31,7 @@ namespace PawAI.Online
     }
 
     /// <summary>
-    /// Bạn bè (GDD G102) phía máy khách: danh sách, lời mời, chưa đọc, khung nhắn tin đang mở, gửi "thẻ bé" của mình lên cho bạn qua thăm.
+    /// Bạn bè (GDD G103) phía máy khách: danh sách, lời mời, chưa đọc, khung nhắn tin đang mở, gửi "thẻ bé" của mình lên cho bạn qua thăm.
     /// Giao diện chỉ đọc lớp này; không biết bạn ở máy chủ hay là hàng xóm của game. Gọi <see cref="Update"/> mỗi frame trên luồng chính.
     /// </summary>
     public sealed class SocialService

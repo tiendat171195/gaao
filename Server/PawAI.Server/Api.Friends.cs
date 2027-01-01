@@ -12,7 +12,7 @@ using PawAI.Pet;
 namespace PawAI.Server
 {
     /// <summary>
-    /// Bạn bè (G102), mọi đường dẫn cần đăng nhập. Lệnh nào đổi danh sách thì trả luôn FriendsReply mới:
+    /// Bạn bè (G103), mọi đường dẫn cần đăng nhập. Lệnh nào đổi danh sách thì trả luôn FriendsReply mới:
     ///   GET    /v1/friends                danh sách bạn + lời mời + mã kết bạn của mình
     ///   POST   /v1/friends/add            mời bằng mã kết bạn (giới hạn theo IP)
     ///   POST   /v1/friends/{id}/accept    nhận lời mời

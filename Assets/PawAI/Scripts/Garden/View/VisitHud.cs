@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace PawAI.Garden.View
 {
     /// <summary>
-    /// Giao diện lúc ở nhà bạn (G102): bảng tên vườn bạn (trên trái), nút Về nhà (trên phải), 1 dòng kể 2 bé đang làm gì, 6 nút rủ chơi ở dưới.
+    /// Giao diện lúc ở nhà bạn (G103): bảng tên vườn bạn (trên trái), nút Về nhà (trên phải), 1 dòng kể 2 bé đang làm gì, 6 nút rủ chơi ở dưới.
     /// 6 nút ngang hàng nên cùng 1 màu giấy.
     /// </summary>
     public sealed class VisitHud : MonoBehaviour

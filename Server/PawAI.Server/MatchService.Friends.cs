@@ -8,7 +8,7 @@ using PawAI.Online;
 namespace PawAI.Server
 {
     /// <summary>
-    /// Khiêu chiến bạn bè (G102): mời → bạn nhận lời → vào thẳng 1 trận như PvP, chỉ không tính Elo / Coin.
+    /// Khiêu chiến bạn bè (G103): mời → bạn nhận lời → vào thẳng 1 trận như PvP, chỉ không tính Elo / Coin.
     /// Chạy trên luồng trận như mọi tin khác. Mỗi người chỉ có 1 lời mời đang chờ.
     /// </summary>
     public sealed partial class MatchService

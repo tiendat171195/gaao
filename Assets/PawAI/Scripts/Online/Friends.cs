@@ -5,7 +5,7 @@ using PawAI.Core;
 
 namespace PawAI.Online
 {
-    /// <summary>2 bé thân nhau tới đâu (G102). Tăng khi bé này qua nhà bé kia chơi.</summary>
+    /// <summary>2 bé thân nhau tới đâu (G103). Tăng khi bé này qua nhà bé kia chơi.</summary>
     public enum FriendBond { New = 0, Familiar = 1, Close = 2, Soulmate = 3 }
 
     /// <summary>1 buổi 2 bé chơi với nhau: mỗi trò chơi trọn mấy lần.</summary>
@@ -16,7 +16,7 @@ namespace PawAI.Online
         public int Total => Math.Max(0, Chase) + Math.Max(0, Spar) + Math.Max(0, Lick) + Math.Max(0, Cuddle) + Math.Max(0, Romp) + Math.Max(0, Sing);
     }
 
-    /// <summary>Luật bạn bè (G102) — máy chủ và máy dùng chung.</summary>
+    /// <summary>Luật bạn bè (G103) — máy chủ và máy dùng chung.</summary>
     public static class FriendRules
     {
         public const int MaxFriends = 50;

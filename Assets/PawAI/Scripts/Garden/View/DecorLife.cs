@@ -96,7 +96,7 @@ namespace PawAI.Garden.View
 
         private readonly Dictionary<DecorKind, Transform> _roots = new Dictionary<DecorKind, Transform>();
 
-        /// <summary>Qua thăm nhà bạn (G102): cất đồ bạn ấy không có. null = bày lại hết đồ của mình.</summary>
+        /// <summary>Qua thăm nhà bạn (G103): cất đồ bạn ấy không có. null = bày lại hết đồ của mình.</summary>
         public void ShowOnly(System.Func<DecorKind, bool> keep)
         {
             foreach (KeyValuePair<DecorKind, Transform> d in _roots)

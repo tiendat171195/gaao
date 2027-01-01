@@ -8,7 +8,7 @@ using PawAI.Pet;
 
 namespace PawAI.Server.Tests
 {
-    /// <summary>Bạn bè end-to-end (G102): mã kết bạn, lời mời, nhắn tin, qua thăm, khiêu chiến — qua HTTP + WebSocket thật.</summary>
+    /// <summary>Bạn bè end-to-end (G103): mã kết bạn, lời mời, nhắn tin, qua thăm, khiêu chiến — qua HTTP + WebSocket thật.</summary>
     public partial class ServerTests
     {
         private static ApiResult<T> Ask<T>(Player p, Action<Action<ApiResult<T>>> call)

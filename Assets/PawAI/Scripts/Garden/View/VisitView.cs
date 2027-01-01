@@ -41,7 +41,7 @@ namespace PawAI.Garden.View
     }
 
     /// <summary>
-    /// 2 bé gặp nhau ở vườn nhà bạn (G102). <see cref="PlayDate"/> quyết ai làm gì; lớp này lo đi đứng, hình, tiếng, camera, nút bấm.
+    /// 2 bé gặp nhau ở vườn nhà bạn (G103). <see cref="PlayDate"/> quyết ai làm gì; lớp này lo đi đứng, hình, tiếng, camera, nút bấm.
     /// Bãi chơi là bãi cỏ trống (có test giữ), nên 2 bé chạy thẳng theo đích, không cần NavMesh.
     /// </summary>
     public sealed class VisitView : MonoBehaviour

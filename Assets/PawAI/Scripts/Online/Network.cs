@@ -66,7 +66,7 @@ namespace PawAI.Online
         /// </summary>
         public NetMatchFeed Feed;
 
-        /// <summary>Trận khiêu chiến với bạn (G102): không tính Elo.</summary>
+        /// <summary>Trận khiêu chiến với bạn (G103): không tính Elo.</summary>
         public bool Friendly;
     }
 

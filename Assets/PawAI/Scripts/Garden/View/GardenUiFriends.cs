@@ -56,7 +56,7 @@ namespace PawAI.Garden.View
     {
         private const float FriendW = 960f, FriendH = 1240f;
 
-        /// <summary>Danh sách bạn (G102): mã của mình + nút thêm bạn, lời mời đang chờ, rồi tới bạn. Chạm 1 bạn để xem / rủ chơi.</summary>
+        /// <summary>Danh sách bạn (G103): mã của mình + nút thêm bạn, lời mời đang chờ, rồi tới bạn. Chạm 1 bạn để xem / rủ chơi.</summary>
         public static void ShowFriends(Func<FriendsPage> page, FriendsActs acts)
         {
             RectTransform area = Bubble("Friends");
@@ -223,7 +223,7 @@ namespace PawAI.Garden.View
         public static bool FriendTalkOpen => _open != null && _open.name == "FriendTalk";
 
         /// <summary>
-        /// Khung nhắn tin (G102): tin của mình bên phải, của bạn bên trái, chuyện 2 bé (qua thăm, đấu) ở giữa. Thẻ nằm trên vì bàn phím che nửa dưới.
+        /// Khung nhắn tin (G103): tin của mình bên phải, của bạn bên trái, chuyện 2 bé (qua thăm, đấu) ở giữa. Thẻ nằm trên vì bàn phím che nửa dưới.
         /// `send` trả false = chưa gửi được (rỗng), chữ giữ nguyên.
         /// </summary>
         public static void ShowFriendTalk(string name, string note, Func<int> version, Func<IList<FriendTalkLine>> lines, Func<string, bool> send, int max, Action back)

@@ -14,7 +14,7 @@ using UnityEngine;
 namespace PawAI.App
 {
     /// <summary>
-    /// Bạn bè (GDD G102): danh sách, thêm bạn bằng mã, nhắn tin, khiêu chiến, qua thăm nhà bạn. Luật + dữ liệu ở SocialService / FriendRules,
+    /// Bạn bè (GDD G103): danh sách, thêm bạn bằng mã, nhắn tin, khiêu chiến, qua thăm nhà bạn. Luật + dữ liệu ở SocialService / FriendRules,
     /// 2 bé chơi với nhau ở PlayDate + VisitView; ở đây chỉ nối các thẻ, màn với nhau.
     /// </summary>
     public static partial class SceneFlow

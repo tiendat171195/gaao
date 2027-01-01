@@ -281,7 +281,7 @@ namespace PawAI.Online
         public const string Leave = "leave";
         public const string Ping = "ping";
 
-        // bạn bè (G102), 2 chiều: bản máy chủ cũ bỏ qua tin lạ nên không phải tăng Version
+        // bạn bè (G103), 2 chiều: bản máy chủ cũ bỏ qua tin lạ nên không phải tăng Version
         public const string Friend = "friend";
         public const string DuelAsk = "duel.ask";
         public const string DuelYes = "duel.yes";

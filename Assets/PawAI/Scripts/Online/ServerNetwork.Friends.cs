@@ -3,7 +3,7 @@ using System;
 namespace PawAI.Online
 {
     /// <summary>
-    /// Bạn bè qua WebSocket (G102): giữ nối suốt lúc mở game (bạn thấy mình đang online, tin nhắn + lời khiêu chiến tới ngay),
+    /// Bạn bè qua WebSocket (G103): giữ nối suốt lúc mở game (bạn thấy mình đang online, tin nhắn + lời khiêu chiến tới ngay),
     /// rớt thì tự nối lại thưa dần (2, 4, 8 ... 60 giây). Khiêu chiến: mời / nhận / từ chối; nhận lời thì vào trận bằng đúng đường của PvP.
     /// </summary>
     public sealed partial class ServerNetworkManager
