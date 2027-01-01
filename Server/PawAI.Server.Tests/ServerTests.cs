@@ -59,6 +59,7 @@ namespace PawAI.Server.Tests
         public readonly InMemorySaveService Save;
         public readonly ServerClock Clock = new ServerClock(new SystemTimeProvider());
         public readonly ServerApi Api;
+        public EventBus Bus;
         public PetService Pets;
         public RankService Rank;
         public OnlineService Online;
@@ -74,7 +75,7 @@ namespace PawAI.Server.Tests
         public void Boot(string petName)
         {
             OnlineService.ApplyPendingRestore(Save);
-            var bus = new EventBus();
+            EventBus bus = Bus = new EventBus();
             GameConfig cfg = GameConfig.CreateDefault();
             Pets = new PetService(Clock, new SeededRandom((ulong)Environment.TickCount64), Save, bus, cfg);
             Pets.LoadOrCreate(petName);

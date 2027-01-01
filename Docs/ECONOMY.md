@@ -201,5 +201,6 @@ Sửa xong chạy `Tools/EconomyBalance` + `dotnet test Tools/LogicTests` (test 
 
 - **Đá 1.500 Coin hoặc 50 Ngọc, 5 hệ cùng giá** (Dat chốt giá 26/12). Lúc bé đầu tiên lên Adult (ngày 5–7) ví khoảng 680 Coin: chưa đủ, đúng ý "bán giá cao". Để dành thì có sau khoảng 2 tuần. Test `StoneTests` giữ 2 mốc này.
 - **Ngọc chỉ mua bằng tiền thật**, giá gợi ý 50 Ngọc 49.000 ₫ · 110 Ngọc 99.000 ₫ · 240 Ngọc 199.000 ₫. Gói lẻ vừa đúng 1 viên đá nên không ai bị thừa Ngọc.
+- **Dùng Ngọc cần có mạng** (GDD G105): máy chủ giữ số Ngọc đúng, sửa file lưu không thêm được Ngọc.
 - **Không đổi Ngọc ra Coin.** Coin mua được thức ăn, thuốc nên bán Coin là phá cân bằng ở mục 3.
 - Giá tiền thật sửa ở Play Console / App Store Connect. Số Ngọc mỗi gói ở `StoreProducts`, giá Ngọc của món ở `ShopCatalog` (`GemPrice`).

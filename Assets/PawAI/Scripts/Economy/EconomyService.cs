@@ -97,6 +97,7 @@ namespace PawAI.Economy
             int delta = w.Coins - before;
             if (delta <= 0) return;   // ví đã đầy
             w.Earned += delta;
+            _pets.Book.Earn(CoinReasons.Of(reason), delta);
             Changed(w, delta, reason);
         }
 
@@ -109,6 +110,7 @@ namespace PawAI.Economy
             if (amount == 0) return true;
             w.Coins -= amount;
             w.Spent += amount;
+            _pets.Book.Out += amount;
             Changed(w, -amount, reason);
             return true;
         }

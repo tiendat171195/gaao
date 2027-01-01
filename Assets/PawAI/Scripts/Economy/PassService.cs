@@ -215,7 +215,8 @@ namespace PawAI.Economy
         {
             PassSeason s = Season;
             if (s == null || s.Vip || _gems == null) return false;
-            if (!_gems.TrySpend(PassConfig.VipGems, "VIP " + Name(s.Id), () => s.Vip = true, () => s.Vip = false)) return false;
+            if (!_gems.TrySpend(PassConfig.VipGems, "VIP " + Name(s.Id), () => { s.Vip = true; _pets.Book.Gem(TradeBook.GemVip(s.Id)); },
+                                () => { s.Vip = false; _pets.Book.Gem(TradeBook.GemVip(s.Id), -1); })) return false;
             _log.Info("[PawAI] Mua VIP " + Name(s.Id));
             _notices?.Post("vip" + s.Id, "Đã mở VIP " + Name(s.Id).ToLowerInvariant(),
                            "Đã dùng " + PassConfig.VipGems + " Ngọc. VIP có tới 6 giờ sáng " + EndText() + " rồi tự hết, không tự gia hạn, không trừ thêm gì.\nQuà VIP của những mốc bạn đã qua nhận được ngay.");

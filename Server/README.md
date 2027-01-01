@@ -1,6 +1,6 @@
 # Máy chủ riêng của PawAI
 
-Máy chủ viết bằng **.NET 8 (ASP.NET Core) + SQLite**. Nó dùng lại đúng code luật game trong `Assets/PawAI/Scripts` (Core / Pet / Battle / Online), nên máy chủ chạy trận bằng cùng `BattleSimulation` với điện thoại. Firebase chỉ để dành cho thông báo đẩy (FCM) sau này.
+Máy chủ viết bằng **.NET 8 (ASP.NET Core) + SQLite**. Nó dùng lại đúng code luật game trong `Assets/PawAI/Scripts` (Core / Pet / Battle / Garden / Economy / Online), nên máy chủ chạy trận và kiểm Coin bằng cùng luật, cùng bảng số với điện thoại. Firebase chỉ để dành cho thông báo đẩy (FCM) sau này.
 
 ## Máy chủ làm gì
 
@@ -10,6 +10,7 @@ Máy chủ viết bằng **.NET 8 (ASP.NET Core) + SQLite**. Nó dùng lại đ�
 | Chuyển máy | Máy cũ: **Hòm thư ▸ Mã chuyển máy** → được mã `XXXX-XXXX-XXXX` (dùng 1 lần, hạn 7 ngày). Máy mới: **Hòm thư ▸ Nhập mã chuyển máy** → nhận tài khoản + thú, đóng game rồi mở lại. Từ lúc đó máy cũ mất quyền dùng tài khoản này. |
 | Giờ máy chủ | Chống chỉnh giờ điện thoại. Game đồng bộ giờ lúc mở game, lúc quay lại game và mỗi 10 phút. |
 | Sao lưu | Game tải file lên máy chủ mỗi 2 phút (chỉ khi có thay đổi) và mỗi lần ẩn app. |
+| Kiểm dữ liệu chơi | Mỗi lần nhận file game, máy chủ tính lại Coin, Ngọc, túi đồ, battle pass, giờ lớn, sao của bé. Chơi không mạng vẫn được, có mạng thì kiểm sau. Sai chỗ nào chỉ sửa chỗ đó (mục 8). |
 | Rank | Elo / bậc / mùa do **máy chủ** tính, bằng đúng `RankRules` của game. |
 | PvP | Máy chủ ghép **người thật với nhau trước**. Chờ 6 giây chưa có ai thì **người chơi ảo** bắt đầu tới, ghép theo đúng luật ±100 Elo / ±10% lực chiến, nới khoảng sau 30 giây. Người chơi ảo đánh ngay trên máy chủ, và máy người chơi không phân biệt được là ảo. **Máy chủ chạy trận và quyết định kết quả.** 2 điện thoại chỉ chạy lại các nét vuốt máy chủ đã chốt, nên hai bên khớp nhau tới từng bit. Thoát app / mất mạng giữa trận tính là bỏ cuộc (thua). |
 
@@ -58,13 +59,15 @@ Bản Dev được nối `http://`. Bản Release bắt buộc `https://`, vì A
 dotnet test Server/PawAI.Server.Tests
 ```
 
-8 test, khoảng 10 giây. Test chạy máy chủ thật ở một cổng ngẫu nhiên, rồi dùng đúng code mạng của game để nối vào. Các tình huống được thử:
+60 test, khoảng 30 giây. Test chạy máy chủ thật ở một cổng ngẫu nhiên, rồi dùng đúng code mạng của game để nối vào. Các tình huống được thử:
 
 - tài khoản khách, lưu game, chuyển máy;
 - 2 người đánh trọn 1 trận qua WebSocket;
 - người chơi ảo trên máy chủ;
 - rớt mạng giữa trận = bỏ cuộc;
-- chặn mã sai, bản game cũ, chỉ số gian.
+- chặn mã sai, bản game cũ, chỉ số gian;
+- sửa file lưu, thêm Coin / Ngọc / đá / sao, vặn đồng hồ, gửi lại gói cũ, 2 máy (`CheatTests`, `CheatNetTests`);
+- người chơi thật thà: chơi cả ngày 60 ngày liền, không mạng tới 200 ngày, đồng hồ lệch, bé mất lúc không mạng, file lưu cũ.
 
 ## 3. Đưa lên mạng thật (VPS + tên miền)
 
@@ -80,7 +83,7 @@ curl -fsSL https://get.docker.com | sh
 ```
 
 ```bash
-git clone https://github.com/tiendat171195/gaao.git && cd gaao && git checkout claude/hopeful-shannon-3602l1
+git clone https://github.com/tiendat171195/gaao.git && cd gaao && git checkout claude/main
 ```
 
 Repo đang để riêng tư thì VPS cần đăng nhập GitHub trước khi `git clone`: cài `gh` rồi chạy `gh auth login`, hoặc thêm deploy key cho repo.
@@ -134,6 +137,9 @@ Cấu hình đặt ở `appsettings.json`, mục `PawAI`, hoặc bằng biến m
 | `RedeemPerHourPerIp` | `30` | Mỗi IP nhập mã chuyển máy tối đa bấy nhiêu lần mỗi giờ. |
 | `ReadyTimeoutSeconds` | `15` | Một bên chưa vào màn đấu sau bấy nhiêu giây thì trận vẫn bắt đầu. |
 | `FrameEveryTicks` | `1` | Cứ bấy nhiêu bước gửi nhịp trận 1 lần (1 = 30 tin / giây). |
+| `Verify` | `Enforce` | Kiểm dữ liệu chơi: `Enforce`, `Observe` hoặc `Off` (mục 8). Trong `.env`: `PAWAI_VERIFY`. |
+| `AllowDev` | `false` | Bản Dev giữ nguyên số chỉnh bằng bảng DEV. Chỉ bật ở máy chủ thử. `PAWAI_ALLOW_DEV`. |
+| `AllowOldBuilds` | `true` | Còn nhận bản game chưa có phần kiểm. `PAWAI_ALLOW_OLD_BUILDS`. |
 | `TransferCodeDays` | `7` | Số ngày mã chuyển máy còn hạn. |
 
 Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` hoặc biến `ASPNETCORE_URLS`.
@@ -149,7 +155,7 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 | `POST /v1/auth/redeem` | Nhập mã chuyển máy. |
 | `GET /v1/me` | Hồ sơ + giờ + rank + bản lưu mới nhất. |
 | `PUT /v1/me/name` | Đổi biệt danh. |
-| `GET /v1/save` · `PUT /v1/save` | Tải về / tải lên file game. 409 = máy chủ có bản mới hơn. |
+| `GET /v1/save` · `PUT /v1/save` | Tải về / tải lên file game. Trả lời kèm phần máy chủ đã chỉnh (`Fix`). 409 `conflict` = máy chủ có bản mới hơn do game cũ gửi; 409 `forked` = bản mới hơn của mạch chơi khác, máy phải tải về. 426 = bản game cũ, máy chủ không nhận nữa. |
 | `POST /v1/transfer-code` | Xin mã chuyển máy. |
 | `POST /v1/purchases` | Kiểm 1 biên lai nạp tiền: `valid`, `invalid` hoặc `unknown` (hỏi lại sau). |
 | `GET /v1/purchases` | Đơn đã trả tiền của tài khoản (đơn nào đã hoàn tiền) + cửa hàng máy chủ kiểm được. |
@@ -202,12 +208,63 @@ docker compose exec pawai dotnet PawAI.Server.dll notice remove 12345
 - Thư tự hết hạn sau 60 ngày. Thư nằm ở `/data/notices.json`, cùng volume với dữ liệu nên cập nhật máy chủ không mất.
 - Chạy thử trên Mac: `cd Server/PawAI.Server && dotnet run -- notice "Tiêu đề" "Nội dung"`.
 
-## 8. Giới hạn của giai đoạn thử nghiệm
+## 8. Kiểm dữ liệu chơi (GDD G105)
 
-- **Coin, đồ, thú vẫn do điện thoại tự tính.** Máy chủ chỉ sao lưu. Máy chủ quyết định Elo, kết quả PvP và Coin thưởng PvP. Muốn chống gian lận Coin / thú thì phải chuyển cả kinh tế lên máy chủ (việc lớn, làm khi cần).
-- **Chỉ số thú lúc tìm trận do máy gửi lên.** Máy chủ chặn số vượt trần của giai đoạn đó, và tự tính lực chiến từ chỉ số.
+Game ghi một **sổ thu chi** ngay trong file lưu (`GameSave.Book`): Coin vào từ đâu, ra bao nhiêu, món nào vào / ra túi, Ngọc tiêu vào gì. Sổ chỉ cộng dồn. Có mạng thì cả file lên máy chủ như trước, máy chủ so với **sổ cái** của nó (bảng `ledgers`) rồi tính lại bằng luật của game và **ngày thật của máy chủ**. Code ở `Server/PawAI.Server/Audit/`.
+
+| Thứ | Ai quyết định | Sai thì sao |
+|---|---|---|
+| Ngọc, VIP, đồ mua bằng Ngọc | Máy chủ: đơn đã trả tiền trừ món đã đổi | Về đúng số máy chủ tính, cả khi máy bị thiếu |
+| Coin | Máy chủ: số lần trước + phần thu hợp lệ - phần chi. Nguồn hằng ngày có trần theo ngày thật, thưởng 1 lần tính từ sao / mốc | Bớt phần thừa |
+| Túi đồ | Máy chủ: số lần trước + mua / quà - đã dùng | Bớt món thừa. Món đã dùng hết thì thôi, không ghi nợ |
+| Giờ lớn, giai đoạn, sao | Máy tính, máy chủ chặn số không thể có | Kéo về mức nhiều nhất có thể. Không bao giờ xóa bé |
+| 1vs1 | Máy chủ chạy trận; bé phải đúng giai đoạn đã kiểm, chỉ số kẹp về mức bé đó có thể có | Báo thử lại sau vài giây |
+| Vườn rau, phụ kiện, tình thân, nhật ký, não của bé | Máy. Không đổi ra lợi thế với người khác | Không kiểm |
+
+### Đưa bản này lên
+
+Máy chủ lên **trước** hoặc cùng lúc với game. Bản game cũ vẫn lưu được lên máy chủ mới, bản game mới vẫn chạy với máy chủ cũ (chỉ là chưa được kiểm). Phần này không đổi `NetProto.Version`.
+
+1. Sao lưu `pawai.db` (lệnh ở mục 3). Máy chủ tự thêm bảng và 1 cột mới vào file dữ liệu cũ.
+2. Trong `.env` thêm `PAWAI_VERIFY=Observe`, rồi `git fetch && git checkout claude/main && git pull`, `cd Server && docker compose up -d --build`.
+3. Phát hành bản game mới. Vài ngày sau chạy `docker compose exec pawai dotnet PawAI.Server.dll audit`. Người chơi bình thường mà bị ghi lỗi thì báo lại để nới trần, đừng bật sửa vội.
+4. Danh sách sạch thì đổi `PAWAI_VERIFY=Enforce`, `docker compose up -d`. Lúc đó mọi người giữ nguyên số đang có, máy chủ không phạt chuyện cũ.
+5. Khi mọi người đã cập nhật: `PAWAI_ALLOW_OLD_BUILDS=false`. Trước bước này, app sửa lại có thể giả làm bản cũ để không bị kiểm.
+
+**Lùi lại:** đổi `PAWAI_VERIFY=Observe` (hoặc `Off`) rồi `docker compose up -d`. Không mất dữ liệu, game không phải build lại. Muốn về hẳn bản máy chủ cũ cũng được: bảng và cột mới nằm yên, bản cũ không đọc tới.
+
+**Mất file dữ liệu, hoặc khôi phục `pawai.db` từ bản sao lưu cũ:** đặt `PAWAI_VERIFY=Observe` **trước khi** mở lại máy chủ. Các đơn Ngọc sau bản sao lưu không còn trong bảng `purchases`, để `Enforce` là người đã trả tiền bị trừ Ngọc.
+
+### Xem và xử lý
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll audit
+```
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll audit p0123456789ab
+```
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll audit trust p0123456789ab
+```
+
+- `audit` = 20 lần chỉnh gần nhất. Thêm mã người chơi = của riêng người đó + số đang được công nhận.
+- `trust` = lần gửi sau của người đó, máy chủ nhận nguyên số trên máy họ (1 lần). Dùng khi họ bị chỉnh oan và đã được bù.
+- 3 bản gần nhất mà máy gửi lên lúc bị chỉnh được giữ ở bảng `spare_saves` trong 30 ngày, để còn lấy lại.
+- Thấy dòng `Coin` với nguồn lạ: game mới hơn máy chủ, cập nhật máy chủ.
+
+### Còn làm được gì
+
+- Khai đã nhận quà ngày, đào kho báu, mong muốn... mà không chơi: được, nhưng không quá mức 1 ngày của người chăm nhất.
+- Khai qua màn săn / tầng tháp vừa tầm của bé: được. Máy chủ không xem lại từng trận săn.
+- Xóa app, tạo tài khoản mới với file lưu "cũ" giả: nhận được tối đa bằng số Coin của người chơi chăm 90 ngày. Ngọc thì không.
+- Không bao giờ nối mạng: trên máy họ hiện gì cũng được, nhưng không dùng Ngọc, không đấu 1vs1 với ai.
+
+## 9. Giới hạn của giai đoạn thử nghiệm
+
+- **File sao lưu có cả chữ.** File game tải lên gồm tên chủ, nhật ký, sổ kỷ niệm và 12 câu chat gần nhất với bé (đã vậy từ khi có sao lưu, để chuyển máy không mất trí nhớ của bé). Phần kiểm chỉ đọc số, bảng `audits` và `ledgers` không có chữ nào của người chơi.
 - **Tài khoản khách mất nếu xóa app mà chưa lấy mã chuyển máy.** Đăng nhập Google / Apple làm sau. Trên iOS, có đăng nhập Google thì bắt buộc có thêm "Sign in with Apple".
-- **Ví Ngọc do điện thoại giữ.** Máy chủ biết đã bán bao nhiêu Ngọc nhưng không biết đã tiêu bao nhiêu. Muốn chống sửa file lưu thì phải chuyển ví lên máy chủ.
 - **1 máy chủ, 1 file SQLite.** Đủ cho vài nghìn người. Khi đông hơn:
   - chuyển sang PostgreSQL;
   - tách phần PvP ra nhiều máy hoặc sang Photon. Giao diện `INetworkManager` giữ nguyên, nên không phải sửa màn tìm trận / màn đấu.

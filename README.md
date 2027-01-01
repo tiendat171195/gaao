@@ -306,6 +306,7 @@ Có 2 chế độ, tự chọn theo file `Assets/PawAI/Resources/PawAIServer.txt
 - **Chưa có địa chỉ máy chủ:** chơi offline. Đối thủ là người chơi ảo chạy trên máy, Elo tính trên máy.
 - **Có máy chủ riêng** (`Server/README.md`):
   - Tài khoản khách tự tạo, giờ máy chủ, sao lưu, mã chuyển máy ở hòm thư.
+  - Máy chủ kiểm dữ liệu chơi (Coin, Ngọc, đồ, giờ lớn, sao) mỗi lần có mạng; chơi không mạng vẫn được. Dùng Ngọc và 1vs1 cần mạng.
   - Máy chủ ghép **người thật** trước, chờ 6 giây chưa có ai mới thả người chơi ảo (chạy trên máy chủ).
   - Máy chủ chạy trận + tính Elo. Thoát app / mất mạng giữa trận = thua.
 

@@ -26,13 +26,18 @@ namespace PawAI.Economy
 
         public bool CanAfford(int price) => price >= 0 && Gems >= price;
 
+        /// <summary>App nối khi bản này có máy chủ: lúc này có dùng Ngọc được không. null = bản không có máy chủ, dùng lúc nào cũng được.</summary>
+        public Func<bool> Connected { get; set; }
+
+        public bool NeedsNetwork => Connected != null && !Connected();
+
         public bool TrySpend(int amount, string reason, Action grant = null, Action undo = null)
         {
             if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), "Số Ngọc tiêu phải >= 0");
-            if (_pets.Gems == null || !CanAfford(amount)) return false;
+            if (_pets.Gems == null || !CanAfford(amount) || NeedsNetwork) return false;
             try
             {
-                Change(-amount, reason, grant);
+                Change(-amount, reason, grant, true);
                 return true;
             }
             catch (Exception e)   // máy đầy bộ nhớ...: ví đã trả về như cũ, món đã giao thì rút lại
@@ -60,7 +65,7 @@ namespace PawAI.Economy
             return n;
         }
 
-        private void Change(int delta, string reason, Action also)
+        private void Change(int delta, string reason, Action also, bool spend = false)
         {
             GemData d = _pets.Gems;
             if (d == null) return;
@@ -69,6 +74,7 @@ namespace PawAI.Economy
             d.Gems = (int)Math.Max(0, Math.Min(Max, (long)d.Gems + delta));
             if (delta > 0) d.Got += delta;
             else d.Spent -= delta;
+            if (spend) _pets.Book.GemOut -= delta;
             try
             {
                 also?.Invoke();
@@ -79,6 +85,7 @@ namespace PawAI.Economy
                 d.Gems = was;
                 d.Got = got;
                 d.Spent = spent;
+                if (spend) _pets.Book.GemOut += delta;
                 throw;
             }
             _log.Info("[PawAI] Ngọc " + (delta > 0 ? "+" : "") + delta + " (" + reason + ") · còn " + d.Gems);

@@ -223,6 +223,11 @@ namespace PawAI.Server
                 conn.Send(PvpHub.Error("bad", error));
                 return;
             }
+            if (!CheckedPet(s, t, ref stats, ref power, out error))
+            {
+                conn.Send(PvpHub.Error("verify", error));
+                return;
+            }
             DateTime utc = _time.UtcNow;
             RankData rank = _store.GetRank(s.PlayerId, utc);
             PlayerRow p = _store.GetPlayer(s.PlayerId);
@@ -246,6 +251,30 @@ namespace PawAI.Server
             _humans.Enqueue(s.Ticket);
             s.Ghosts.Start(s.Ticket, utc, _opt.BotDelaySeconds);
             conn.Send(new QueuedMsg { T = MsgType.Queued, Elo = s.Ticket.Elo });
+        }
+
+        /// <summary>
+        /// Đấu với người khác thì bé phải là bé máy chủ đã kiểm (GDD G105): giai đoạn không cao hơn, chỉ số kẹp về mức bé đó có thể có. Chưa có sổ cái (bản game cũ,
+        /// máy chủ tắt phần kiểm) thì theo trần chung ở TicketRules.
+        /// </summary>
+        private bool CheckedPet(Seat s, NetTicket t, ref FighterStats stats, ref float power, out string error)
+        {
+            error = null;
+            if (_opt.Verify != VerifyMode.Enforce) return true;
+            VerifiedPet pet = _store.GetLedger(s.PlayerId)?.Verified;
+            if (pet == null && _opt.AllowOldBuilds) return true;
+            if (pet == null || t.Stage > (int)pet.Stage)
+            {
+                error = "Máy chủ chưa nhận dữ liệu mới của bé. Thử lại sau vài giây nhé";
+                return false;
+            }
+            StatsConfig c = _cfg.Stats;
+            PetStats top = StatsRules.Compute(pet.Stage, pet.Form, 1f, c, pet.Tonic, (float)pet.Trained + 20f);   // tập thêm vài lượt từ lần gửi trước
+            const float slack = 1.01f;
+            stats = new FighterStats(Math.Min(stats.Hp, top.Hp * slack), Math.Min(stats.Atk, top.Atk * slack), Math.Min(stats.Def, top.Def * slack),
+                                     Math.Min(stats.Spd, top.Spd * slack), Math.Min(stats.Crit, top.Crit + 0.5f));
+            power = StatsRules.Power(new PetStats { Hp = stats.Hp, Atk = stats.Atk, Def = stats.Def, Spd = stats.Spd, Crit = stats.Crit }, c);
+            return true;
         }
 
         internal void OnCancel(PvpConnection conn)

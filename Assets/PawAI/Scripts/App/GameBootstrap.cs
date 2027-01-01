@@ -228,8 +228,10 @@ namespace PawAI.App
             if (url != null)
             {
                 var api = new ServerApi(url, new UnityHttpTransport());
-                _online = new OnlineService(api, save, serializer, _pets, rank, clock, bus, log) { Mail = mail };
+                _online = new OnlineService(api, save, serializer, _pets, rank, clock, bus, log) { Mail = mail, DevBuild = Debug.isDebugBuild };
                 Services.Register(_online);
+                gems.Connected = () => _online.Connected;   // Ngọc mua bằng tiền thật: chỉ tiêu lúc máy chủ ghi được ngay (GDD G105)
+                bus.Subscribe<GemsChanged>(e => { if (e.Delta < 0) _online.UploadIfChanged(); });
                 var serverNet = new ServerNetworkManager(api.PvpUrl, () => _online.Account.Token, time, cfg, null, log, Application.version);
                 Services.Register(serverNet);
                 _net = serverNet;

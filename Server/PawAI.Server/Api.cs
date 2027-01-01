@@ -46,6 +46,7 @@ namespace PawAI.Server
 
             app.MapGet("/v1/time", () => Json(new TimeReply { UtcMs = NetProto.ToMs(time.UtcNow) }));
 
+            SaveKeeper keeper = app.Services.GetRequiredService<SaveKeeper>();
             NoticeBoard board = app.Services.GetRequiredService<NoticeBoard>();
             app.MapGet("/v1/notices", () => Json(new NoticesReply { Items = board.Current(time.UtcNow) }));
 
@@ -76,13 +77,15 @@ namespace PawAI.Server
                 PlayerRow p = Auth(ctx, store, time);
                 if (p == null) return Unauthorized();
                 DateTime now = time.UtcNow;
+                store.SaveHead(p.Id, out long revision, out string saveId);
                 return Json(new MeReply
                 {
                     PlayerId = p.Id,
                     Name = p.Name,
                     UtcMs = NetProto.ToMs(now),
                     Rank = store.GetRank(p.Id, now),
-                    SaveRevision = store.GetSave(p.Id).Revision,
+                    SaveRevision = revision,
+                    SaveId = saveId,
                 });
             });
 
@@ -121,9 +124,10 @@ namespace PawAI.Server
                 if (req == null || string.IsNullOrEmpty(req.Data)) return Err(400, "bad", "Thiếu dữ liệu game");
                 if (Encoding.UTF8.GetByteCount(req.Data) > opt.MaxSaveBytes) return Err(413, "too_large", "File game quá lớn");
                 if (!LooksLikeGameSave(req.Data)) return Err(400, "bad", "Dữ liệu game hỏng");
-                if (!store.PutSave(p.Id, req.BaseRevision, req.Data, time.UtcNow, out long revision))
-                    return Err(409, "conflict", "Máy chủ có bản lưu mới hơn", revision);
-                return Json(new SaveReply { Revision = revision, UpdatedUtcMs = NetProto.ToMs(time.UtcNow) });
+                if (req.Id == null && !opt.AllowOldBuilds) return Err(426, "proto", "Bản game cũ, hãy cập nhật");
+                PutResult r = keeper.Put(p.Id, req, time.UtcNow, out SaveReply reply);
+                if (r == PutResult.Ok) return Json(reply);
+                return Err(409, r == PutResult.Forked ? NetProto.Forked : "conflict", "Máy chủ có bản mới hơn", reply.Revision);
             });
 
             app.MapPost("/v1/transfer-code", (HttpContext ctx) =>

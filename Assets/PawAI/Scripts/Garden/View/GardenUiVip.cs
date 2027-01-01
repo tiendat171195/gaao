@@ -51,7 +51,8 @@ namespace PawAI.Garden.View
                 }
                 bool ok = Pass.BuyVip();
                 if (ok) Bought?.Invoke();
-                GardenUi.Toast(ok ? "Đã mở VIP mùa " + Pass.Number + " · -" + PassConfig.VipGems + " " + GemWallet.Short : "Chưa mua được, bạn chưa bị trừ Ngọc. Thử lại nhé", 3.5f);
+                GardenUi.Toast(ok ? "Đã mở VIP mùa " + Pass.Number + " · -" + PassConfig.VipGems + " " + GemWallet.Short
+                               : Gems.NeedsNetwork ? "Cần có mạng để dùng Ngọc, bạn chưa bị trừ gì" : "Chưa mua được, bạn chưa bị trừ Ngọc. Thử lại nhé", 3.5f);
                 Back(ok);
             });
         }

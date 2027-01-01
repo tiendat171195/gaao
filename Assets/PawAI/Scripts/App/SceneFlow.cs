@@ -462,6 +462,7 @@ namespace PawAI.App
                 }
             }
             if (net.State != NetworkState.Online) return;
+            if (SendPetFirst()) return;
             PetStats ps = evo.Stats;
             bool[] learned = evo.LearnedMask();
             int mask = 0;
@@ -485,6 +486,50 @@ namespace PawAI.App
             net.MatchFound += OnMatchFound;
             net.FindMatch(ticket);
             ShowSearching();
+        }
+
+        private static bool _petSent;
+
+        /// <summary>
+        /// Đấu với người khác: máy chủ chỉ nhận bé nó đã kiểm (GDD G105), nên gửi file game trước khi tìm trận. Có gì mới thì chờ gửi xong (tối đa 8 giây, quá thì
+        /// cứ tìm: máy chủ tự kẹp chỉ số theo lần gửi trước). Trả true = đang chờ, xong sẽ tự gọi lại StartSearch.
+        /// </summary>
+        private static bool SendPetFirst()
+        {
+            if (_petSent || !_services.TryGet(out OnlineService online) || online.State != OnlineState.Online)
+            {
+                _petSent = false;
+                return false;
+            }
+            online.UploadIfChanged();
+            if (!online.Uploading) return false;
+            float started = Time.realtimeSinceStartup;
+            bool done = false;
+            ArenaLobby lobby = _lobby;
+            lobby.ShowSearching("ĐANG GỬI DỮ LIỆU BÉ", () =>
+            {
+                if (!done && (!online.Uploading || Time.realtimeSinceStartup - started > 8f) && _lobby == lobby && !InFight)
+                {
+                    done = true;
+                    _petSent = true;
+                    StartSearch();
+                }
+                return new ArenaSearchState { HideTimer = true, Line = "Chờ chút nhé..." };
+            }, () =>
+            {
+                done = true;
+                lobby.ShowHome(LobbyInfo());
+            }, EnterDuelPractice);
+            return true;
+        }
+
+        /// <summary>Dòng ở chân thẻ Cài đặt: dữ liệu chơi lúc không mạng đã được máy chủ kiểm chưa.</summary>
+        private static string CheckedText(OnlineService online)
+        {
+            if (online.RestartPending) return "Máy chủ có bản chơi mới hơn: đóng game rồi mở lại để chơi tiếp bản đó";
+            if (online.Account.CheckedUtc == null) return "Dữ liệu sẽ gửi lên máy chủ kiểm khi có mạng";
+            DateTime t = online.Account.CheckedUtc.Value.ToLocalTime();
+            return "Máy chủ kiểm dữ liệu gần nhất lúc " + t.ToString("HH:mm") + " ngày " + t.Day + "/" + t.Month;
         }
 
         /// <summary>
@@ -947,7 +992,7 @@ namespace PawAI.App
             if (_services.TryGet(out OnlineService online))   // máy chủ riêng: tài khoản + chuyển máy
             {
                 foot = "Tài khoản: " + (online.Name ?? "chưa có") + " · " +
-                       (online.State == OnlineState.Online ? "đã nối máy chủ" : online.State == OnlineState.Connecting ? "đang nối..." : "chưa nối được") + "\n" + foot;
+                       (online.State == OnlineState.Online ? "đã nối máy chủ" : online.State == OnlineState.Connecting ? "đang nối..." : "chưa nối được") + "\n" + CheckedText(online) + "\n" + foot;
                 bool on = online.State == OnlineState.Online && !online.RestartPending;
                 rows.Add(new GardenUi.Setting { Label = "Đổi biệt danh", Icon = UiIcon.Tag, Enabled = on, Sub = () => online.Name ?? "Chưa có tài khoản", Act = () => AskNickname(online) });
                 rows.Add(new GardenUi.Setting { Label = "Mã chuyển máy", Icon = UiIcon.Phone, Enabled = on, Sub = () => "Lấy mã để mang bé sang máy mới", Act = () => ShowTransferCode(online) });

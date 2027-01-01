@@ -17,6 +17,9 @@ namespace PawAI.Economy
 
         /// <summary>Quầy không bán món này.</summary>
         NotSold = 3,
+
+        /// <summary>Mua bằng Ngọc cần nối máy chủ (GDD G105).</summary>
+        NeedsNetwork = 4,
     }
 
     /// <summary>Lý do chưa dùng được 1 món trong túi (None = dùng được).</summary>
@@ -143,10 +146,11 @@ namespace PawAI.Economy
             }
         }
 
-        private void Change(ShopGood g, int delta)
+        private void Change(ShopGood g, int delta, GoodFlow how)
         {
             BagData b = Bag;
             if (b == null || delta == 0) return;
+            _pets.Book.Good(g, how, Math.Abs(delta));
             int i = (int)g;
             while (b.Counts.Count <= i) b.Counts.Add(0);
             b.Counts[i] = Math.Max(0, b.Counts[i] + delta);
@@ -196,7 +200,7 @@ namespace PawAI.Economy
             if (!_wallet.TrySpend(price, "mua " + d.Name)) return ShopRefusal.NotEnoughCoins;
             int add = price == 0 ? 1 : d.Pack;   // MaxStock chỉ chặn mua thêm khi đã đủ; gói đang mua vẫn đủ cả gói
             if (price == 0) _pets.UseFreeMedicine();
-            Change(g, add);
+            Change(g, add, price == 0 ? GoodFlow.Free : GoodFlow.Coin);
             _log.Info("[PawAI] Quầy hàng: mua " + d.Name + " ×" + add + " giá " + price + " Coin");
             _bus.Publish(new ShopPurchased(g, price, add));
             return ShopRefusal.None;
@@ -207,7 +211,8 @@ namespace PawAI.Economy
         {
             if (!ShopCatalog.Sells(g) || ShopCatalog.Of(g).GemPrice <= 0) return ShopRefusal.NotSold;
             if (Count(g) >= ShopCatalog.Of(g).MaxStock) return ShopRefusal.BagFull;
-            return gems != null && gems.CanAfford(ShopCatalog.Of(g).GemPrice) ? ShopRefusal.None : ShopRefusal.NotEnoughCoins;
+            if (gems == null || !gems.CanAfford(ShopCatalog.Of(g).GemPrice)) return ShopRefusal.NotEnoughCoins;
+            return gems.NeedsNetwork ? ShopRefusal.NeedsNetwork : ShopRefusal.None;
         }
 
         /// <summary>Đổi Ngọc lấy 1 lần mua. Trừ Ngọc và bỏ món vào túi cùng 1 lần lưu.</summary>
@@ -219,7 +224,19 @@ namespace PawAI.Economy
             BagData b = Bag;
             int i = (int)g;
             while (b.Counts.Count <= i) b.Counts.Add(0);
-            bool ok = gems.TrySpend(d.GemPrice, "mua " + d.Name, () => { b.Counts[i] += d.Pack; b.Bought += d.Pack; }, () => { b.Counts[i] -= d.Pack; b.Bought -= d.Pack; });
+            bool ok = gems.TrySpend(d.GemPrice, "mua " + d.Name, () =>
+            {
+                b.Counts[i] += d.Pack;
+                b.Bought += d.Pack;
+                _pets.Book.Good(g, GoodFlow.Gem, d.Pack);
+                _pets.Book.Gem(TradeBook.GemGood(g));
+            }, () =>
+            {
+                b.Counts[i] -= d.Pack;
+                b.Bought -= d.Pack;
+                _pets.Book.Good(g, GoodFlow.Gem, -d.Pack);
+                _pets.Book.Gem(TradeBook.GemGood(g), -1);
+            });
             if (!ok) return ShopRefusal.NotEnoughCoins;
             _bus.Publish(new BagChanged(g, b.Counts[i], d.Pack));
             _bus.Publish(new ShopPurchased(g, 0, d.Pack));
@@ -232,8 +249,8 @@ namespace PawAI.Economy
             if (f == AdultForm.None || Count(ShopGood.StoneAny) <= 0) return false;
             _pets.SaveTogether(() =>
             {
-                Change(ShopGood.StoneAny, -1);
-                Change(ElementStones.Of(f), 1);
+                Change(ShopGood.StoneAny, -1, GoodFlow.Use);
+                Change(ElementStones.Of(f), 1, GoodFlow.Swap);
             });
             return true;
         }
@@ -299,7 +316,7 @@ namespace PawAI.Economy
                     Show(g, pet);
                     break;
             }
-            Change(g, -1);
+            Change(g, -1, GoodFlow.Use);
             _log.Info("[PawAI] Túi đồ: dùng " + ShopCatalog.Of(g).Name + " · còn " + Count(g));
             _bus.Publish(new ShopGoodUsed(g));
             return UseRefusal.None;
@@ -326,7 +343,7 @@ namespace PawAI.Economy
         public bool Take(ShopGood g)
         {
             if (Count(g) <= 0) return false;
-            Change(g, -1);
+            Change(g, -1, GoodFlow.Use);
             return true;
         }
 
@@ -367,13 +384,13 @@ namespace PawAI.Economy
         /// <summary>Quà battle pass vào túi. Không xét MaxStock: quà đã hứa thì luôn vào đủ.</summary>
         public void Deliver(ShopGood g, int n)
         {
-            if (n > 0) Change(g, n);
+            if (n > 0) Change(g, n, GoodFlow.Pass);
         }
 
         // ------------------------------------------------------------------ DEV
 
         /// <summary>Bảng DEV: thêm / bớt món trong túi không tốn tiền.</summary>
-        public void DebugGive(ShopGood g, int n) => Change(g, n);
+        public void DebugGive(ShopGood g, int n) => Change(g, n, n > 0 ? GoodFlow.Dev : GoodFlow.Use);
 
         /// <summary>Các món đang có trong túi (thứ tự quầy).</summary>
         public List<ShopGoodDef> InBag(ShopShelf? shelf = null)

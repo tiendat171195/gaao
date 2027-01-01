@@ -352,6 +352,7 @@ namespace PawAI.Pet
                 BagData b = _pets.Bag;
                 b.Counts[(int)ElementStones.Of(chosen)]--;
                 b.Used++;
+                _pets.Book.Good(ElementStones.Of(chosen), GoodFlow.Use, 1);
             }
             _pets.Save();
             if (chosen != AdultForm.None) _bus.Publish(new BagChanged(ElementStones.Of(chosen), StonesOf(chosen), -1));

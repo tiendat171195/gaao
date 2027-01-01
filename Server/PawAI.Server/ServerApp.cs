@@ -66,6 +66,21 @@ namespace PawAI.Server
         /// <summary>Mỗi IP gửi tối đa bấy nhiêu biên lai mỗi giờ.</summary>
         public int PurchasesPerHourPerIp = 240;
 
+        /// <summary>
+        /// Kiểm file game (GDD G105, README mục 8): Enforce = kiểm và sửa phần sai; Observe = kiểm, chỉ ghi lại, không sửa gì của người chơi (nút lùi khi nghi
+        /// phạt oan); Off = chỉ cất như trước.
+        /// </summary>
+        public VerifyMode Verify = VerifyMode.Enforce;
+
+        /// <summary>Bản Dev của game (có bảng DEV) được giữ nguyên số đã chỉnh. Chỉ bật ở máy chủ thử: máy chủ thật mà bật thì app sửa lại chỉ cần khai là bản Dev.</summary>
+        public bool AllowDev;
+
+        /// <summary>Còn nhận bản game trước khi có phần kiểm (chỉ cất, không kiểm). Khi mọi người đã cập nhật thì đặt false để khỏi có đường vòng.</summary>
+        public bool AllowOldBuilds = true;
+
+        /// <summary>Test: đồng hồ giả.</summary>
+        public ITimeProvider Clock;
+
         /// <summary>Người chơi ảo (cùng số liệu với mạng giả lập trên máy).</summary>
         public LocalNetworkConfig Ghosts = new LocalNetworkConfig();
     }
@@ -83,8 +98,9 @@ namespace PawAI.Server
 
             builder.Services.AddSingleton(opt);
             builder.Services.AddSingleton(GameConfig.CreateDefault());
-            builder.Services.AddSingleton<ITimeProvider>(new SystemTimeProvider());
+            builder.Services.AddSingleton<ITimeProvider>(opt.Clock ?? new SystemTimeProvider());
             builder.Services.AddSingleton(_ => new GameStore(opt.DbPath, GameConfig.CreateDefault().Rank));
+            builder.Services.AddSingleton<SaveKeeper>();
             builder.Services.AddSingleton<MatchService>();
             builder.Services.AddHostedService(sp => sp.GetRequiredService<MatchService>());
             builder.Services.AddSingleton<PvpHub>();
@@ -138,6 +154,9 @@ namespace PawAI.Server
             if (!string.IsNullOrWhiteSpace(s["AppleRootCert"])) o.AppleRootCert = s["AppleRootCert"];
             if (!string.IsNullOrWhiteSpace(s["AppleBundle"])) o.AppleBundle = s["AppleBundle"];
             if (bool.TryParse(s["AllowSandbox"], out bool sandbox)) o.AllowSandbox = sandbox;
+            if (Enum.TryParse(s["Verify"], true, out VerifyMode verify)) o.Verify = verify;
+            if (bool.TryParse(s["AllowDev"], out bool dev)) o.AllowDev = dev;
+            if (bool.TryParse(s["AllowOldBuilds"], out bool oldBuilds)) o.AllowOldBuilds = oldBuilds;
             return o;
         }
 

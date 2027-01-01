@@ -6,6 +6,7 @@ using PawAI.Core.Unity;
 using PawAI.Economy;
 using PawAI.Garden;
 using PawAI.Garden.View;
+using PawAI.Online;
 using PawAI.Pet;
 using UnityEngine;
 
@@ -32,6 +33,14 @@ namespace PawAI.App
                 _passNews.Add(e.What + ": +" + e.Points + " điểm" + (e.LevelUp ? ", lên mốc " + e.Level : ""));
                 if (!InFight) FlushPassNews();
             });
+            bus.Subscribe<SaveFixed>(e =>   // thư mới tự có 1 dòng báo nhỏ (bên dưới), không mở thẻ nào chặn màn hình
+            {
+                if (_services.TryGet(out NoticeService mail))
+                    mail.Post("fix" + DateTime.UtcNow.Ticks, "Máy chủ chỉnh lại vài con số",
+                              "Máy chủ tính lại những gì bạn chơi từ lần gửi trước, thấy vài chỗ không khớp nên đã chỉnh:\n\n" + string.Join("\n", e.Lines) +
+                              "\n\nNhững thứ khác giữ nguyên. Nếu bạn thấy không đúng, chụp lại thư này kèm tên tài khoản trong Cài đặt rồi gửi cho chúng tôi.");
+            });
+            bus.Subscribe<NewerSaveFound>(e => _careToasts.Insert(0, "Máy chủ có bản chơi mới hơn bản trên máy này. Đóng game rồi mở lại để chơi tiếp bản đó"));
             bus.Subscribe<NoticesChanged>(e =>
             {
                 if (e.Fresh > 0 && !Guiding && AtGarden && !GardenUi.IsOpen && !_inCeremony) GardenUi.Toast("Hòm thư có " + e.Fresh + " thư mới", 3f);

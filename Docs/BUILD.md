@@ -647,3 +647,15 @@ Bảng DEV ▸ tab **Vườn**, kéo xuống mục **Bộ não AI**: dòng "Mây
 7. Xem chữ có dễ đọc lúc zoom gần / xa, mây có che bé hay lọt mép màn hình không, bé đứng sát mép.
 8. Tab DEV ghi "Tốc độ nghĩ": dòng **Think** và **Decide** mất mấy giây trên máy thật. Trên 8 giây thì báo lại để giảm.
 9. Để bé 30 phút trong vườn: mây có dày quá không, máy có nóng không.
+
+## 36. Máy chủ kiểm dữ liệu chơi (GDD G105)
+
+Cần máy chủ đã lên bản mới (`Server/README.md` mục 8). Thử trên Mac cũng được: `cd Server/PawAI.Server && dotnet run`.
+
+1. Mở game có mạng, vào **Cài đặt**: chân thẻ ghi "Máy chủ kiểm dữ liệu gần nhất lúc...". Chơi bình thường 1 buổi: không có thư nào báo chỉnh.
+2. Tắt mạng, chơi (săn, leo tháp, mua đồ ăn), bật mạng, ẩn app rồi mở lại: Coin và đồ còn nguyên, không có thư báo chỉnh.
+3. Tắt mạng, mua đá bằng Ngọc hoặc mở VIP: báo "cần có mạng để dùng Ngọc, bạn chưa bị trừ gì".
+4. Bản Dev, máy chủ **không** bật `AllowDev`: bảng DEV cộng Coin, ẩn app rồi mở lại. Coin về số cũ, hòm thư có thư "Máy chủ chỉnh lại vài con số". Xem thư có tràn chữ không.
+5. Bật `PawAI__AllowDev=true` ở máy chủ thử rồi làm lại bước 4: Coin giữ nguyên.
+6. Vừa chăm bé xong bấm **Tìm trận**: có thể thấy "ĐANG GỬI DỮ LIỆU BÉ" 1 thoáng rồi tìm trận như thường.
+7. Lấy mã chuyển máy sang máy thứ 2: bé, Coin, Ngọc sang đủ, không có thư báo chỉnh.

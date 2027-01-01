@@ -23,6 +23,9 @@ namespace PawAI.Online
         /// </summary>
         public const int Version = 10;   // 3 = Phase 11: chiêu theo hệ; 4 = Phase 16: nhảy / né / bổ xuống / vẽ hình, 7 đòn, máu ×2,65; 5 = Phase 19–20: đánh theo loài + bộ chiêu riêng từng dạng Loài × Hệ; 6 = đấu 1vs1 bằng bộ đòn Săn quái (DuelMatch, lệnh "cmd"); 7 = cân lại 5 hệ 1vs1 (22/12/2026: DuelConfig đổi số); 8 = đánh nhanh G69 (24/12/2026: bé tự di chuyển, lệnh chỉ còn vuốt né + hình vẽ); 9 = mỗi bé mang 6 chiêu tự chọn (27/12/2026, G96: vé + tin ghép trận có Moves, mã thao tác 16 + SkillId); 10 = điểm tập cộng vào chỉ số (30/12/2026, G100: máy chủ cũ sẽ chê vé của bé tập nhiều)
 
+        /// <summary>Mã lỗi 409: máy chủ có bản mới hơn của 1 mạch chơi khác, máy nên tải về thay vì ghi đè.</summary>
+        public const string Forked = "forked";
+
         /// <summary>Tin nhắn WebSocket dài nhất (byte). Dài hơn = hỏng / phá, cắt kết nối.</summary>
         public const int MaxMessageBytes = 16 * 1024;
 
@@ -181,6 +184,9 @@ namespace PawAI.Online
         public long UtcMs;
         public RankData Rank;
         public long SaveRevision;
+
+        /// <summary>Mã của bản lưu mới nhất (SavePut.Id). null = chưa có, hoặc do bản game cũ gửi.</summary>
+        public string SaveId;
     }
 
     /// <summary>PUT /v1/save: tải file game lên. BaseRevision = bản trên máy chủ mà file này dựa vào (khác = 409).</summary>
@@ -188,6 +194,15 @@ namespace PawAI.Online
     {
         public long BaseRevision;
         public string Data;
+
+        /// <summary>Mã riêng của lần tải lên này. null = bản game trước khi có phần kiểm (GDD G105): máy chủ chỉ cất, không kiểm.</summary>
+        public string Id;
+
+        /// <summary>Bản máy chủ xác nhận gần nhất + các lần đã gửi mà chưa nghe trả lời: máy chủ biết đây vẫn là cùng 1 mạch chơi.</summary>
+        public List<string> Known;
+
+        /// <summary>Bản Dev (có bảng DEV). Máy chủ chỉ bỏ qua phần kiểm khi chính máy chủ bật AllowDev.</summary>
+        public bool Dev;
     }
 
     public sealed class SaveReply
@@ -195,6 +210,11 @@ namespace PawAI.Online
         public long Revision;
         public string Data;
         public long UpdatedUtcMs;
+        public string Id;
+
+        /// <summary>Máy chủ đã kiểm bản này. Fix = những chỗ phải sửa (null = khớp hết).</summary>
+        public bool Checked;
+        public SaveFix Fix;
     }
 
     public sealed class TransferCodeReply

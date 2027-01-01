@@ -40,6 +40,9 @@ namespace PawAI.Core
 
         bool CanAfford(int price);
 
+        /// <summary>Đang không nối được máy chủ nên chưa dùng Ngọc được (GDD G105: Ngọc mua bằng tiền thật, chỉ tiêu lúc máy chủ ghi được ngay).</summary>
+        bool NeedsNetwork { get; }
+
         /// <summary>Trừ Ngọc rồi chạy `grant`, lưu 1 lần. Không đủ, hoặc chưa lưu được: không trừ, không giao, trả false.</summary>
         bool TrySpend(int amount, string reason, System.Action grant = null, System.Action undo = null);
 

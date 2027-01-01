@@ -224,7 +224,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - Thoát app / mất mạng giữa trận, hoặc rời trận lúc đang hiện thẻ đối thủ = bỏ cuộc = thua (vẫn trừ Elo).
   - Chống gian lận (giai đoạn thử nghiệm):
     - Máy chủ tính Elo + Coin thắng PvP, chặn chỉ số thú vượt trần của giai đoạn, tự tính lực chiến.
-    - Coin / đồ / thú vẫn do máy tính, máy chủ chỉ sao lưu.
+    - Coin / đồ / thú: máy tính để chơi được không mạng, máy chủ kiểm lại khi có mạng (**G105**).
   - Không cấu hình máy chủ (file `Resources/PawAIServer.txt` trống): chơi offline như trước (mạng giả lập, Elo tính trên máy).
 - **G11 · Kinh tế:** *(18/12/2026 làm lại: thức ăn phải mua, số thu / chi mới ở **G62** + `Docs/ECONOMY.md`; dưới đây là bản gốc)*
   - Thức ăn cơ bản miễn phí, khởi đầu 200 Coin, thắng PvP +30, quảng cáo +20 Coin / +20 năng lượng.
@@ -1657,6 +1657,18 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chưa có AI:** chỉ có hình. Không có câu viết sẵn nào.
   - **Lượt mỗi ngày (pin):** 10 lần nghĩ thành lời, 8 lần phân vân, cách nhau ít nhất 5 và 9 phút; chạm mây tính vào 40 lượt chat. Mây cách nhau ít nhất 35 giây, cùng 1 điều cách 6 phút.
   - **Chưa đo được:** model thật (Qwen 0,8B / 0,5B) viết hay tới đâu, mất mấy giây, tốn pin bao nhiêu. Lời nhắc đã tính vừa bộ nhớ của model (`MindBudgetTests`).
+- **G105 — Máy chủ kiểm dữ liệu chơi, vẫn chơi được không mạng** (02/01/2027, `TradeBook`, `PetMarks`, `SaveCheck.cs`, `OnlineService`, `Server/PawAI.Server/Audit/`, test `TradeBookTests`, `CheatTests`, `CheatNetTests`; Dat: "Làm vụ chống cheat ở local được ko? Data phải qua server để verify, vẫn có mode offline nhưng sẽ gửi lên server để verify data sau"):
+  - **Cách làm:** máy ghi sổ thu chi cộng dồn trong file lưu, gửi kèm file như trước. Máy chủ giữ sổ cái riêng, so 2 lần gửi rồi tính lại bằng đúng luật và bảng số của game. Cộng dồn nên mất gói, gửi lại, gửi muộn đều ra cùng kết quả. Không gửi từng việc một: mất 1 việc ở giữa là lệch cả chuỗi, người chơi thật bị oan.
+  - **Ngày tính theo máy chủ.** Nguồn hằng ngày (điểm danh, đào, mong muốn, quà của bé, 1vs1, bot, săn lại, nhiệm vụ) có trần = mức 1 ngày của người chăm nhất × số ngày thật, được ứng trước 1 ngày vì đồng hồ 2 bên lệch nhau. Thưởng 1 lần (sao, rương, tình thân, lên giai đoạn, sinh nhật) tính từ mốc.
+  - **Máy chủ quyết định:** Ngọc, VIP, Coin, túi đồ, điểm và quà battle pass. **Máy chủ chỉ chặn số vô lý:** giờ lớn, giai đoạn, sao săn, sao tháp. **Không kiểm:** vườn rau, phụ kiện, tình thân, nhật ký, não của bé.
+  - **Chưa kiểm xong thì người chơi thấy gì:** mọi thứ dùng được ngay như thường. Cài đặt có 1 dòng "Máy chủ kiểm dữ liệu gần nhất lúc...".
+  - **Không khớp:** chỉ kéo phần sai về, có 1 thư trong hòm thư kể rõ từng món. Không khóa tài khoản, không xóa bé, đồ đã dùng hết thì không ghi nợ. Bản gốc giữ 30 ngày trên máy chủ.
+  - **Cần mạng:** dùng Ngọc (bản có máy chủ) và 1vs1 với người khác. Trước khi tìm trận, game gửi dữ liệu bé lên trước.
+  - **Khôi phục bản sao lưu cũ của điện thoại, 2 máy:** bản mới hơn trên máy chủ thắng, game tải về và nhắc mở lại. Trước đây bản cũ ghi đè bản mới.
+  - **File lưu có từ trước, máy cũ sau khi chuyển máy:** nhận số đang có làm mốc, chỉ bớt phần vượt mức 90 ngày chơi chăm. Ngọc phải có đơn trên máy chủ.
+  - **Bản Dev** nối máy chủ thật cũng bị chỉnh lại khi dùng bảng DEV, trừ khi máy chủ bật `AllowDev`.
+  - **Thêm chỗ cho Coin mới** thì thêm nguồn ở `CoinReasons` và trần ở `CoinLimits.cs` (`TradeBookTests` quét mã nguồn, quên là báo lỗi). Thêm món mới vào túi thì đi qua `ShopService` để sổ tự ghi.
+  - **Còn làm được:** khai khống trong mức 1 ngày, khai qua màn vừa tầm bé, tạo tài khoản mới với file cũ giả (`Server/README.md` mục 8).
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

@@ -149,6 +149,7 @@ namespace PawAI.App
                 case ShopRefusal.NotEnoughCoins: return "thiếu Coin";
                 case ShopRefusal.BagFull: return "túi đầy món này";
                 case ShopRefusal.NotSold: return "hết hàng";
+                case ShopRefusal.NeedsNetwork: return "cần có mạng để dùng Ngọc, bạn chưa bị trừ gì";
                 default: return r.ToString();
             }
         }

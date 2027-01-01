@@ -15,6 +15,10 @@ services:
       - PawAI__GoogleKeyFile=${PAWAI_GOOGLE_KEY:-}
       - PawAI__AppleRootCert=${PAWAI_APPLE_ROOT:-}
       - PawAI__AllowSandbox=${PAWAI_ALLOW_SANDBOX:-false}
+      # kiểm dữ liệu chơi (Server/README.md mục 8): Enforce = kiểm và sửa, Observe = chỉ ghi lại, Off = chỉ cất
+      - PawAI__Verify=${PAWAI_VERIFY:-Enforce}
+      - PawAI__AllowDev=${PAWAI_ALLOW_DEV:-false}
+      - PawAI__AllowOldBuilds=${PAWAI_ALLOW_OLD_BUILDS:-true}
     volumes:
       - pawai-data:/data
       - ./secrets:/secrets:ro

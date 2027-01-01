@@ -111,6 +111,10 @@ namespace PawAI.Pet
         /// <summary>Ví Ngọc Mắt Mèo, tiền tệ mua bằng tiền thật (GDD G90, của người chơi). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public GemData Gems;
 
+        /// <summary>Sổ thu chi + mốc của các bé đã mất mà máy chủ chưa xem (GDD G105, của người chơi). File cũ chưa có thì mở sổ lúc nạp.</summary>
+        public TradeBook Book;
+        public List<PetMarks> Gone;
+
         /// <summary>Phụ kiện + đồ trang trí đã mua (còn nguyên khi thú mất). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public CosmeticsData Cosmetics;
 
@@ -265,6 +269,35 @@ namespace PawAI.Pet
 
         /// <summary>Ví Ngọc Mắt Mèo (đọc / ghi qua IGemWallet). null khi chưa nạp game.</summary>
         public GemData Gems => _game == null ? null : _game.Gems ?? (_game.Gems = new GemData());
+
+        /// <summary>Sổ thu chi (EconomyService, ShopService, GemWallet ghi; máy chủ đọc). null khi chưa nạp game.</summary>
+        public TradeBook Book
+        {
+            get
+            {
+                if (_game == null) return null;
+                if (_game.Book == null) _game.Book = new TradeBook { SinceUtc = _time.UtcNow, Old = true };   // file lưu có từ trước khi có sổ
+                _game.Book.Fix();
+                return _game.Book;
+            }
+        }
+
+        /// <summary>Thành tài khoản mới trên máy chủ (tài khoản cũ đã chuyển máy hoặc không còn): máy chủ chưa biết gì về máy này, nhận số đang có làm mốc.</summary>
+        public void RestartBook()
+        {
+            if (_game == null) return;
+            _game.Book = new TradeBook { SinceUtc = _time.UtcNow, Old = true };
+            _game.Gone = null;
+            Save();
+        }
+
+        /// <summary>Máy chủ đã xem mốc của các bé này rồi: khỏi giữ.</summary>
+        public void ForgetGone(ICollection<string> ids)
+        {
+            if (_game?.Gone == null || ids == null) return;
+            _game.Gone.RemoveAll(x => x == null || ids.Contains(x.Id));
+            if (_game.Gone.Count == 0) _game.Gone = null;
+        }
 
         /// <summary>Rank của người chơi (RankService đọc / ghi qua đây). null nếu chưa nạp file lưu.</summary>
         public RankData Rank
@@ -532,7 +565,7 @@ namespace PawAI.Pet
         public PetData CreateNewPet(string name)
         {
             PetData pet = NewPet(name, DnaGenerator.Random(_rng, 1, Features.AllSpecies ? (Species?)null : Species.Cat), DnaGenerator.RandomHidden(_rng));
-            if (_game == null) _game = new GameSave();
+            if (_game == null) _game = new GameSave { Book = new TradeBook { SinceUtc = _time.UtcNow } };   // người mới: sổ ghi từ đồng Coin đầu tiên
             _game.Pet = pet;
             _game.Egg = null;
             _game.Litter = null;
@@ -654,6 +687,9 @@ namespace PawAI.Pet
             // lưới đỡ (Phase 23): bé mất lúc bạn vắng (đang tính bù thời gian) thì trứng nở được ngay khi bạn quay lại
             if (_cfg.Health.EggReadyOnReturn && (_time.UtcNow - died).TotalMinutes > 1.0 && _game.Egg.ReadyAtUtc > _time.UtcNow)
                 _game.Egg.ReadyAtUtc = _time.UtcNow;
+            if (_game.Gone == null) _game.Gone = new List<PetMarks>();
+            _game.Gone.Add(PetMarks.Of(_game, pet));   // máy chủ cần để công nhận Coin bé này đã kiếm
+            while (_game.Gone.Count > 20) _game.Gone.RemoveAt(0);
             _game.Pet = null;
             _eggAnnounced = false;
             ResetProgressOnDeath();
@@ -958,6 +994,7 @@ namespace PawAI.Pet
                 if (m != null && m.Memories == null) m.Memories = new List<MemoryEntry>();
             if (g.Version < 12) g.FreeMedicineGiven = true;   // thuốc tặng lần ốm đầu chỉ dành cho người chơi mới
             if (g.Version < 14) g.Walk = null;   // sổ đi dạo cũ (hoa, sương mù, điểm mốc) không dùng nữa: bắt đầu sổ mới
+            if (g.Book == null) g.Book = new TradeBook { SinceUtc = now, Old = true };
             g.Version = GameSave.CurrentVersion;
         }
 

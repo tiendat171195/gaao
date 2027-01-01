@@ -17,6 +17,9 @@
     <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" Link="Shared/Core/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../Assets/PawAI/Scripts/Pet/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Pet/View/**" Link="Shared/Pet/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Battle/View/**" Link="Shared/Battle/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- bảng giá, battle pass, điểm danh, mong muốn...: máy chủ kiểm Coin bằng đúng bảng số của game (Audit/) -->
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" Link="Shared/Garden/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" Link="Shared/Economy/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../Assets/PawAI/Scripts/Online/**/*.cs" Link="Shared/Online/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

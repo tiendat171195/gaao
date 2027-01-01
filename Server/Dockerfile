@@ -6,6 +6,8 @@ WORKDIR /src
 COPY Assets/PawAI/Scripts/Core ./Assets/PawAI/Scripts/Core
 COPY Assets/PawAI/Scripts/Pet ./Assets/PawAI/Scripts/Pet
 COPY Assets/PawAI/Scripts/Battle ./Assets/PawAI/Scripts/Battle
+COPY Assets/PawAI/Scripts/Garden ./Assets/PawAI/Scripts/Garden
+COPY Assets/PawAI/Scripts/Economy ./Assets/PawAI/Scripts/Economy
 COPY Assets/PawAI/Scripts/Online ./Assets/PawAI/Scripts/Online
 COPY Server/PawAI.Server ./Server/PawAI.Server
 RUN dotnet publish Server/PawAI.Server -c Release -o /app

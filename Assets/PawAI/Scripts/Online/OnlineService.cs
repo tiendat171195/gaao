@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PawAI.Core;
 using PawAI.Pet;
 
@@ -22,6 +23,15 @@ namespace PawAI.Online
 
         /// <summary>Dấu nội dung lần tải lên gần nhất: file game không đổi thì không tải lại.</summary>
         public string UploadedHash;
+
+        /// <summary>Bản đã được máy chủ xác nhận (phần tử đầu) + những lần gửi chưa nghe trả lời.</summary>
+        public List<string> SaveIds;
+
+        /// <summary>Tài khoản trước không còn dùng được, đang xin tài khoản mới.</summary>
+        public bool Renewed;
+
+        /// <summary>Lần gần nhất máy chủ kiểm xong dữ liệu (UTC).</summary>
+        public DateTime? CheckedUtc;
 
         /// <summary>Vừa nhập mã chuyển máy, chưa tải được dữ liệu về: cấm tải file trên máy lên (kẻo đè mất thú đã chuyển).</summary>
         public bool NeedsDownload;
@@ -103,6 +113,15 @@ namespace PawAI.Online
         public string PlayerId => _account.PlayerId;
         public string Name => _account.Name;
         public string LastError { get; private set; }
+
+        /// <summary>Đang gửi file game lên (1vs1 chờ xong mới tìm trận, để máy chủ biết bé lúc này).</summary>
+        public bool Uploading => _uploading;
+
+        /// <summary>Đang nối máy chủ nên dùng Ngọc được (GDD G105).</summary>
+        public bool Connected => State == OnlineState.Online && !RestartPending && !_account.NeedsDownload;
+
+        /// <summary>Bản Dev của game (App đặt): báo cho máy chủ biết, xem <see cref="SavePut.Dev"/>.</summary>
+        public bool DevBuild { get; set; }
 
         /// <summary>Vừa nhận dữ liệu từ mã chuyển máy: phải mở lại game. Từ lúc này không tải gì lên nữa.</summary>
         public bool RestartPending { get; private set; }
@@ -206,10 +225,13 @@ namespace PawAI.Online
                     Fail(r.Error);
                     return;
                 }
+                if (_account.Renewed) _pets.RestartBook();   // máy chủ không biết gì về máy này nữa: lấy số đang có làm mốc mới
+                _account.Renewed = false;
                 _account.PlayerId = r.Value.PlayerId;
                 _account.Token = r.Value.Token;
                 _account.Name = r.Value.Name;
                 _account.SaveRevision = 0;
+                _account.SaveIds = null;
                 _account.UploadedHash = null;
                 _account.NeedsDownload = false;
                 _api.Token = _account.Token;
@@ -230,6 +252,8 @@ namespace PawAI.Online
                     _account.Token = null;
                     _account.PlayerId = null;
                     _account.NeedsDownload = false;
+                    _account.Renewed = true;
+                    SaveAccount();
                     RegisterGuest();
                     return;
                 }
@@ -243,8 +267,15 @@ namespace PawAI.Online
                 _account.ClockOffsetSeconds = _clock.OffsetSeconds;
                 _account.PlayerId = me.PlayerId;
                 _account.Name = me.Name;
-                // máy đang giữ tài khoản là bản đúng: máy chủ có bản mới hơn (lỡ 2 máy cùng ghi) thì lần tải sau ghi đè
-                if (me.SaveRevision > _account.SaveRevision && !_account.NeedsDownload) _account.SaveRevision = me.SaveRevision;
+                // máy chủ có bản mới hơn mà máy này chưa từng gửi: người chơi vừa khôi phục bản sao lưu cũ của điện thoại, hoặc đã chơi ở máy khác. Lấy bản mới hơn.
+                // Bản do game cũ gửi thì không có mã: coi máy đang giữ tài khoản là đúng, như trước.
+                bool newer = me.SaveRevision > _account.SaveRevision && !_account.NeedsDownload;
+                if (newer && me.SaveId != null && !Knows(me.SaveId)) Forked();
+                else if (newer)
+                {
+                    _account.SaveRevision = me.SaveRevision;
+                    if (me.SaveId != null) _account.SaveIds = new List<string> { me.SaveId };   // lần gửi trước tới nơi rồi, chỉ là không nghe được trả lời
+                }
                 SaveAccount();
                 if (_pets.RankResetPending) ResetServerRank();   // bé đã mất: xóa rank trên máy chủ, không chép rank cũ về
                 else _rank.Adopt(me.Rank);   // rank thật nằm ở máy chủ
@@ -311,18 +342,44 @@ namespace PawAI.Online
             string hash = NetProto.Hash(json);
             if (hash == _account.UploadedHash) return;
             _uploading = true;
-            _api.PutSave(new SavePut { BaseRevision = _account.SaveRevision, Data = json }, r =>
+            string id = Guid.NewGuid().ToString("N");
+            var known = new List<string>(_account.SaveIds ?? new List<string>());
+            if (_account.SaveIds == null) _account.SaveIds = new List<string>();
+            _account.SaveIds.Add(id);   // ghi trước khi gửi: máy chủ nhận rồi mà máy tắt trước khi nghe trả lời thì lần sau vẫn biết là bản của mình
+            if (_account.SaveIds.Count > 30) _account.SaveIds.RemoveAt(1);
+            SaveAccount();
+            List<string> gone = g.Gone?.ConvertAll(x => x?.Id);
+            _api.PutSave(new SavePut { BaseRevision = _account.SaveRevision, Data = json, Id = id, Known = known, Dev = DevBuild }, r =>
             {
                 _uploading = false;
                 if (RestartPending) return;
                 if (r.Ok && r.Value != null)
                 {
                     _account.SaveRevision = r.Value.Revision;
+                    _account.SaveIds = new List<string> { id };
                     _account.UploadedHash = hash;
+                    if (r.Value.Checked)
+                    {
+                        _account.CheckedUtc = _clock.UtcNow;
+                        _pets.ForgetGone(gone);
+                    }
                     SaveAccount();
+                    if (r.Value.Fix != null && r.Value.Fix.Any)
+                    {
+                        List<string> lines = SaveFixer.Apply(_pets, r.Value.Fix, _bus, _clock.UtcNow);
+                        _log.Warn("[PawAI] Máy chủ chỉnh dữ liệu: " + string.Join(" · ", lines));
+                        if (lines.Count > 0) _bus.Publish(new SaveFixed(lines));
+                        _uploadIn = 1f;   // gửi lại bản đã sửa
+                    }
                     return;
                 }
-                if (r.Status == 409)   // máy chủ có bản mới hơn (lỡ 2 máy cùng ghi): máy đang giữ tài khoản ghi đè ở lần sau
+                if (r.Status == 409 && r.ErrorCode == NetProto.Forked)
+                {
+                    Forked();
+                    DownloadForRestart(null);
+                    return;
+                }
+                if (r.Status == 409)   // bản trên máy chủ do game cũ gửi: máy đang giữ tài khoản ghi đè ở lần sau
                 {
                     _account.SaveRevision = r.ConflictRevision;
                     SaveAccount();
@@ -334,8 +391,22 @@ namespace PawAI.Online
                     Fail(r.Error);
                     return;
                 }
+                _account.SaveIds.Remove(id);   // máy chủ từ chối hẳn
                 _log.Warn("[PawAI] Lưu game lên máy chủ lỗi: " + r.Error);
             });
+        }
+
+        private bool Knows(string id) => _account.SaveIds != null && _account.SaveIds.Contains(id);
+
+        private bool _forked;
+
+        /// <summary>Máy chủ giữ bản mới hơn của 1 mạch chơi khác: thôi gửi bản trên máy, tải bản đó về (mở lại game mới thay).</summary>
+        private void Forked()
+        {
+            _log.Warn("[PawAI] Máy chủ có bản chơi mới hơn bản trên máy, tải về");
+            _forked = true;
+            _account.NeedsDownload = true;
+            SaveAccount();
         }
 
         // ------------------------------------------------------------------
@@ -409,6 +480,7 @@ namespace PawAI.Online
                 _account.Token = r.Value.Token;
                 _account.Name = r.Value.Name;
                 _account.SaveRevision = 0;
+                _account.SaveIds = null;
                 _account.UploadedHash = null;
                 _account.NeedsDownload = true;
                 _api.Token = _account.Token;
@@ -458,6 +530,7 @@ namespace PawAI.Online
                 _save.Save(PendingRestoreKey, g);
                 _account.NeedsDownload = false;
                 _account.SaveRevision = s.Value.Revision;
+                _account.SaveIds = s.Value.Id == null ? null : new List<string> { s.Value.Id };
                 _account.UploadedHash = null;
                 SaveAccount();
                 RestartPending = true;
@@ -465,6 +538,7 @@ namespace PawAI.Online
                 _log.Info("[PawAI] Đã tải dữ liệu chuyển máy (" + pet + "), chờ mở lại game");
                 done?.Invoke(true, "Đã nhận " + pet + " của " + _account.Name + ". Đóng game rồi mở lại để chơi tiếp.");
                 RestartNeeded?.Invoke();
+                if (_forked) _bus.Publish(new NewerSaveFound());
             });
         }
 

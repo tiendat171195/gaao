@@ -32,7 +32,7 @@ namespace PawAI.Server
     /// Dữ liệu máy chủ trên SQLite (1 file, sao lưu = chép file). Mã đăng nhập chỉ lưu bản băm SHA-256:
     /// lộ file dữ liệu cũng không đăng nhập thay người khác được. Mọi lệnh đi qua 1 khóa (máy chủ nhỏ, đủ nhanh).
     /// </summary>
-    public sealed class GameStore
+    public sealed partial class GameStore
     {
         private const string Schema = @"
 CREATE TABLE IF NOT EXISTS players (
@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS refunds (
                 {
                     Exec(db, "PRAGMA journal_mode=WAL;");
                     Exec(db, Schema);
+                    OpenAudit(db);
                 }
             }
         }
@@ -311,49 +312,6 @@ CREATE TABLE IF NOT EXISTS refunds (
                     while (r.Read()) list.Add(new PurchaseItem { Key = r.GetString(0), ProductId = r.GetString(1), Refunded = r.GetInt64(2) != 0 });
             }
             return list;
-        }
-
-        // ------------------------------------------------------------------
-        // Lưu game
-        // ------------------------------------------------------------------
-
-        /// <summary>Bản lưu mới nhất (Revision 0 + Data null nếu chưa từng lưu).</summary>
-        public SaveReply GetSave(string id)
-        {
-            lock (_gate)
-            {
-                using (SqliteConnection db = Open())
-                using (SqliteCommand cmd = Cmd(db, null, "SELECT revision, data, updated_ms FROM saves WHERE player_id = $id", ("$id", id)))
-                using (SqliteDataReader r = cmd.ExecuteReader())
-                    return r.Read() ? new SaveReply { Revision = r.GetInt64(0), Data = r.GetString(1), UpdatedUtcMs = r.GetInt64(2) } : new SaveReply();
-            }
-        }
-
-        /// <summary>
-        /// Ghi bản lưu mới nếu `baseRevision` đúng là bản mới nhất (chống 2 máy ghi đè lẫn nhau).
-        /// Trả false + `revision` = bản đang có nếu lệch.
-        /// </summary>
-        public bool PutSave(string id, long baseRevision, string data, DateTime now, out long revision)
-        {
-            lock (_gate)
-            {
-                using (SqliteConnection db = Open())
-                using (SqliteTransaction tx = db.BeginTransaction())
-                {
-                    long current = Scalar(db, tx, "SELECT COALESCE(MAX(revision), 0) FROM saves WHERE player_id = $id", ("$id", id));
-                    if (current != baseRevision)
-                    {
-                        revision = current;
-                        return false;
-                    }
-                    revision = current + 1;
-                    Exec(db, tx, @"INSERT INTO saves (player_id, revision, data, updated_ms) VALUES ($id, $rev, $data, $ms)
-                                   ON CONFLICT(player_id) DO UPDATE SET revision = $rev, data = $data, updated_ms = $ms",
-                         ("$id", id), ("$rev", revision), ("$data", data), ("$ms", NetProto.ToMs(now)));
-                    tx.Commit();
-                    return true;
-                }
-            }
         }
 
         // ------------------------------------------------------------------
