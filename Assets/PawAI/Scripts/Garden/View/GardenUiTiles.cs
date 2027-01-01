@@ -41,7 +41,7 @@ namespace PawAI.Garden.View
         /// </summary>
         public static void ShowGrid(string title, string body, IList<GridTile> tiles, GridKind kind, Action<int> chosen, UiIcon? icon = null)
         {
-            const float W = 960f, Pad = 44f, Gap = 22f, MaxGrid = 1060f;
+            const float W = 960f, Pad = 44f, Gap = 22f, MaxGrid = 1064f;
             int n = tiles.Count, lines = (n + 1) / 2;
             float tileH = kind == GridKind.Picture ? 520f : kind == GridKind.Icon ? 330f : 318f;
             float bodyW = W - Pad * 2f, tileW = (bodyW - Gap) * 0.5f;

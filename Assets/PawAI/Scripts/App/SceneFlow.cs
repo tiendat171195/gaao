@@ -68,8 +68,8 @@ namespace PawAI.App
         /// <summary>Màn đấu 1vs1 đang mở (người thật qua máy chủ hoặc người chơi ảo).</summary>
         public static DuelScene Duel { get; private set; }
 
-        /// <summary>Đang ở màn đấu / Săn quái / Đi dạo / nhà bạn (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
-        public static bool InFight => Hunt != null || Walking || Duel != null || Visiting;
+        /// <summary>Đang ở màn đấu / Săn quái / Đi dạo / nhà bạn / công viên (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
+        public static bool InFight => Hunt != null || Walking || Duel != null || Visiting || AtPark;
 
         /// <summary>Người chơi đang nhìn vườn: không ở màn đấu, không ở bản đồ tháp 3D (bản đồ mượn máy quay + đèn của vườn, vườn tạm dừng).</summary>
         public static bool AtGarden => Garden != null && !InFight && _towerMap == null;
@@ -168,20 +168,26 @@ namespace PawAI.App
         {
             if (Garden == null || InFight) return;
             TipDone(TipId.Adventure);
-            if (!Features.Walks || !_services.TryGet(out WalkService _))   // Phase 1: chưa có đi dạo → vào thẳng bản đồ Săn quái
+            bool walk = Features.Walks && _services.TryGet(out WalkService _);
+            if (!walk && !Features.Park)   // Phase 1: chưa có chỗ nào khác → vào thẳng bản đồ Săn quái
             {
                 OpenHuntMap();
                 return;
             }
             string stars = _services.TryGet(out AdventureService adv) ? "★ " + adv.TotalStars + "/" + adv.MaxStars : "Gom sao, nhận Coin";
-            GardenUi.ShowGrid("Ra ngoài chơi", null, new[]
+            var tiles = new List<GardenUi.GridTile>();
+            var go = new List<Action>();
+            void Add(string name, string sub, string picture, Action open)
             {
-                new GardenUi.GridTile { Name = "Đi dạo", Sub = "Thong thả cùng bé", Picture = "walk" },
-                new GardenUi.GridTile { Name = "Săn quái", Sub = stars, Picture = "hunt" },
-            }, GardenUi.GridKind.Picture, i =>
+                tiles.Add(new GardenUi.GridTile { Name = name, Sub = sub, Picture = picture });
+                go.Add(open);
+            }
+            if (walk) Add("Đi dạo", "Thong thả cùng bé", "walk", EnterWalk);
+            Add("Săn quái", stars, "hunt", OpenHuntMap);
+            if (Features.Park) Add("Công viên", _services.Get<INetworkManager>() is ServerNetworkManager ? "Gặp các bé khác" : "Chơi với bé hàng xóm", "park", EnterPark);
+            GardenUi.ShowGrid("Ra ngoài chơi", null, tiles, GardenUi.GridKind.Picture, i =>
             {
-                if (i == 0) EnterWalk();
-                else if (i == 1) OpenHuntMap();
+                if (i >= 0 && i < go.Count) go[i]();
             }, UiIcon.Outing);
         }
 

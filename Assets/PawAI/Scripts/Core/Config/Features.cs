@@ -113,6 +113,9 @@ namespace PawAI.Core
         /// </summary>
         public static bool Friends;
 
+        /// <summary>Công viên chung (GDD G105): biển gỗ ▸ Ra ngoài ▸ Công viên. Chưa có máy chủ thì chỉ gặp bé hàng xóm của game.</summary>
+        public static bool Park;
+
         static Features() => Reset();
 
         /// <summary>Về đúng bản Phase 1: mọi tính năng gác lại đều tắt (đi dạo, PvP 1vs1, Leo tháp bật).</summary>
@@ -136,6 +139,7 @@ namespace PawAI.Core
             ElementStone = true;   // Dat 26/12
             RealMoney = true;      // Dat 26/12
             Friends = true;
+            Park = true;
         }
 
         /// <summary>Bật hết (bảng DEV / test của các tính năng đã gác).</summary>
@@ -156,6 +160,8 @@ namespace PawAI.Core
             TrainingGround = true;
             ElementStone = true;
             RealMoney = true;
+            Friends = true;
+            Park = true;
         }
 
         /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1). Đi dạo, PvP, Leo tháp, sân tập, quầy hàng không còn là gác lại.</summary>

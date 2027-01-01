@@ -274,6 +274,12 @@ namespace PawAI.Server
                         if (m != null) _match.Post(() => _match.OnChallenge(conn, m));
                         break;
                     }
+                case string park when ParkMsg.Is(park):
+                    {
+                        ParkMsg m = Read<ParkMsg>(text);
+                        if (m != null) _match.Post(() => _match.OnPark(conn, m));
+                        break;
+                    }
                 case MsgType.Ping:
                     {
                         PingMsg m = Read<PingMsg>(text);

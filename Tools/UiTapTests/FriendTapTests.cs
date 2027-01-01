@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using PawAI.Core;
 using PawAI.Core.Unity;
 using PawAI.Garden;
 using PawAI.Garden.View;
+using PawAI.Walk.View;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -131,6 +133,67 @@ namespace UiPreview.Tests
             Assert.That(Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(g => g.name == "Face" && g.transform.parent.name.StartsWith("Act")).Select(g => g.color).Distinct().Count(), Is.EqualTo(1));
             Assert.That(UiTap.TapText("Về nhà"));
             Assert.That(left);
+        }
+
+        /// <summary>Công viên (G105): mọi nút nhận đúng ngón tay ở mọi cỡ màn, 2 nút trả lời lời rủ không che nhau, các lựa chọn cùng 1 màu giấy.</summary>
+        [TestCaseSource(nameof(Sizes))]
+        public void Park_buttons_take_the_tap(int w, int h, int top, int bottom)
+        {
+            Screen.Set(w, h, top, bottom);
+            ParkHud hud = ParkHud.Create(null);
+            hud.SetFade(0f, 0f, null);
+            var log = new List<string>();
+            hud.Said += k => log.Add("nói " + k);
+            hud.Place += k => log.Add("chỗ " + k);
+            hud.Asked += a => log.Add("rủ " + a);
+            hud.Answered += y => log.Add(y ? "có" : "không");
+            hud.Befriend += () => log.Add("kết bạn");
+            hud.Stop += () => log.Add("nghỉ");
+            hud.Home += () => log.Add("về");
+            void Run()
+            {
+                UiDump.Run(0.4f);
+                Assert.That(UiTap.Faults(), Is.Empty);
+            }
+            Run();
+            for (int i = 0; i < ParkPlan.Phrases.Length; i++)
+            {
+                hud.TogglePhrases();
+                Run();
+                Assert.That(UiTap.TapText(ParkPlan.Phrases[i]), ParkPlan.Phrases[i]);
+                Assert.That(hud.PanelOpen, Is.False);
+            }
+            for (int i = 0; i < ParkPlan.SpotNames.Length; i++)
+            {
+                hud.TogglePlaces();
+                Run();
+                Assert.That(UiTap.TapText(ParkPlan.SpotNames[i]), ParkPlan.SpotNames[i]);
+            }
+            Assert.That(log, Is.EqualTo(Enumerable.Range(0, 8).Select(i => "nói " + i).Concat(Enumerable.Range(0, 8).Select(i => "chỗ " + i))));
+            log.Clear();
+            var card = new ParkCard { Title = "Rủ bé Bơ chơi gì?", Sub = "Bé của Lan", Friend = "Kết bạn với Lan" };
+            foreach (MeetAct a in VisitHud.Acts)
+            {
+                hud.ShowCard(card);
+                Run();
+                Assert.That(UiTap.TapText(VisitHud.NameOf(a)), a.ToString());
+            }
+            hud.ShowCard(card);
+            Run();
+            Assert.That(Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(g => g.name == "Face" && (g.transform.parent.name.StartsWith("Ask") || g.transform.parent.name == "Befriend")).Select(g => g.color).Distinct().Count(), Is.EqualTo(1));
+            Assert.That(UiTap.TapText("Kết bạn với Lan"));
+            Assert.That(log, Is.EqualTo(VisitHud.Acts.Select(a => "rủ " + a).Append("kết bạn")));
+            log.Clear();
+            hud.Invite("Bé Bơ rủ chơi rượt đuổi", 0.5f);
+            Run();
+            Assert.That(UiTap.TapText("Chơi luôn"));
+            Assert.That(UiTap.TapText("Để sau"));
+            hud.Invite(null, 0f);
+            hud.Tell("Mochi rượt Bơ", true);
+            Run();
+            Assert.That(UiTap.TapText("Nghỉ chơi"));
+            Assert.That(UiTap.TapText("Về nhà"));
+            Assert.That(log, Is.EqualTo(new[] { "có", "không", "nghỉ", "về" }));
         }
 
         /// <summary>Menu chân mèo giờ có 10 mục: không mục nào đè mục nào.</summary>

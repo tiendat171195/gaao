@@ -305,6 +305,11 @@ namespace PawAI.Online
                 _log.Warn("[PawAI] Tin máy chủ hỏng");
                 return;
             }
+            if (ParkMsg.Is(head?.T))
+            {
+                _parkGot?.Invoke(NetProto.Read<ParkMsg>(text));
+                return;
+            }
             switch (head?.T)
             {
                 case MsgType.Welcome:

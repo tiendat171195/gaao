@@ -336,6 +336,7 @@ namespace PawAI.App
             if (GardenUi.DuelAskOpen) GardenUi.Close();
             CloseTower();
             if (Visiting && Garden != null) Garden.EndVisit();
+            if (_park != null) _park.CloseNow();
             if (!CanEnterDuel(_services.Get<INetworkManager>())) return;
             StartDuel(match.Opponent, match.Seed, match.Feed, false, new FriendDuel { Id = match.Opponent.PlayerId, Title = "Đấu giao hữu · Elo " + match.Opponent.Elo });
         }
@@ -359,9 +360,7 @@ namespace PawAI.App
             var pets = _services.Get<PetService>();
             if (!pets.HasPet || Garden.Pet == null) return;
             PetData me = pets.Current;
-            string no = me.IsSleeping ? "đang ngủ, chờ bé dậy đã nhé"
-                      : !_services.Get<HealthService>().CanTrain ? "đang ốm, khỏe lại rồi hãy đi chơi"
-                      : me.Needs.Energy < 8f ? "mệt quá rồi, cho bé ngủ một giấc đã nhé" : null;
+            string no = CannotGoOut(me);
             if (no != null)
             {
                 GardenUi.Toast(me.Name + " " + no, 3f);

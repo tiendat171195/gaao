@@ -294,6 +294,7 @@ namespace PawAI.App
             GUILayout.BeginHorizontal();
             if (tricks != null && GUILayout.Button("Thuộc hết trò", _button)) tricks.LearnAllForDebug();
             if (walks != null && GUILayout.Button("Đi dạo", _button)) SceneFlow.EnterWalk();
+            if (GUILayout.Button("Công viên", _button)) SceneFlow.EnterPark();
             GUILayout.EndHorizontal();
         }
 

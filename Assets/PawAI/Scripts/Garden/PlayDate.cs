@@ -87,9 +87,16 @@ namespace PawAI.Garden
         private MeetAct _last = MeetAct.Greet;
         private bool _cut;
 
+        private readonly MeetAct? _only;
+        private readonly Vector2 _field;
+
         /// <param name="bond">Bậc thân của 2 bé lúc tới (0 mới quen .. 3 tri kỷ).</param>
-        public PlayDate(MeetPet mine, MeetPet theirs, string myName, string theirName, int bond, IRandom rng)
+        /// <param name="only">Chỉ chơi đúng trò này 1 lượt rồi thôi (<see cref="Over"/>): 2 bé gặp nhau ở công viên.</param>
+        /// <param name="field">Giữa bãi chơi (mặc định: bãi cỏ trong vườn).</param>
+        public PlayDate(MeetPet mine, MeetPet theirs, string myName, string theirName, int bond, IRandom rng, MeetAct? only = null, Vector2? field = null)
         {
+            _only = only;
+            _field = field ?? Field;
             Mine = mine ?? throw new ArgumentNullException(nameof(mine));
             Theirs = theirs ?? throw new ArgumentNullException(nameof(theirs));
             _rng = rng ?? throw new ArgumentNullException(nameof(rng));
@@ -109,6 +116,9 @@ namespace PawAI.Garden
         public float Tired { get; private set; }
 
         public MeetAct Act { get; private set; }
+
+        /// <summary>Đã chơi xong lượt duy nhất (chỉ có khi tạo với `only`).</summary>
+        public bool Over { get; private set; }
 
         /// <summary>1 dòng kể chuyện đang diễn ra ("Kem rượt Bơ chạy vòng quanh bãi cỏ!").</summary>
         public string Say { get; private set; }
@@ -173,6 +183,16 @@ namespace PawAI.Garden
 
         private IEnumerator Main()
         {
+            if (_only.HasValue)
+            {
+                Act = _only.Value;
+                if (Bond == 0) yield return Greet();   // lần đầu gặp: hít mũi chào nhau đã
+                Act = _only.Value;
+                yield return Script(_only.Value, true);
+                Settle();
+                Over = true;
+                yield break;
+            }
             yield return Greet();
             while (true)
             {
@@ -303,7 +323,7 @@ namespace PawAI.Garden
                 Cue(1 - hunter, MeetCue.Hop);
                 h.Pose = p.Pose = MeetPose.Stand;
                 Say = _name[hunter] + " rượt " + _name[1 - hunter] + " chạy quanh bãi cỏ!";
-                float side = Cross(p.Pos - h.Pos, p.Pos - Field) >= 0f ? 1f : -1f, t = 0f, juke = 1.6f + Next(), catchAt = 3.2f + 2.6f * Next(), heat = 1f - 0.3f * Tired;
+                float side = Cross(p.Pos - h.Pos, p.Pos - _field) >= 0f ? 1f : -1f, t = 0f, juke = 1.6f + Next(), catchAt = 3.2f + 2.6f * Next(), heat = 1f - 0.3f * Tired;
                 while (!_cut && t < 11f)
                 {
                     t += _dt;
@@ -533,7 +553,7 @@ namespace PawAI.Garden
                 yield return Wait(1f + 0.3f * Next());
             }
             if (_cut) yield break;
-            Say = "Hai bé cùng hát vang cả vườn!";
+            Say = _only.HasValue ? "Hai bé cùng hát vang cả bãi cỏ!" : "Hai bé cùng hát vang cả vườn!";
             Cue(0, MeetCue.Call);
             yield return Wait(0.2f);
             Cue(1, MeetCue.Call);
@@ -673,15 +693,15 @@ namespace PawAI.Garden
         }
 
         /// <summary>Chạy trốn: vòng quanh bãi theo chiều `side`, lệch ra xa bé đuổi, không ra khỏi bãi.</summary>
-        private static Vector2 Flee(Vector2 me, Vector2 from, float side)
+        private Vector2 Flee(Vector2 me, Vector2 from, float side)
         {
-            Vector2 r = me - Field;
+            Vector2 r = me - _field;
             float len = r.Length();
             Vector2 outward = len > 0.05f ? r / len : new Vector2(1f, 0f), around = new Vector2(-outward.Y, outward.X) * side, away = Dir(me - from);
             float rim = (len / FieldRadius - 0.65f) * 2.2f;   // gần mép thì lượn vào trong, gần giữa thì dạt ra
             Vector2 d = Dir(around + away * 0.55f - outward * rim);
-            Vector2 to = me + d * 1.1f, off = to - Field;
-            return off.Length() > FieldRadius ? Field + Dir(off) * FieldRadius : to;
+            Vector2 to = me + d * 1.1f, off = to - _field;
+            return off.Length() > FieldRadius ? _field + Dir(off) * FieldRadius : to;
         }
 
         /// <summary>Chỗ `a` đứng bên má `b` để liếm, phía nào gần thì sang phía đó.</summary>
@@ -691,11 +711,11 @@ namespace PawAI.Garden
             return b.Pos + Dir(d + s * 0.35f) * far;
         }
 
-        private static Vector2 InField(Vector2 p, float margin)
+        private Vector2 InField(Vector2 p, float margin)
         {
-            Vector2 d = p - Field;
+            Vector2 d = p - _field;
             float max = FieldRadius - margin;
-            return d.Length() > max ? Field + Dir(d) * max : p;
+            return d.Length() > max ? _field + Dir(d) * max : p;
         }
 
         private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;

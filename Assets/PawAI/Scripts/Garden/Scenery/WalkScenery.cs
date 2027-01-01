@@ -22,6 +22,10 @@ namespace PawAI.Garden.Scenery
         /// <summary>Mặt suối (dải theo lòng suối: R = độ sâu, G = bọt, B = tốc độ chảy, UV.x = quãng dọc suối) + thác ở nguồn suối + mặt ao.</summary>
         public MeshData Stream, Falls, Pond;
 
+        /// <summary>Ao của cảnh: mặt nước soi vòng bờ (tuyến đi dạo lấy theo Map, công viên tự ghi).</summary>
+        public Vector2 PondCenter;
+        public float PondLevel, PondRadius;
+
         /// <summary>Cảnh nhìn xa từ mỏm đá mây (hồ, ruộng bậc thang, xóm nhỏ): chỉ vẽ khi camera ở quanh đỉnh đồi.</summary>
         public readonly List<MeshData> Vista = new List<MeshData>();
 
@@ -60,7 +64,15 @@ namespace PawAI.Garden.Scenery
 
         private Dictionary<long, List<int>> _blockGrid, _shadeGrid;
 
-        public float HeightAt(float x, float z) => Map.Height(x, z);
+        public float HeightAt(float x, float z) => Map != null ? Map.Height(x, z) : ParkMap.Height(x, z);
+
+        /// <summary>Mặt trên cùng ở (x, z): mặt nước nếu có nước, không thì mặt đất.</summary>
+        public float TopAt(float x, float z)
+        {
+            if (Map != null) return Map.Water(x, z, out float y) ? y : Map.Height(x, z);
+            float h = ParkMap.Height(x, z);
+            return Vector2.Distance(new Vector2(x, z), PondCenter) < PondRadius * 1.1f ? Math.Max(h, PondLevel) : h;
+        }
 
         /// <param name="benches">Tính cả ghế gỗ (máy quay thì không: bé đang ngồi ngay trên ghế).</param>
         public bool Blocked(Vector2 p, float pad = 0.25f, bool benches = true)
@@ -171,7 +183,7 @@ namespace PawAI.Garden.Scenery
         /// <summary>Dựng cảnh. `models` = các ô đang có file model (ô trong <see cref="ModelSlots"/> có file thì chỉ ghi chỗ đặt, không dựng code).</summary>
         public static WalkScene Build(WalkMap map, ICollection<string> models = null)
         {
-            var s = new WalkScene { Map = map };
+            var s = new WalkScene { Map = map, PondCenter = map.PondCenter, PondLevel = map.PondLevel, PondRadius = map.PondRadius };
             var b = new Builder(s, models);
             b.Structures();
             b.Plants();

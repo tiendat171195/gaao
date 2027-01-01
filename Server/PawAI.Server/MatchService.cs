@@ -117,6 +117,7 @@ namespace PawAI.Server
             _log = log;
             _humans = new Matchmaker(cfg.Matchmaking);
             _rng = new SeededRandom(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8), 0));
+            _park = NewPark();
         }
 
         /// <summary>Số trận đang đánh / số người đang tìm (đọc từ luồng khác chỉ để xem).</summary>
@@ -163,6 +164,7 @@ namespace PawAI.Server
                 try
                 {
                     Matchmake(now);
+                    TickPark(now);
                 }
                 catch (Exception e)
                 {
@@ -287,6 +289,7 @@ namespace PawAI.Server
             StopSearch(s);
             EndAsk(s, DuelAskMsg.Stop);
             LeaveRoom(s);
+            _park.Leave(s.PlayerId);
         }
 
         private void LeaveRoom(Seat s)
@@ -343,6 +346,7 @@ namespace PawAI.Server
 
             void PlaceHuman(int side, Seat seat, MatchTicket t)
             {
+                _park.Leave(seat.PlayerId);   // vào trận thì bé rời công viên
                 players[side] = new NetPlayer
                 {
                     PlayerId = t.PlayerId, Name = t.Name, PetName = t.PetName, DnaCode = t.DnaCode, Elo = t.Elo, Power = t.Power,

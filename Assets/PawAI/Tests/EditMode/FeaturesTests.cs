@@ -28,6 +28,8 @@ namespace PawAI.Tests
             Assert.IsFalse(Features.Memorial, "khu tưởng niệm / bia mộ (Dat 13/12: tạm ẩn)");
             Assert.IsTrue(Features.TrainingGround, "sân tập + đấu trường (Dat 16/12: bật lại, gộp ở sân sau)");
             Assert.IsTrue(Features.FlowerArch, "vòm hồng (Dat 23/12: bật lại, dời ra lối dạo ven hồ)");
+            Assert.IsTrue(Features.Friends, "bạn bè (G103)");
+            Assert.IsTrue(Features.Park, "công viên (G105)");
             Assert.IsTrue(Features.IsPhase1);
             Assert.AreEqual(0, Features.DeferredOn);
         }

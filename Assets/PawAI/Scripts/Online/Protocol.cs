@@ -288,6 +288,8 @@ namespace PawAI.Online
         public const string DuelNo = "duel.no";
         public const string DuelStop = "duel.stop";
 
+        // công viên (G105): các tin "park.*" nằm ở ParkMsg
+
         // máy chủ → máy
         public const string Welcome = "welcome";
         public const string Error = "error";

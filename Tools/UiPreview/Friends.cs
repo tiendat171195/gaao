@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using PawAI.Core.Unity;
 using PawAI.Garden.View;
+using PawAI.Walk.View;
 using UnityEngine;
 
 namespace UiPreview
@@ -55,6 +56,36 @@ namespace UiPreview
                 VisitHud v = VisitHud.Create("Vườn nhà Minh Khang", "Mochi và Bơ · Bạn thân");
                 v.Say("Mochi rượt Bơ chạy quanh bãi cỏ!");
             });
+            Park("vien_dao", p => p.Note("Chạm bãi cỏ để dắt Mochi đi, chạm bé khác để rủ chơi"));
+            Park("vien_noi", p => p.TogglePhrases());
+            Park("vien_cho", p => p.TogglePlaces());
+            Park("vien_ru", p => p.Invite("Bé Bơ rủ chơi rượt đuổi", 0.7f));
+            Park("vien_be", p => p.ShowCard(new ParkCard { Title = "Rủ bé Bơ chơi gì?", Sub = "Bé của Minh Khang", Friend = "Kết bạn với Minh Khang" }));
+            Park("vien_choi", p => p.Tell("Mochi rượt Bơ chạy quanh bãi cỏ!", true));
         }
+
+        /// <summary>Công viên (G105). Bảng tên, câu nói đặt tại chỗ cố định thay cho vị trí trên đầu bé.</summary>
+        private static void Park(string name, Action<ParkHud> then) => Garden(name, h =>
+        {
+            UnityEngine.Object.Destroy(h.gameObject);
+            ParkHud p = ParkHud.Create(null);
+            p.SetFade(0f, 0f, null);
+            p.Status("3 người đang ở đây · 1 hàng xóm");
+            for (int i = 0; i < 8; i++) p.SpotCount(i, i % 3);
+            p.AddPet(1, "Bơ · Minh Khang", true);
+            p.AddPet(2, "Mít · hàng xóm", false);
+            p.Bubble(1, "Chơi với nhau không?");
+            Camera cam = Camera.main != null ? Camera.main : new GameObject("Cam").AddComponent<Camera>();
+            Vector3 At(float u, float v, float d)
+            {
+                float t = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * d * 2f;
+                return cam.transform.position + cam.transform.forward * d + cam.transform.right * ((u - 1f) * t * cam.aspect) + cam.transform.up * ((v - 1f) * t);
+            }
+            then(p);
+            UiDump.Run(0.3f);   // ở đây gốc giao diện nằm giữa màn (Unity thật nằm góc dưới trái) nên At lùi nửa màn
+            p.PlacePet(1, cam, At(0.62f, 0.6f, 6f), 20f);
+            p.PlacePet(2, cam, At(0.25f, 0.7f, 9f), 20f);
+            p.PlaceSpot(2, cam, At(0.3f, 0.82f, 8f), true);
+        });
     }
 }

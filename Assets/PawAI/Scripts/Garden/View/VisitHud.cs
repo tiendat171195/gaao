@@ -35,6 +35,8 @@ namespace PawAI.Garden.View
             }
         }
 
+        public static UiIcon IconOf(MeetAct a) => Icons[Mathf.Max(0, Array.IndexOf(Acts, a))];
+
         public static VisitHud Create(string title, string sub)
         {
             RectTransform safe = Ui.Canvas("PawAI_VisitHud", 45, out Canvas canvas);

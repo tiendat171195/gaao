@@ -10,6 +10,7 @@
         "PawAI.Garden.View",
         "PawAI.Battle",
         "PawAI.Battle.View",
+        "PawAI.Online",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",
         "UnityEngine.UI"
