@@ -92,13 +92,14 @@ Mục tiêu đề xuất (để đo sau khi ra mắt): **D1 ≥ 40%, D7 ≥ 12%,
 | Cho ăn | +5 phút | |
 | Ăn quả vườn / món nấu | +10 / +15 phút | |
 | Tắm | +15 phút | cách lần được cộng trước ≥ 20 giờ (31/12) |
-| Ngủ trong ổ (1 giấc) | +15 phút | |
+| Ngủ trong ổ (1 giấc) | +15 phút | cách giấc được cộng trước ≥ 6 giờ (02/01) |
 | Vuốt ve (mỗi 15 giây xoa) | +3 phút | 20 phút / ngày |
 | Chơi đồ chơi (mỗi lượt) | +3 phút | 20 phút / ngày |
 | Hiểu ý bé (mong muốn) | +20 phút | |
 | Đi dạo 1 lượt | +25 phút | |
-| Thắng săn quái (lần đầu màn +10) | +25 phút | |
-| Sân tập / đấu tập | +20 phút | |
+| Săn quái: sao 1 / 2 / 3 của mỗi màn | +15 / +10 / +10 phút | mỗi sao 1 lần (02/01, G102; trước: thắng +25, lần đầu +10) |
+| Leo tháp: mỗi sao của mỗi tầng | +10 phút | mỗi sao 1 lần (02/01, G102) |
+| Hình nộm / thắng đấu tập | +20 phút | 60 phút / ngày (02/01) |
 | Thuộc chiêu / trò mới | +45 phút | |
 | Xong 1 nhiệm vụ ngày | +15 phút | |
 | Xong hướng dẫn | +1 giờ | 1 lần |
@@ -117,7 +118,7 @@ Mục tiêu đề xuất (để đo sau khi ra mắt): **D1 ≥ 40%, D7 ≥ 12%,
 | **Người chơi thường** (3 lần × 7 phút) | ~6 giờ | **sáng D1** | **chiều D2** | **D5–D6** | **D12** |
 | Chăm hết sức (chạm trần) | 8 giờ | D0 tối / D1 | D2 | D5 | D11 |
 
-Người chơi thường: cho ăn 4 lần, 2 quả, tắm, ngủ ổ, vuốt ve + chơi (40'), 2 mong muốn, 2 lần đi dạo, 3 trận săn, 1 buổi tập, 3 nhiệm vụ, 1 món ≈ 5 giờ 50 phút.
+Người chơi thường: cho ăn 4 lần, 2 quả, tắm, ngủ ổ, vuốt ve + chơi (40'), 2 mong muốn, 2 lần đi dạo, 3 trận săn, 1 buổi tập, 3 nhiệm vụ, 1 món ≈ 5 giờ 50 phút. Từ 02/01 (G102) săn chỉ tính sao mới: 2 màn mới + 1,2 tầng tháp mỗi ngày, trung bình 2 sao ≈ 5 giờ 20 phút, Adult và Ultimate muộn hơn khoảng 2–3% (Ultimate 12,0 thành 12,3 ngày).
 
 **Lễ tiến hóa:** đủ giờ lúc người chơi vắng thì bé **chờ**: vào vườn thấy bé phát sáng trong kén ánh sáng, chạm / xoa để bắt đầu lễ 8 giây (camera lia gần, nhạc riêng, model mới hiện ra, báo chiêu vừa mở). Thông báo "Kem sắp lớn rồi!" khi đủ.
 

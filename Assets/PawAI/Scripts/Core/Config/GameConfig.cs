@@ -228,7 +228,10 @@ namespace PawAI.Core
         /// 20 giờ = bé sạch 100 tụt tới lúc trông thấy bẩn (sạch dưới 40, hao 3 / giờ), nên tắm mỗi ngày 1 lần vẫn đủ thưởng.</summary>
         public float GrowBathMinutes = 15f;
         public float GrowBathGapHours = 20f;
+        /// <summary>Ngủ: cách giấc ĐƯỢC CỘNG trước ít nhất GrowSleepGapHours giờ, không thì cho ngủ rồi gọi dậy liên tục là đầy trần cả ngày
+        /// (Dat 02/01 "Chặn luôn", GDD G101). 6 giờ: ngủ trưa và ngủ đêm vẫn đủ thưởng.</summary>
         public float GrowSleepMinutes = 15f;
+        public float GrowSleepGapHours = 6f;
         /// <summary>Vuốt ve: mỗi lần xoa cách lần được thưởng trước ≥ GrowStrokeGapSeconds giây thì +3 phút, tối đa 20 phút / ngày.</summary>
         public float GrowStrokeMinutes = 3f;
         public float GrowStrokeGapSeconds = 15f;
@@ -238,11 +241,13 @@ namespace PawAI.Core
         public float GrowToyDailyCapMinutes = 20f;
         public float GrowWishMinutes = 20f;
         public float GrowWalkMinutes = 25f;
-        /// <summary>Thắng 1 trận săn (Thám hiểm); lần đầu qua màn thêm GrowFirstClearExtraMinutes.</summary>
-        public float GrowHuntWinMinutes = 25f;
-        public float GrowFirstClearExtraMinutes = 10f;
-        /// <summary>1 trận ở sân tập / đấu tập với Bot.</summary>
+        /// <summary>Leo tháp và săn: giờ lớn trả theo từng sao (sao 1, 2, 3), mỗi sao của mỗi tầng / màn chỉ 1 lần cho mỗi bé (Dat 02/01, GDD G102).
+        /// Đánh lại được thêm sao thì nhận phần của sao mới. Đủ 3 sao 1 màn săn = 35 phút, bằng thắng lần đầu trước đây (25 + 10).</summary>
+        public float[] GrowTowerStarMinutes = { 10f, 10f, 10f };
+        public float[] GrowHuntStarMinutes = { 15f, 10f, 10f };
+        /// <summary>Tập với hình nộm / THẮNG 1 trận đấu tập với Bot, cộng lại tối đa GrowTrainingDailyCapMinutes mỗi ngày.</summary>
         public float GrowTrainingMinutes = 20f;
+        public float GrowTrainingDailyCapMinutes = 60f;
         /// <summary>Thuộc 1 chiêu / 1 trò mới.</summary>
         public float GrowLearnMinutes = 45f;
         public float GrowQuestMinutes = 15f;
@@ -445,6 +450,9 @@ namespace PawAI.Core
 
         /// <summary>Thắng PvP (Phase 4.2).</summary>
         public int PvpWinCoins = 14;
+
+        /// <summary>Mỗi ngày chỉ bấy nhiêu trận thắng đầu có Coin (GDD G102): không thì mua nước tăng lực đánh tiếp là lãi Coin mãi. Elo vẫn tính mọi trận.</summary>
+        public int PvpPaidWinsPerDay = 5;
 
         // ---- đồ trang trí / phụ kiện (Phase 5.2), chỉ để đẹp ----
         /// <summary>Giá phụ kiện theo thứ tự AccessoryKind: Nơ, Mũ len, Khăn quàng, Vương miện.</summary>

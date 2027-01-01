@@ -274,7 +274,7 @@ namespace PawAI.Battle.View
                             : p.Kind == TowerPrizeKind.Trial ? UiIcon.Bolt : UiIcon.Coin;
                 PutIcon(cell, icon, Alpha(p.Kind == TowerPrizeKind.Trial ? TrialInk : UiTheme.GoldDeep, a), 44f, 48f);
                 string label = p.Kind == TowerPrizeKind.FirstClear ? "Qua lần đầu" : p.Kind == TowerPrizeKind.NewStar ? "Đủ 3 sao" : p.Kind == TowerPrizeKind.Trial ? "Thử thách"
-                             : p.Kind == TowerPrizeKind.BossChest ? "Rương trùm" : "Đánh lại · còn " + _tower.RepeatsLeftToday + " lượt";
+                             : p.Kind == TowerPrizeKind.BossChest ? "Rương trùm" : "Giờ lớn";
                 if (p.Kind == TowerPrizeKind.Title)   // danh hiệu: tên dài, dùng cả ô
                 {
                     Text name = Put(cell, TowerService.TitleName(f.Block), 24, Alpha(UiTheme.Ink, a), 76f, 6f, 4f, 4f, true, 15);
@@ -282,7 +282,7 @@ namespace PawAI.Battle.View
                     x += cw + gap;
                     continue;
                 }
-                string value = p.Taken ? (p.Kind == TowerPrizeKind.Repeat ? "hết lượt" : "đã nhận") : "+" + p.Coins + " Coin";
+                string value = p.Taken ? "đã nhận" : "+" + p.Coins + (p.Kind == TowerPrizeKind.Growth ? " phút" : " Coin");
                 Put(cell, label, 22, Alpha(UiTheme.InkSoft, a), 78f, 10f, h * 0.52f, 8f, false, 13);
                 Put(cell, value, 31, Alpha(UiTheme.Ink, a), 78f, 10f, 8f, h * 0.42f, true, 14);
                 x += cw + gap;

@@ -612,11 +612,24 @@ Bảng DEV ▸ **Bẩn** là bé bốc mùi ngay.
 5. Tắm xong: khói tan dần trong khoảng 2 giây.
 6. Bé đói sôi bụng: nét sóng vàng cạnh bụng là 1 nét liền.
 
-## 33. Tắm chỉ cộng giờ lớn khi lâu không tắm (GDD G101)
+## 33. Tắm, ngủ chỉ cộng giờ lớn khi đã lâu (GDD G101)
 
-Bảng DEV ▸ tab **Lớn** có dòng "Tắm: … giờ nữa mới lại được cộng giờ lớn".
+Bảng DEV ▸ tab **Lớn** có 2 dòng "Tắm: …" và "Ngủ: …" ghi còn bao nhiêu giờ nữa mới lại được cộng giờ lớn.
 
 1. Tắm lần 1: chữ "+15 phút lớn" bay lên, dòng DEV ghi còn 20 giờ.
 2. Tắm lại ngay 2, 3 lần: bé vẫn tắm, vẫn sạch, không có chữ bay lên, số giờ lớn không nhảy thêm 15 phút. Riêng lần tắm vừa khớp điều ước hoặc nhiệm vụ ngày thì vẫn có chữ thưởng của việc đó.
 3. Tắt hẳn game, mở lại, tắm: vẫn không cộng.
 4. DEV ▸ **+24h** rồi tắm: lại có "+15 phút lớn".
+5. DEV ▸ **Buồn ngủ**, chạm 2 lần vào chòi cho bé ngủ: có "+15 phút lớn", dòng DEV ghi còn 6 giờ. Gọi dậy rồi cho ngủ lại 2, 3 lần: bé vẫn ngủ, không có chữ bay lên.
+6. DEV ▸ **+6h** 1 lần rồi cho ngủ lại lúc bé buồn ngủ: lại có "+15 phút lớn".
+
+## 34. Chặn làm đi làm lại để lấy thưởng (GDD G102)
+
+1. Leo tháp, vào một tầng rồi bỏ cuộc: không có chữ "phút lớn".
+2. Thắng một tầng mới được 1 sao: thẻ kết quả ghi "1 sao mới: +10 phút lớn". Thẻ tầng trên bản đồ: ô "Giờ lớn" còn "+20 phút".
+3. Đánh lại tầng đó được 3 sao: "2 sao mới: +20 phút lớn". Đánh lại nữa: "Tầng này nhận hết thưởng rồi, đánh lại cho vui", không có Coin. Xem chữ trên thẻ có tràn không.
+4. Săn một màn mới: dòng thưởng ghi cả Coin và phút lớn. Săn lại màn đã 3 sao: chỉ còn 1 chút Coin.
+5. Đấu tập với bot rồi bỏ cuộc hoặc thua: không có chữ "phút lớn". Thắng thì có +20.
+6. Thắng 1vs1 trận thứ 6 trong ngày: thẻ ghi "Hôm nay đã nhận đủ Coin từ 1vs1, mai có tiếp", Elo vẫn lên.
+7. Tắt mở game rồi đánh lại tầng cũ: vẫn không có thưởng.
+8. Chỉ thử được ở bản phát hành (bản DEV luôn coi giờ máy là đúng): tắt mạng, chỉnh máy tới 2 ngày liền và nhận quà, chỉnh về, bật mạng: quà ngày phải chờ mấy ngày thật mới mở lại.

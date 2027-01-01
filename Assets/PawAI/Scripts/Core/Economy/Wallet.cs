@@ -12,6 +12,10 @@ namespace PawAI.Core
         public string AdDay;
         public int AdsToday;
 
+        /// <summary>Ngày game (yyyy-MM-dd) có trận 1vs1 thắng được Coin gần nhất + số trận đã được Coin trong ngày đó.</summary>
+        public string PvpDay;
+        public int PvpPaid;
+
         /// <summary>Tổng Coin đã nhận / đã tiêu từ trước tới nay (thống kê, sau này đối chiếu chống gian lận).</summary>
         public long Earned;
         public long Spent;

@@ -58,7 +58,7 @@ namespace PawAI.Pet
     /// <summary>Việc được thưởng giờ lớn (PACING_PROPOSAL mục 3).</summary>
     public enum GrowthSource
     {
-        Feed = 0, Fruit = 1, Dish = 2, Bath = 3, Sleep = 4, Stroke = 5, Toy = 6, Wish = 7, Walk = 8, HuntWin = 9, FirstClear = 10,
+        Feed = 0, Fruit = 1, Dish = 2, Bath = 3, Sleep = 4, Stroke = 5, Toy = 6, Wish = 7, Walk = 8, HuntStar = 9, TowerStar = 10,
         Training = 11, Learn = 12, Quest = 13, Tutorial = 14,
     }
 
@@ -164,16 +164,13 @@ namespace PawAI.Pet
 
         /// <summary>Còn bao nhiêu giờ nữa tắm mới lại được cộng giờ lớn (0 = lần tắm tới được cộng). Đếm từ lần tắm được cộng gần nhất,
         /// không phải lần tắm gần nhất: tắm thêm giữa chừng (bé đòi, bé bẩn) không làm mất phần thưởng ngày mai.</summary>
-        public double BathGrowthHoursLeft
-        {
-            get
-            {
-                DateTime? last = Growth?.LastBathGrowthUtc;
-                if (last == null) return 0.0;
-                double gap = _cfg.Evolution.GrowBathGapHours;
-                return Math.Min(gap, Math.Max(0.0, gap - (_time.UtcNow - last.Value).TotalHours));
-            }
-        }
+        public double BathGrowthHoursLeft => WaitLeft(Growth?.LastBathGrowthUtc, _cfg.Evolution.GrowBathGapHours);
+
+        /// <summary>Còn bao nhiêu giờ nữa bé ngủ mới lại được cộng giờ lớn (0 = giấc tới được cộng). Đếm từ giấc được cộng gần nhất.</summary>
+        public double SleepGrowthHoursLeft => WaitLeft(Growth?.LastSleepGrowthUtc, _cfg.Evolution.GrowSleepGapHours);
+
+        private double WaitLeft(DateTime? last, double gapHours) =>
+            last == null ? 0.0 : Math.Min(gapHours, Math.Max(0.0, gapHours - (_time.UtcNow - last.Value).TotalHours));
 
         /// <summary>Số phút thưởng mặc định của 1 việc (theo EvolutionConfig).</summary>
         public double MinutesFor(GrowthSource source)
@@ -190,19 +187,67 @@ namespace PawAI.Pet
                 case GrowthSource.Toy: return c.GrowToyMinutes;
                 case GrowthSource.Wish: return c.GrowWishMinutes;
                 case GrowthSource.Walk: return c.GrowWalkMinutes;
-                case GrowthSource.HuntWin: return c.GrowHuntWinMinutes;
-                case GrowthSource.FirstClear: return c.GrowFirstClearExtraMinutes;
                 case GrowthSource.Training: return c.GrowTrainingMinutes;
                 case GrowthSource.Learn: return c.GrowLearnMinutes;
                 case GrowthSource.Quest: return c.GrowQuestMinutes;
                 case GrowthSource.Tutorial: return c.GrowTutorialMinutes;
-                default: return 0.0;
+                default: return 0.0;   // sao tháp / sao săn: AddStarGrowth
             }
         }
 
+        // ------------------------------------------------------------------ giờ lớn theo sao (GDD G102)
+
+        /// <summary>
+        /// Thắng tầng tháp / màn săn `index` (từ 0) được `stars` sao: trả giờ lớn cho những sao CHƯA trả, mỗi sao 1 lần cho mỗi bé.
+        /// `before` = số sao tốt nhất trước trận (file cũ: coi như đã trả rồi). Hôm nay không còn đủ chỗ trong trần 8 giờ thì sao đó để dành, hôm khác thắng lại sẽ nhận.
+        /// Trả số phút thật sự cộng.
+        /// </summary>
+        public double AddStarGrowth(bool tower, int index, int stars, int before)
+        {
+            PetGrowth g = Growth;
+            if (g == null || index < 0 || stars <= 0) return 0.0;
+            List<int> paid = StarsPaid(g, tower);
+            if (paid == null)
+            {
+                paid = new List<int>((tower ? _pets.Tower?.Stars : _pets.Adventure?.Stars) ?? new List<int>());
+                while (paid.Count <= index) paid.Add(0);
+                paid[index] = before;   // danh sách sao đã ghi cả trận vừa xong
+                if (tower) g.TowerStarsPaid = paid;
+                else g.HuntStarsPaid = paid;
+            }
+            while (paid.Count <= index) paid.Add(0);
+            int from = paid[index], to = from;
+            double room = BonusHoursLeftToday * 60.0, sum = 0.0;
+            while (to < Math.Min(3, stars) && sum + StarMinutes(tower, to) <= room + 1e-6) sum += StarMinutes(tower, to++);
+            if (to == from)
+            {
+                if (from < Math.Min(3, stars)) _bus.Publish(new GrowthGained(tower ? GrowthSource.TowerStar : GrowthSource.HuntStar, 0.0, true));
+                return 0.0;
+            }
+            paid[index] = to;   // ghi trước: AddGrowth lưu file trong cùng lần đó
+            double got = AddGrowth(tower ? GrowthSource.TowerStar : GrowthSource.HuntStar, sum);
+            if (got <= 0.0) paid[index] = from;   // bé ốm: để dành
+            return got;
+        }
+
+        /// <summary>Tầng / màn này còn bao nhiêu phút lớn chưa nhận (đủ 3 sao thì lấy hết).</summary>
+        public double StarGrowthLeft(bool tower, int index)
+        {
+            PetGrowth g = Growth;
+            if (g == null) return 0.0;
+            List<int> paid = StarsPaid(g, tower) ?? (tower ? _pets.Tower?.Stars : _pets.Adventure?.Stars);
+            double left = 0.0;
+            for (int k = paid != null && index < paid.Count ? paid[index] : 0; k < 3; k++) left += StarMinutes(tower, k);
+            return left;
+        }
+
+        private static List<int> StarsPaid(PetGrowth g, bool tower) => tower ? g.TowerStarsPaid : g.HuntStarsPaid;
+
+        private double StarMinutes(bool tower, int star) => (tower ? _cfg.Evolution.GrowTowerStarMinutes : _cfg.Evolution.GrowHuntStarMinutes)[star];
+
         /// <summary>
         /// Cộng giờ thưởng cho 1 việc (số phút theo bảng EvolutionConfig). Bé ốm / không có bé: 0. Có trần mỗi ngày (8 giờ),
-        /// vuốt ve / đồ chơi có trần riêng (20 phút / ngày), vuốt ve cách nhau ≥ 15 giây mới tính, tắm cách lần được cộng trước ≥ 20 giờ.
+        /// vuốt ve / đồ chơi có trần riêng (20 phút / ngày), tập 60 phút / ngày, vuốt ve cách nhau ≥ 15 giây mới tính, tắm cách lần được cộng trước ≥ 20 giờ, ngủ ≥ 6 giờ.
         /// Đủ giờ thì bé vào kén chờ lớn.
         /// Trả số phút thật sự cộng.
         /// </summary>
@@ -227,10 +272,17 @@ namespace PawAI.Pet
             }
             else if (source == GrowthSource.Toy)
                 minutes = Math.Min(minutes, Math.Max(0.0, c.GrowToyDailyCapMinutes - g.ToyMinutesToday));
+            else if (source == GrowthSource.Training)
+                minutes = Math.Min(minutes, Math.Max(0.0, c.GrowTrainingDailyCapMinutes - g.TrainingMinutesToday));
             else if (source == GrowthSource.Bath)
             {
                 if (g.LastBathGrowthUtc > now) g.LastBathGrowthUtc = now;   // giờ máy vừa bị chỉnh lùi: chờ nhiều nhất 1 khoảng, không kẹt mãi
                 if (BathGrowthHoursLeft > 0.0) return 0.0;   // mới tắm: bé vẫn sạch, vẫn vui, chỉ không cộng giờ lớn (không hiện chữ)
+            }
+            else if (source == GrowthSource.Sleep)
+            {
+                if (g.LastSleepGrowthUtc > now) g.LastSleepGrowthUtc = now;
+                if (SleepGrowthHoursLeft > 0.0) return 0.0;   // ngủ rồi gọi dậy liên tục: bé vẫn ngủ, vẫn hồi sức, chỉ không cộng giờ lớn
             }
             double room = Math.Max(0.0, c.BonusGrowthCapHours * 60.0 - g.BonusHoursToday * 60.0);
             double add = Math.Min(minutes, room);
@@ -246,7 +298,9 @@ namespace PawAI.Pet
                 g.StrokeMinutesToday += add;
             }
             else if (source == GrowthSource.Toy) g.ToyMinutesToday += add;
+            else if (source == GrowthSource.Training) g.TrainingMinutesToday += add;
             else if (source == GrowthSource.Bath) g.LastBathGrowthUtc = now;
+            else if (source == GrowthSource.Sleep) g.LastSleepGrowthUtc = now;
             g.BonusHoursToday += add / 60.0;
             g.GrowthHours += add / 60.0;
             _bus.Publish(new GrowthGained(source, add, capped));
@@ -324,6 +378,7 @@ namespace PawAI.Pet
             g.BonusHoursToday = 0.0;
             g.StrokeMinutesToday = 0.0;
             g.ToyMinutesToday = 0.0;
+            g.TrainingMinutesToday = 0.0;
         }
 
         private void Publish(PetData pet, EvolutionStage before, EvolutionChange change)

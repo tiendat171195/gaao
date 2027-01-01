@@ -7,11 +7,12 @@ namespace PawAI.Battle
     public enum TowerNodeState { Cleared = 0, Current = 1, Locked = 2 }
 
     /// <summary>1 khoản thưởng của tầng (thẻ tầng liệt kê, khoản đã lấy thì mờ đi).</summary>
-    public enum TowerPrizeKind { FirstClear = 0, NewStar = 1, Trial = 2, BossChest = 3, Title = 4, Repeat = 5 }
+    public enum TowerPrizeKind { FirstClear = 0, NewStar = 1, Trial = 2, BossChest = 3, Title = 4, Growth = 5 }
 
     public readonly struct TowerPrize
     {
         public readonly TowerPrizeKind Kind;
+        /// <summary>Số Coin (khoản Growth: số phút lớn).</summary>
         public readonly int Coins;
         public readonly bool Taken;
 
@@ -40,7 +41,7 @@ namespace PawAI.Battle
         /// <summary>+1 = đòn hệ của bé mình đau hơn ở tầng này, -1 = bất lợi, 0 = ngang.</summary>
         public int Match;
 
-        /// <summary>Coin nhận nếu thắng ngay bây giờ (lần đầu, hoặc đánh lại) + rương trùm nếu chưa mở.</summary>
+        /// <summary>Coin nhận nếu thắng ngay bây giờ (lần đầu, hoặc các sao còn thiếu) + rương trùm nếu chưa mở.</summary>
         public int Coins, ChestCoins;
 
         public bool Cleared => State == TowerNodeState.Cleared;
@@ -71,7 +72,7 @@ namespace PawAI.Battle
                 Resist = f.Resist,
                 Match = MatchFor(f, mine),
             };
-            n.Coins = n.Cleared ? RepeatCoins(floor, tower.Config) : f.Coins;
+            n.Coins = !n.Cleared ? f.Coins : n.Stars < 3 ? StarCoins(f, n.Stars, tower.Config) : 0;
             n.ChestCoins = f.Boss && !tower.BossChestTaken(f.Block) ? tower.BossChestCoins(f.Block) : 0;
             return n;
         }
@@ -84,8 +85,6 @@ namespace PawAI.Battle
             return f.Weak == mine ? 1 : f.Resist == mine ? -1 : 0;
         }
 
-        public static int RepeatCoins(int floor, TowerConfig c) => 1 + floor / Math.Max(1, c.RepeatPer);
-
         /// <summary>Coin thêm khi đạt đủ 3 sao trong 1 trận, đang có `stars` sao (chưa qua = 0; đã đủ thì trả tổng 2 sao thêm để hiện mờ).</summary>
         public static int StarCoins(TowerFloor f, int stars, TowerConfig c)
         {
@@ -93,7 +92,7 @@ namespace PawAI.Battle
             return (int)Math.Round(f.Coins + 2f * c.NewStarCoins * f.Coins) - f.Coins;   // cùng cách làm tròn với TowerService.Complete
         }
 
-        /// <summary>Thưởng của tầng, đúng số TowerService.Complete sẽ cộng: lần đầu, đủ 3 sao, thử thách, rương trùm + danh hiệu, đánh lại.</summary>
+        /// <summary>Thưởng của tầng, đúng số TowerService.Complete sẽ cộng: lần đầu, đủ 3 sao, thử thách, rương trùm + danh hiệu, giờ lớn theo sao.</summary>
         public static List<TowerPrize> Prizes(TowerService tower, int floor)
         {
             TowerFloor f = TowerBook.Get(floor);
@@ -109,7 +108,8 @@ namespace PawAI.Battle
                 l.Add(new TowerPrize(TowerPrizeKind.BossChest, tower.BossChestCoins(f.Block), open));
                 l.Add(new TowerPrize(TowerPrizeKind.Title, 0, open));
             }
-            if (cleared) l.Add(new TowerPrize(TowerPrizeKind.Repeat, RepeatCoins(floor, c), tower.RepeatsLeftToday <= 0));
+            int minutes = (int)Math.Round(tower.GrowthLeft(floor));
+            l.Add(new TowerPrize(TowerPrizeKind.Growth, minutes, minutes <= 0));
             return l;
         }
     }

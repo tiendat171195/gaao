@@ -56,6 +56,9 @@ namespace PawAI.Pet
         /// <summary>Quầy hàng 18/12: bé đã xem pháo hoa bao nhiêu lần (càng quen càng bớt sợ). File cũ = 0.</summary>
         public int FireworksSeen;
 
+        /// <summary>Lần gần nhất ngồi ghế được hồi sức (tắt mở game không hồi lại ngay được). null = chưa.</summary>
+        public DateTime? LastBenchUtc;
+
         public double AgeDays(DateTime nowUtc) => (nowUtc - BornAtUtc).TotalDays;
     }
 

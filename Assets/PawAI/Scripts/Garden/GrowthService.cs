@@ -23,7 +23,7 @@ namespace PawAI.Garden
     /// <summary>
     /// Nhịp lớn mấy ngày đầu (Phase 23, C# thuần — Docs/PACING_PROPOSAL.md mục 3):
     ///  * Nghe các sự kiện có sẵn (chăm, ăn quả / món, chơi, hiểu ý, đi dạo, săn, sân tập, thuộc trò, nhiệm vụ) rồi cộng giờ thưởng
-    ///    qua <see cref="EvolutionService.AddGrowth(GrowthSource)"/> (trần 8 giờ / ngày, bé ốm không được, tắm liên tục không được).
+    ///    qua <see cref="EvolutionService.AddGrowth(GrowthSource)"/> (trần 8 giờ / ngày, bé ốm không được, tắm / ngủ liên tục không được). Sao tháp / sao săn không đi đường này.
     ///  * Thưởng mỗi lần lớn: Coin (EconomyConfig.EvolveCoins) · Teen thêm hạt việt quất · Adult thêm 1 đồ trang trí theo hệ ·
     ///    Ultimate thêm Vương miện (đã có thì đổi ra Coin bằng giá bán). Mỗi sao Ultimate: Coin.
     /// </summary>
@@ -59,14 +59,10 @@ namespace PawAI.Garden
             }));
             _subs.Add(bus.Subscribe<TrickLearned>(e => Grow(GrowthSource.Learn)));
             _subs.Add(bus.Subscribe<QuestCompleted>(e => Grow(GrowthSource.Quest)));
-            _subs.Add(bus.Subscribe<AdventureWon>(e =>
-            {
-                if (e.FirstClear) Grow(GrowthSource.FirstClear);
-            }));
+            // thắng săn / leo tháp: giờ lớn theo sao, AdventureService / TowerService tự cộng (EvolutionService.AddStarGrowth)
             _subs.Add(bus.Subscribe<BattleEnded>(e =>
             {
-                if (e.Mode == 3 && e.Won) Grow(GrowthSource.HuntWin);   // 3 = Thám hiểm (săn quái)
-                else if (e.Mode == 0 || e.Mode == 1) Grow(GrowthSource.Training);   // 0 Huấn luyện, 1 đấu Bot
+                if ((e.Mode == 0 || e.Mode == 1) && e.Won && !e.Tower) Grow(GrowthSource.Training);   // 0 Huấn luyện, 1 đấu Bot: thua / bỏ cuộc không có
             }));
             _subs.Add(bus.Subscribe<PetEvolved>(OnEvolved));
             _subs.Add(bus.Subscribe<PetUltimateStar>(e => Pay(_cfg.Economy.UltimateStarCoins, "sao Ultimate ★" + e.Stars)));

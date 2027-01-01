@@ -135,7 +135,7 @@ namespace UiPreview
             var again = new PetService(time, new SeededRandom(31), _save, bus, cfg);   // mở lại game
             again.LoadOrCreate("Khác");
             var health = new HealthService(again, time, cfg);
-            return (_went.ToArray(), new TowerService(again, new EvolutionService(again, health, time, bus, cfg), health, new Wallet(), time, bus, utc => utc).StarsOf(floor), faults, top);
+            return (_went.ToArray(), new TowerService(again, new EvolutionService(again, health, time, bus, cfg), health, new Wallet(), bus).StarsOf(floor), faults, top);
         }
 
         private static void Fights()

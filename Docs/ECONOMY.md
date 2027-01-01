@@ -138,6 +138,12 @@ Chạy lại: `dotnet run --project Tools/EconomyBalance -c Release -- 30` (số
 Cách tính: tiền ăn theo đúng tốc độ hao no, hạt theo tỉ lệ rơi thật, luống theo số ngày lớn (vào game 1 lần / ngày thì đất chỉ ẩm nửa ngày); ví trên 500 Coin thì mỗi
 ngày 10% phần dư đi vào pháo hoa, đèn trời.
 
+### Chặn cày Coin (02/01/2027, GDD G102)
+
+- **Leo tháp:** đánh lại không thêm sao thì không có Coin (trước: 1–9 Coin mỗi lần, 15 lần / ngày, không tốn sức).
+- **Thắng 1vs1:** chỉ 5 trận thắng đầu mỗi ngày có Coin.
+- Bảng dự báo không đổi: người chơi thường tính 1 trận thắng / ngày, cày tính 3, và bảng chưa từng tính Coin đánh lại tháp.
+
 ### Săn quái 100 màn (27/12, GDD G96)
 
 Nhiều màn hơn nên mỗi màn ít Coin hơn: lần đầu = 2 + 0,03 × số thứ tự màn, trùm gấp đôi, đánh lại 12%. Trước là 18 màn dài.

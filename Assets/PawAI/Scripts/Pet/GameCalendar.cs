@@ -7,8 +7,9 @@ namespace PawAI.Pet
     /// Lịch ngày game có chốt chặn đồng hồ (C# thuần). Giờ lấy từ ServerClock nên có mạng thì chỉnh giờ máy không ăn thua. Không có mạng:
     ///  * chỉnh tới: sang ngày sớm, nhưng ngày đó coi như đã dùng, chỉnh về không được nhận lần nữa;
     ///  * chỉnh lùi: ngày game đứng yên tới khi đồng hồ đuổi kịp;
-    ///  * máy từng chạy sai ngày quá xa (đứng yên từ 2 ngày trở lên): lấy ngày đúng làm mốc mới, quà ngày đó tính là đã nhận. Có giờ máy chủ thì sửa bao nhiêu lần
-    ///    cũng được, không mạng thì tối đa <see cref="OfflineRebases"/> lần để khỏi thành cách nhận quà nhiều lần.
+    ///  * máy từng chạy sai ngày quá xa (đứng yên từ 2 ngày trở lên): lấy ngày đúng làm mốc mới, quà ngày đó tính là đã nhận. Không mạng thì sửa tối đa
+    ///    <see cref="OfflineRebases"/> lần. Có giờ máy chủ thì sửa bao nhiêu lần cũng được, nhưng đã mở lố mấy ngày thì ngày game đứng yên chờ ngày thật đuổi kịp
+    ///    bấy nhiêu ngày (02/01, GDD G102): không thì tắt mạng, chỉnh tới từng ngày lấy quà rồi bật mạng lại là nhận được mãi.
     /// </summary>
     public sealed class GameCalendar
     {
@@ -41,6 +42,8 @@ namespace PawAI.Pet
             if (_pets.Calendar == null) return;
             _pets.Calendar.Day = GameDay.Of(_time.UtcNow);
             _pets.Calendar.Rebased = 0;
+            _pets.Calendar.Anchor = 0;
+            _pets.Calendar.Used = 0;
         }
 
         private int Resolve(int raw)
@@ -48,24 +51,48 @@ namespace PawAI.Pet
             CalendarData c = _pets.Calendar;
             if (c == null) return raw;
             if (c.Day == 0) c.Day = Math.Max(raw, GameDay.Parse(_pets.Daily?.LastLoginDay));   // file cũ: hôm nay đã nhận quà theo giờ máy thì không nhận lại
-            if (raw > c.Day) c.Day = raw;
-            else if (raw <= c.Day - 2 && Rebase(c)) c.Day = raw;
+            bool trusted = _trusted != null && _trusted();
+            bool fresh = trusted && (c.Anchor == 0 || raw < c.Anchor);   // lần đầu có giờ máy chủ: không biết trước đó đã mở lố chưa nên bỏ qua
+            int paid = c.Anchor + c.Used;   // có giờ máy chủ: số ngày đã mở tính từ mốc phải kịp tới đây mới mở ngày kế
+            if (!trusted)
+            {
+                if (raw > c.Day) Open(c, raw);
+                else if (raw <= c.Day - 2 && c.Rebased < OfflineRebases)
+                {
+                    c.Rebased++;
+                    Rebase(c, raw);
+                }
+            }
+            else if (raw > c.Day && (fresh || raw > paid)) Open(c, raw);
+            else
+            {
+                int day = fresh ? raw : Math.Max(raw, paid + 1);   // +1 = chính ngày mốc mới này cũng mở lại các lượt trong ngày
+                if (raw <= c.Day - 2 && day < c.Day || !fresh && c.Day < paid) Rebase(c, day);
+            }
+            if (fresh || trusted && raw >= c.Anchor + c.Used)
+            {
+                c.Anchor = raw;
+                c.Used = 0;
+            }
             return c.Day;
         }
 
-        private bool Rebase(CalendarData c)
+        private static void Open(CalendarData c, int day)
         {
-            bool trusted = _trusted != null && _trusted();
-            if (!trusted && c.Rebased >= OfflineRebases) return false;
-            if (!trusted) c.Rebased++;
+            c.Day = day;
+            c.Used++;
+        }
+
+        private void Rebase(CalendarData c, int day)
+        {
+            Open(c, day);
             DailyData d = _pets.Daily;
-            if (d == null) return true;
-            string today = GameDay.Key(GameDay.Of(_time.UtcNow));
-            d.LastLoginDay = today;
+            if (d == null) return;
+            string key = GameDay.Key(day);
+            d.LastLoginDay = key;
             d.GiftClaimed = true;
-            d.Day = today;
-            d.ShownDay = today;
-            return true;
+            d.Day = key;
+            d.ShownDay = key;
         }
     }
 }

@@ -104,6 +104,9 @@ namespace PawAI.Online
         public RankTier TierAfter;
         public int CoinsWon;
 
+        /// <summary>Thắng nhưng hôm nay đã đủ số trận có Coin (EconomyConfig.PvpPaidWinsPerDay).</summary>
+        public bool CoinsCapped;
+
         public int Delta => EloAfter - EloBefore;
         public bool Promoted => TierAfter > TierBefore;
         public bool Demoted => TierAfter < TierBefore;
@@ -135,6 +138,43 @@ namespace PawAI.Online
         }
 
         private RankConfig C => _cfg.Rank;
+
+        /// <summary>Ngày game (GameCalendar.Clock) cho số trận thắng có Coin mỗi ngày. null = ngày game theo giờ đang có.</summary>
+        public Func<DateTime, DateTime> DayClock { get; set; }
+
+        /// <summary>Hôm nay còn bao nhiêu trận thắng có Coin.</summary>
+        public int PaidWinsLeft
+        {
+            get
+            {
+                WalletData w = _pets.Wallet;
+                int max = _cfg.Economy.PvpPaidWinsPerDay;
+                return w == null || w.PvpDay != TodayKey ? max : Math.Max(0, max - w.PvpPaid);
+            }
+        }
+
+        private string TodayKey => (DayClock ?? GameDay.Shift)(_time.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>Coin thắng 1vs1, chỉ cho mấy trận thắng đầu trong ngày (tính trên máy, máy chủ không cần đổi).</summary>
+        private void PayWin(ref RankResult r, int coins)
+        {
+            if (_wallet == null || coins <= 0) return;
+            if (PaidWinsLeft <= 0)
+            {
+                r.CoinsCapped = true;
+                return;
+            }
+            WalletData w = _pets.Wallet;
+            if (w != null)
+            {
+                string today = TodayKey;
+                if (w.PvpDay != today) w.PvpPaid = 0;
+                w.PvpDay = today;
+                w.PvpPaid++;
+            }
+            _wallet.Add(coins, "thắng PvP");
+            r.CoinsWon = coins;
+        }
 
         /// <summary>Dữ liệu rank (đã tính sang mùa mới nếu tới lúc). null nếu chưa nạp file lưu.</summary>
         public RankData Current
@@ -174,11 +214,7 @@ namespace PawAI.Online
             RankData d = Current ?? throw new InvalidOperationException("Chưa nạp file lưu");
             double score = RankRules.Score(outcome, localSide);
             RankResult r = RankRules.Apply(d, opponentElo, score, C);
-            if (score >= 1.0 && _wallet != null && _cfg.Economy.PvpWinCoins > 0)
-            {
-                _wallet.Add(_cfg.Economy.PvpWinCoins, "thắng PvP");
-                r.CoinsWon = _cfg.Economy.PvpWinCoins;
-            }
+            if (score >= 1.0) PayWin(ref r, _cfg.Economy.PvpWinCoins);
             Finish(r, outcome.ToString());
             return r;
         }
@@ -199,11 +235,7 @@ namespace PawAI.Online
                 EloAfter = d.Elo,
                 TierAfter = RankRules.TierOf(d.Elo, C),
             };
-            if (coins > 0 && _wallet != null)
-            {
-                _wallet.Add(coins, "thắng PvP");
-                r.CoinsWon = coins;
-            }
+            PayWin(ref r, coins);
             Finish(r, "máy chủ");
             return r;
         }

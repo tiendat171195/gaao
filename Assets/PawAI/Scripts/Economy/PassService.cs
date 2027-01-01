@@ -53,7 +53,7 @@ namespace PawAI.Economy
             _subs.Add(bus.Subscribe<MonstersHunted>(e => Count(QuestKind.Hunt, e.Count)));
             _subs.Add(bus.Subscribe<BattleEnded>(e =>
             {
-                if (e.Mode == 1 || e.Mode == 2) Count(QuestKind.Fight, 1);   // thua vẫn tính
+                if ((e.Mode == 1 || e.Mode == 2) && !e.Left) Count(QuestKind.Fight, 1);   // thua vẫn tính, tự bỏ cuộc thì không
             }));
             _subs.Add(bus.Subscribe<WalkDone>(e =>
             {

@@ -400,7 +400,7 @@ namespace PawAI.App
             }
         }
 
-        /// <summary>Về nhà: bé vui lên + hơi mệt theo số trò đã chơi, 2 bé thân thêm.</summary>
+        /// <summary>Về nhà: bé hơi mệt theo số trò đã chơi, 2 bé thân thêm, bé vui lên theo số điểm thân vừa nhận.</summary>
         private static void VisitClosed(string id, string mine, string theirs)
         {
             Visiting = false;
@@ -412,10 +412,7 @@ namespace PawAI.App
             if (r == null || r.Total == 0) return;
             var pets = _services.Get<PetService>();
             if (pets.HasPet)
-            {
-                pets.Care(NeedType.Mood, Mathf.Min(24f, 4f * r.Total));
                 pets.Spend(NeedType.Energy, Mathf.Clamp(2f * (r.Chase + r.Spar + r.Romp) - 2f * r.Cuddle, 0f, 12f));
-            }
             FriendBond before = FriendRules.Level(Social.Find(id)?.Bond ?? 0);
             Social.Visited(id, r, (gained, err) =>
             {
@@ -424,6 +421,7 @@ namespace PawAI.App
                     FriendToast("Chưa ghi được điểm thân: " + err);
                     return;
                 }
+                if (gained > 0 && pets.HasPet) pets.Care(NeedType.Mood, Mathf.Min(24f, 2f * gained));   // hết điểm thân trong ngày thì không cộng nữa: qua lại liên tục không làm bé vui mãi
                 FriendBond now = FriendRules.Level(Social.Find(id)?.Bond ?? 0);
                 FriendToast(now > before ? mine + " và " + theirs + " giờ là " + FriendRules.NameOf(now) + "!"
                           : gained > 0 ? mine + " và " + theirs + " thân nhau hơn (+" + gained + ")"

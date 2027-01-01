@@ -209,7 +209,7 @@ namespace PawAI.Tests
             pets.LoadOrCreate("Kem");
             var health = new HealthService(pets, time, cfg);
             var evo = new EvolutionService(pets, health, time, bus, cfg);
-            var tower = new TowerService(pets, evo, health, null, time, bus, u => u);
+            var tower = new TowerService(pets, evo, health, null, bus);
             TowerFight t = tower.BuildFight(1, 3);
             Assert.AreEqual(evo.Stats.Hp * t.Sim.Config.HpScale * t.Sim.Config.StageHp[System.Math.Max(t.Sim.Fighters[0].Kit.Stage, t.Sim.Fighters[1].Kit.Stage)], t.Sim.Fighters[0].Body.MaxHp, 1e-3f);
             Assert.AreEqual(TowerBook.Get(1).Theme.Hazard, t.Sim.Config.Hazard);

@@ -7,7 +7,7 @@ using PawAI.Pet;
 
 namespace PawAI.Tests
 {
-    /// <summary>Leo tháp (G53): mở tầng, sao, Coin lần đầu / sao mới / thử thách / đánh lại có giới hạn ngày, rương boss + danh hiệu, rương sao, lưu.</summary>
+    /// <summary>Leo tháp (G53): mở tầng, sao, Coin lần đầu / sao mới / thử thách / đánh lại không thêm sao thì không có gì, rương boss + danh hiệu, rương sao, lưu.</summary>
     public class TowerServiceTests
     {
         private sealed class TestWallet : ICoinWallet
@@ -47,7 +47,7 @@ namespace PawAI.Tests
             _health = new HealthService(_pets, _time, _cfg);
             _evo = new EvolutionService(_pets, _health, _time, _bus, _cfg);
             _wallet = new TestWallet();
-            _tower = new TowerService(_pets, _evo, _health, _wallet, _time, _bus, utc => utc);
+            _tower = new TowerService(_pets, _evo, _health, _wallet, _bus);
         }
 
         [Test]
@@ -87,7 +87,7 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Coins_FirstClear_NewStars_ThenRepeatCappedPerDay()
+        public void Coins_FirstClear_NewStars_ThenNothing()
         {
             TowerFloor f = TowerBook.Get(1);
             TowerResult a = _tower.Complete(1, true, 0.2f, 100f, false);
@@ -98,20 +98,9 @@ namespace PawAI.Tests
             Assert.AreEqual((int)Math.Round(2 * _tower.Config.NewStarCoins * f.Coins), b.FloorCoins, "mỗi sao mới thêm 1 phần");
             Assert.IsFalse(b.FirstClear);
 
-            int perRepeat = 1 + 1 / _tower.Config.RepeatPer;
-            for (int i = 0; i < _tower.Config.RepeatPerDay; i++)
-            {
-                TowerResult r = _tower.Complete(1, true, 1f, 10f, false);
-                Assert.AreEqual(perRepeat, r.Coins, "đánh lại lần " + (i + 1));
-                Assert.IsFalse(r.RepeatCapped);
-            }
-            Assert.AreEqual(0, _tower.RepeatsLeftToday);
-            TowerResult capped = _tower.Complete(1, true, 1f, 10f, false);
-            Assert.AreEqual(0, capped.Coins);
-            Assert.IsTrue(capped.RepeatCapped, "hết lượt có thưởng hôm nay");
+            for (int i = 0; i < 20; i++) Assert.AreEqual(0, _tower.Complete(1, true, 1f, 10f, false).Coins, "đánh lại không thêm sao: không có Coin");
             _time.Advance(TimeSpan.FromDays(1));
-            Assert.AreEqual(_tower.Config.RepeatPerDay, _tower.RepeatsLeftToday, "qua ngày: lượt mới");
-            Assert.AreEqual(perRepeat, _tower.Complete(1, true, 1f, 10f, false).Coins);
+            Assert.AreEqual(0, _tower.Complete(1, true, 1f, 10f, false).Coins, "qua ngày cũng vậy");
         }
 
         [Test]
