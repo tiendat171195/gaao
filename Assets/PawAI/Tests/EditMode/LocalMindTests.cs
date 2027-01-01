@@ -81,11 +81,16 @@ namespace PawAI.Tests
             StringAssert.Contains("Đồi Cỏ Gió", diary.User);
             StringAssert.Contains("trời mưa phùn", diary.User);
             Assert.AreEqual("root ::= [^\\n]+", diary.Grammar, "nhật ký: 1 đoạn liền");
-            LlmCall t = MindPrompts.Thoughts(Pet(), new List<int> { 0, 7, 13 }, "Mưa rào");
+            MindPet grown = Pet();
+            grown.Stage = (int)EvolutionStage.Adult;
+            LlmCall t = MindPrompts.Thoughts(grown, new List<int> { 0, 7, 13 }, "Mưa rào");
             StringAssert.Contains("1. lúc rảnh rỗi trong vườn", t.User);
             StringAssert.Contains("2. khi trời mưa", t.User);
             StringAssert.Contains("3. khi vừa thắng trận", t.User);
             Assert.AreEqual("root ::= \"1. \" line \"\\n\" \"2. \" line \"\\n\" \"3. \" line\nline ::= [^\\n]+", t.Grammar);
+            MindPet baby = Pet();
+            baby.Stage = (int)EvolutionStage.Baby;
+            StringAssert.Contains("word ::= ", MindPrompts.Thoughts(baby, new List<int> { 0 }, null).Grammar, "G104: bé mới nở chỉ bập bẹ vài chữ");
             LlmCall plan = MindPrompts.Plan(new MindRequest { Pet = Pet(), Foe = new MindFoe { Name = "Thỏ Lửa", Level = 2 } }, new BattlePlan { Guard = 0.8f });
             StringAssert.Contains("Thỏ Lửa (mạnh hơn bé)", plan.User);
             StringAssert.Contains("Gợi ý: A", plan.User, "gợi ý theo chiến thuật luật tính");

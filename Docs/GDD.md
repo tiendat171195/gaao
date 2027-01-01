@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không bán gói Coin (từ 26/12 có Ngọc Mắt Mèo mua bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G98)
+## 2. Số liệu & giả định (G1–G104)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1645,6 +1645,38 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Bé của bạn là bản lưu** máy bạn gửi lên lần cuối, do game điều khiển; bạn không nhìn thấy buổi thăm đang diễn ra, chỉ thấy dòng ghi trong khung chat. Vườn nào cũng chung khung cảnh, khác ở đồ trang trí.
   - **Điểm thân của 2 bé:** mỗi trò 2 điểm, tối đa 20 / ngày / cặp. Mới quen 0, Quen thân 10, Bạn thân 60, Tri kỷ 160. Về nhà bé vui thêm theo điểm thân vừa nhận (tối đa 24, hết điểm trong ngày thì thôi), chạy nhảy thì tốn sức (tối đa 12). Ốm, ngủ, kiệt sức thì không đi được.
   - **Chưa có máy chủ:** bạn là "hàng xóm" của game, giao diện ghi rõ. Ngày đầu 2 nhà sang làm quen, mỗi ngày thêm 1, tối đa 8. Trả lời tin nhắn bằng câu có sẵn; bé nhà họ cùng tuổi, lực chiến xấp xỉ bé mình.
+- **G104 — Mây suy nghĩ: thấy bé đang nghĩ gì, vì sao** (02/01/2027, `ThoughtMind.cs`, `ThoughtService`, `ThoughtCloud`, test `ThoughtTests`, `ThoughtTapTests`, ảnh `Docs/art/72_may_suy_nghi.jpg`; Dat: "làm nét lại Brain của bé, tôi cần thể hiện việc bé suy nghĩ trong game hay hơn, cá nhân hóa hơn trong suốt quá trình nuôi và phát triển của bé. Cần thể hiện được Model AI là key feature của game")
+  - **Vì sao cần:** não đã học thật (nếp quen, thích / ghét, giờ của chủ, chỗ ruột) nhưng ngoài vườn bé tự đi làm việc mà không cho thấy lý do, AI chạy cũng không có dấu hiệu gì, và Baby nói câu dài như Ultimate.
+  - **Mây hình "vì sao → muốn gì":** bé tự chọn việc thì mây hiện chuỗi hình lấy thẳng từ não của chính bé (`ThoughtRules.Explain`): nếp quen, giờ chờ chủ, đói / mệt, cảm giác đã học, chỗ ruột, trời, nét bẩm sinh. Cùng 1 việc, 2 bé nuôi khác nhau thì lý do khác nhau. Không nhắc tới hệ (thẻ chọn hệ vẫn giấu bé nghiêng hệ nào).
+  - **Bạn vừa làm gì cho bé:** tắm, cho ăn, vuốt, gọi dậy... mây hiện bé thấy thế nào (tim / tim nứt), có so với những lần trước.
+  - **AI phân vân:** lúc rảnh, 2–3 việc não đang muốn hiện cạnh nhau, AI trên máy chọn 1 số kèm lý do, rồi bé **đi làm đúng việc đó**. AI hỏng hoặc bị ngắt thì bé theo việc não muốn nhất. Bé không bao giờ đứng chờ AI.
+  - **AI nói thành lời:** chữ hiện dần trong mây. Mây có chữ hoặc đang chờ AI thì có dấu lấp lánh. 3 chấm "đang nghĩ" mang màu mắt của bé và **chỉ hiện khi AI đang chạy thật** (cả lúc bé nghĩ câu trả lời chat).
+  - **Chạm mây:** nghe bé nghĩ tiếp, từ Teen trở lên nối với một chuyện cũ bé còn nhớ; chạm lần nữa là mở ô trò chuyện để trả lời bé. Chưa có AI thì chạm chỉ thêm hình vì sao.
+  - **Lớn dần theo giai đoạn:**
+
+    | | Baby | Child | Teen | Adult | Ultimate |
+    |---|---|---|---|---|---|
+    | Câu dài tối đa (chữ) | 4 | 7 | 12 | 16 | 20 |
+    | Hình trong mây | 1 | 2 | 3 | 3 | 3 |
+    | Phân vân mấy việc | chưa biết | 2 | 3 | 3 | 3 |
+
+    Giới hạn chữ áp cho mọi câu AI viết cho bé (chat, chào, mong muốn...). Câu quá dài thì cắt ở chỗ ngắt câu, không có chỗ ngắt thì bỏ.
+  - **Câu nói đầu tiên:** lần đầu có bộ não AI và mỗi lần lên giai đoạn, bé nói 1 câu (mây viền vàng), giữ ở đầu trang Nhật ký. Không tốn lượt.
+  - **Nhịp riêng:** 8 tính cách có 8 nhịp mây (nhanh chậm, nhún, cỡ).
+  - **Chưa có AI:** chỉ có hình. Không có câu viết sẵn nào.
+  - **Lượt mỗi ngày (pin):** 10 lần nghĩ thành lời, 8 lần phân vân, cách nhau ít nhất 5 và 9 phút; chạm mây tính vào 40 lượt chat. Mây cách nhau ít nhất 35 giây, cùng 1 điều cách 6 phút.
+  - **Chưa đo được:** model thật (Qwen 0,8B / 0,5B) viết hay tới đâu, mất mấy giây, tốn pin bao nhiêu. Lời nhắc đã tính vừa bộ nhớ của model (`MindBudgetTests`).
+- **G105 — Công viên: chỗ chung, gặp người chơi khác đang online** (02/01/2027, `ParkPlan`, `ParkHall`, `ParkSession`, `ParkMap` / `ParkSpots` / `ParkBody`, `ParkStage`, `ParkHud`, `SceneFlowPark`, ảnh `Docs/art/73_cong_vien.jpg`; người dùng: "công viên. Đây là nơi chung, người chơi có thể dắt bé đến đây chơi, SẼ GẶP NGƯỜI CHƠI KHÁC cũng đang online dắt bé tới đây. Tất nhiên bé cũng có vài chỗ có thể tương tác ở công viên này.")
+  - **Lối vào:** biển gỗ ▸ Ra ngoài ▸ Công viên. Bé ngủ, ốm hoặc kiệt sức thì chưa đi được.
+  - **Gặp nhau:** mỗi công viên tối đa 8 bé, đông hơn thì mở thêm công viên. Ưu tiên xếp vào chỗ có bạn mình, rồi tới chỗ đông nhất. Trên đầu mỗi bé có tên bé và tên chủ, bạn bè có tim.
+  - **Đi lại:** chạm bãi cỏ là bé đi tới đó, kéo để xoay, chụm 2 ngón để phóng. Máy khác thấy bé đi cùng lúc.
+  - **8 chỗ chơi:** đài phun nước, hố cát, bạt nhún, cầu trượt, ao vịt, trụ cào móng, thảm nắng, máy bong bóng. Mỗi chỗ 2–4 bé chơi cùng lúc. Chạm thẳng vào chỗ đó, hoặc nút Chỗ chơi.
+  - **Chơi với bé khác:** chạm bé đó, chọn 1 trong 6 trò như lúc qua nhà bạn (G103). Chủ bên kia phải đồng ý trong 12 giây; chơi với nhau rồi thì lần sau khỏi hỏi. Từ chối 2 lần thì thôi hẳn. Cả 2 máy thấy cùng một diễn biến.
+  - **Kết bạn:** nút ngay trên thẻ của bé kia, gửi lời mời như nhập mã.
+  - **Không có chữ tự gõ:** chỉ 8 câu có sẵn, vì ở đây toàn người lạ.
+  - **Thưởng:** mỗi lượt chơi vui +5, mỗi chỗ khác nhau +3, cả ngày tối đa 24. Mất 2 / 1 năng lượng, tối đa 14 mỗi buổi. Không có Coin, không có giờ lớn.
+  - **Vắng người:** bé hàng xóm của game ra cho đủ 3 bé, ghi rõ "hàng xóm", nhường chỗ khi có người thật. Đang chơi với nhau mà bạn rủ thì bỏ ra chơi với bạn.
+  - **Chưa có máy chủ hoặc mất mạng:** chỉ gặp bé hàng xóm, màn hình ghi "Chơi một mình".
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

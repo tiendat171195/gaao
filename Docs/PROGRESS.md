@@ -1330,6 +1330,19 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Công viên chung: gặp người chơi khác, 8 chỗ chơi, rủ nhau chơi, kết bạn tại chỗ** (GDD **G105**, ảnh `Docs/art/73_cong_vien.jpg`)
+  - **Máy chủ:** `MatchService.Park.cs`, tin `park.*` chung đường WebSocket với PvP, không có bảng mới. Luật phòng ở `ParkHall` (chạy chung cho máy chủ và bản không mạng). Phải cập nhật máy chủ thì mới gặp được người thật.
+  - **Máy người chơi:** cảnh `ParkScenery`, màn `ParkStage` + `ParkHud` + `ParkCamera`, thân bé dùng chung với thăm nhà (`PlayActor`, tách từ `VisitView`). Tắt cả mục bằng `Features.Park`.
+  - **Công cụ:** `Tools/GardenShot -park` vẽ cảnh, thêm `-play` thì chạy đúng `ParkStage` với bé hàng xóm, đi từng chỗ và chơi đủ 6 trò; `UiPreview vien_*`.
+  - Chưa làm: báo cáo người chơi, trời mưa chung cho mọi máy, chọn công viên theo bạn đang ở đó.
+  - Test: 2.095 logic, 27 server (có 2 người chơi nối máy chủ thật gặp nhau ở công viên), 93 UiTap, 20 GardenTap, AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) đều qua.
+  - Chưa chạy trong Unity thật. Cần đo trên điện thoại: 8 bé lông cùng lúc nặng bao nhiêu.
+- **02/01/2027 — Mây suy nghĩ: thấy bé nghĩ gì, vì sao, AI chọn việc và nói thành lời** (Dat: "làm nét lại Brain của bé… Cần thể hiện được Model AI là key feature của game"; GDD G104, ảnh `Docs/art/72_may_suy_nghi.jpg`)
+  - Não có sẵn lý do cho từng việc nhưng chưa từng hiện ra: `ThoughtRules.Explain` đọc lý do, `ThoughtService` quyết lúc nào hiện, `ThoughtCloud` vẽ.
+  - 2 việc mới cho AI trên máy: `MindKind.Think` (nói điều đang nghĩ), `MindKind.Decide` (chọn 1 trong 2–3 việc, bé làm thật qua `InstinctService.Resolve`). Lời nhắc có thêm giai đoạn lớn, câu dài theo tuổi.
+  - Lưu thêm trong não: câu nói đầu tiên của mỗi giai đoạn, số lượt nghĩ trong ngày. File lưu cũ mở được.
+  - Công cụ: DEV "Nghĩ ngay / Phân vân ngay / Nói câu đầu / Nuôi thử"; `UiPreview nghi_*`; `GardenShot -cpu` giờ vẽ được bé, thêm `-face=`, `-model=`; 5 icon mới (bàn tay, tim nứt, mưa, Zzz, lược).
+  - Test: 2.065 logic (hơn 30 test mới), 71 UiTap (4 mới), 20 GardenTap, 21 server, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) đều qua. Chưa chạy trong Unity thật, chưa chạy với model thật (máy làm việc không tải được model); kiểm trên máy: BUILD mục 35.
 - **02/01/2027 — Bạn bè: kết bạn, nhắn tin, khiêu chiến, qua thăm nhà, 2 bé chơi với nhau** (GDD **G103**)
   - **Máy chủ:** `GameStore.Friends.cs`, `Api.Friends.cs`, `MatchService.Friends.cs`; bảng mới tự tạo khi khởi động. Phải cập nhật máy chủ cùng lúc với bản game này.
   - **Máy người chơi:** `SocialService` (máy chủ hoặc hàng xóm `LocalFriends`), thẻ `GardenUiFriends.cs`, `SceneFlowFriends.cs`; cảnh thăm nhà `GardenScene.Visit.cs` + `VisitView` + `VisitHud`, luật chơi của 2 bé ở `PlayDate`.

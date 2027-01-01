@@ -133,6 +133,7 @@ Cấu hình đặt ở `appsettings.json`, mục `PawAI`, hoặc bằng biến m
 | `GuestPerHourPerIp` | `30` | Mỗi IP tạo tối đa bấy nhiêu tài khoản khách mỗi giờ. |
 | `RedeemPerHourPerIp` | `30` | Mỗi IP nhập mã chuyển máy tối đa bấy nhiêu lần mỗi giờ. |
 | `ReadyTimeoutSeconds` | `15` | Một bên chưa vào màn đấu sau bấy nhiêu giây thì trận vẫn bắt đầu. |
+| `ParkNeighbours` | `3` | Công viên vắng hơn bấy nhiêu bé thì bé hàng xóm của game ra chơi cùng, có ghi rõ (0 = tắt). |
 | `FrameEveryTicks` | `1` | Cứ bấy nhiêu bước gửi nhịp trận 1 lần (1 = 30 tin / giây). |
 | `TransferCodeDays` | `7` | Số ngày mã chuyển máy còn hạn. |
 
@@ -160,7 +161,7 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 | `GET /v1/friends/{id}/chat` · `POST /v1/friends/{id}/chat` | Đọc (đánh dấu đã đọc) · gửi tin nhắn. |
 | `POST /v1/friends/{id}/visit` | 2 bé vừa chơi với nhau: cộng điểm thân. |
 | `PUT /v1/me/pet` | Gửi bé của mình lên cho bạn bè qua thăm / đấu lúc mình vắng. |
-| `GET /v1/pvp` | WebSocket tìm trận + PvP + khiêu chiến bạn + báo tin nhắn / lời mời mới. |
+| `GET /v1/pvp` | WebSocket tìm trận + PvP + khiêu chiến bạn + báo tin nhắn / lời mời mới + công viên chung (tin `park.*`). |
 
 Đường dẫn nào cần đăng nhập thì gửi header `Authorization: Bearer <mã đăng nhập>`. Tin nhắn có dạng như trong `Assets/PawAI/Scripts/Online/Protocol.cs`. Khi đổi luật trận hoặc tin nhắn thì tăng `NetProto.Version`: bản game cũ sẽ được báo "hãy cập nhật".
 

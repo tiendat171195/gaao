@@ -420,6 +420,13 @@ namespace PawAI.App
             rows.Add(BookRow.Head("Nhật ký của " + PetName + " · " + pages.Count + " trang"));
             rows.Add(BookRow.Line("Mỗi ngày " + PetName + " có 1 trang kể lại hôm đó (sang ngày mới bạn đọc được; bé chưa biết viết thì vẽ tranh). Sổ giữ " +
                                   DiaryService.MaxPages + " trang gần nhất."));
+            List<PetSaying> first = _services.TryGet(out BrainService mind) ? mind.Data?.Sayings : null;   // G104: bộ não AI viết, giữ lúc bé lên giai đoạn
+            if (first != null && first.Count > 0)
+            {
+                rows.Add(BookRow.Head("Những câu nói đầu tiên"));
+                for (int i = first.Count - 1; i >= 0; i--)
+                    rows.Add(BookRow.Line(PetController.StageName((EvolutionStage)first[i].Stage) + " · " + DiaryService.DayTitle(first[i].Day) + "\n" + first[i].Text));
+            }
             if (pages.Count == 0) rows.Add(BookRow.Line("Chưa có trang nào. Ngày mai bé sẽ viết trang đầu tiên!", true));
             for (int i = pages.Count - 1; i >= 0; i--)
             {

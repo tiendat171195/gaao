@@ -669,6 +669,16 @@ namespace PawAI.Garden
             }
         }
 
+        /// <summary>G104: bộ não vừa quyết xong việc muốn làm: đang đứng chơi không / lang thang thì đi làm luôn, khỏi đứng chờ hết giờ nghỉ.</summary>
+        public void Hurry()
+        {
+            if (Activity == PetActivity.Idle && !_lingering) _timer = Math.Min(_timer, 0.2f);
+            else if (Activity == PetActivity.Wander) SetIdle(0.2f);
+        }
+
+        /// <summary>Bé đang rảnh: đứng chơi không hoặc đi lang thang, không ai nhờ gì, không ốm (lúc này mới phân vân nên làm gì).</summary>
+        public bool AtLeisure => _pets.HasPet && !Asleep && !Ill && _playerHold <= 0f && (Activity == PetActivity.Idle && !_lingering || Activity == PetActivity.Wander);
+
         private void Decide(Vector2 petPos)
         {
             _followed = null;

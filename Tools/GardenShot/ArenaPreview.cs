@@ -158,7 +158,7 @@ namespace GardenShot
         };
 
         /// <summary>Bé / quái đứng trong bãi: model FBX của game + ảnh màu, không hoạt cảnh.</summary>
-        private static void Actor(Transform root, string path, string tex, Vector3 at, float yaw, float height, Color tint)
+        internal static void Actor(Transform root, string path, string tex, Vector3 at, float yaw, float height, Color tint)
         {
             GameObject prefab = Resources.Load<GameObject>(path);
             if (prefab == null) return;

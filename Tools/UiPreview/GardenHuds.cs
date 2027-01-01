@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using PawAI.Core.Unity;
+using PawAI.Garden;
 using PawAI.Garden.View;
 using PetDoing = PawAI.Garden.PetDoing;
 using UnityEngine;
@@ -87,6 +88,7 @@ namespace UiPreview
             // bong bóng trên đầu bé (28/12): điều bé mong, câu bé nói
             Garden("vuon_nghi", h => Talk(new Vector2(545f, 800f)).ShowWish(new WishState { Kind = WishKind.Fruit, Value = 0 }));
             Garden("vuon_noi", h => Talk(new Vector2(545f, 800f)).Say("Con muốn ra ao sen chơi với bạn", 60f));
+            Thoughts();   // G104: cùng 1 lúc, 2 bé nuôi khác nhau; 5 giai đoạn; đang nghĩ / phân vân / câu đầu tiên
             Garden("vuon_chat", h => GardenUi.OpenChat("Mochi", () => new[] { "Bạn: Hôm nay con thích gì?", "Mochi: Con thích nằm cạnh hồ sen nghe nước chảy.", "Bạn: Lát nữa mình đi dạo nhé", "Mochi: Đi luôn được không ạ?" }, () => true, t => { }, new[] { "Mochi ơi", "Lại đây", "Ngồi xuống", "Meo meo", "Ngoan quá", "Chơi nhé" }));
             Garden("vuon_ten", h => GardenUi.AskName("Đặt tên cho bé nhé", t => { }));
             Garden("vuon_uoc", h =>
@@ -174,7 +176,57 @@ namespace UiPreview
         }
 
         /// <summary>Bong bóng của 1 bé có đầu nằm ở điểm ảnh `px` trên màn hình (bản giả đặt gốc canvas ở giữa màn hình, Unity thật ở góc dưới trái: trừ nửa màn hình).</summary>
-        private static PetTalkView Talk(Vector2 px)
+        /// <summary>
+        /// Mây suy nghĩ (G104). Hình trong mây lấy từ não thật nuôi bằng ThoughtDemo; câu chữ chỉ là ví dụ (máy này không chạy được LLM).
+        /// Ảnh nền riêng: 3d/be_a.png, be_b.png (bé lớn), be_0.png (bé con); bé đứng giữa ảnh, đỉnh đầu đặt ở Head (tính từ dưới lên).
+        /// </summary>
+        private static void Thoughts()
+        {
+            var utc = new DateTime(2027, 1, 2, 19, 0, 0, DateTimeKind.Utc);
+            BrainData Brain(DemoLife life)
+            {
+                BrainData b = BrainRules.NewBrain(new HiddenGenes { Seed = 5, Personality = Personality.Calm });
+                BrainRules.Fix(b);
+                ThoughtDemo.Raise(b, life, utc, u => u);
+                return b;
+            }
+            ThoughtContext Ctx(BrainData b) => new ThoughtContext
+            {
+                Recall = b.Recall, Traits = b.Traits, Utc = utc,
+                Now = new DriveContext { Hour = 19, Energy = 80f, Satiety = 80f, SinceMealMin = -1, SinceBathMin = -1, SincePlayMin = -1 },
+            };
+            PetThought Want(BrainData b, PetDrive d, int stage, string words) => new PetThought
+            {
+                Key = "drive:" + d, Pics = ThoughtRules.Chain(d, ThoughtRules.Explain(d, Ctx(b)), stage), Words = words,
+            };
+            BrainData water = Brain(DemoLife.WaterBuddy), night = Brain(DemoLife.NightLoner);
+            Color teal = PawAI.Core.Unity.Prim.Hex(CoatLook.EyeHex[0]), amber = PawAI.Core.Unity.Prim.Hex(CoatLook.EyeHex[1]);
+            void Shot(string name, string back, Color eye, Personality p, PetThought t, bool busy, float time = 0.9f) => Garden(name, h =>
+            {
+                PetTalkView v = Talk(back == "be_a" ? new Vector2(570f, 938f) : back == "be_b" ? new Vector2(522f, 936f) : new Vector2(556f, 868f));
+                v.Nature(eye, p);
+                v.Think(t, busy);
+                v.Cloud.RevealForPreview(time);
+            }, "3d/" + back + ".png");
+            Shot("nghi_toi_a", "be_a", teal, Personality.Playful, Want(water, PetDrive.VisitPond, 3, "Tối nào mình cũng ra hồ, nhớ bữa bạn tắm cho mình ghê"), false);
+            Shot("nghi_toi_b", "be_b", amber, Personality.Proud, Want(night, PetDrive.Prowl, 3, "Trời tối mình mới tỉnh, để mình đi rình một vòng"), false);
+            Shot("nghi_tam_a", "be_a", teal, Personality.Playful, Say(ThoughtRules.Feel(Stimulus.Bathed, 0.9f, RecallRules.Bond(water.Recall, "act:bath"), 3), "Nước mát quá, tắm nữa đi bạn"), false);
+            Shot("nghi_tam_b", "be_b", amber, Personality.Proud, Say(ThoughtRules.Feel(Stimulus.Bathed, -0.8f, RecallRules.Bond(night.Recall, "act:bath"), 3), "Lại ướt hết lông, mình giận thiệt đó"), false);
+            var choose = new PetThought { Key = "ponder" };
+            choose.Options.AddRange(new[] { ThoughtRules.PicOf(PetDrive.VisitPond), ThoughtRules.PicOf(PetDrive.WatchPlayer), ThoughtRules.PicOf(PetDrive.VisitFarm) });
+            Shot("nghi_phanvan", "be_a", teal, Personality.Playful, choose, true);
+            Shot("nghi_chon", "be_a", teal, Personality.Playful, new PetThought { Key = "ponder", Options = choose.Options, Pick = 1, Words = "Hồ nước để mai, giờ mình muốn ngồi cạnh bạn" }, false);
+            Shot("nghi_baby", "be_0", teal, Personality.Playful, new PetThought { Key = "first", First = true, Pics = { ThoughtPic.Owner }, Words = "Bạn ơi" }, false);
+            Shot("nghi_hinh", "be_a", teal, Personality.Playful, Want(water, PetDrive.VisitPond, 3, null), false);
+        }
+
+        private static PetThought Say(PetThought t, string words)
+        {
+            t.Words = words;
+            return t;
+        }
+
+        public static PetTalkView Talk(Vector2 px)
         {
             PetTalkView v = PetTalkView.Create(null);
             v.BindAvatar(HeadOnly.At(Camera.main.ScreenPointToRay(new Vector3(px.x - 540f, px.y - 960f, 0f)).GetPoint(12.5f)));
@@ -196,7 +248,7 @@ namespace UiPreview
             protected override object Invoke(System.Reflection.MethodInfo m, object[] args) => m.Name == "get_HeadTop" ? _at : m.ReturnType.IsValueType && m.ReturnType != typeof(void) ? Activator.CreateInstance(m.ReturnType) : null;
         }
 
-        private static void Garden(string name, Action<GardenHud> act)
+        private static void Garden(string name, Action<GardenHud> act, string back = GardenBack)
         {
             if (!Want(name)) return;
             GardenUi.Close();
@@ -213,7 +265,7 @@ namespace UiPreview
             UiDump.Run(0.5f);
             act(hud);
             UiDump.Run(1.2f);
-            UiDump.Write(_out, name, GardenBack);
+            UiDump.Write(_out, name, back);
         }
     }
 }

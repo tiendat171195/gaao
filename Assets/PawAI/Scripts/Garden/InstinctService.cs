@@ -99,6 +99,15 @@ namespace PawAI.Garden
         public bool Dummy;
     }
 
+    /// <summary>G104: 1 việc não đang muốn làm, đem ra cân nhắc (kèm lý do riêng của bé).</summary>
+    public sealed class Yearning
+    {
+        public PetDrive Drive;
+        public string Label;
+        public List<ThoughtReason> Why;
+        public float Score;
+    }
+
     /// <summary>Bé hỏi LLM tâm trạng lúc này (BrainService gửi đi): các lựa chọn + chuyện vừa xảy ra.</summary>
     public sealed class PonderAsk
     {
@@ -381,6 +390,7 @@ namespace PawAI.Garden
             _welcome = WelcomeKind.None;
             _strokes = 0;
             LastDrive = PetDrive.None;
+            _resolved = PetDrive.None;
         }
 
         // ------------------------------------------------------------------ cảm nhận
@@ -562,6 +572,7 @@ namespace PawAI.Garden
                 NoteBond(a);
             }
             if (valence >= 0.3f && _hasPos) LearnPlace(r, s, valence);   // Brain thêm 3: chỗ bé hay vui thành chỗ yêu thích
+            Felt?.Invoke(s, valence, RecallRules.Bond(r, key));   // G104: bé nghĩ gì về việc vừa xảy ra
         }
 
         // ------------------------------------------------------------------ Brain thêm 3: chỗ + trò yêu thích
@@ -676,8 +687,9 @@ namespace PawAI.Garden
             DateTime now = _time.UtcNow;
             Daily(r, now);
             RenewMindset(r, now);
-            InstinctChoice c = Reflex(r, p, petPos, now) ?? Habitual(r, p, petPos, now);
+            InstinctChoice c = Reflex(r, p, petPos, now) ?? Resolved(r, p, petPos, now) ?? Habitual(r, p, petPos, now);
             if (c == null) return null;
+            Followed?.Invoke(c);   // trước khi ghi nếp: lý do tính từ não lúc bé quyết
             _lastDrive[c.Drive] = now;
             LastDrive = c.Drive;
             if (c.Drive == PetDrive.WaitWalk) _waitWalkUntil = now.AddSeconds(c.Linger + 30f);   // đường ra cổng + ngồi chờ
@@ -794,6 +806,7 @@ namespace PawAI.Garden
             {
                 _ignoredSaidUtc = now;
                 RecallRules.Perceive(r, Stimulus.Ignored, -0.15f - 0.2f * q.Social, now);
+                Felt?.Invoke(Stimulus.Ignored, -0.15f - 0.2f * q.Social, null);   // bé thích gần người thấy tủi, bé độc lập thì thôi
                 if (q.Social > 0.5f) Jot("Bạn bận quá, mình ngồi chờ hoài");
                 if (q.Social + Trait(TraitKind.Clingy) * 0.5f > 0.55f && Ready(PetDrive.WatchPlayer, _cfg.WatchCooldown, now))
                     return Front(petPos, PetDrive.WatchPlayer, 2.2f, _cfg.WatchLinger, IdleAct.Sit, false, VoiceMood.Ask);
@@ -1081,10 +1094,98 @@ namespace PawAI.Garden
                 if (scores[i].Drive != PetDrive.None && !Ready(scores[i].Drive, Cooldown(scores[i].Drive), now)) scores.RemoveAt(i);
             PetDrive d = RecallRules.Pick(scores, _rng.NextDouble());
             if (d == PetDrive.None) return null;
-            Quirks q = r.Quirks;
             float habitNow = 0f;
             foreach (HabitCue cue in RecallRules.CuesNow(ctx, r, now)) habitNow = Math.Max(habitNow, RecallRules.HabitStrength(r, cue, d));
-            bool usual = habitNow >= RecallRules.HabitNoteAt;   // việc quen: bé hay nói ra
+            return Act(r, d, petPos, habitNow >= RecallRules.HabitNoteAt);   // việc quen: bé hay nói ra
+        }
+
+        // ------------------------------------------------------------------ G104: cân nhắc + vì sao
+
+        private PetDrive _resolved = PetDrive.None;
+        private DateTime _resolvedUntil;
+
+        /// <summary>Bé vừa tự chọn 1 việc (mây suy nghĩ hiện vì sao).</summary>
+        public Action<InstinctChoice> Followed { get; set; }
+
+        /// <summary>Bé vừa cảm thấy điều gì (việc, dễ chịu cỡ nào, cảm giác đã học với nó).</summary>
+        public Action<Stimulus, float, Association> Felt { get; set; }
+
+        /// <summary>Những gì trong não liên quan tới việc bé đang muốn (để giải thích vì sao).</summary>
+        public ThoughtContext Thinking()
+        {
+            RecallData r = Recall;
+            PetData p = _pets.Current;
+            if (r == null || p == null) return null;
+            DateTime now = _time.UtcNow;
+            PlaceMemory fav = FavoriteRules.Favorite(r);
+            return new ThoughtContext
+            {
+                Recall = r, Now = Context(p, now), Traits = p.Brain.Traits, Utc = now, Expecting = Expecting?.Invoke(),
+                FavPlace = fav != null ? PlaceName(fav) : null, FavMoment = fav?.Moment,
+            };
+        }
+
+        /// <summary>
+        /// 2–3 việc não muốn làm nhất lúc này, kèm vì sao (bộ não AI chọn 1, xem <see cref="Resolve"/>). Rỗng khi bé không thật sự rảnh để
+        /// phân vân: đang mưa, nắng gắt, chờ bạn đúng giờ quen, đang đón bạn. Dỗi không đem ra cân nhắc.
+        /// </summary>
+        public List<Yearning> Weigh(int count)
+        {
+            var res = new List<Yearning>();
+            RecallData r = Recall;
+            PetData p = _pets.Current;
+            if (r == null || p == null || p.IsSleeping || count < 2 || _welcome != WelcomeKind.None) return res;
+            if ((Raining?.Invoke() ?? false) || (SunHeat?.Invoke() ?? 0f) >= 0.55f || (Expecting?.Invoke()).HasValue) return res;
+            DateTime now = _time.UtcNow;
+            ThoughtContext c = Thinking();
+            foreach (DriveScore s in RecallRules.Score(r, c.Now, Traits(), now))
+            {
+                if (s.Drive == PetDrive.None || s.Drive == PetDrive.Sulk || s.Score < 0.03f || !Ready(s.Drive, Cooldown(s.Drive), now) || !CanAct(s.Drive)) continue;
+                string label = ThoughtRules.LabelOf(s.Drive, c.FavPlace);
+                if (label == null) continue;
+                // việc trong não mạnh nhất vẫn đứng đầu, việc ngang ngang nhau thì mỗi lúc mỗi khác
+                res.Add(new Yearning { Drive = s.Drive, Label = label, Why = ThoughtRules.Explain(s.Drive, c), Score = s.Score * (0.75f + 0.5f * (float)_rng.NextDouble()) });
+            }
+            res.Sort((a, b) => b.Score.CompareTo(a.Score));
+            if (res.Count > count) res.RemoveRange(count, res.Count - count);
+            if (res.Count < 2) res.Clear();
+            return res;
+        }
+
+        /// <summary>Vườn có chỗ cho việc này không (chưa có cây gần / chưa mở sân tập thì đừng hứa).</summary>
+        private bool CanAct(PetDrive d)
+        {
+            switch (d)
+            {
+                case PetDrive.WaitFood: return _layout.Get(ZoneType.FoodHut) != null;
+                case PetDrive.VisitPond: return _layout.Get(ZoneType.Pond) != null;
+                case PetDrive.VisitFarm: return _layout.Get(ZoneType.Farm) != null;
+                case PetDrive.Spar: return Features.TrainingGround && _layout.Get(ZoneType.TrainingGround) != null;
+                default: return true;
+            }
+        }
+
+        /// <summary>Bộ não AI đã chọn: lượt rảnh tới bé làm đúng việc này (còn hiệu lực 2 phút).</summary>
+        public void Resolve(PetDrive d)
+        {
+            _resolved = d;
+            _resolvedUntil = _time.UtcNow.AddMinutes(2);
+        }
+
+        /// <summary>Việc bộ não AI đã chọn mà bé chưa kịp làm (None = không có).</summary>
+        public PetDrive Pending => _time.UtcNow < _resolvedUntil ? _resolved : PetDrive.None;
+
+        private InstinctChoice Resolved(RecallData r, PetData p, Vector2 petPos, DateTime now)
+        {
+            PetDrive d = Pending;
+            _resolved = PetDrive.None;
+            if (d == PetDrive.None || !Ready(d, Cooldown(d), now)) return null;
+            return Act(r, d, petPos, false);
+        }
+
+        /// <summary>Bé làm việc `d` thế nào (đi đâu, dáng gì, kêu không). null = vườn lúc này không có chỗ cho việc đó.</summary>
+        private InstinctChoice Act(RecallData r, PetDrive d, Vector2 petPos, bool usual)
+        {
             switch (d)
             {
                 case PetDrive.Nap:
@@ -1504,6 +1605,13 @@ namespace PawAI.Garden
             return BrainRules.Clean(text, 200);
         }
 
+        /// <summary>G104: chuyện vừa xảy ra (cho bộ não AI lúc bé phân vân). null = chẳng có gì.</summary>
+        public string RecentFacts()
+        {
+            RecallData r = Recall;
+            return r == null ? null : RecentFacts(r, _pets.Current, _time.UtcNow);
+        }
+
         private static string FactOf(RecallEvent e)
         {
             switch (e.Kind)
@@ -1635,6 +1743,9 @@ namespace PawAI.Garden
             RecallRules.Jot(Recall, Today, text);
             return true;
         }
+
+        /// <summary>G104: điều bé vừa nghĩ thành chữ cũng vào nhật ký tối nay.</summary>
+        public void Note(string thought) => Jot(thought);
 
         /// <summary>Cảm xúc bé đã ghi trong ngày `day` (nhật ký dùng: luật viết thêm vào trang, LLM viết lại cho dễ thương).</summary>
         public List<string> FeelingsOf(string day) => RecallRules.FeelingsOf(Recall, day);

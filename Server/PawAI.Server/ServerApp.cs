@@ -142,6 +142,7 @@ namespace PawAI.Server
             if (double.TryParse(s["BotDelaySeconds"], NumberStyles.Float, CultureInfo.InvariantCulture, out double d)) o.BotDelaySeconds = d;
             if (double.TryParse(s["ReadyTimeoutSeconds"], NumberStyles.Float, CultureInfo.InvariantCulture, out double rt)) o.ReadyTimeoutSeconds = rt;
             if (int.TryParse(s["FrameEveryTicks"], NumberStyles.Integer, CultureInfo.InvariantCulture, out int f)) o.FrameEveryTicks = Math.Max(1, f);
+            if (int.TryParse(s["ParkNeighbours"], NumberStyles.Integer, CultureInfo.InvariantCulture, out int pn)) o.ParkNeighbours = Math.Max(0, pn);
             if (int.TryParse(s["TransferCodeDays"], NumberStyles.Integer, CultureInfo.InvariantCulture, out int days)) o.TransferCodeDays = Math.Max(1, days);
             if (!string.IsNullOrWhiteSpace(s["GoogleKeyFile"])) o.GoogleKeyFile = s["GoogleKeyFile"];
             if (!string.IsNullOrWhiteSpace(s["GooglePackage"])) o.GooglePackage = s["GooglePackage"];

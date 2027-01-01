@@ -83,6 +83,21 @@ namespace PawAI.Garden
 
         /// <summary>Mốc 6: bé nảy ra mong muốn thì nhờ LLM viết câu xin (ăn vào lượt chat), chỉ khi còn hơn bấy nhiêu lượt chat.</summary>
         public int WishLineReserve = 10;
+
+        /// <summary>G104: bé tự nghĩ thành chữ / tự cân nhắc bằng bộ não AI tối đa bấy nhiêu lần mỗi ngày (lượt riêng); chạm mây thì tính vào lượt chat.</summary>
+        public int ThinksPerDay = 10;
+        public int DecidesPerDay = 8;
+    }
+
+    /// <summary>
+    /// G104: bộ não AI bắt đầu / thôi viết 1 việc bé sắp nói ra (View hiện chấm "đang nghĩ" đúng lúc AI chạy thật). Việc ngầm (ngẫm lại ngày,
+    /// nghĩ sẵn câu nói) không báo.
+    /// </summary>
+    public readonly struct MindWorking
+    {
+        public readonly MindKind Kind;
+        public readonly bool On;
+        public MindWorking(MindKind kind, bool on) { Kind = kind; On = on; }
     }
 
     /// <summary>Mốc 5: chủ vừa nói 1 câu với bé (luật đã đọc + bé hiểu tới đâu). Lớp phản ứng dùng để bé chạy lại khi được gọi.</summary>
@@ -138,7 +153,7 @@ namespace PawAI.Garden
         private DateTime _lastCuddleUtc = DateTime.MinValue;
         private DateTime _sentUtc, _retryUtc = DateTime.MinValue;
         private readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
-        private readonly MindStat[] _stats = new MindStat[(int)MindKind.Say + 1];
+        private readonly MindStat[] _stats = new MindStat[(int)MindKind.Decide + 1];
         private bool _inFlight;
         private int _ticket;
         private DiaryEntry _reflectEntry;
@@ -156,6 +171,8 @@ namespace PawAI.Garden
         private VoiceMood _sayMood;
         private Func<bool> _sayFits;
         private Action<string> _sayDone;
+        private Action<MindReply> _thinkDone;   // G104: nghĩ thầm / phân vân đang chờ AI (gọi đúng 1 lần, null = không có câu)
+        private MindKind? _shown;               // việc đang báo MindWorking
 
         public BrainService(PetService pets, ITimeProvider time, EventBus bus, Func<DateTime, DateTime> toLocal = null, BrainConfig cfg = null,
                             ILog log = null)
@@ -640,19 +657,151 @@ namespace PawAI.Garden
             return true;
         }
 
+        // ------------------------------------------------------------------ G104: mây suy nghĩ (ThoughtService nhờ)
+
+        /// <summary>Hôm nay bé còn tự nghĩ thành chữ / tự cân nhắc được mấy lần.</summary>
+        public int ThinksLeft => LeftOf(Data?.ThinksToday ?? 0, _cfg.ThinksPerDay);
+        public int DecidesLeft => LeftOf(Data?.DecidesToday ?? 0, _cfg.DecidesPerDay);
+
+        private int LeftOf(int used, int perDay)
+        {
+            BrainData b = Data;
+            if (b == null) return 0;
+            return b.ThinkDay == Today ? Math.Max(0, perDay - used) : perDay;
+        }
+
+        /// <summary>Bộ não AI rảnh để nghĩ 1 chuyện ngay lúc này không.</summary>
+        public bool CanThink => Data != null && Mind != null && Mind.Available && !_inFlight && _planDone == null;
+
+        /// <summary>
+        /// Bé nghĩ thầm về chuyện lúc này, AI viết thành chữ. `tapped` = bạn vừa chạm mây để nghe (tính vào lượt chat, việc nghĩ ngầm phải nhường).
+        /// `free` = câu đầu tiên của giai đoạn (không tính lượt). `done` gọi đúng 1 lần: câu, hoặc null (lỗi / bị ngắt). false = chưa nhờ được.
+        /// </summary>
+        public bool AskThink(string facts, Action<string> done, bool tapped = false, bool free = false)
+        {
+            BrainData b = Data;
+            if (b == null || done == null || string.IsNullOrWhiteSpace(facts) || Mind == null || !Mind.Available) return false;
+            if (tapped ? ChatsLeft <= 0 : !free && ThinksLeft <= 0) return false;
+            if (_inFlight && (!tapped || !MakeRoom(b))) return false;
+            MindPet pet = Sketch();
+            if (pet == null) return false;
+            var req = new MindRequest
+            {
+                Kind = (int)MindKind.Think, Pet = pet, DayFacts = BrainRules.Clean(facts, MindPrompts.ThinkFactsChars),
+                Weather = BrainRules.Clean(WeatherOf?.Invoke(Today), 40),
+            };
+            if (!MindRules.Valid(req, out _)) return false;
+            if (tapped) CountChat(b);
+            else if (!free) CountThought(b, MindKind.Think);
+            _thinkDone = r => done(r?.Answer);
+            Send(req, MindKind.Think);
+            return true;
+        }
+
+        /// <summary>
+        /// Bé phân vân giữa 2–3 việc não đang muốn làm: AI chọn việc thứ mấy + bé nghĩ gì. `done` gọi đúng 1 lần (-1 = không chọn được).
+        /// </summary>
+        public bool AskDecide(List<string> options, string facts, Action<int, string> done)
+        {
+            BrainData b = Data;
+            if (b == null || done == null || options == null || options.Count < 2 || !CanThink || DecidesLeft <= 0) return false;
+            MindPet pet = Sketch();
+            if (pet == null) return false;
+            var req = new MindRequest
+            {
+                Kind = (int)MindKind.Decide, Pet = pet, DayFacts = BrainRules.Clean(facts, MindPrompts.ThinkFactsChars),
+                Weather = BrainRules.Clean(WeatherOf?.Invoke(Today), 40),
+            };
+            foreach (string o in options)
+                if (req.Options.Count < MindRules.MaxDecideOptions) req.Options.Add(BrainRules.Clean(o, MindRules.MaxDecideChars - 1));
+            if (!MindRules.Valid(req, out _)) return false;
+            CountThought(b, MindKind.Decide);
+            _thinkDone = r => done(r != null && r.Choice >= 0 && r.Choice < req.Options.Count ? r.Choice : -1, r?.Reason);
+            Send(req, MindKind.Decide);
+            return true;
+        }
+
+        private void CountThought(BrainData b, MindKind kind)
+        {
+            string today = Today;
+            if (b.ThinkDay != today)
+            {
+                b.ThinkDay = today;
+                b.ThinksToday = b.DecidesToday = 0;
+            }
+            if (kind == MindKind.Decide)
+            {
+                b.DecidesToday++;
+                b.LastDecideUtc = _time.UtcNow;
+            }
+            else
+            {
+                b.ThinksToday++;
+                b.LastThinkUtc = _time.UtcNow;
+            }
+        }
+
+        private void CountChat(BrainData b)
+        {
+            string today = Today;
+            if (b.ChatDay != today)
+            {
+                b.ChatDay = today;
+                b.ChatsToday = 0;
+            }
+            b.ChatsToday++;
+        }
+
+        /// <summary>Việc nghĩ thầm / phân vân xong, hỏng hoặc bị ngắt: trả lời người nhờ đúng 1 lần.</summary>
+        private void FinishThink(MindReply r)
+        {
+            Action<MindReply> done = _thinkDone;
+            _thinkDone = null;
+            done?.Invoke(r);
+        }
+
+        /// <summary>Việc nào chạy xong bé sẽ nói / nghĩ ra ngay trước mặt bạn.</summary>
+        private static bool Shows(MindKind k) =>
+            k == MindKind.Chat || k == MindKind.Wish || k == MindKind.Say || k == MindKind.Ponder || k == MindKind.Think || k == MindKind.Decide;
+
+        private void Working(MindKind kind, bool on)
+        {
+            if (on)
+            {
+                Working(kind, false);
+                if (!Shows(kind)) return;
+                _shown = kind;
+                _bus.Publish(new MindWorking(kind, true));
+                return;
+            }
+            if (!_shown.HasValue) return;
+            MindKind was = _shown.Value;
+            _shown = null;
+            _bus.Publish(new MindWorking(was, false));
+        }
+
+        /// <summary>
+        /// Bạn đang chờ bé (chat, chạm mây): việc nghĩ ngầm nhường chỗ. false = đang nghĩ chiến thuật / đang trả lời bạn, không ngắt được.
+        /// </summary>
+        private bool MakeRoom(BrainData b)
+        {
+            if (!_inFlight) return true;
+            if (_sentKind == MindKind.Plan || _sentKind == MindKind.Chat) return false;
+            _inFlight = false;   // ngẫm lại / nghĩ câu / tâm trạng: để sau
+            _ticket++;
+            Mind.Cancel();
+            Working(_sentKind, false);
+            if (_sentKind == MindKind.Ponder) PonderDone?.Invoke(-1, null);
+            if (_sentKind == MindKind.Reflect && b.ReflectTries > 0) b.ReflectTries--;   // không tính lần thử bị ngắt
+            FinishThink(null);
+            return true;
+        }
+
         /// <summary>Nhờ LLM viết câu bé trả lời (đang nghĩ việc ngầm thì nhường, đang nghĩ chiến thuật / chat khác thì thôi).</summary>
         private bool AskChat(BrainData b, OwnerSaid said, VoiceMood mood)
         {
             if (Mind == null || !Mind.Available || ChatsLeft <= 0) return false;
-            if (_inFlight)
-            {
-                if (_sentKind == MindKind.Plan || _sentKind == MindKind.Chat) return false;
-                _inFlight = false;   // ngẫm lại / nghĩ câu / tâm trạng: để sau, chủ đang chờ bé trả lời
-                _ticket++;
-                Mind.Cancel();
-                if (_sentKind == MindKind.Ponder) PonderDone?.Invoke(-1, null);
-                if (_sentKind == MindKind.Reflect && b.ReflectTries > 0) b.ReflectTries--;   // không tính lần thử bị ngắt
-            }
+            if (!MakeRoom(b)) return false;
             MindPet pet = Sketch();
             if (pet == null) return false;
             var req = new MindRequest
@@ -867,6 +1016,8 @@ namespace PawAI.Garden
             if (_inFlight) Mind?.Cancel();
             _inFlight = false;
             _ticket++;
+            Working(_sentKind, false);
+            FinishThink(null);
             FinishPlan(null);
         }
 
@@ -906,7 +1057,9 @@ namespace PawAI.Garden
                 _inFlight = false;   // quá lâu: thôi, lần sau hỏi lại
                 _ticket++;
                 Mind?.Cancel();
+                Working(_sentKind, false);
                 Fail("timeout");
+                FinishThink(null);
                 if (_sentKind == MindKind.Ponder) PonderDone?.Invoke(-1, null);
             }
             if (_planDone != null || now < _retryUtc) return;
@@ -1059,6 +1212,8 @@ namespace PawAI.Garden
             _inFlight = false;
             _ticket++;
             Mind?.Cancel();
+            Working(_sentKind, false);
+            FinishThink(null);
             if (_sentKind == MindKind.Plan) FinishPlan(null);
             if (_sentKind == MindKind.Ponder) PonderDone?.Invoke(-1, null);
         }
@@ -1102,19 +1257,12 @@ namespace PawAI.Garden
                 if (kind == MindKind.Plan) FinishPlan(null);
                 if (kind == MindKind.Intent) DecideLocally();
                 if (kind == MindKind.Ponder) PonderDone?.Invoke(-1, null);
+                if (kind == MindKind.Think || kind == MindKind.Decide) FinishThink(null);
                 return;
             }
             string today = Today;
-            if (kind == MindKind.Chat || kind == MindKind.Wish || kind == MindKind.Say)   // chat có lượt riêng: chủ nói chuyện không làm bé hết lượt ngẫm lại
-            {
-                if (b.ChatDay != today)
-                {
-                    b.ChatDay = today;
-                    b.ChatsToday = 0;
-                }
-                b.ChatsToday++;
-            }
-            else
+            if (kind == MindKind.Chat || kind == MindKind.Wish || kind == MindKind.Say) CountChat(b);   // chat có lượt riêng: chủ nói chuyện không làm bé hết lượt ngẫm lại
+            else if (kind != MindKind.Think && kind != MindKind.Decide)   // mây suy nghĩ cũng có lượt riêng (CountThought)
             {
                 if (b.MindDay != today)
                 {
@@ -1131,12 +1279,22 @@ namespace PawAI.Garden
             _clock.Restart();
             int ticket = ++_ticket;
             string petId = _pets.Current?.Id;
+            Working(kind, true);
             Mind.Think(req, (reply, error) =>
             {
                 if (ticket != _ticket || _pets.Current?.Id != petId) return;   // quá hạn / đã có thú mới: bỏ
                 _inFlight = false;
                 MindReply clean = MindRules.Sanitize(reply, kind);
                 Measure(kind, _clock.ElapsedMilliseconds, clean != null);
+                Working(kind, false);
+                if (kind == MindKind.Think || kind == MindKind.Decide)   // mây suy nghĩ: hỏng thì mây chỉ có hình, không phải chờ lại việc ngầm
+                {
+                    LastError = clean == null ? error ?? "empty" : null;
+                    if (clean != null) LastModel = clean.Model;
+                    FinishThink(clean);
+                    _pets.Save();
+                    return;
+                }
                 if (clean == null && (kind == MindKind.Wish || kind == MindKind.Say))   // không viết được: bé đã kêu / có đám mây rồi
                 {
                     LastError = error ?? "empty";

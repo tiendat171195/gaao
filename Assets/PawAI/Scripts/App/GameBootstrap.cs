@@ -30,6 +30,7 @@ namespace PawAI.App
         private NotificationService _notifications;
         private BrainService _brain;
         private InstinctService _instinct;
+        private ThoughtService _thoughts;
         private PaymentService _payments;
         private MindHost _mindHost;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -383,6 +384,15 @@ namespace PawAI.App
             diary.FeelingsOf = _instinct.FeelingsOf;   // nhật ký kể bé thấy thế nào (LLM viết lại cho dễ thương theo tính cách)
             _instinct.BeginVisit();
             Debug.Log("[PawAI] Bộ não AI của bé: " + _mindHost.Status());
+
+            // G104: mây suy nghĩ — cho bạn thấy bé đang nghĩ gì, vì sao (từ não của chính bé), AI giúp bé phân vân + nói thành lời
+            _thoughts = new ThoughtService(_pets, time, bus, _brain, _instinct)
+            {
+                AtLeisure = () => brain.AtLeisure,
+                Hurry = brain.Hurry,
+                Hushed = () => !SceneFlow.AtGarden || (_tutorial != null && _tutorial.Active),
+            };
+            Services.Register(_thoughts);
 
             // Mẹo hướng dẫn theo tình huống (vườn không có nút nên chỉ cho người mới đúng lúc), mỗi mẹo 1 lần
             _tips = new TipService(settings, _pets, health, evo, exprCfg, bus)
