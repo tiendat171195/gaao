@@ -21,10 +21,6 @@ namespace PawAI.Core
 
         public int Wins;
         public int Losses;
-
-        /// <summary>Đánh lại tầng đã qua: ngày (số ngày từ 1/1/2000 theo giờ máy) + số lần đã nhận Coin hôm đó.</summary>
-        public int RepeatDay;
-        public int RepeatCount;
     }
 }
 

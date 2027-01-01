@@ -124,6 +124,16 @@ namespace PawAI.Pet
         public double StrokeMinutesToday;
         public double ToyMinutesToday;
 
+        /// <summary>Phút thưởng từ hình nộm / đấu tập hôm nay (trần riêng).</summary>
+        public double TrainingMinutesToday;
+
+        /// <summary>
+        /// Số sao ĐÃ trả giờ lớn của từng tầng tháp (phần tử i = tầng i + 1) / từng màn săn (GDD G102). Ghi theo bé: bé mới đánh lại từ đầu thì được lại.
+        /// null = bé mới, hoặc file cũ: sao đang có coi như đã trả (<see cref="EvolutionService.AddStarGrowth"/>).
+        /// </summary>
+        public List<int> TowerStarsPaid;
+        public List<int> HuntStarsPaid;
+
         /// <summary>Lần tắm gần nhất ĐƯỢC cộng giờ lớn (lưu lại: tắt mở game không tắm lại lấy thưởng được). File lưu cũ / bé mới: null = lần tắm tới được cộng.</summary>
         public DateTime? LastBathGrowthUtc;
 

@@ -178,9 +178,9 @@ namespace PawAI.Tests
                 _bus.Publish(new WalkDone(0, 5f, 1, 0, -1, true));
                 _bus.Publish(new BattleEnded(3, true));
                 _bus.Publish(new BattleEnded(3, false));
-                Assert.AreEqual(5 + 25 + 25, _evo.GrowthHours * 60, 1e-6);
+                Assert.AreEqual(5 + 25, _evo.GrowthHours * 60, 1e-6);
                 growth.TutorialDone();
-                Assert.AreEqual(5 + 25 + 25 + 60, _evo.GrowthHours * 60, 1e-6);
+                Assert.AreEqual(5 + 25 + 60, _evo.GrowthHours * 60, 1e-6);
             }
         }
     }

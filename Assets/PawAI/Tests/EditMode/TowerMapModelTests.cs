@@ -32,7 +32,7 @@ namespace PawAI.Tests
             var pets = new PetService(time, new SeededRandom(5), new InMemorySaveService(new NewtonsoftSerializer()), bus, cfg);
             pets.LoadOrCreate("Kem");
             var health = new HealthService(pets, time, cfg);
-            _tower = new TowerService(pets, new EvolutionService(pets, health, time, bus, cfg), health, new Purse(), time, bus, utc => utc);
+            _tower = new TowerService(pets, new EvolutionService(pets, health, time, bus, cfg), health, new Purse(), bus);
         }
 
         private void ClearTo(int floor)
@@ -73,8 +73,9 @@ namespace PawAI.Tests
                 Assert.AreEqual(p[TowerPrizeKind.FirstClear].Coins, node.Coins);
 
                 List<TowerPrize> after = TowerMapModel.Prizes(_tower, f);
-                Assert.IsTrue(after.Where(x => x.Kind != TowerPrizeKind.Repeat).All(x => x.Taken), "đánh trọn tầng " + f + ": mọi khoản đã nhận");
-                Assert.AreEqual(1, after.Count(x => x.Kind == TowerPrizeKind.Repeat));
+                Assert.IsTrue(after.Where(x => x.Kind != TowerPrizeKind.Growth).All(x => x.Taken), "đánh trọn tầng " + f + ": mọi khoản đã nhận");
+                TowerPrize grow = after.Single(x => x.Kind == TowerPrizeKind.Growth);   // giờ lớn có trần 8 giờ / ngày: vượt trần thì để dành
+                Assert.AreEqual(p[TowerPrizeKind.Growth].Coins, r.Growth + grow.Coins, 1e-6, "giờ lớn tầng " + f);
             }
         }
 
@@ -87,10 +88,8 @@ namespace PawAI.Tests
             Assert.IsFalse(star.Taken);
             Assert.AreEqual(_tower.Complete(23, true, 1f, 5f, true).FloorCoins, star.Coins, "đánh lại đủ 3 sao được đúng số ghi trên thẻ");
 
-            TowerPrize again = TowerMapModel.Prizes(_tower, 23).Single(x => x.Kind == TowerPrizeKind.Repeat);
-            Assert.AreEqual(_tower.Complete(23, true, 1f, 5f, true).FloorCoins, again.Coins, "đánh lại tầng đủ sao");
-            for (int i = 0; i < _tower.Config.RepeatPerDay; i++) _tower.Complete(23, true, 1f, 5f, true);
-            Assert.IsTrue(TowerMapModel.Prizes(_tower, 23).Single(x => x.Kind == TowerPrizeKind.Repeat).Taken, "hết lượt trong ngày");
+            Assert.AreEqual(0, TowerMapModel.Node(_tower, 23, BattleElement.Fire).Coins, "đủ sao rồi: không còn gì để lấy");
+            Assert.AreEqual(0, _tower.Complete(23, true, 1f, 5f, true).Coins);
         }
 
         [Test]

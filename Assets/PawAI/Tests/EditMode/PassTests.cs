@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using PawAI.Core;
 using PawAI.Economy;
@@ -116,6 +117,74 @@ namespace PawAI.Tests
             Assert.AreEqual(d + 1, _cal.Today, "tới đúng ngày đó thật: không có quà thứ hai");
             _time.UtcNow = T0.AddDays(2);
             Assert.AreEqual(d + 2, _cal.Today);
+        }
+
+        /// <summary>GDD G102: có mạng → tắt mạng, chỉnh máy tới từng ngày lấy quà → bật mạng lại. Mỗi ngày mở lố phải chờ 1 ngày thật, lặp bao nhiêu lần cũng vậy.</summary>
+        [Test]
+        public void Calendar_StepForwardOffline_ThenOnline_NeverGivesMoreDaysThanReal()
+        {
+            _server = true;
+            int d = _cal.Today;
+            var keys = new List<int> { d };   // mỗi lần ngày game đổi = mở lại hết lượt trong ngày
+            void See()
+            {
+                int now = _cal.Today;
+                if (keys[keys.Count - 1] != now) keys.Add(now);
+            }
+            for (int real = 0; real < 20; real++)
+            {
+                for (int loop = 0; loop < 3; loop++)
+                {
+                    _server = false;
+                    for (int i = 1; i <= 4; i++)
+                    {
+                        _time.UtcNow = T0.AddDays(real + i);
+                        See();
+                    }
+                    _time.UtcNow = T0.AddDays(real);
+                    _server = true;
+                    See();
+                }
+            }
+            Assert.LessOrEqual(keys.Count, 20 + 5, "20 ngày thật: không mở được hơn 20 ngày (+ mấy ngày ứng trước)");
+            int ahead = _cal.Today - (d + 19);
+            Assert.That(ahead, Is.InRange(0, 5));
+            _time.UtcNow = T0.AddDays(19 + ahead + 1);
+            Assert.AreEqual(d + 19 + ahead + 1, _cal.Today, "chờ đủ thì chạy lại bình thường");
+        }
+
+        [Test]
+        public void Calendar_OneWrongFarDate_WaitsOnlyAFewDays()
+        {
+            _server = true;
+            int d = _cal.Today;
+            _server = false;
+            _time.UtcNow = T0.AddDays(400);
+            Assert.AreEqual(d + 400, _cal.Today);
+            _time.UtcNow = T0;
+            _server = true;
+            Assert.AreEqual(d + 2, _cal.Today, "mở 1 ngày xa: chờ 2 ngày, không phải 400 ngày");
+            for (int i = 1; i < 10; i++)
+            {
+                _time.UtcNow = T0.AddDays(i);
+                Assert.AreEqual(Math.Max(d + 2, d + i), _cal.Today);
+            }
+        }
+
+        [Test]
+        public void FightMission_QuittingDoesNotCount()
+        {
+            PassMission m = _pass.Weekly.FirstOrDefault(x => x.Kind == QuestKind.Fight) ?? _pass.Daily.FirstOrDefault(x => x.Kind == QuestKind.Fight);
+            if (m == null)
+            {
+                m = _pets.Pass.Weekly[0];
+                m.Kind = QuestKind.Fight;
+            }
+            int before = m.Progress;
+            for (int i = 0; i < 5; i++) _bus.Publish(new BattleEnded(1, false, true));
+            Assert.AreEqual(before, m.Progress, "vào trận rồi thoát ngay không tính");
+            _bus.Publish(new BattleEnded(1, false));
+            Assert.AreEqual(before + 1, m.Progress, "đánh hết trận, thua vẫn tính");
         }
 
         [Test]

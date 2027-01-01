@@ -103,7 +103,7 @@ namespace UiPreview
             evo = new EvolutionService(pets, health, time, bus, cfg);
             pets.Current.Growth.Stage = StageAt(floors);
             pets.Current.Growth.Form = StageAt(floors) >= EvolutionStage.Adult ? AdultForm.Fire : AdultForm.None;
-            var tower = new TowerService(pets, evo, health, new Wallet(), time, bus, utc => utc);
+            var tower = new TowerService(pets, evo, health, new Wallet(), bus);
             int[] stars = { 3, 2, 3, 3, 1, 3, 2, 3, 3, 2 };
             for (int n = 1; n <= floors; n++)
             {

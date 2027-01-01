@@ -229,9 +229,6 @@ namespace PawAI.Battle
         /// <summary>Mỗi sao mới sau sao đầu thêm bấy nhiêu phần Coin lần đầu; đạt thử thách lần đầu thêm bấy nhiêu phần.</summary>
         public float NewStarCoins = 0.3f, TrialCoins = 0.5f;
 
-        /// <summary>Đánh lại tầng đã qua: 1 + tầng / RepeatPer Coin, tối đa RepeatPerDay lần có thưởng mỗi ngày.</summary>
-        public int RepeatPer = 12, RepeatPerDay = 15;
-
         /// <summary>Rương boss (lần đầu hạ boss khối b): BossChest + BossChestPerBlock × b. Rương sao (đủ StarChestNeed sao trong khối): tương tự.</summary>
         public int BossChest = 10, BossChestPerBlock = 4, StarChest = 8, StarChestPerBlock = 3, StarChestNeed = 24;
 

@@ -276,7 +276,9 @@ namespace PawAI.App
                 return lines;
             }
             lines.Add(StarText(r.Stars) + (r.NewStars > 0 ? "  (+" + r.NewStars + " sao mới)" : ""));
-            if (r.Coins > 0) lines.Add("+" + r.Coins + " Coin");
+            string pay = r.Coins > 0 ? "+" + r.Coins + " Coin" : "";
+            if (r.Growth > 0) pay += (pay.Length > 0 ? " · " : "") + GrowthText.Gained(r.Growth);
+            if (pay.Length > 0) lines.Add(pay);
             if (r.Learned != null)
                 lines.Insert(0, "Học được chiêu mới: " + SkillBook.NameOf(r.Learned.Id, adv.HuntKit) + "! Vẽ " + ShapeLook.Say(r.Learned.Shape) + " để " + r.Learned.Deed);
             if (r.WaitsForElement) lines.Add("Xong 3 map đầu rồi! Bé tiến hóa vào hệ thì map " + SkillBook.ElementMap + " mở ra");
@@ -818,7 +820,10 @@ namespace PawAI.App
                 return d;
             }
             if (r.FirstClear) d.Notes.Add("Lần đầu qua " + f.Code + ": +" + r.FloorCoins + " Coin");
-            else if (r.RepeatCapped) d.Notes.Add("Hôm nay hết lượt đánh lại có thưởng");
+            if (r.Growth > 0) d.Notes.Add((r.NewStars > 0 ? r.NewStars + " sao mới: " : "") + GrowthText.Gained(r.Growth));
+            else if (r.NewStars > 0) d.Notes.Add("Hôm nay bé lớn đủ rồi, hôm khác thắng lại tầng này để nhận phút lớn");
+            else if (r.BestStars < 3) d.Notes.Add("Chưa thêm sao nào. Đạt thêm sao thì có thêm thưởng");
+            else if (r.Coins == 0 && (f.Trial == TowerTrial.None || r.TrialMet)) d.Notes.Add("Tầng này nhận hết thưởng rồi, đánh lại cho vui");
             if (r.TrialNew) d.Notes.Add("Đạt thử thách (" + TowerBook.TrialText(f.Trial) + "): +" + r.TrialCoins + " Coin");
             if (r.BossChest > 0)   // 2 dòng: 1 dòng dài quá thì chữ phải co nhỏ
             {
@@ -852,15 +857,20 @@ namespace PawAI.App
             return Reward(_services.Get<RankService>().ApplyServerMatch(end.Rank, end.EloBefore, end.Coins));
         }
 
-        private static DuelReward Reward(RankResult r) => new DuelReward
+        private static DuelReward Reward(RankResult r)
         {
-            EloBefore = r.EloBefore,
-            EloAfter = r.EloAfter,
-            Tier = TierName(r.TierAfter),
-            Promoted = r.Promoted,
-            Demoted = r.Demoted,
-            Coins = r.CoinsWon,
-        };
+            var d = new DuelReward
+            {
+                EloBefore = r.EloBefore,
+                EloAfter = r.EloAfter,
+                Tier = TierName(r.TierAfter),
+                Promoted = r.Promoted,
+                Demoted = r.Demoted,
+                Coins = r.CoinsWon,
+            };
+            if (r.CoinsCapped) d.Notes.Add("Hôm nay đã nhận đủ Coin từ 1vs1, mai có tiếp");
+            return d;
+        }
 
         private static void TipDone(TipId id)
         {

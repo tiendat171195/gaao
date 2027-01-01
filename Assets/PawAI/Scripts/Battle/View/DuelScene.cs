@@ -977,7 +977,8 @@ namespace PawAI.Battle.View
                 _pets.Spend(NeedType.Energy, c.FightEnergyCost);
                 _pets.Spend(NeedType.Satiety, c.FightSatietyCost);
             }
-            _bus?.Publish(new BattleEnded((int)(_opt.Practice || _opt.Tower != null ? BattleMode.BotFight : BattleMode.Ranked), won));
+            _bus?.Publish(new BattleEnded((int)(_opt.Practice || _opt.Tower != null ? BattleMode.BotFight : BattleMode.Ranked), won,
+                                          _session.Reason == "left" && !won, _opt.Tower != null));
             _log.Info("[PawAI] Hết trận 1vs1: " + _session.MyOutcome + " (" + _session.Reason + ")" + (_session.HpFixes > 0 ? " · sửa máu " + _session.HpFixes : ""));
         }
 

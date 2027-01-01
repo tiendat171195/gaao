@@ -132,11 +132,11 @@ namespace PawAI.App
             var cosmetics = new CosmeticsService(_pets, economy, bus, cfg, log);   // phụ kiện + trang trí (Phase 5.2)
             Services.Register(cosmetics);
             cosmetics.GrantStarterToy();   // quầy không bán đồ chơi vườn (Features.DurableGoods tắt) → tặng sẵn trái bóng
-            var rank = new RankService(_pets, time, bus, cfg, economy, log);   // rank Elo + mùa giải (Phase 4.3)
+            var rank = new RankService(_pets, time, bus, cfg, economy, log) { DayClock = calendar.Clock };   // rank Elo + mùa giải (Phase 4.3)
             Services.Register(rank);
             var adventure = new PawAI.Battle.AdventureService(_pets, evo, health, economy, bus);   // Thám hiểm (Phase 7.2)
             Services.Register(adventure);
-            Services.Register(new PawAI.Battle.TowerService(_pets, evo, health, economy, time, bus, calendar.Clock) { MyKit = () => adventure.DuelKit });   // Leo tháp (G53): tiến độ 100 tầng
+            Services.Register(new PawAI.Battle.TowerService(_pets, evo, health, economy, bus) { MyKit = () => adventure.DuelKit });   // Leo tháp (G53): tiến độ 100 tầng
             var play = new PlayService(_pets, health, evo, time, bus);   // đồ chơi + trò chơi trong vườn (Phase 8.3)
             Services.Register(play);
             var farm = new FarmService(_pets, care, time, bus, economy, null, log);   // vườn rau: gieo, tưới, hái, bé ăn quả (Phase 10.2)

@@ -144,6 +144,9 @@ namespace PawAI.Battle
         public int Coins;
         public bool FirstClear;
 
+        /// <summary>Phút lớn vừa cộng nhờ sao mới.</summary>
+        public double Growth;
+
         /// <summary>Vừa thắng trùm lần đầu: mở map này (-1 = không mở map mới).</summary>
         public int UnlockedRegion = -1;
 
@@ -158,7 +161,7 @@ namespace PawAI.Battle
     /// Thám hiểm (Phase 7.2, C# thuần): bản đồ 10 map × 10 màn (G96; trước đó 3 chương × 6 màn, 5 vùng × 5 màn — file lưu cũ tự đổi chỗ sao). Mỗi màn là 1 lần Săn quái rừng
     /// (HuntSession / HuntSimulation), màn cuối map có trùm. Thắng màn đầu tiên có ấn mới thì bé học được chiêu của ấn đó (<see cref="SkillBook"/>).
     /// Map 1–3 ai cũng đi được, từ map 4 cần bé đã tiến hóa vào hệ (<see cref="HasElement"/>).
-    /// Thắng = 1 sao, còn ≥ 40% / 70% HP = 2 / 3 sao. Coin khi thắng lần đầu, mỗi sao mới, ít hơn khi thắng lại.
+    /// Thắng = 1 sao, còn ≥ 40% / 70% HP = 2 / 3 sao. Coin khi thắng lần đầu, mỗi sao mới, ít hơn khi thắng lại; giờ lớn chỉ theo sao mới (GDD G102).
     /// Màn sau mở khi màn trước có sao; thắng trùm thì mở chương sau. Mỗi trận tốn năng lượng + no như đấu Bot.
     /// </summary>
     public sealed class AdventureService
@@ -500,6 +503,7 @@ namespace PawAI.Battle
                 if (IsRegionUnlocked(s.Region + 1)) r.UnlockedRegion = s.Region + 1;
                 else r.WaitsForElement = NeedsElement(_regions[s.Region + 1].FirstStage);
             }
+            r.Growth = _evo.AddStarGrowth(false, stage, stars, before);
             _pets.Save();
             _bus?.Publish(new AdventureWon(stage, stars, r.NewStars, r.FirstClear));
             return r;

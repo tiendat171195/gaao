@@ -52,10 +52,18 @@ namespace PawAI.Core
         public readonly int Mode;
         public readonly bool Won;
 
-        public BattleEnded(int mode, bool won)
+        /// <summary>Mình tự bỏ cuộc: không tính nhiệm vụ (không thì vào trận rồi thoát ngay là xong).</summary>
+        public readonly bool Left;
+
+        /// <summary>Trận ở Leo tháp (chung Mode 1 với đấu Bot): giờ lớn tính theo sao chứ không tính là 1 buổi tập.</summary>
+        public readonly bool Tower;
+
+        public BattleEnded(int mode, bool won, bool left = false, bool tower = false)
         {
+            Tower = tower;
             Mode = mode;
             Won = won;
+            Left = left;
         }
     }
 }

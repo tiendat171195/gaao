@@ -22,8 +22,8 @@ namespace PawAI.Battle
         /// <summary>Tầng thử thách: trận này đạt điều kiện / lần đầu đạt.</summary>
         public bool TrialMet, TrialNew;
 
-        /// <summary>Đánh lại tầng đã đủ sao: hôm nay hết lượt có thưởng.</summary>
-        public bool RepeatCapped;
+        /// <summary>Phút lớn vừa cộng nhờ sao mới + phần của tầng còn để dành (chưa đủ sao, hoặc hôm nay đã đủ trần).</summary>
+        public double Growth, GrowthLeft;
 
         /// <summary>Vừa hạ boss lần đầu: danh hiệu mới + mở chủ đề kế (-1 = không).</summary>
         public string Title;
@@ -35,8 +35,8 @@ namespace PawAI.Battle
 
     /// <summary>
     /// Leo tháp (GDD G53, C# thuần): tiến độ 100 tầng (sao, thử thách, rương khối, danh hiệu), điều kiện vào trận, chỉ số đối thủ, thưởng.
-    /// Tầng 1 luôn mở; tầng sau mở khi tầng trước đã thắng. Thua đánh lại thoải mái, không tốn năng lượng; Coin chủ yếu ở lần đầu qua tầng,
-    /// sao mới, thử thách và rương. Đánh lại tầng đã đủ sao chỉ được ít Coin, tối đa RepeatPerDay lần mỗi ngày.
+    /// Tầng 1 luôn mở; tầng sau mở khi tầng trước đã thắng. Thua đánh lại thoải mái, không tốn năng lượng; Coin ở lần đầu qua tầng,
+    /// sao mới, thử thách và rương; giờ lớn theo từng sao mới. Mỗi khoản 1 lần: đánh lại mà không thêm sao thì không có thưởng (GDD G102, tháp miễn phí nên cày được).
     /// </summary>
     public sealed class TowerService
     {
@@ -44,20 +44,16 @@ namespace PawAI.Battle
         private readonly EvolutionService _evo;
         private readonly HealthService _health;
         private readonly ICoinWallet _wallet;
-        private readonly ITimeProvider _time;
         private readonly EventBus _bus;
-        private readonly Func<DateTime, DateTime> _toLocal;
 
-        public TowerService(PetService pets, EvolutionService evo, HealthService health, ICoinWallet wallet = null, ITimeProvider time = null,
-                            EventBus bus = null, Func<DateTime, DateTime> toLocal = null)
+        public TowerService(PetService pets, EvolutionService evo, HealthService health, ICoinWallet wallet = null,
+                            EventBus bus = null)
         {
             _pets = pets ?? throw new ArgumentNullException(nameof(pets));
             _evo = evo ?? throw new ArgumentNullException(nameof(evo));
             _health = health;
             _wallet = wallet;
-            _time = time ?? new SystemTimeProvider();
             _bus = bus;
-            _toLocal = toLocal ?? (utc => utc.ToLocalTime());
         }
 
         public TowerConfig Config => TowerBook.Config;
@@ -150,18 +146,8 @@ namespace PawAI.Battle
             return true;
         }
 
-        /// <summary>Hôm nay còn bao nhiêu lần đánh lại có thưởng.</summary>
-        public int RepeatsLeftToday
-        {
-            get
-            {
-                TowerData d = Data;
-                if (d == null) return 0;
-                return d.RepeatDay == Today ? Math.Max(0, Config.RepeatPerDay - d.RepeatCount) : Config.RepeatPerDay;
-            }
-        }
-
-        private int Today => (int)(_toLocal(_time.UtcNow).Date - new DateTime(2000, 1, 1)).TotalDays;
+        /// <summary>Tầng này còn bao nhiêu phút lớn chưa nhận (10 phút mỗi sao).</summary>
+        public double GrowthLeft(int floor) => _evo.StarGrowthLeft(true, floor - 1);
 
         // ------------------------------------------------------------------ vào trận
 
@@ -235,7 +221,7 @@ namespace PawAI.Battle
             }
         }
 
-        /// <summary>Ghi kết quả 1 trận: sao, Coin (lần đầu / sao mới / thử thách / đánh lại), rương boss + danh hiệu, rương sao; lưu file.</summary>
+        /// <summary>Ghi kết quả 1 trận: sao, Coin (lần đầu / sao mới / thử thách) + giờ lớn của sao mới, rương boss + danh hiệu, rương sao; lưu file.</summary>
         public TowerResult Complete(int floor, bool won, float hpLeft01, float seconds, bool usedGuard)
         {
             if (floor < 1 || floor > TowerConfig.Floors) throw new ArgumentOutOfRangeException(nameof(floor));
@@ -262,25 +248,6 @@ namespace PawAI.Battle
             if (r.FirstClear) coins += f.Coins;
             int extra = r.FirstClear ? Math.Max(0, stars - 1) : r.NewStars;
             coins += extra * c.NewStarCoins * f.Coins;
-            if (r.NewStars == 0)   // đánh lại: ít Coin, có giới hạn mỗi ngày
-            {
-                int today = Today;
-                if (d.RepeatDay != today)
-                {
-                    d.RepeatDay = today;
-                    d.RepeatCount = 0;
-                }
-                if (d.RepeatCount < c.RepeatPerDay)
-                {
-                    d.RepeatCount++;
-                    coins = 1 + floor / Math.Max(1, c.RepeatPer);
-                }
-                else
-                {
-                    coins = 0f;
-                    r.RepeatCapped = true;
-                }
-            }
             r.FloorCoins = (int)Math.Round(coins);
 
             r.TrialMet = TrialMet(f, won, hpLeft01, seconds, usedGuard, c);
@@ -315,6 +282,8 @@ namespace PawAI.Battle
                 r.Coins = 0;
                 r.FloorCoins = r.TrialCoins = r.BossChest = r.StarChest = 0;
             }
+            r.Growth = _evo.AddStarGrowth(true, floor - 1, stars, before);
+            r.GrowthLeft = GrowthLeft(floor);
             r.Next = floor < TowerConfig.Floors ? floor + 1 : -1;
             _pets.Save();
             _bus?.Publish(new TowerWon(floor, stars, r.NewStars, r.FirstClear));

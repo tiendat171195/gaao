@@ -40,5 +40,9 @@ namespace PawAI.Core
     {
         public int Day;
         public int Rebased;
+
+        /// <summary>Ngày thật (giờ máy chủ) gần nhất mà số ngày đã mở không vượt ngày thật (0 = chưa có) + số ngày game đã mở từ đó. Mở lố thì chờ ngày thật đuổi kịp.</summary>
+        public int Anchor;
+        public int Used;
     }
 }

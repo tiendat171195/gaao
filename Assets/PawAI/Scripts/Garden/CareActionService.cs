@@ -46,7 +46,6 @@ namespace PawAI.Garden
         private DateTime _lastPetMoodUtc = DateTime.MinValue;
         private DateTime _lastStrokeUtc = DateTime.MinValue;
         private DateTime _lastWipeUtc = DateTime.MinValue;
-        private DateTime _lastBenchUtc = DateTime.MinValue;
 
         public CareActionService(PetService pets, HealthService health, EvolutionService evo, GardenConfig cfg, ITimeProvider time,
                                  EventBus bus, ILog log = null)
@@ -203,8 +202,9 @@ namespace PawAI.Garden
         {
             if (!_pets.HasPet) return CareResult.Refused;
             DateTime now = _time.UtcNow;
-            if ((now - _lastBenchUtc).TotalMinutes < _cfg.BenchRestCooldownMinutes) return CareResult.Ok;
-            _lastBenchUtc = now;
+            DateTime? last = _pets.Current.LastBenchUtc;
+            if (last <= now && (now - last.Value).TotalMinutes < _cfg.BenchRestCooldownMinutes) return CareResult.Ok;
+            _pets.Current.LastBenchUtc = now;   // lưu cùng bé
             _pets.Care(NeedType.Energy, _cfg.BenchRestEnergy);
             if (_pets.HasPet) _pets.Care(NeedType.Mood, _cfg.BenchRestMood);
             _bus.Publish(new CareDone(CareKind.Rest, CareResult.Ok, "ngồi ghế nghỉ"));
