@@ -633,3 +633,17 @@ Bảng DEV ▸ tab **Lớn** có 2 dòng "Tắm: …" và "Ngủ: …" ghi còn 
 6. Thắng 1vs1 trận thứ 6 trong ngày: thẻ ghi "Hôm nay đã nhận đủ Coin từ 1vs1, mai có tiếp", Elo vẫn lên.
 7. Tắt mở game rồi đánh lại tầng cũ: vẫn không có thưởng.
 8. Chỉ thử được ở bản phát hành (bản DEV luôn coi giờ máy là đúng): tắt mạng, chỉnh máy tới 2 ngày liền và nhận quà, chỉnh về, bật mạng: quà ngày phải chờ mấy ngày thật mới mở lại.
+
+## 35. Mây suy nghĩ của bé (GDD G104)
+
+Bảng DEV ▸ tab **Vườn**, kéo xuống mục **Bộ não AI**: dòng "Mây suy nghĩ" + các nút bên dưới.
+
+1. Chưa có model AI: bấm **Nghĩ ngay**. Mây chỉ có hình, không chữ, không 3 chấm, không dấu lấp lánh. Chạm mây: thêm hình vì sao.
+2. Có model AI: vào vườn, chờ khoảng 1 phút. Bé nói câu đầu tiên (mây viền vàng), có dòng báo, câu đó nằm ở đầu trang Nhật ký. Muốn xem lại: **Nói câu đầu**.
+3. **Nuôi thử: Quấn chủ, mê nước** → **Nghĩ ngay**, rồi tắm cho bé. Sau đó **Nuôi thử: Cú đêm, sợ nước** → làm lại y như vậy. Hình và câu chữ 2 lần phải khác nhau. Lưu ý: 2 nút này thay hẳn não của bé đang nuôi.
+4. **Phân vân ngay** (bé từ Child, trời không mưa): 2–3 hình nhún lần lượt + 3 chấm màu mắt bé, AI chọn xong thì 1 hình to lên kèm chữ, bé đi làm đúng việc đó.
+5. Chạm mây có chữ: bé nghĩ tiếp. Chạm lần nữa: mở ô trò chuyện.
+6. Chat với bé: mây 3 chấm hiện trong lúc chờ, tan khi bé nói.
+7. Xem chữ có dễ đọc lúc zoom gần / xa, mây có che bé hay lọt mép màn hình không, bé đứng sát mép.
+8. Tab DEV ghi "Tốc độ nghĩ": dòng **Think** và **Decide** mất mấy giây trên máy thật. Trên 8 giây thì báo lại để giảm.
+9. Để bé 30 phút trong vườn: mây có dày quá không, máy có nóng không.

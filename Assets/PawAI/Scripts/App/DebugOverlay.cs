@@ -640,7 +640,7 @@ namespace PawAI.App
             GUILayout.Label("AI trên máy: " + (mind != null ? mind.Status() : "không có") + $" · còn {brain.CallsLeft}/{brain.Config.CallsPerDay} lượt · tổng {b.MindCallsTotal}" +
                             (brain.Thinking ? " · đang nghĩ" : "") + (brain.LastError != null ? " · lỗi gần nhất: " + brain.LastError : ""), _small);
             var speed = new System.Text.StringBuilder("Tốc độ nghĩ (phiên này):");
-            for (int k = 0; k <= (int)MindKind.Say; k++)
+            for (int k = 0; k <= (int)MindKind.Decide; k++)
             {
                 MindStat st = brain.StatOf((MindKind)k);
                 if (st == null) continue;
@@ -664,6 +664,26 @@ namespace PawAI.App
             if (GUILayout.Button("Ngẫm lại", _button) && !brain.ReflectNowForDebug()) GardenUi.Toast("Chưa có trang nhật ký nào (bấm Viết nhật ký trước)");
             if (GUILayout.Button("Nghĩ câu nói", _button)) brain.ThinkNowForDebug();
             GUILayout.EndHorizontal();
+            if (S.TryGet(out ThoughtService think))   // G104: mây suy nghĩ
+            {
+                PetThought now = think.Now;
+                int stage = (int)(S.Get<PetService>().Current?.Growth?.Stage ?? EvolutionStage.Baby);
+                GUILayout.Label($"Mây suy nghĩ: còn {brain.ThinksLeft} lượt nghĩ, {brain.DecidesLeft} lượt phân vân · câu dài tối đa {ThoughtRules.MaxWords(stage)} chữ" +
+                                (now == null ? "" : " · đang nghĩ: " + string.Join(" > ", now.Pics) + (now.Facts != null ? " · " + now.Facts : "")), _small);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Nghĩ ngay", _button) && !think.ThinkNowForDebug()) GardenUi.Toast("Bé đang ngủ hoặc đang nghĩ dở");
+                if (GUILayout.Button("Phân vân ngay", _button) && !think.PonderNowForDebug()) GardenUi.Toast("Cần bộ não AI + từ 2 việc bé đang muốn (đừng đang mưa)");
+                if (GUILayout.Button("Nói câu đầu", _button)) think.ForgetFirstForDebug();
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                foreach (DemoLife life in new[] { DemoLife.WaterBuddy, DemoLife.NightLoner })   // so 2 bé nuôi khác nhau: bấm rồi "Nghĩ ngay" / tắm / vuốt
+                    if (GUILayout.Button("Nuôi thử: " + ThoughtDemo.NameOf(life), _button))
+                    {
+                        ThoughtDemo.Raise(b, life, S.Get<ITimeProvider>().UtcNow, u => u.ToLocalTime());
+                        GardenUi.Toast("Não của bé giờ như đã nuôi " + ThoughtDemo.Days + " ngày: " + ThoughtDemo.NameOf(life));
+                    }
+                GUILayout.EndHorizontal();
+            }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Tính nết mới", _button))   // thử bé tính khác: rút ngẫu nhiên lại 7 tính nết
                 for (int i = 0; i < b.Traits.Count; i++) b.Traits[i] = UnityEngine.Random.Range(0.1f, 0.9f);

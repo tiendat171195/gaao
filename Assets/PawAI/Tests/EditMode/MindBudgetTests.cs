@@ -61,6 +61,15 @@ namespace PawAI.Tests
             yield return new TestCaseData("Wish", MindPrompts.Wish(wish));
             var say = new MindRequest { Pet = p, Weather = "Mưa rào", DayFacts = Fill(vn, MindPrompts.SayFactsChars) };
             yield return new TestCaseData("Say", MindPrompts.Say(say));   // Brain thêm 1–2: lời đón / kể chuyện cũ / kể giấc mơ
+            for (int stage = 0; stage < 5; stage += 2)   // G104: điều bé nghĩ / phân vân, mọi cỡ tuổi
+            {
+                MindPet at = Full();
+                at.Stage = stage;
+                var think = new MindRequest { Pet = at, Weather = "Mưa rào", DayFacts = Fill(vn, MindPrompts.ThinkFactsChars) };
+                yield return new TestCaseData("Think", MindPrompts.Think(think)).SetName("WorstCasePrompt_FitsContext(Think, stage " + stage + ")");
+                think.Options = Enumerable.Range(0, MindRules.MaxDecideOptions).Select(i => Fill("ra bờ hồ (vì bé nhớ những lần được tắm mát)", MindRules.MaxDecideChars - 1)).ToList();
+                yield return new TestCaseData("Decide", MindPrompts.Decide(think)).SetName("WorstCasePrompt_FitsContext(Decide, stage " + stage + ")");
+            }
         }
 
         [TestCaseSource(nameof(Calls))]
@@ -69,7 +78,7 @@ namespace PawAI.Tests
             int tokens = MindBudget.Estimate(call);
             TestContext.Progress.WriteLine($"{kind}: {call.User.Length} chars, ~{tokens} tokens incl. reply {call.MaxTokens}");
             Assert.LessOrEqual(tokens, MindBudget.ContextTokens * 0.85f, kind + " phải vừa ngữ cảnh, chừa 15% vì token chỉ là ước lượng");
-            if (kind == "Chat" || kind == "Wish" || kind == "Say") Assert.LessOrEqual(tokens, 1200, kind + ": chủ đang chờ, lời nhắc phải ngắn để bé trả lời nhanh");
+            if (kind == "Chat" || kind == "Wish" || kind == "Say" || kind == "Think" || kind == "Decide") Assert.LessOrEqual(tokens, 1200, kind + ": chủ đang chờ, lời nhắc phải ngắn để bé trả lời nhanh");
         }
     }
 

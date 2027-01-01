@@ -6,7 +6,7 @@ using PawAI.Pet;
 namespace PawAI.Garden
 {
     /// <summary>Các mẹo hướng dẫn (vườn không có nút nên người mới cần được chỉ đúng lúc).</summary>
-    public enum TipId { Move = 0, Pet = 1, Lead = 2, Feed = 3, Bathe = 4, Sleep = 5, Sick = 6, Shop = 7, Training = 8, Arena = 9, Adventure = 10, Dig = 11, Daily = 12, Camera = 13, Night = 14, Farm = 15, Book = 16, Walk = 17, Wish = 18, Kitchen = 19 }
+    public enum TipId { Move = 0, Pet = 1, Lead = 2, Feed = 3, Bathe = 4, Sleep = 5, Sick = 6, Shop = 7, Training = 8, Arena = 9, Adventure = 10, Dig = 11, Daily = 12, Camera = 13, Night = 14, Farm = 15, Book = 16, Walk = 17, Wish = 18, Kitchen = 19, Thought = 20 }
 
     public sealed class TipConfig
     {
@@ -278,6 +278,7 @@ namespace PawAI.Garden
                 case TipId.Walk: return "Muốn thư giãn? Chạm biển ở cổng vườn (góc phải phía trước) ▸ Đi dạo: bé tự dẫn bạn đi một vòng đồi cỏ và suối, gặp bạn thú, mang về kỷ vật và 1 tấm bưu thiếp. Không có quái, không vội.";
                 case TipId.Wish: return "Bong bóng trên đầu bé là điều bé đang mong: ăn quả, chơi đồ chơi, được tắm, được vuốt ve... Làm đúng trước khi bong bóng tan thì bé vui hẳn + Coin. Chưa đoán ra thì xem " + (Features.Book ? "Sổ tay" : "Nhật ký của bé") + " ▸ Tình thân.";
                 case TipId.Kitchen: return "Giỏ quả có nồi nhỏ: chạm khay ăn ▸ Nấu món, chọn 2 quả là ra 1 món (có 10 món). Món no + vui hơn quả, mỗi bé có 1 món khoái riêng.";
+                case TipId.Thought: return "Đám mây trên đầu bé là điều bé đang nghĩ: trước là vì sao, sau là bé muốn gì. Chạm đám mây để nghe bé nghĩ tiếp, có dấu lấp lánh là bé tự nghĩ ra bằng bộ não AI.";
                 default: return "";
             }
         }

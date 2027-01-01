@@ -35,6 +35,9 @@ namespace PawAI.Garden.View
         private BrainService _brain;
         private WeatherView _weatherView;
         private PetTalkView _talk;
+        private ThoughtService _thoughts;
+        private TipService _tips;
+        private PetThought _toasted;
         private PetController _bound;
         private readonly List<IDisposable> _subs = new List<IDisposable>();
         private float _tick = 1f, _chatIn = 25f, _lastLineAt = -999f, _startedAt, _puddleIn;
@@ -50,6 +53,9 @@ namespace PawAI.Garden.View
         /// (bé không nói câu chạm thường).
         /// </summary>
         public Func<bool> TapToWalk { get; set; }
+
+        /// <summary>G104: nghe bé nghĩ xong, bạn chạm mây lần nữa = mở ô trò chuyện để trả lời bé.</summary>
+        public Action TalkBack { get; set; }
 
         public static GardenLife Create(Transform parent, ServiceLocator s, Func<PetController> pet, DayNightView dayNight)
         {
@@ -102,6 +108,17 @@ namespace PawAI.Garden.View
                 _talk.Voice(e.Line, 4.5f);
                 _lastLineAt = Time.unscaledTime;
             }));
+            s.TryGet(out _tips);
+            if (s.TryGet(out _thoughts))   // G104: mây suy nghĩ
+            {
+                _subs.Add(bus.Subscribe<ThoughtChanged>(OnThought));
+                _talk.ThoughtFaded = _thoughts.Faded;
+                _talk.ThoughtTapped = () =>
+                {
+                    Sfx.Play(SoundId.Bubble, 0.35f, 1.3f);
+                    if (_thoughts.Tap() == ThoughtTap.Talk) TalkBack?.Invoke();
+                };
+            }
             _subs.Add(bus.Subscribe<TrickDone>(e =>
             {
                 if (e.Performed && e.Success) Say(ChatterCue.Trick, 0.5f, 2f);
@@ -147,6 +164,7 @@ namespace PawAI.Garden.View
                 _talk.SetSecondsLeft(_wishes.SecondsLeft);
             }
             PetController pet = _bound;
+            if (_thoughts != null && pet != null && !GardenUi.IsOpen && !_talk.Speaking && Time.unscaledTime - _startedAt > 6f) _thoughts.Tick();   // G104: phân vân, câu đầu tiên
             // câu bé muốn nói với bạn (chào lúc bạn tới, báo điều mong nhất hôm nay, mừng khi được chiều): lần lượt, cách nhau ít nhất 4 giây
             if (_brain != null && pet != null && Time.unscaledTime - _startedAt > 2.5f && Time.unscaledTime - _lastLineAt > 4f && !GardenUi.IsOpen &&
                 _pets.Current != null && !_pets.Current.IsSleeping)
@@ -171,6 +189,12 @@ namespace PawAI.Garden.View
             _talk.Bind(_bound);
             if (_bound == null) return;
             TuneVoice();
+            PetData cur = _pets.Current;
+            if (cur?.Dna != null)   // mây suy nghĩ riêng của bé này: màu mắt + tính cách
+            {
+                PetColor eye = CoatLook.For(cur.Dna, cur.Growth?.Stage ?? EvolutionStage.Baby, AdultForm.None, default).IrisL;
+                _talk.Nature(new Color(eye.R, eye.G, eye.B), cur.Hidden != null ? cur.Hidden.Personality : Personality.Calm);
+            }
             _bound.Tapped = tickled =>
             {
                 if (!tickled && (TapToWalk?.Invoke() ?? false)) return;
@@ -232,6 +256,30 @@ namespace PawAI.Garden.View
         {
             PetLine? line = _chatter.Say(cue);
             if (line.HasValue) _talk.Voice(line.Value);
+        }
+
+        // ------------------------------------------------------------------ suy nghĩ (G104)
+
+        private void OnThought(ThoughtChanged e)
+        {
+            if (_paused || _bound == null) return;
+            bool fresh = e.Thought != null && _talk.Cloud.Thought != e.Thought;
+            _talk.Think(e.Thought, e.Busy);
+            if (fresh) Sfx.Play(SoundId.Bubble, 0.28f, 1.25f);
+            if (e.Thought == null || e.Busy) return;
+            if (e.Thought.First && e.Thought.Words != null && _toasted != e.Thought)
+            {
+                _toasted = e.Thought;
+                Sfx.Play(SoundId.Success, 0.45f);
+                string name = _pets.Current != null ? _pets.Current.Name : "Bé";
+                GardenUi.Toast(_brain != null && _brain.Data != null && _brain.Data.Sayings.Count > 1
+                    ? name + " lớn rồi, đây là câu đầu tiên · đã giữ trong nhật ký"
+                    : "Câu đầu tiên " + name + " tự nghĩ bằng bộ não AI · đã giữ trong nhật ký", 4f);
+                return;
+            }
+            if (_tips == null || _tips.Seen(TipId.Thought) || GardenUi.IsOpen || e.Thought.Key.StartsWith("work:", StringComparison.Ordinal)) return;
+            _tips.Done(TipId.Thought);
+            GardenUi.Tip(TipService.Text(TipId.Thought), 7f);
         }
 
         // ------------------------------------------------------------------ mong muốn

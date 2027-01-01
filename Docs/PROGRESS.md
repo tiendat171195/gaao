@@ -1330,6 +1330,12 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Mây suy nghĩ: thấy bé nghĩ gì, vì sao, AI chọn việc và nói thành lời** (Dat: "làm nét lại Brain của bé… Cần thể hiện được Model AI là key feature của game"; GDD G104, ảnh `Docs/art/72_may_suy_nghi.jpg`)
+  - Não có sẵn lý do cho từng việc nhưng chưa từng hiện ra: `ThoughtRules.Explain` đọc lý do, `ThoughtService` quyết lúc nào hiện, `ThoughtCloud` vẽ.
+  - 2 việc mới cho AI trên máy: `MindKind.Think` (nói điều đang nghĩ), `MindKind.Decide` (chọn 1 trong 2–3 việc, bé làm thật qua `InstinctService.Resolve`). Lời nhắc có thêm giai đoạn lớn, câu dài theo tuổi.
+  - Lưu thêm trong não: câu nói đầu tiên của mỗi giai đoạn, số lượt nghĩ trong ngày. File lưu cũ mở được.
+  - Công cụ: DEV "Nghĩ ngay / Phân vân ngay / Nói câu đầu / Nuôi thử"; `UiPreview nghi_*`; `GardenShot -cpu` giờ vẽ được bé, thêm `-face=`, `-model=`; 5 icon mới (bàn tay, tim nứt, mưa, Zzz, lược).
+  - Test: 2.065 logic (hơn 30 test mới), 71 UiTap (4 mới), 20 GardenTap, 21 server, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) đều qua. Chưa chạy trong Unity thật, chưa chạy với model thật (máy làm việc không tải được model); kiểm trên máy: BUILD mục 35.
 - **02/01/2027 — Chặn mọi chỗ spam lấy thưởng** (Dat: "Kiểm tra mọi thứ có thể spam rồi chặn giúp tôi nhé"; GDD **G102**)
   - Giờ lớn của Leo tháp và săn quái trả theo từng sao, mỗi sao 1 lần cho mỗi bé. Đánh lại tháp không thêm sao thì không có gì.
   - Hình nộm + đấu tập 60 phút / ngày, phải thắng. 1vs1 có Coin 5 trận thắng đầu mỗi ngày. Bỏ cuộc không tính nhiệm vụ. Ghế gỗ lưu giờ chờ. Chỉnh giờ máy lấy quà thì phải chờ đủ ngày thật.

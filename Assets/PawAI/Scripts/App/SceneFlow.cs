@@ -94,6 +94,7 @@ namespace PawAI.App
                     EnterWalk();
                     return true;
                 };
+            if (Garden.Life != null) Garden.Life.TalkBack = OpenChat;   // G104: chạm mây suy nghĩ lần nữa = trả lời bé
             Garden.SeedShopTapped = OpenSeeds;   // vườn rau hết hạt / "Mua thêm hạt" (Phase 10.2)
             BuildHud();   // thanh nhỏ trên cùng: tên bé, Coin, hòm thư, tải AI (Phase 18)
             bool picking = PickStarter();   // người mới: chọn 1 trong 4 mẫu mèo trước, rồi mới tới trứng nở (26/12)
@@ -977,6 +978,7 @@ namespace PawAI.App
             string pet = pets.HasPet ? pets.Current.Name : "bé";
             LocalModelInfo model = mind.Model;
             string body = pet + " tự nghĩ bằng 1 AI nhỏ chạy ngay trên máy (không gửi gì lên mạng): viết nhật ký bằng lời của mình, nghĩ câu nói, " +
+                          "phân vân xem nên làm gì (mây có dấu lấp lánh trên đầu bé), " +
                           "nghĩ chiến thuật lúc tự đánh. Model tự tải khi có Wi-Fi (khoảng " + LocalModels.Size(model.ApproxBytes) +
                           "), tải xong tự bật — bạn không cần bấm gì. Chưa có model bé vẫn học thói quen + cách đánh như thường." +
                           "\nTrạng thái: " + mind.Status();

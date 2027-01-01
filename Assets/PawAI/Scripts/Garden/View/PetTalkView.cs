@@ -13,7 +13,8 @@ namespace PawAI.Garden.View
     ///  * bong bóng nói: câu ngắn của bé (ChatterService) trên nền giấy, nảy ra, tự tắt sau vài giây;
     ///  * bong bóng mong muốn: đám mây suy nghĩ chứa hình điều bé đang mong (quả, đồ chơi, bồn tắm, trái tim, dấu chân,
     ///    ngôi sao, trăng ngủ, rương kho báu, bát món nấu). Sắp hết giờ thì nhấp nháy. Khi bé đang nói thì thu lại.
-    ///    Làm đúng: bong bóng phồng lên vỡ. Quá hạn: bong bóng xẹp xuống.
+    ///    Làm đúng: bong bóng phồng lên vỡ. Quá hạn: bong bóng xẹp xuống;
+    ///  * mây suy nghĩ (G104, <see cref="ThoughtCloud"/>): bé đang nghĩ gì, vì sao; hiện thì bong bóng mong muốn nhường chỗ.
     /// 28/12 (Dat: "suy nghĩ đừng cho hiện shadow"): trước đây là các khối cầu 3D trong vườn nên đổ bóng xuống cỏ, và bị màu cảnh (tone mapping)
     /// kéo từ trắng thành xám. Giờ vẽ trên lớp giao diện (dưới HUD), bám theo đầu bé trên màn hình: không bóng, màu giấy đúng như các thẻ.
     /// </summary>
@@ -42,6 +43,15 @@ namespace PawAI.Garden.View
         private float _sayT = -1f, _sayFor, _wishScale, _wishPop = -1f, _expiringFor;
         private bool _wishGone, _wishDone, _emoting;
 
+        private ThoughtCloud _cloud;
+
+        /// <summary>Bạn chạm đám mây suy nghĩ / mây đã tan (GardenLife nối ThoughtService).</summary>
+        public System.Action ThoughtTapped { get; set; }
+        public System.Action<PetThought> ThoughtFaded { get; set; }
+
+        /// <summary>Đám mây suy nghĩ (ảnh xem thử dùng).</summary>
+        public ThoughtCloud Cloud => _cloud;
+
         /// <summary>Đang có câu nói trên đầu bé không.</summary>
         public bool Speaking => _sayT >= 0f;
 
@@ -52,6 +62,7 @@ namespace PawAI.Garden.View
             var v = go.AddComponent<PetTalkView>();
             v._area = Ui.Canvas("PetTalkCanvas", Order, out v._canvas, go.transform);
             v.BuildSay();
+            v._cloud = new ThoughtCloud(v._area, () => v.ThoughtTapped?.Invoke()) { Faded = t => v.ThoughtFaded?.Invoke(t) };
             return v;
         }
 
@@ -62,6 +73,7 @@ namespace PawAI.Garden.View
             _avatar = null;
             if (pet != null) return;
             HideSay();
+            _cloud.Clear();
             if (_wish == null) return;   // không còn bé để theo: bỏ bong bóng ngay (không chờ xẹp)
             Destroy(_wish.gameObject);
             _wish = null;
@@ -147,6 +159,21 @@ namespace PawAI.Garden.View
             return sb.ToString();
         }
 
+        // ------------------------------------------------------------------ suy nghĩ (G104)
+
+        /// <summary>Mây suy nghĩ riêng của từng bé: chấm "đang nghĩ" theo màu mắt, nhịp theo tính cách.</summary>
+        public void Nature(Color eye, Personality p)
+        {
+            _cloud.Eye = eye;
+            _cloud.Nature = p;
+        }
+
+        /// <summary>Bé đang nghĩ `t` (null = thôi). `busy` = bộ não AI đang chạy thật: hiện 3 chấm.</summary>
+        public void Think(PetThought t, bool busy)
+        {
+            if (Avatar != null || t == null) _cloud.Show(t, busy);
+        }
+
         // ------------------------------------------------------------------ mong muốn
 
         /// <summary>Bé nghĩ ra mong muốn (bong bóng nảy ra). null = bỏ bong bóng.</summary>
@@ -186,6 +213,7 @@ namespace PawAI.Garden.View
             if (avatar == null)
             {
                 if (_say != null && _say.gameObject.activeSelf) HideSay();
+                if (_cloud.Visible) _cloud.Clear();
                 return;
             }
             float dt = Time.deltaTime;
@@ -204,8 +232,10 @@ namespace PawAI.Garden.View
                 if (_sayT >= _sayFor + 0.2f || sleeping) HideSay();
             }
 
+            _cloud.Tick(dt, at, zoom, seen, sleeping || Speaking, _area.rect.width * 0.5f);
+
             if (_wish == null) return;
-            float goal = _wishGone || sleeping || Speaking ? 0f : 1f;
+            float goal = _wishGone || sleeping || Speaking || _cloud.Visible ? 0f : 1f;
             if (_wishGone)
             {
                 _wishPop += dt;

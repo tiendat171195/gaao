@@ -148,13 +148,18 @@ namespace GardenShot
 
             // bé đứng giữa vườn để ước cỡ (không gắn PetController: bướm không giật mình)
             var cat = new GameObject("Pet").AddComponent<ActorModel>();
-            cat.Path = "Pets/Species/Cat_Teen";
-            cat.Height = 0.62f;
+            string body = args.FirstOrDefault(a => a.StartsWith("-model="));   // -model=Cat_Baby,0.36: bé nào, cao bao nhiêu mét
+            string[] who = body?.Substring(7).Split(',');
+            cat.Path = "Pets/Species/" + (who != null ? who[0] : "Cat_Teen");
+            cat.Height = who != null && who.Length > 1 ? float.Parse(who[1], CultureInfo.InvariantCulture) : 0.62f;
             string at = args.FirstOrDefault(a => a.StartsWith("-pet="));   // -pet=7.4,5.95: chỗ bé đứng (mặt cầu, sau gốc cây...)
             float[] xz = at?.Substring(5).Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
             cat.transform.position = (xz != null ? new NVec2(xz[0], xz[1]) : new NVec2(0.35f, -2.6f)).ToGarden();
-            cat.transform.rotation = Quaternion.Euler(0f, 158f, 0f);
+            string facing = args.FirstOrDefault(a => a.StartsWith("-face="));   // -face=158: mặt bé quay hướng nào (độ)
+            cat.transform.rotation = Quaternion.Euler(0f, facing != null ? float.Parse(facing.Substring(6), CultureInfo.InvariantCulture) : 158f, 0f);
             built.Scenery.PetFeet = () => cat.transform.position;
+            if (args.Contains("-cpu") && !args.Any(a => a.StartsWith("-stink=")))   // Raster không vẽ ActorModel: dựng lưới thật của bé tại chỗ
+                ArenaPreview.Actor(cat.transform, cat.Path, cat.Path.Substring(cat.Path.LastIndexOf('/') + 1), Vector3.zero, 0f, cat.Height, Color.white);
 
             var bow = new GardenRainbow();
             GlowFx bowFx = null;

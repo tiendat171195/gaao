@@ -17,6 +17,7 @@ namespace PawAI.Core.Unity
         StoneFire, StoneWater, StoneLight, StoneSteel, StoneShadow,   // 26/12: từng viên đá theo hệ (chỉ có hình màu)
         Pass, Calendar,   // 26/12: battle pass (vé có sao), điểm danh (tờ lịch)
         Feather, Bath, BubbleToy,   // 28/12: bóng suy nghĩ của bé: cần lông vũ, bọt tắm, máy thổi bong bóng (chỉ có hình màu)
+        Hand, Heartbreak, Rain, Snooze, Comb,   // 2/1: mây suy nghĩ (G104): bàn tay bạn, tim vỡ (không thích), mây mưa, Zzz, lược chải lông
     }
 
     /// <summary>
@@ -356,6 +357,40 @@ namespace PawAI.Core.Unity
                     float rings = Min(Seg(x, y, -0.36f, 0.86f, -0.36f, 0.6f, 0.09f), Seg(x, y, 0.36f, 0.86f, 0.36f, 0.6f, 0.09f));
                     float tick = Min(Seg(x, y, -0.32f, -0.26f, -0.08f, -0.5f, 0.085f), Seg(x, y, -0.08f, -0.5f, 0.36f, 0f, 0.085f));
                     return Max(Min(page, rings), -tick);
+                }
+                case UiIcon.Hand:   // bàn tay xoè: 4 ngón + ngón cái, lòng bàn tay
+                {
+                    float palm = Box(x, y, 0.04f, -0.36f, 0.44f, 0.42f, 0.26f);
+                    float fingers = Min(Min(Seg(x, y, -0.3f, -0.1f, -0.36f, 0.5f, 0.125f), Seg(x, y, -0.06f, 0f, -0.08f, 0.72f, 0.13f)),
+                                        Min(Seg(x, y, 0.19f, 0f, 0.22f, 0.66f, 0.125f), Seg(x, y, 0.4f, -0.1f, 0.5f, 0.44f, 0.11f)));
+                    return Min(SMin(palm, Seg(x, y, -0.32f, -0.42f, -0.72f, -0.02f, 0.13f), 0.1f), fingers);
+                }
+                case UiIcon.Heartbreak:   // trái tim nứt zíc zắc, 2 nửa hơi tách nhau
+                {
+                    float side = x < 0f ? 1f : -1f, hx = x + side * 0.05f;
+                    const float s = 0.62f;
+                    float heart = Heart(hx * s, (y + 0.86f) * s) / s;
+                    float crack = Min(Min(Seg(x, y, 0.04f, 0.8f, -0.16f, 0.32f, 0.055f), Seg(x, y, -0.16f, 0.32f, 0.14f, 0.06f, 0.055f)),
+                                      Min(Seg(x, y, 0.14f, 0.06f, -0.12f, -0.28f, 0.055f), Seg(x, y, -0.12f, -0.28f, 0.02f, -0.9f, 0.055f)));
+                    return Max(heart, -crack);
+                }
+                case UiIcon.Rain:   // mây + 3 giọt
+                {
+                    float cloud = Min(Min(Circle(x, y, -0.38f, 0.22f, 0.34f), Circle(x, y, 0.06f, 0.44f, 0.44f)), Min(Circle(x, y, 0.5f, 0.24f, 0.32f), Box(x, y, 0.05f, 0.08f, 0.72f, 0.2f, 0.19f)));
+                    float drops = Min(Min(Seg(x, y, -0.4f, -0.34f, -0.5f, -0.62f, 0.09f), Seg(x, y, 0.1f, -0.42f, -0.02f, -0.78f, 0.09f)), Seg(x, y, 0.54f, -0.34f, 0.44f, -0.62f, 0.09f));
+                    return Min(cloud, drops);
+                }
+                case UiIcon.Snooze:   // Zzz to dần
+                {
+                    float Z(float cx, float cy, float h, float r) =>
+                        Min(Min(Seg(x, y, cx - h, cy + h, cx + h, cy + h, r), Seg(x, y, cx + h, cy + h, cx - h, cy - h, r)), Seg(x, y, cx - h, cy - h, cx + h, cy - h, r));
+                    return Min(Min(Z(0.42f, 0.42f, 0.32f, 0.12f), Z(-0.48f, -0.14f, 0.22f, 0.095f)), Z(0.16f, -0.64f, 0.15f, 0.075f));
+                }
+                case UiIcon.Comb:   // lược: sống + 6 răng
+                {
+                    float d = Box(x, y, 0f, 0.42f, 0.86f, 0.24f, 0.16f);
+                    for (int i = 0; i < 6; i++) d = Min(d, Seg(x, y, -0.7f + i * 0.28f, 0.3f, -0.7f + i * 0.28f, -0.6f, 0.075f));
+                    return d;
                 }
                 default: return Circle(x, y, 0f, 0f, 0.8f);
             }

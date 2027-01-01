@@ -292,6 +292,16 @@ namespace PawAI.Pet
         /// <summary>Mỗi loại mong muốn (theo WishKind): chủ chiều bé / để bé chờ hụt bao nhiêu lần (phai dần, gần đây nặng hơn).</summary>
         public List<float> WishDone = new List<float>();
         public List<float> WishMissed = new List<float>();
+
+        // ---- G104 · mây suy nghĩ ----
+
+        /// <summary>Câu nói đầu tiên ở mỗi giai đoạn lớn (bộ não AI viết).</summary>
+        public List<PetSaying> Sayings = new List<PetSaying>();
+
+        /// <summary>Hôm nay bé đã tự nghĩ thành chữ / tự cân nhắc bằng bộ não AI bao nhiêu lần (lượt riêng), lần gần nhất lúc nào.</summary>
+        public string ThinkDay;
+        public int ThinksToday, DecidesToday;
+        public DateTime LastThinkUtc, LastDecideUtc;
     }
 
     /// <summary>Luật bộ não (C# thuần, không ngẫu nhiên ngoài seed của bé): khởi tạo, đổi tính nết, thói quen, lời tả.</summary>
@@ -393,6 +403,7 @@ namespace PawAI.Pet
             ChatRules.Fix(b);
             b.WishDone = Size(b.WishDone, WishMind.Kinds, 0f);
             b.WishMissed = Size(b.WishMissed, WishMind.Kinds, 0f);
+            ThoughtRules.Fix(b);
             if (b.Version < 2) Upgrade(b);
             b.Trust = Clamp(b.Trust, 0f, 1f);
             b.SelfReliance = Clamp(b.SelfReliance, 0f, 1f);

@@ -188,6 +188,7 @@ namespace PawAI.Pet
             var brain = new BrainData { Traits = p.Traits != null ? new List<float>(p.Traits) : new List<float>() };
             BrainRules.Fix(brain);
             sb.Append("Tính nết: ").Append(BrainRules.Describe(brain, 4)).Append('\n');
+            sb.Append("Lớn khôn: ").Append(ThoughtRules.StageLine(p.Stage)).Append('\n');   // G104: bé nhỏ nói như bé nhỏ
             sb.Append("Tuổi: ").Append(p.AgeDays.ToString("0", CultureInfo.InvariantCulture)).Append(" ngày · Thân với bạn: ")
               .Append(BondNames[Math.Max(0, Math.Min(BondNames.Length - 1, p.BondLevel))]).Append('\n');
             if (!string.IsNullOrEmpty(p.Owner)) sb.Append("Tên của bạn (người chủ): ").Append(p.Owner).Append('\n');
@@ -305,11 +306,12 @@ namespace PawAI.Pet
         {
             var sb = new StringBuilder(PetCard(pet));
             if (!string.IsNullOrEmpty(weather)) sb.Append("Trời hôm nay: ").Append(weather.ToLowerInvariant()).Append('\n');
-            sb.Append("\nViết 1 câu cảm thán ngắn ").Append(pet.Name).Append(" tự nói (3 đến 8 chữ, xưng \"mình\" hoặc tên, khác nhau, đúng tính nết; không kể chuyện, không dấu hai chấm, không ngoặc kép) cho từng lúc:\n");
+            string p0 = pet.Stage == (int)EvolutionStage.Baby ? "1 đến 4" : pet.Stage == (int)EvolutionStage.Child ? "2 đến 7" : "3 đến 8";
+            sb.Append("\nViết 1 câu cảm thán ngắn ").Append(pet.Name).Append(" tự nói (").Append(p0).Append(" chữ, xưng \"mình\" hoặc tên, khác nhau, đúng tính nết; không kể chuyện, không dấu hai chấm, không ngoặc kép) cho từng lúc:\n");
             for (int i = 0; i < cues.Count; i++) sb.Append(i + 1).Append(". ").Append(CueName(cues[i])).Append('\n');
             var g = new StringBuilder("root ::= ");
             for (int i = 0; i < cues.Count; i++) g.Append(i == 0 ? "" : " \"\\n\" ").Append('"').Append(i + 1).Append(". \" line");
-            g.Append("\nline ::= [^\\n]+");
+            g.Append('\n').Append(ThoughtRules.LineGrammar(pet.Stage));
             return new LlmCall { User = sb.ToString(), Grammar = g.ToString(), MaxTokens = 18 * cues.Count + 16, Temperature = 0.8f };
         }
 
@@ -430,11 +432,11 @@ namespace PawAI.Pet
             int n = Math.Max(1, Math.Min(MindRules.MaxOptions, r.Options?.Count ?? 0));
             sb.Append("\nHôm nay ").Append(r.Pet.Name).Append(" muốn làm gì nhất cùng bạn? Chọn 1 việc hợp tính nết của bé:\n");
             for (int i = 0; i < n && r.Options != null && i < r.Options.Count; i++) sb.Append(i + 1).Append(". ").Append(r.Options[i]).Append('\n');
-            sb.Append("Rồi viết 1 câu ngắn (dưới 15 chữ) ").Append(r.Pet.Name).Append(" nói với bạn vì sao, xưng \"mình\".");
+            sb.Append("Rồi viết ").Append(Short(r.Pet, 15)).Append(' ').Append(r.Pet.Name).Append(" nói với bạn vì sao, xưng \"mình\".");
             return new LlmCall
             {
                 User = sb.ToString(),
-                Grammar = "root ::= \"Chọn: \" [1-" + n + "] \"\\nVì: \" line\nline ::= [^\\n]+",
+                Grammar = "root ::= \"Chọn: \" [1-" + n + "] \"\\nVì: \" line\n" + ThoughtRules.LineGrammar(r.Pet.Stage),
                 MaxTokens = 48,
                 Temperature = 0.7f,
             };
@@ -452,11 +454,11 @@ namespace PawAI.Pet
             int n = Math.Max(1, Math.Min(MindRules.MaxOptions, r.Options?.Count ?? 0));
             sb.Append("\nLúc này ").Append(r.Pet.Name).Append(" thấy thế nào? Chọn 1 điều đúng nhất với bé:\n");
             for (int i = 0; i < n && r.Options != null && i < r.Options.Count; i++) sb.Append(i + 1).Append(". ").Append(r.Options[i]).Append('\n');
-            sb.Append("Rồi viết 1 câu ngắn (dưới 15 chữ) ").Append(r.Pet.Name).Append(" nói với bạn lúc này, xưng \"mình\".");
+            sb.Append("Rồi viết ").Append(Short(r.Pet, 15)).Append(' ').Append(r.Pet.Name).Append(" nói với bạn lúc này, xưng \"mình\".");
             return new LlmCall
             {
                 User = sb.ToString(),
-                Grammar = "root ::= \"Chọn: \" [1-" + n + "] \"\\nVì: \" line\nline ::= [^\\n]+",
+                Grammar = "root ::= \"Chọn: \" [1-" + n + "] \"\\nVì: \" line\n" + ThoughtRules.LineGrammar(r.Pet.Stage),
                 MaxTokens = 40,
                 Temperature = 0.8f,
             };
@@ -479,9 +481,9 @@ namespace PawAI.Pet
             }
             sb.Append("\nBạn vừa nói: \"").Append(r.Said).Append("\"\n");
             if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(BrainRules.Clean(r.DayFacts, ChatGistChars)).Append('\n');
-            sb.Append("\nViết 1 câu ngắn (dưới 18 chữ) ").Append(r.Pet.Name).Append(" trả lời bạn, xưng \"mình\", gọi \"bạn\", giọng ")
+            sb.Append("\nViết ").Append(Short(r.Pet, 18)).Append(' ').Append(r.Pet.Name).Append(" trả lời bạn, xưng \"mình\", gọi \"bạn\", giọng ")
               .Append(Voice(r.Pet.Personality)).Append(". Bé là thú cưng: chưa hiểu thì ngây ngô hỏi lại, không giảng giải, không hứa điều bé không làm được.");
-            return new LlmCall { User = sb.ToString(), Grammar = "root ::= [^\\n]+", MaxTokens = 44, Temperature = 0.85f };
+            return new LlmCall { User = sb.ToString(), Grammar = OneLine(r.Pet), MaxTokens = 44, Temperature = 0.85f };
         }
 
         /// <summary>
@@ -494,9 +496,9 @@ namespace PawAI.Pet
             if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
             sb.Append("\nBé đang rất muốn ").Append(r.Said).Append('.');
             if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(" Vì ").Append(r.DayFacts).Append('.');
-            sb.Append("\n\nViết 1 câu ngắn (dưới 16 chữ) ").Append(r.Pet.Name).Append(" nũng nịu xin bạn điều đó, xưng \"mình\", gọi \"bạn\", giọng ")
+            sb.Append("\n\nViết ").Append(Short(r.Pet, 16)).Append(' ').Append(r.Pet.Name).Append(" nũng nịu xin bạn điều đó, xưng \"mình\", gọi \"bạn\", giọng ")
               .Append(Voice(r.Pet.Personality)).Append(". Có thể kể lý do theo cách nghĩ của bé. Không ra lệnh, không giảng giải.");
-            return new LlmCall { User = sb.ToString(), Grammar = "root ::= [^\\n]+", MaxTokens = 40, Temperature = 0.85f };
+            return new LlmCall { User = sb.ToString(), Grammar = OneLine(r.Pet), MaxTokens = 40, Temperature = 0.85f };
         }
 
         /// <summary>
@@ -508,10 +510,59 @@ namespace PawAI.Pet
             var sb = new StringBuilder(PetCard(r.Pet, true));
             if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
             sb.Append("\nCHUYỆN LÚC NÀY: ").Append(BrainRules.Clean(r.DayFacts, SayFactsChars)).Append('\n');
-            sb.Append("\nViết 1 câu ngắn (dưới 18 chữ) ").Append(r.Pet.Name).Append(" tự nói với bạn lúc này, xưng \"mình\", gọi \"bạn\", giọng ")
+            sb.Append("\nViết ").Append(Short(r.Pet, 18)).Append(' ').Append(r.Pet.Name).Append(" tự nói với bạn lúc này, xưng \"mình\", gọi \"bạn\", giọng ")
               .Append(Voice(r.Pet.Personality)).Append(". Đúng cảm xúc trong chuyện trên, chỉ kể chuyện trên, không bịa thêm, không giảng giải.");
-            return new LlmCall { User = sb.ToString(), Grammar = "root ::= [^\\n]+", MaxTokens = 44, Temperature = 0.85f };
+            return new LlmCall { User = sb.ToString(), Grammar = OneLine(r.Pet), MaxTokens = 44, Temperature = 0.85f };
         }
+
+        /// <summary>
+        /// G104: điều bé nghĩ thầm lúc này (mây suy nghĩ). Não đã biết bé muốn gì + vì sao (`DayFacts`), model chỉ nói ra bằng giọng của bé.
+        /// Lời nhắc không có câu ví dụ: model nhỏ hay chép lại y nguyên, mọi bé sẽ nói giống nhau.
+        /// </summary>
+        public static LlmCall Think(MindRequest r)
+        {
+            var sb = new StringBuilder(PetCard(r.Pet, true));
+            if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
+            sb.Append("\nTRONG ĐẦU BÉ: ").Append(BrainRules.Clean(r.DayFacts, ThinkFactsChars)).Append('\n');
+            sb.Append("\nViết ").Append(Short(r.Pet, 20)).Append(' ').Append(r.Pet.Name).Append(" nghĩ thầm, xưng \"mình\", gọi \"bạn\", giọng ")
+              .Append(Voice(r.Pet.Personality)).Append(". Nói ra cảm xúc và lý do riêng của bé, không chép lại dòng trên, không bịa thêm.");
+            return new LlmCall { User = sb.ToString(), Grammar = OneLine(r.Pet), MaxTokens = Room(r.Pet), Temperature = 0.85f };
+        }
+
+        /// <summary>
+        /// G104: bé phân vân giữa 2–3 việc não đang muốn làm (kèm lý do riêng từng việc). Model chọn 1 số (ngữ pháp chỉ cho số trong danh sách)
+        /// + nói bé nghĩ gì, rồi bé đi làm đúng việc đó.
+        /// </summary>
+        public static LlmCall Decide(MindRequest r)
+        {
+            var sb = new StringBuilder(PetCard(r.Pet, true));
+            if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
+            if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(BrainRules.Clean(r.DayFacts, ThinkFactsChars)).Append('\n');
+            int n = Math.Max(1, Math.Min(MindRules.MaxDecideOptions, r.Options?.Count ?? 0));
+            sb.Append("\nBé đang phân vân giữa mấy việc:\n");
+            for (int i = 0; i < n && r.Options != null && i < r.Options.Count; i++) sb.Append(i + 1).Append(". ").Append(r.Options[i]).Append('\n');
+            sb.Append("Chọn 1 việc hợp tính nết và chuyện của bé nhất. Rồi viết ").Append(Short(r.Pet, 16)).Append(' ').Append(r.Pet.Name)
+              .Append(" nghĩ thầm vì sao chọn việc đó, xưng \"mình\", giọng ").Append(Voice(r.Pet.Personality)).Append('.');
+            return new LlmCall
+            {
+                User = sb.ToString(),
+                Grammar = "root ::= \"Chọn: \" [1-" + n + "] \"\\nVì: \" line\n" + ThoughtRules.LineGrammar(r.Pet.Stage),
+                MaxTokens = Room(r.Pet) + 6,
+                Temperature = 0.8f,
+            };
+        }
+
+        /// <summary>G104: câu dài vừa sức giai đoạn (`cap` = trần của loại câu đó).</summary>
+        private static string Short(MindPet p, int cap) =>
+            p.Stage == (int)EvolutionStage.Baby ? "vài chữ bập bẹ (nhiều nhất " + ThoughtRules.MaxWords(p.Stage) + " chữ)"
+                                                : "1 câu ngắn (dưới " + Math.Min(cap, ThoughtRules.MaxWords(p.Stage)) + " chữ)";
+
+        /// <summary>Chừa đủ token cho câu dài nhất của giai đoạn (1 chữ tiếng Việt khoảng 2,4 token), bé nhỏ nói ngắn nên nghĩ xong nhanh hơn.</summary>
+        private static int Room(MindPet p) => 16 + (int)Math.Ceiling(2.4 * ThoughtRules.MaxWords(p.Stage));
+
+        private static string OneLine(MindPet p) => "root ::= line\n" + ThoughtRules.LineGrammar(p.Stage);
+
+        public const int ThinkFactsChars = 340;
 
         /// <summary>Chuyện lúc này đưa cho LLM tối đa bấy nhiêu ký tự (đủ 1 ký ức / 1 giấc mơ + cảm xúc).</summary>
         public const int SayFactsChars = 260;
@@ -525,8 +576,7 @@ namespace PawAI.Pet
             string low = " " + s.ToLowerInvariant() + " ";
             foreach (char p in ",.!?") low = low.Replace(p, ' ');
             if (low.Contains(" tôi ")) return null;   // bé xưng "mình"
-            if (s.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length > MaxAnswerWords) return null;
-            return s;
+            return s.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length > MaxAnswerWords ? null : s;
         }
 
         /// <summary>Hồ sơ gọn cho chat / xin mong muốn (mốc 7).</summary>
@@ -734,6 +784,8 @@ namespace PawAI.Pet
                 case MindKind.Chat: Chat(request, MindPrompts.Chat(request), job, Finish); break;
                 case MindKind.Wish: Chat(request, MindPrompts.Wish(request), job, Finish); break;
                 case MindKind.Say: Chat(request, MindPrompts.Say(request), job, Finish); break;
+                case MindKind.Think: Chat(request, MindPrompts.Think(request), job, Finish); break;
+                case MindKind.Decide: Intent(request, job, Finish); break;
                 default: Plan(request, job, Finish); break;
             }
         }
@@ -781,10 +833,11 @@ namespace PawAI.Pet
                 finish(null, "empty");
                 return;
             }
-            _llm.Generate(r.Kind == (int)MindKind.Ponder ? MindPrompts.Ponder(r) : MindPrompts.Intent(r), text =>
+            _llm.Generate(r.Kind == (int)MindKind.Decide ? MindPrompts.Decide(r) : r.Kind == (int)MindKind.Ponder ? MindPrompts.Ponder(r) : MindPrompts.Intent(r), text =>
             {
                 if (job != _job) return;
                 int choice = MindPrompts.ParseIntent(text, count, r.Pet.Name, out string reason);
+                reason = ThoughtRules.Fit(reason, r.Pet.Stage);   // câu dài hơn sức bé: bỏ câu, vẫn giữ lựa chọn
                 finish(choice >= 0 ? new MindReply { Choice = choice, Reason = reason, Model = "on-device" } : null, "empty");
             });
         }
@@ -794,7 +847,7 @@ namespace PawAI.Pet
             _llm.Generate(call, text =>
             {
                 if (job != _job) return;
-                string answer = MindPrompts.ParseAnswer(text, r.Pet.Name);
+                string answer = ThoughtRules.Fit(MindPrompts.ParseAnswer(text, r.Pet.Name), r.Pet.Stage);
                 finish(answer != null ? new MindReply { Answer = answer, Model = "on-device" } : null, "empty");
             });
         }

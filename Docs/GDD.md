@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không bán gói Coin (từ 26/12 có Ngọc Mắt Mèo mua bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G98)
+## 2. Số liệu & giả định (G1–G104)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1636,6 +1636,27 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chỉnh giờ máy:** tắt mạng, chỉnh tới từng ngày lấy quà rồi bật mạng lại thì trước đây về ngay ngày đúng và làm lại được mãi. Giờ mở lố bao nhiêu ngày thì ngày game đứng yên chờ bấy nhiêu ngày thật. Máy lỡ sai ngày xa 1 lần chỉ chờ 2 ngày. Lần đầu có giờ máy chủ thì bỏ qua chuyện cũ. Máy không bao giờ bật mạng thì không phát hiện được.
   - **Cố ý để nguyên** (đã có giới hạn): cho ăn (no thì từ chối, tốn thức ăn), vuốt ve và đồ chơi (20 phút / ngày), điều ước (8 / ngày), đi dạo (chuyến đầu), tình thân (45 / ngày), điểm tập (30 mỗi hướng / ngày, trần 20%), nhiệm vụ và quà ngày, sổ tay quái và rương (1 lần), hạt rơi khi săn và 1 Coin thắng lại màn cũ (tốn 10 năng lượng).
   - **Nhịp lớn người chơi thường:** giờ thưởng khoảng 6,1 còn 5,3 giờ / ngày. Adult 5,6 thành 5,7 ngày, Ultimate 12,0 thành 12,3 ngày (tính tay theo bảng PACING mục 3, 2 màn săn mới và 1,2 tầng tháp mỗi ngày, trung bình 2 sao).
+- **G104 — Mây suy nghĩ: thấy bé đang nghĩ gì, vì sao** (02/01/2027, `ThoughtMind.cs`, `ThoughtService`, `ThoughtCloud`, test `ThoughtTests`, `ThoughtTapTests`, ảnh `Docs/art/72_may_suy_nghi.jpg`; Dat: "làm nét lại Brain của bé, tôi cần thể hiện việc bé suy nghĩ trong game hay hơn, cá nhân hóa hơn trong suốt quá trình nuôi và phát triển của bé. Cần thể hiện được Model AI là key feature của game")
+  - **Vì sao cần:** não đã học thật (nếp quen, thích / ghét, giờ của chủ, chỗ ruột) nhưng ngoài vườn bé tự đi làm việc mà không cho thấy lý do, AI chạy cũng không có dấu hiệu gì, và Baby nói câu dài như Ultimate.
+  - **Mây hình "vì sao → muốn gì":** bé tự chọn việc thì mây hiện chuỗi hình lấy thẳng từ não của chính bé (`ThoughtRules.Explain`): nếp quen, giờ chờ chủ, đói / mệt, cảm giác đã học, chỗ ruột, trời, nét bẩm sinh. Cùng 1 việc, 2 bé nuôi khác nhau thì lý do khác nhau. Không nhắc tới hệ (thẻ chọn hệ vẫn giấu bé nghiêng hệ nào).
+  - **Bạn vừa làm gì cho bé:** tắm, cho ăn, vuốt, gọi dậy... mây hiện bé thấy thế nào (tim / tim nứt), có so với những lần trước.
+  - **AI phân vân:** lúc rảnh, 2–3 việc não đang muốn hiện cạnh nhau, AI trên máy chọn 1 số kèm lý do, rồi bé **đi làm đúng việc đó**. AI hỏng hoặc bị ngắt thì bé theo việc não muốn nhất. Bé không bao giờ đứng chờ AI.
+  - **AI nói thành lời:** chữ hiện dần trong mây. Mây có chữ hoặc đang chờ AI thì có dấu lấp lánh. 3 chấm "đang nghĩ" mang màu mắt của bé và **chỉ hiện khi AI đang chạy thật** (cả lúc bé nghĩ câu trả lời chat).
+  - **Chạm mây:** nghe bé nghĩ tiếp, từ Teen trở lên nối với một chuyện cũ bé còn nhớ; chạm lần nữa là mở ô trò chuyện để trả lời bé. Chưa có AI thì chạm chỉ thêm hình vì sao.
+  - **Lớn dần theo giai đoạn:**
+
+    | | Baby | Child | Teen | Adult | Ultimate |
+    |---|---|---|---|---|---|
+    | Câu dài tối đa (chữ) | 4 | 7 | 12 | 16 | 20 |
+    | Hình trong mây | 1 | 2 | 3 | 3 | 3 |
+    | Phân vân mấy việc | chưa biết | 2 | 3 | 3 | 3 |
+
+    Giới hạn chữ áp cho mọi câu AI viết cho bé (chat, chào, mong muốn...). Câu quá dài thì cắt ở chỗ ngắt câu, không có chỗ ngắt thì bỏ.
+  - **Câu nói đầu tiên:** lần đầu có bộ não AI và mỗi lần lên giai đoạn, bé nói 1 câu (mây viền vàng), giữ ở đầu trang Nhật ký. Không tốn lượt.
+  - **Nhịp riêng:** 8 tính cách có 8 nhịp mây (nhanh chậm, nhún, cỡ).
+  - **Chưa có AI:** chỉ có hình. Không có câu viết sẵn nào.
+  - **Lượt mỗi ngày (pin):** 10 lần nghĩ thành lời, 8 lần phân vân, cách nhau ít nhất 5 và 9 phút; chạm mây tính vào 40 lượt chat. Mây cách nhau ít nhất 35 giây, cùng 1 điều cách 6 phút.
+  - **Chưa đo được:** model thật (Qwen 0,8B / 0,5B) viết hay tới đâu, mất mấy giây, tốn pin bao nhiêu. Lời nhắc đã tính vừa bộ nhớ của model (`MindBudgetTests`).
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
