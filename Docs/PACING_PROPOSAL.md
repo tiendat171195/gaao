@@ -92,7 +92,7 @@ Mục tiêu đề xuất (để đo sau khi ra mắt): **D1 ≥ 40%, D7 ≥ 12%,
 | Cho ăn | +5 phút | |
 | Ăn quả vườn / món nấu | +10 / +15 phút | |
 | Tắm | +15 phút | cách lần được cộng trước ≥ 20 giờ (31/12) |
-| Ngủ trong ổ (1 giấc) | +15 phút | |
+| Ngủ trong ổ (1 giấc) | +15 phút | cách giấc được cộng trước ≥ 6 giờ (02/01) |
 | Vuốt ve (mỗi 15 giây xoa) | +3 phút | 20 phút / ngày |
 | Chơi đồ chơi (mỗi lượt) | +3 phút | 20 phút / ngày |
 | Hiểu ý bé (mong muốn) | +20 phút | |

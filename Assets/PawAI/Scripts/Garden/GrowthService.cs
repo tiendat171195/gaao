@@ -23,7 +23,7 @@ namespace PawAI.Garden
     /// <summary>
     /// Nhịp lớn mấy ngày đầu (Phase 23, C# thuần — Docs/PACING_PROPOSAL.md mục 3):
     ///  * Nghe các sự kiện có sẵn (chăm, ăn quả / món, chơi, hiểu ý, đi dạo, săn, sân tập, thuộc trò, nhiệm vụ) rồi cộng giờ thưởng
-    ///    qua <see cref="EvolutionService.AddGrowth(GrowthSource)"/> (trần 8 giờ / ngày, bé ốm không được, tắm liên tục không được).
+    ///    qua <see cref="EvolutionService.AddGrowth(GrowthSource)"/> (trần 8 giờ / ngày, bé ốm không được, tắm / ngủ liên tục không được).
     ///  * Thưởng mỗi lần lớn: Coin (EconomyConfig.EvolveCoins) · Teen thêm hạt việt quất · Adult thêm 1 đồ trang trí theo hệ ·
     ///    Ultimate thêm Vương miện (đã có thì đổi ra Coin bằng giá bán). Mỗi sao Ultimate: Coin.
     /// </summary>

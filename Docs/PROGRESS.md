@@ -1330,9 +1330,13 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Ngủ rồi gọi dậy liên tục không cộng giờ lớn** (Dat: "Chặn luôn"; GDD G101)
+  - Giấc ngủ chỉ cộng 15 phút lớn khi giấc được cộng trước đã cách ít nhất 6 giờ, lưu cùng bé, đếm riêng với tắm. Giấc không được cộng vẫn hồi sức. Bảng DEV ▸ Lớn có dòng "Ngủ".
+  - Còn hở, chưa sửa: vào một tầng Leo tháp rồi bỏ cuộc vẫn +20 phút lớn mà không tốn sức (đọc từ code: `DuelScene.Pay` báo `BattleEnded` cho mọi kết quả).
+  - Chưa chạy trong Unity thật. Thử trên máy: `Docs/BUILD.md` mục 33.
 - **31/12/2026 — Tắm liên tục không cộng giờ lớn** (Dat: "Chỉ cộng khi lâu không tắm thôi. Đang cộng liên tục, người chơi có thể spam"; GDD G101)
   - Tắm chỉ cộng 15 phút lớn khi lần được cộng trước đã cách ít nhất 20 giờ, mốc lưu cùng bé. Tắm giữa chừng vẫn sạch và vui, không hiện chữ. Bảng DEV ▸ Lớn có dòng còn bao nhiêu giờ.
-  - Còn hở, chưa sửa: cho ngủ rồi gọi dậy ngay, lần nào cũng +15 phút khi năng lượng dưới 95 (đo: 32 lần là đầy trần 8 giờ). Các việc khác đã có chặn riêng hoặc tốn sức.
+  - Còn hở lúc đó: cho ngủ rồi gọi dậy ngay, lần nào cũng +15 phút khi năng lượng dưới 95 (đo: 32 lần là đầy trần 8 giờ). Sửa ngày 02/01.
   - Chưa chạy trong Unity thật. Thử trên máy: `Docs/BUILD.md` mục 33.
 - **30/12/2026 — Điểm tập cộng vào mọi lực chiến, trần 20%** (Dat: "Có cộng chỉ số phụ này vào mọi lực chiến. Tuy nhiên có giới hạn trần… tối đa khoảng 20% thôi"; GDD **G100**)
   - `StatsRules.Compute` thêm điểm tập (Sức mạnh + Tốc độ + Chăm sóc): Máu, Công, Thủ, Tốc độ × tới 1,2, tăng chậm dần, đầy ở 600 điểm. Dùng chung cho Săn quái, 1vs1, Leo tháp.

@@ -612,11 +612,13 @@ Bảng DEV ▸ **Bẩn** là bé bốc mùi ngay.
 5. Tắm xong: khói tan dần trong khoảng 2 giây.
 6. Bé đói sôi bụng: nét sóng vàng cạnh bụng là 1 nét liền.
 
-## 33. Tắm chỉ cộng giờ lớn khi lâu không tắm (GDD G101)
+## 33. Tắm, ngủ chỉ cộng giờ lớn khi đã lâu (GDD G101)
 
-Bảng DEV ▸ tab **Lớn** có dòng "Tắm: … giờ nữa mới lại được cộng giờ lớn".
+Bảng DEV ▸ tab **Lớn** có 2 dòng "Tắm: …" và "Ngủ: …" ghi còn bao nhiêu giờ nữa mới lại được cộng giờ lớn.
 
 1. Tắm lần 1: chữ "+15 phút lớn" bay lên, dòng DEV ghi còn 20 giờ.
 2. Tắm lại ngay 2, 3 lần: bé vẫn tắm, vẫn sạch, không có chữ bay lên, số giờ lớn không nhảy thêm 15 phút. Riêng lần tắm vừa khớp điều ước hoặc nhiệm vụ ngày thì vẫn có chữ thưởng của việc đó.
 3. Tắt hẳn game, mở lại, tắm: vẫn không cộng.
 4. DEV ▸ **+24h** rồi tắm: lại có "+15 phút lớn".
+5. DEV ▸ **Buồn ngủ**, chạm 2 lần vào chòi cho bé ngủ: có "+15 phút lớn", dòng DEV ghi còn 6 giờ. Gọi dậy rồi cho ngủ lại 2, 3 lần: bé vẫn ngủ, không có chữ bay lên.
+6. DEV ▸ **+6h** 1 lần rồi cho ngủ lại lúc bé buồn ngủ: lại có "+15 phút lớn".

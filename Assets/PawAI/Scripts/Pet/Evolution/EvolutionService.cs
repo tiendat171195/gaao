@@ -164,16 +164,13 @@ namespace PawAI.Pet
 
         /// <summary>Còn bao nhiêu giờ nữa tắm mới lại được cộng giờ lớn (0 = lần tắm tới được cộng). Đếm từ lần tắm được cộng gần nhất,
         /// không phải lần tắm gần nhất: tắm thêm giữa chừng (bé đòi, bé bẩn) không làm mất phần thưởng ngày mai.</summary>
-        public double BathGrowthHoursLeft
-        {
-            get
-            {
-                DateTime? last = Growth?.LastBathGrowthUtc;
-                if (last == null) return 0.0;
-                double gap = _cfg.Evolution.GrowBathGapHours;
-                return Math.Min(gap, Math.Max(0.0, gap - (_time.UtcNow - last.Value).TotalHours));
-            }
-        }
+        public double BathGrowthHoursLeft => WaitLeft(Growth?.LastBathGrowthUtc, _cfg.Evolution.GrowBathGapHours);
+
+        /// <summary>Còn bao nhiêu giờ nữa bé ngủ mới lại được cộng giờ lớn (0 = giấc tới được cộng). Đếm từ giấc được cộng gần nhất.</summary>
+        public double SleepGrowthHoursLeft => WaitLeft(Growth?.LastSleepGrowthUtc, _cfg.Evolution.GrowSleepGapHours);
+
+        private double WaitLeft(DateTime? last, double gapHours) =>
+            last == null ? 0.0 : Math.Min(gapHours, Math.Max(0.0, gapHours - (_time.UtcNow - last.Value).TotalHours));
 
         /// <summary>Số phút thưởng mặc định của 1 việc (theo EvolutionConfig).</summary>
         public double MinutesFor(GrowthSource source)
@@ -202,7 +199,7 @@ namespace PawAI.Pet
 
         /// <summary>
         /// Cộng giờ thưởng cho 1 việc (số phút theo bảng EvolutionConfig). Bé ốm / không có bé: 0. Có trần mỗi ngày (8 giờ),
-        /// vuốt ve / đồ chơi có trần riêng (20 phút / ngày), vuốt ve cách nhau ≥ 15 giây mới tính, tắm cách lần được cộng trước ≥ 20 giờ.
+        /// vuốt ve / đồ chơi có trần riêng (20 phút / ngày), vuốt ve cách nhau ≥ 15 giây mới tính, tắm cách lần được cộng trước ≥ 20 giờ, ngủ ≥ 6 giờ.
         /// Đủ giờ thì bé vào kén chờ lớn.
         /// Trả số phút thật sự cộng.
         /// </summary>
@@ -232,6 +229,11 @@ namespace PawAI.Pet
                 if (g.LastBathGrowthUtc > now) g.LastBathGrowthUtc = now;   // giờ máy vừa bị chỉnh lùi: chờ nhiều nhất 1 khoảng, không kẹt mãi
                 if (BathGrowthHoursLeft > 0.0) return 0.0;   // mới tắm: bé vẫn sạch, vẫn vui, chỉ không cộng giờ lớn (không hiện chữ)
             }
+            else if (source == GrowthSource.Sleep)
+            {
+                if (g.LastSleepGrowthUtc > now) g.LastSleepGrowthUtc = now;
+                if (SleepGrowthHoursLeft > 0.0) return 0.0;   // ngủ rồi gọi dậy liên tục: bé vẫn ngủ, vẫn hồi sức, chỉ không cộng giờ lớn
+            }
             double room = Math.Max(0.0, c.BonusGrowthCapHours * 60.0 - g.BonusHoursToday * 60.0);
             double add = Math.Min(minutes, room);
             bool capped = room - add <= 1e-6;
@@ -247,6 +249,7 @@ namespace PawAI.Pet
             }
             else if (source == GrowthSource.Toy) g.ToyMinutesToday += add;
             else if (source == GrowthSource.Bath) g.LastBathGrowthUtc = now;
+            else if (source == GrowthSource.Sleep) g.LastSleepGrowthUtc = now;
             g.BonusHoursToday += add / 60.0;
             g.GrowthHours += add / 60.0;
             _bus.Publish(new GrowthGained(source, add, capped));

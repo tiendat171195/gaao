@@ -10,6 +10,7 @@ namespace PawAI.Tests
     /// <summary>
     /// GDD G101 (Dat 31/12: "Chỉ cộng khi lâu không tắm thôi. Đang cộng liên tục, người chơi có thể spam"): tắm chỉ cộng giờ lớn khi cách lần
     /// được cộng trước ≥ 20 giờ; tắm thêm vẫn sạch vẫn vui, không hiện chữ "+15 phút lớn"; tắt mở game không lách được.
+    /// Ngủ cũng vậy, cách 6 giờ (Dat 02/01: "Chặn luôn").
     /// </summary>
     public class BathGrowthTests
     {
@@ -139,6 +140,67 @@ namespace PawAI.Tests
             _f.Evo.AddGrowth(GrowthSource.Walk, 8 * 60);
             Assert.AreEqual(0.0, Bathe(), 1e-9, "đã đủ 8 giờ thưởng hôm nay");
             Assert.AreEqual(0.0, _f.Evo.BathGrowthHoursLeft, 1e-9, "không được cộng thì chưa tính là lần được cộng");
+        }
+
+        // ------------------------------------------------------------------ ngủ (Dat 02/01 "Chặn luôn")
+
+        /// <summary>Cho bé (đang buồn ngủ) ngủ 1 lần rồi gọi dậy, trả số phút lớn được cộng.</summary>
+        private double NapAndWake()
+        {
+            _f.Pets.SetNeedForDebug(NeedType.Energy, 60f);
+            double before = _f.Evo.BonusHoursLeftToday;
+            Assert.AreEqual(CareResult.Ok, _f.Care.Sleep());
+            double got = (before - _f.Evo.BonusHoursLeftToday) * 60.0;
+            _f.Care.Wake();
+            Assert.IsFalse(_f.Pets.Current.IsSleeping);
+            return got;
+        }
+
+        [Test]
+        public void SleepAndWakeOverAndOver_GrowsOnlyOnce()
+        {
+            Assert.AreEqual(15.0, NapAndWake(), 1e-6, "giấc đầu: được cộng");
+            for (int i = 0; i < 40; i++)
+            {
+                _f.Time.Advance(TimeSpan.FromSeconds(20));
+                Assert.AreEqual(0.0, NapAndWake(), 1e-9, "ngủ rồi gọi dậy lần " + (i + 2));
+            }
+            Assert.AreEqual(1, _shown.Count, "không được cộng thì không hiện chữ");
+        }
+
+        [Test]
+        public void NapAndNight_BothGrow_ShortGapDoesNot()
+        {
+            Assert.AreEqual(15.0, NapAndWake(), 1e-6, "ngủ trưa");
+            Wait(5.9);
+            Assert.AreEqual(0.0, NapAndWake(), 1e-9, "chưa đủ 6 giờ");
+            Wait(0.2);
+            Assert.AreEqual(15.0, NapAndWake(), 1e-6, "ngủ đêm: giấc lỡ ở giữa không bắt chờ lại từ đầu");
+        }
+
+        [Test]
+        public void SleepWithoutGrowth_StillRestoresEnergy()
+        {
+            NapAndWake();
+            _f.Pets.SetNeedForDebug(NeedType.Energy, 30f);
+            Assert.AreEqual(CareResult.Ok, _f.Care.Sleep());
+            _f.Time.Advance(TimeSpan.FromHours(1));
+            _f.Pets.Tick();
+            Assert.Greater(_f.Pets.Current.Needs.Energy, 31f);
+        }
+
+        [Test]
+        public void SleepWait_SurvivesClosingTheGame_AndIsSeparateFromBath()
+        {
+            NapAndWake();
+            Reopen();
+            Assert.AreEqual(6.0, _f.Evo.SleepGrowthHoursLeft, 1e-3);
+            Assert.AreEqual(0.0, NapAndWake(), 1e-9, "tắt mở game rồi cho ngủ lại");
+            Assert.AreEqual(15.0, Bathe(), 1e-6, "tắm đếm giờ riêng");
+            _f.Pets.Current.Growth.LastSleepGrowthUtc = _f.Time.UtcNow.AddDays(30);   // giờ máy bị chỉnh lùi
+            Assert.AreEqual(0.0, NapAndWake(), 1e-9);
+            Wait(6.1);
+            Assert.AreEqual(15.0, NapAndWake(), 1e-6);
         }
 
         [Test]

@@ -228,7 +228,10 @@ namespace PawAI.Core
         /// 20 giờ = bé sạch 100 tụt tới lúc trông thấy bẩn (sạch dưới 40, hao 3 / giờ), nên tắm mỗi ngày 1 lần vẫn đủ thưởng.</summary>
         public float GrowBathMinutes = 15f;
         public float GrowBathGapHours = 20f;
+        /// <summary>Ngủ: cách giấc ĐƯỢC CỘNG trước ít nhất GrowSleepGapHours giờ, không thì cho ngủ rồi gọi dậy liên tục là đầy trần cả ngày
+        /// (Dat 02/01 "Chặn luôn", GDD G101). 6 giờ: ngủ trưa và ngủ đêm vẫn đủ thưởng.</summary>
         public float GrowSleepMinutes = 15f;
+        public float GrowSleepGapHours = 6f;
         /// <summary>Vuốt ve: mỗi lần xoa cách lần được thưởng trước ≥ GrowStrokeGapSeconds giây thì +3 phút, tối đa 20 phút / ngày.</summary>
         public float GrowStrokeMinutes = 3f;
         public float GrowStrokeGapSeconds = 15f;
