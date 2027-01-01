@@ -20,7 +20,7 @@ namespace PawAI.Garden.View
     /// Phase 5.2: đồ trang trí đã mua đứng sẵn trong vườn; mua món mới thì camera lia tới, món đó bật lên, NavMesh nướng lại.
     /// Phase 10.1: ngày / đêm theo giờ máy (DayNightView): nắng đổi theo giờ, đêm có đom đóm, sao trên hồ, đèn tự sáng, dế kêu.
     /// </summary>
-    public sealed class GardenScene : MonoBehaviour
+    public sealed partial class GardenScene : MonoBehaviour
     {
         private NavMeshDataInstance _navMesh;
         private NavMeshData _navData;
@@ -205,7 +205,7 @@ namespace PawAI.Garden.View
             _scenery = built.Scenery;
             if (_scenery != null)   // Phase 21: vườn 3D — nhìn xa tới núi, sương mỏng dần ra chân trời, cỏ rạp theo bé
             {
-                _scenery.PetFeet = () => Pet != null ? Pet.transform.position : (Vector3?)null;
+                _scenery.PetFeet = () => Visit != null ? Visit.MyFeet : Pet != null ? Pet.transform.position : (Vector3?)null;
                 RenderSettings.fogStartDistance = 32f;
                 RenderSettings.fogEndDistance = 210f;
                 cam.farClipPlane = 420f;
@@ -484,7 +484,7 @@ namespace PawAI.Garden.View
             UpdatePondSound();
             if (_dayNight.Dusk && _habits.Show == null) _dayNight.Dusk = false;   // hết pháo / đèn bay khuất: trời sáng lại
             UpdateBond(Time.deltaTime);
-            if (_daily == null) return;
+            if (_daily == null || Visit != null) return;
             if ((_dayCheck -= Time.deltaTime) <= 0f)   // để qua đêm: sang ngày mới thì đổi chỗ kho báu
             {
                 _dayCheck = 5f;
@@ -818,6 +818,7 @@ namespace PawAI.Garden.View
 
         private IEnumerator Farewell(PetDied e)
         {
+            EndVisit();   // đang ở nhà bạn: về ngay
             PetController dying = Pet;
             Pet = null;
             _router.SetPet(null);

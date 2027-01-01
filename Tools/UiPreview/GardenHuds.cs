@@ -18,7 +18,7 @@ namespace UiPreview
     {
         private const string GardenBack = "3d/vuon.png";
 
-        /// <summary>Menu 9 mục như SceneFlowHud.</summary>
+        /// <summary>Menu 10 mục như SceneFlowHud.</summary>
         private static void OpenMenu(RectTransform button)
         {
             foreach (Text t in UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None))   // gợi ý mấy lần đầu tắt khi menu mở (SceneFlow lo)
@@ -26,7 +26,7 @@ namespace UiPreview
             ActionMenu.Open(button, new List<ActionMenu.Item>
             {
                 new ActionMenu.Item("Cho ăn", UiIcon.Feed, null, "Đang đói"), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, null),
-                new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Đấu trường", UiIcon.Sword, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null), new ActionMenu.Item("Album", UiIcon.Camera, null),
+                new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Đấu trường", UiIcon.Sword, null), new ActionMenu.Item("Bạn bè", UiIcon.Heart, null, null, true), new ActionMenu.Item("Nhật ký", UiIcon.Book, null), new ActionMenu.Item("Album", UiIcon.Camera, null),
                 new ActionMenu.Item("Battle pass", UiIcon.Pass, null, null, true), new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, null, true), new ActionMenu.Item("Cài đặt", UiIcon.Gear, null),
             });
         }

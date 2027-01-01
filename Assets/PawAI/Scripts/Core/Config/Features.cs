@@ -108,6 +108,11 @@ namespace PawAI.Core
         /// <summary>Mua bằng tiền thật (GDD G90). Tắt thì không bán Ngọc Mắt Mèo nữa; Ngọc đã có vẫn tiêu được, đơn đã trả tiền vẫn được giao đủ.</summary>
         public static bool RealMoney;
 
+        /// <summary>
+        /// Bạn bè (GDD G102): kết bạn bằng mã, nhắn tin, khiêu chiến, qua thăm nhà bạn cho 2 bé chơi với nhau. Chưa có máy chủ thì bạn là hàng xóm của game.
+        /// </summary>
+        public static bool Friends;
+
         static Features() => Reset();
 
         /// <summary>Về đúng bản Phase 1: mọi tính năng gác lại đều tắt (đi dạo, PvP 1vs1, Leo tháp bật).</summary>
@@ -130,6 +135,7 @@ namespace PawAI.Core
             FlowerArch = true;   // Dat 23/12: bật lại vòm hồng, dời ra lối dạo ven hồ
             ElementStone = true;   // Dat 26/12
             RealMoney = true;      // Dat 26/12
+            Friends = true;
         }
 
         /// <summary>Bật hết (bảng DEV / test của các tính năng đã gác).</summary>

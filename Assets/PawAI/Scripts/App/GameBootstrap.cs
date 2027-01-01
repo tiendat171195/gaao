@@ -23,6 +23,7 @@ namespace PawAI.App
         private PetService _pets;
         private INetworkManager _net;
         private OnlineService _online;
+        private SocialService _social;   // bạn bè (GDD G102)
         private TipService _tips;
         private TutorialService _tutorial;
         private MobileNotificationScheduler _notifyOs;
@@ -232,15 +233,26 @@ namespace PawAI.App
                 var serverNet = new ServerNetworkManager(api.PvpUrl, () => _online.Account.Token, time, cfg, null, log, Application.version);
                 Services.Register(serverNet);
                 _net = serverNet;
+                if (Features.Friends)
+                {
+                    serverNet.KeepOnline = true;   // bạn bè thấy mình đang chơi, tin nhắn + lời khiêu chiến tới ngay
+                    _social = new SocialService(new ServerFriends(api, serverNet, () => _online.State == OnlineState.Online));
+                }
                 _online.Start();
                 Debug.Log("[PawAI] Máy chủ: " + url);
             }
             else
             {
                 _net = new LocalNetworkManager(time, new SeededRandom(rng.NextUInt()), cfg);
+                if (Features.Friends) _social = new SocialService(new LocalFriends(save, time, new SeededRandom(rng.NextUInt()), cfg, SceneFlow.MyFriendPet, () => rank.Elo));
                 Debug.Log("[PawAI] Chưa cấu hình máy chủ: chơi offline, PvP với người chơi ảo trên máy");
             }
             Services.Register(_net);
+            if (_social != null)
+            {
+                _social.MyPet = SceneFlow.MyFriendPet;
+                Services.Register(_social);
+            }
             _payments = CreatePayments(save, gems, bus, log);   // mua Ngọc Mắt Mèo bằng tiền thật (GDD G90)
             Services.Register(_payments);
             gameObject.AddComponent<FrameGuard>();       // máy tụt khung hình thì tự giảm độ nét cảnh 3D
@@ -461,6 +473,7 @@ namespace PawAI.App
 #endif
             _online?.Update(Time.unscaledDeltaTime);   // tài khoản, giờ máy chủ, sao lưu
             _payments?.Update(Time.unscaledDeltaTime);   // cửa hàng tiền thật: nối lại, hỏi lại đơn đang chờ
+            _social?.Update(Time.unscaledDeltaTime);   // bạn bè: danh sách, tin nhắn
             _net?.Update();   // tìm trận / nhịp trận PvP (mạng giả lập: người chơi ảo vào hàng chờ)
             _notifyOs?.Tick();   // chờ người chơi trả lời hộp thoại xin quyền thông báo
             _mindHost?.Tick(Time.unscaledDeltaTime);   // tải model, nạp model khi bé cần nghĩ, giải phóng khi nghỉ lâu
@@ -502,6 +515,12 @@ namespace PawAI.App
                 _brain?.BeginVisit();
                 _instinct?.BeginVisit();   // bạn quay lại: bé ra đón
                 _online?.OnResume();   // đồng bộ giờ lại / nối lại máy chủ
+                if (_social != null && _net is ServerNetworkManager live)
+                {
+                    live.KeepOnline = true;
+                    live.RetryNow();
+                    _social.Refresh();
+                }
                 _payments?.RetryNow();
                 _notifications?.OnForeground();   // đang ở trong game: xóa lịch + thông báo đang hiện
             }

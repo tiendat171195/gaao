@@ -154,7 +154,13 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 | `POST /v1/purchases` | Kiểm 1 biên lai nạp tiền: `valid`, `invalid` hoặc `unknown` (hỏi lại sau). |
 | `GET /v1/purchases` | Đơn đã trả tiền của tài khoản (đơn nào đã hoàn tiền) + cửa hàng máy chủ kiểm được. |
 | `POST /v1/apple/notifications` | Apple báo hoàn tiền (App Store Server Notifications V2, chỉ tin khi có chữ ký của Apple). |
-| `GET /v1/pvp` | WebSocket tìm trận + PvP. |
+| `GET /v1/friends` | Mã kết bạn của mình, danh sách bạn, lời mời đến / đi. Các lệnh đổi danh sách bên dưới cũng trả danh sách mới. |
+| `POST /v1/friends/add` · `POST /v1/friends/{id}/accept` | Gửi lời mời bằng mã · nhận lời mời. |
+| `DELETE /v1/friends/{id}` (`?block=1` = chặn) | Từ chối / hủy bạn / chặn. |
+| `GET /v1/friends/{id}/chat` · `POST /v1/friends/{id}/chat` | Đọc (đánh dấu đã đọc) · gửi tin nhắn. |
+| `POST /v1/friends/{id}/visit` | 2 bé vừa chơi với nhau: cộng điểm thân. |
+| `PUT /v1/me/pet` | Gửi bé của mình lên cho bạn bè qua thăm / đấu lúc mình vắng. |
+| `GET /v1/pvp` | WebSocket tìm trận + PvP + khiêu chiến bạn + báo tin nhắn / lời mời mới. |
 
 Đường dẫn nào cần đăng nhập thì gửi header `Authorization: Bearer <mã đăng nhập>`. Tin nhắn có dạng như trong `Assets/PawAI/Scripts/Online/Protocol.cs`. Khi đổi luật trận hoặc tin nhắn thì tăng `NetProto.Version`: bản game cũ sẽ được báo "hãy cập nhật".
 

@@ -1,0 +1,434 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using PawAI.Battle;
+using PawAI.Battle.View;
+using PawAI.Core;
+using PawAI.Core.Unity;
+using PawAI.Garden;
+using PawAI.Garden.View;
+using PawAI.Online;
+using PawAI.Pet;
+using UnityEngine;
+
+namespace PawAI.App
+{
+    /// <summary>
+    /// Bạn bè (GDD G102): danh sách, thêm bạn bằng mã, nhắn tin, khiêu chiến, qua thăm nhà bạn. Luật + dữ liệu ở SocialService / FriendRules,
+    /// 2 bé chơi với nhau ở PlayDate + VisitView; ở đây chỉ nối các thẻ, màn với nhau.
+    /// </summary>
+    public static partial class SceneFlow
+    {
+        /// <summary>Trận với bạn: mã bạn (rủ đấu lại) + dòng phụ dưới tên đối thủ.</summary>
+        private sealed class FriendDuel
+        {
+            public string Id, Title;
+        }
+
+        private static bool _friendsHooked;
+        private static VisitReport _visit;
+
+        /// <summary>Đang dẫn bé qua nhà bạn.</summary>
+        public static bool Visiting { get; private set; }
+
+        private static SocialService Social => Features.Friends && _services != null && _services.TryGet(out SocialService s) ? s : null;
+        private static bool FriendsOn => Social != null;
+        private static bool FriendsWaiting => Social != null && Social.Waiting > 0;
+
+        /// <summary>Thẻ bé của mình cho bạn bè xem (qua thăm, đấu lúc mình vắng). null = chưa có bé / vườn chưa mở.</summary>
+        public static FriendPet MyFriendPet()
+        {
+            if (_services == null || !_services.TryGet(out PetService pets) || !pets.HasPet) return null;
+            int decor = 0;
+            if (pets.Cosmetics != null)
+                foreach (DecorKind d in pets.Cosmetics.Decor) decor |= 1 << (int)d;
+            return new FriendPet { Ticket = NetTicket.From(MyTicket()), Decor = decor };
+        }
+
+        private static void HookFriends()
+        {
+            SocialService social = Social;
+            if (social == null || _friendsHooked) return;
+            _friendsHooked = true;
+            social.NewLine += (f, l) => FriendToast(f.Name + ": " + Short(l.Text, 60));
+            social.NewRequest += f => FriendToast(f.Name + " muốn kết bạn với bạn. Mở chân mèo, chọn Bạn bè để xem nhé");
+            if (!(_services.Get<INetworkManager>() is ServerNetworkManager net)) return;
+            net.Challenged += OnChallenged;
+            net.ChallengeEnded += OnChallengeEnded;
+            net.MatchFound += OnFriendlyFound;
+        }
+
+        /// <summary>Báo 1 dòng khi đang ngắm vườn; đang bận (đấu, mở thẻ, học hướng dẫn) thì thôi, đã có chấm đỏ ở nút chân mèo.</summary>
+        private static void FriendToast(string text)
+        {
+            if (AtGarden && !GardenUi.IsOpen && !Guiding && !_inCeremony) GardenUi.Toast(text, 3.6f);
+        }
+
+        private static string Short(string s, int max) => s == null ? "" : s.Length <= max ? s : s.Substring(0, max - 1).TrimEnd() + "…";
+
+        // ------------------------------------------------------------------ danh sách
+
+        public static void OpenFriends()
+        {
+            SocialService social = Social;
+            if (Garden == null || InFight || social == null) return;
+            social.CloseChat();
+            social.Refresh();
+            GardenUi.ShowFriends(FriendsPageNow, new FriendsActs
+            {
+                Open = OpenFriend,
+                Accept = id => social.Accept(id, err => Said(err, "Đã là bạn của nhau! Dẫn bé qua chơi đi nào")),
+                Refuse = id => social.Remove(id, false, err => Said(err, null)),
+                Add = () => GardenUi.AskFriendCode((code, answer) => social.Add(code, err =>
+                {
+                    answer(err);
+                    if (err == null) GardenUi.Toast("Đã gửi lời mời kết bạn", 2.6f);
+                }), OpenFriends),
+                CopyCode = () =>
+                {
+                    GUIUtility.systemCopyBuffer = FriendRules.FormatCode(social.Code);
+                    GardenUi.Toast("Đã chép mã " + FriendRules.FormatCode(social.Code) + ", dán gửi cho bạn bè nhé");
+                },
+            });
+        }
+
+        private static void Said(string err, string ok)
+        {
+            string t = err ?? ok;
+            if (t != null) GardenUi.Toast(t, 3f);
+        }
+
+        private static FriendsPage FriendsPageNow()
+        {
+            SocialService social = Social;
+            var page = new FriendsPage
+            {
+                Code = social.Live && social.Code != null ? FriendRules.FormatCode(social.Code) : null,
+                Note = social.Live ? social.Error ?? (social.Loaded ? null : "Đang nối máy chủ...")
+                                   : "Bạn đang chơi không mạng, nên bạn bè ở đây là hàng xóm của game. Có máy chủ thì kết bạn được với người thật.",
+            };
+            foreach (FriendInfo f in social.Requests)
+                page.Asking.Add(new FriendRow { Id = f.Id, Name = f.Name, Asking = true, Sub = PetLineOf(f) });
+            foreach (FriendInfo f in social.Friends)
+                page.Friends.Add(new FriendRow
+                {
+                    Id = f.Id, Name = f.Name, Online = f.Online, Unread = f.Unread,
+                    Sub = f.Unread > 0 && f.Last != null ? Short(f.Last.Text, 48) : PetLineOf(f) + " · " + FriendRules.NameOf(FriendRules.Level(f.Bond)),
+                });
+            foreach (FriendInfo f in social.Sent)
+                page.Sent.Add(new FriendRow { Id = f.Id, Name = f.Name, Sub = "Chạm để rút lời mời" });
+            int v = 17;
+            void Mix(string s) => v = unchecked(v * 31 + (s ?? "").GetHashCode());
+            Mix(page.Code);
+            Mix(page.Note);
+            foreach (List<FriendRow> rows in new[] { page.Asking, page.Friends, page.Sent })
+            {
+                Mix("|");
+                foreach (FriendRow r in rows) Mix(r.Id + r.Name + r.Sub + r.Online + r.Unread);
+            }
+            page.Version = v;
+            return page;
+        }
+
+        private static string PetNameOf(FriendInfo f) => f.Pet?.Ticket != null ? f.Pet.Ticket.PetName : null;
+
+        private static string PetLineOf(FriendInfo f)
+        {
+            string pet = PetNameOf(f);
+            return pet == null ? "Chưa có bé" : "Bé " + pet + ", " + ElementSkills.StageName(f.Pet.Ticket.Stage);
+        }
+
+        // ------------------------------------------------------------------ 1 người bạn
+
+        private static void OpenFriend(string id)
+        {
+            SocialService social = Social;
+            FriendInfo f = social.Find(id);
+            if (f == null)
+            {
+                FriendInfo sent = null;
+                foreach (FriendInfo s in social.Sent)
+                    if (s.Id == id) sent = s;
+                if (sent == null) return;
+                GardenUi.ShowChoice(sent.Name, sent.Name + " chưa trả lời lời mời kết bạn của bạn.", new[] { "Rút lời mời", "Để sau" }, i =>
+                {
+                    if (i == 0) social.Remove(id, false, err => Said(err, "Đã rút lời mời"));
+                    OpenFriends();
+                });
+                return;
+            }
+            FriendBond bond = FriendRules.Level(f.Bond);
+            int next = FriendRules.ToNext(f.Bond);
+            string mine = _services.Get<PetService>().Current?.Name ?? "Bé nhà bạn", pet = PetNameOf(f);
+            string body = (pet == null ? f.Name + " chưa có bé." : mine + " và " + pet + ": " + FriendRules.NameOf(bond) + (next > 0 ? " (thêm " + next + " điểm thân nữa là lên bậc)" : "") + ".")
+                          + "\n" + (!social.Live ? "Hàng xóm của game" : f.Online ? "Đang chơi" : Seen(f.SeenMs)) + " · Elo " + f.Elo;
+            GardenUi.ShowChoice(f.Name, body, new[]
+            {
+                "Qua nhà chơi · 2 bé gặp nhau ở vườn nhà " + f.Name,
+                "Nhắn tin" + (f.Unread > 0 ? " · " + f.Unread + " tin chưa đọc" : ""),
+                "Khiêu chiến · đấu giao hữu, không tính Elo",
+                "Hủy kết bạn",
+                "Quay lại",
+            }, i =>
+            {
+                switch (i)
+                {
+                    case 0: VisitFriend(id); break;
+                    case 1: OpenFriendTalk(id); break;
+                    case 2: ChallengeFriend(id); break;
+                    case 3: AskUnfriend(f); break;
+                    default: OpenFriends(); break;
+                }
+            }, new[] { pet != null, true, pet != null, true, true }, new[] { UiIcon.Home, UiIcon.Chat, UiIcon.Sword, UiIcon.Close, UiIcon.Back });
+        }
+
+        private static string Seen(long ms)
+        {
+            if (ms <= 0) return "Đang vắng";
+            double min = (DateTime.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime).TotalMinutes;
+            return min < 2 ? "Vừa mới chơi" : min < 60 ? "Chơi " + (int)min + " phút trước" : min < 60 * 24 ? "Chơi " + (int)(min / 60) + " giờ trước" : "Chơi " + (int)(min / 60 / 24) + " ngày trước";
+        }
+
+        private static void AskUnfriend(FriendInfo f)
+        {
+            SocialService social = Social;
+            void Cut(bool block) => social.Remove(f.Id, block, err =>
+            {
+                Said(err, block ? "Đã chặn " + f.Name : "Đã hủy kết bạn với " + f.Name);
+                OpenFriends();
+            });
+            const string Lost = "Tin nhắn và điểm thân của 2 bé sẽ mất.";
+            if (social.Live)
+                GardenUi.ShowChoice("Hủy kết bạn với " + f.Name + "?", Lost, new[] { "Hủy kết bạn", "Hủy và chặn · không gửi lời mời cho bạn được nữa", "Thôi" }, i =>
+                {
+                    if (i < 2) Cut(i == 1);
+                    else OpenFriend(f.Id);
+                });
+            else
+                GardenUi.ShowChoice("Hủy kết bạn với " + f.Name + "?", Lost, new[] { "Hủy kết bạn", "Thôi" }, i =>
+                {
+                    if (i == 0) Cut(false);
+                    else OpenFriend(f.Id);
+                });
+        }
+
+        // ------------------------------------------------------------------ nhắn tin
+
+        private static void OpenFriendTalk(string id)
+        {
+            SocialService social = Social;
+            FriendInfo f = social.Find(id);
+            if (f == null) return;
+            social.OpenChat(id);
+            GardenUi.ShowFriendTalk(f.Name, social.Live ? null : "Hàng xóm của game, trả lời bằng câu có sẵn", () => social.ChatVersion, TalkLines,
+                text => social.Say(text, err => GardenUi.Toast("Chưa gửi được: " + err, 3f)), FriendRules.TextMax, () =>
+                {
+                    social.CloseChat();
+                    OpenFriend(id);
+                });
+        }
+
+        private static IList<FriendTalkLine> TalkLines()
+        {
+            SocialService social = Social;
+            var list = new List<FriendTalkLine>();
+            if (!social.LinesLoaded)
+            {
+                list.Add(new FriendTalkLine { Event = true, Text = social.ChatError ?? "Đang tải tin nhắn..." });
+                return list;
+            }
+            int from = Mathf.Max(0, social.Lines.Count - 80);   // khung chat chỉ dựng 80 tin gần nhất cho nhẹ
+            for (int i = from; i < social.Lines.Count; i++)
+            {
+                FriendLine l = social.Lines[i];
+                DateTime at = DateTimeOffset.FromUnixTimeMilliseconds(l.Ms).LocalDateTime;
+                list.Add(new FriendTalkLine
+                {
+                    Mine = l.Mine, Event = l.Kind != (int)FriendLineKind.Text, Text = l.Text,
+                    When = (at.Date == DateTime.Now.Date ? "" : at.Day + "/" + at.Month + " ") + at.ToString("HH:mm", CultureInfo.InvariantCulture),
+                });
+            }
+            return list;
+        }
+
+        /// <summary>TickHud gọi: thẻ chat đã đóng thì tin tới sau mới tính là chưa đọc.</summary>
+        private static void TickFriends()
+        {
+            if (!GardenUi.FriendTalkOpen) Social?.CloseChat();
+        }
+
+        // ------------------------------------------------------------------ khiêu chiến
+
+        /// <summary>
+        /// Bạn đang chơi: gửi lời mời, chờ 30 giây, nhận lời thì vào đấu thật. Bạn vắng (hoặc hàng xóm): đấu với bé của bạn do máy điều khiển, nói rõ trước.
+        /// Cả 2 đều là đấu giao hữu: không Elo, không Coin.
+        /// </summary>
+        public static void ChallengeFriend(string id)
+        {
+            FriendInfo f = Social?.Find(id);
+            if (f == null || Garden == null || InFight) return;
+            if (!RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out string reason))
+            {
+                GardenUi.Toast("Chưa đấu được: bé " + reason, 3f);
+                return;
+            }
+            if (Social.Live && f.Online && _services.Get<INetworkManager>() is ServerNetworkManager net && net.Challenge(id, MyTicket()))
+            {
+                GardenUi.ShowDuelAsk("Khiêu chiến " + f.Name, "Đã gửi lời mời, chờ " + f.Name + " trả lời...", (float)FriendRules.ChallengeSeconds + 3f, null, null, "Thôi", net.StopChallenge);
+                return;
+            }
+            OfferPuppet(f, Social.Live ? f.Name + " đang vắng." : "");
+        }
+
+        private static void OfferPuppet(FriendInfo f, string why)
+        {
+            string pet = PetNameOf(f);
+            if (pet == null)
+            {
+                GardenUi.Toast(f.Name + " chưa có bé để đấu", 3f);
+                return;
+            }
+            GardenUi.ShowChoice("Đấu với bé " + pet, (why.Length > 0 ? why + " " : "") + "Máy sẽ điều khiển bé " + pet + " của " + f.Name + ". Không tính Elo, không có Coin.",
+                new[] { "Vào đấu", "Thôi" }, i =>
+                {
+                    if (i != 0 || Garden == null || InFight) return;
+                    OpponentInfo o = SocialService.Opponent(f, _services.Get<GameConfig>());
+                    StartDuel(o, (ulong)DateTime.UtcNow.Ticks, null, true, new FriendDuel { Id = f.Id, Title = "Máy điều khiển" });
+                });
+        }
+
+        private static void OnChallenged(DuelAskMsg m)
+        {
+            var net = (ServerNetworkManager)_services.Get<INetworkManager>();
+            bool can = AtGarden && !Guiding && !_inCeremony && !GardenUi.CapturesInput && RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out _);
+            if (!can)
+            {
+                net.Answer(m.Id, null);
+                return;
+            }
+            GardenUi.ShowDuelAsk(m.Name + " khiêu chiến!", m.Name + " và bé " + m.PetName + " (Elo " + m.Elo + ") rủ bạn đấu giao hữu, không tính Elo.", (float)FriendRules.ChallengeSeconds,
+                "Nhận lời", () =>
+                {
+                    if (!net.Answer(m.Id, MyTicket())) GardenUi.Toast("Chưa nối được máy chủ, bạn thử lại nhé", 3f);
+                }, "Từ chối", () => net.Answer(m.Id, null));
+        }
+
+        private static void OnChallengeEnded(string id, string why)
+        {
+            if (GardenUi.DuelAskOpen) GardenUi.Close();
+            if (InFight) return;
+            FriendInfo f = Social?.Find(id);
+            string name = f?.Name ?? "Bạn ấy";
+            switch (why)
+            {
+                case DuelAskMsg.Stop: GardenUi.Toast(name + " đã rút lời khiêu chiến", 2.6f); break;
+                case DuelAskMsg.Offline when f != null: OfferPuppet(f, name + " vừa rời game."); break;
+                case DuelAskMsg.Timeout: GardenUi.Toast(name + " chưa trả lời kịp", 2.6f); break;
+                case DuelAskMsg.Busy: GardenUi.Toast(name + " đang bận đấu trận khác", 2.6f); break;
+                default: GardenUi.Toast(name + " chưa đấu được lúc này", 2.6f); break;
+            }
+        }
+
+        /// <summary>Cả 2 đã nhận lời: vào thẳng trận (cùng đường với trận xếp hạng qua máy chủ).</summary>
+        private static void OnFriendlyFound(MatchInfo match)
+        {
+            if (!match.Friendly) return;
+            if (GardenUi.DuelAskOpen) GardenUi.Close();
+            CloseTower();
+            if (Visiting && Garden != null) Garden.EndVisit();
+            if (!CanEnterDuel(_services.Get<INetworkManager>())) return;
+            StartDuel(match.Opponent, match.Seed, match.Feed, false, new FriendDuel { Id = match.Opponent.PlayerId, Title = "Đấu giao hữu · Elo " + match.Opponent.Elo });
+        }
+
+        private static DuelReward FriendReward(NetMatchFeed feed)
+        {
+            var r = new DuelReward();
+            if (feed != null && feed.End == null) r.Notes.Add(feed.Lost ? "Mất kết nối máy chủ" : "Bỏ cuộc");
+            r.Notes.Add("Đấu giao hữu: không tính Elo");
+            return r;
+        }
+
+        // ------------------------------------------------------------------ qua thăm nhà bạn
+
+        /// <summary>Dẫn bé qua nhà bạn: 2 bé gặp nhau ở vườn nhà bạn, tự chơi với nhau hoặc theo nút bạn bấm. Bé bạn là bản bạn gửi lên lần cuối, do game điều khiển.</summary>
+        public static void VisitFriend(string id)
+        {
+            SocialService social = Social;
+            FriendInfo f = social?.Find(id);
+            if (f?.Pet?.Ticket == null || Garden == null || InFight || _towerMap != null) return;
+            var pets = _services.Get<PetService>();
+            if (!pets.HasPet || Garden.Pet == null) return;
+            PetData me = pets.Current;
+            string no = me.IsSleeping ? "đang ngủ, chờ bé dậy đã nhé"
+                      : !_services.Get<HealthService>().CanTrain ? "đang ốm, khỏe lại rồi hãy đi chơi"
+                      : me.Needs.Energy < 8f ? "mệt quá rồi, cho bé ngủ một giấc đã nhé" : null;
+            if (no != null)
+            {
+                GardenUi.Toast(me.Name + " " + no, 3f);
+                return;
+            }
+            var evo = _services.Get<EvolutionService>();
+            OpponentInfo o = SocialService.Opponent(f, _services.Get<GameConfig>());
+            FriendBond bond = FriendRules.Level(f.Bond);
+            _visit = new VisitReport();
+            GardenUi.Close();
+            GardenUi.ClearNotices();
+            PawAI.Walk.View.WalkPostcardView.HideNow();
+            VisitView v = Garden.BeginVisit(new VisitPlan
+            {
+                Mine = new VisitGuest { Name = me.Name, Dna = me.Dna, Look = evo.Look, Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None, Stage = evo.Stage },
+                Theirs = new VisitGuest { Name = o.PetName, Dna = o.Dna, Look = BotPlayers.LookFor(o.Stage, o.Form, _services.Get<GameConfig>().Evolution), Accessory = o.Accessory, Stage = o.Stage },
+                Title = "Vườn nhà " + f.Name,
+                Sub = me.Name + " và " + o.PetName + " · " + FriendRules.NameOf(bond),
+                Bond = (int)bond,
+                Decor = f.Pet.Decor,
+                Played = Count,
+            }, () => VisitClosed(f.Id, me.Name, o.PetName));
+            Visiting = v != null;
+        }
+
+        private static void Count(MeetAct a)
+        {
+            switch (a)
+            {
+                case MeetAct.Chase: _visit.Chase++; break;
+                case MeetAct.Spar: _visit.Spar++; break;
+                case MeetAct.Lick: _visit.Lick++; break;
+                case MeetAct.Cuddle: _visit.Cuddle++; break;
+                case MeetAct.Romp: _visit.Romp++; break;
+                case MeetAct.Sing: _visit.Sing++; break;
+            }
+        }
+
+        /// <summary>Về nhà: bé vui lên + hơi mệt theo số trò đã chơi, 2 bé thân thêm.</summary>
+        private static void VisitClosed(string id, string mine, string theirs)
+        {
+            Visiting = false;
+            VisitReport r = _visit;
+            _visit = null;
+            FlushPassNews();
+            FlushUnlockToast();
+            FlushCareNews();
+            if (r == null || r.Total == 0) return;
+            var pets = _services.Get<PetService>();
+            if (pets.HasPet)
+            {
+                pets.Care(NeedType.Mood, Mathf.Min(24f, 4f * r.Total));
+                pets.Spend(NeedType.Energy, Mathf.Clamp(2f * (r.Chase + r.Spar + r.Romp) - 2f * r.Cuddle, 0f, 12f));
+            }
+            FriendBond before = FriendRules.Level(Social.Find(id)?.Bond ?? 0);
+            Social.Visited(id, r, (gained, err) =>
+            {
+                if (err != null)
+                {
+                    FriendToast("Chưa ghi được điểm thân: " + err);
+                    return;
+                }
+                FriendBond now = FriendRules.Level(Social.Find(id)?.Bond ?? 0);
+                FriendToast(now > before ? mine + " và " + theirs + " giờ là " + FriendRules.NameOf(now) + "!"
+                          : gained > 0 ? mine + " và " + theirs + " thân nhau hơn (+" + gained + ")"
+                          : mine + " chơi với " + theirs + " vui quá! Hôm nay 2 bé đã thân hết mức, mai lại qua nhé");
+            });
+        }
+    }
+}

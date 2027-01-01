@@ -1623,6 +1623,15 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Lần tắm không được cộng:** bé vẫn sạch, vui, tình thân, nhiệm vụ như cũ; không hiện chữ "+15 phút lớn", không báo gì.
   - **Lưu cùng bé:** tắt mở game không tắm lại lấy thưởng được. Bé mới và file lưu cũ thì lần tắm đầu được cộng. Chỉnh giờ máy lùi lại thì chờ nhiều nhất 20 giờ.
   - Điểm tập Chăm sóc của tắm (3 điểm / lần, chung trần 30 / ngày tuổi) giữ nguyên.
+- **G102 — Bạn bè: kết bạn, nhắn tin, khiêu chiến, qua thăm nhà** (1/1/2027, `Online/Friends.cs`, `SocialService`, `LocalFriends`, `Garden/PlayDate.cs`, `VisitView`, `SceneFlowFriends`; người dùng: "làm thêm phần kết bạn, nhắn tin cho bạn, khiêu chiến với bạn, qua thăm nhà bạn, 2 bé gặp nhau ở vườn nhà bạn, có thể tương tác với nhau như rượt đuổi, đánh nhau, liếm nhau...")
+  - **Lối vào:** chân mèo ▸ Bạn bè. Chấm đỏ khi có lời mời hoặc tin chưa đọc.
+  - **Kết bạn:** mỗi người có mã 8 ký tự; nhập mã là gửi lời mời, bên kia nhận mới thành bạn. Tối đa 50 bạn, 20 lời mời chờ. Hủy bạn được, chặn được.
+  - **Nhắn tin:** tối đa 160 chữ, 20 tin / phút, giữ 200 tin gần nhất mỗi cặp. Kết quả trận khiêu chiến và chuyến thăm cũng ghi vào khung chat.
+  - **Khiêu chiến:** bạn đang chơi thì nhận lời trong 30 giây rồi 2 người đấu thật. Bạn vắng thì đấu với bé của bạn do máy điều khiển, hỏi trước khi vào. Không tính Elo, không có Coin. Vẫn cần bé từ Teen như PvP.
+  - **Qua nhà chơi:** 2 bé chạm mũi chào nhau rồi tự rủ nhau chơi; bấm nút để chọn Rượt đuổi, Đánh nhau, Liếm lông, Nằm cạnh, Nhảy nhót, Hát đối. Mới quen thì bé còn ngại, né ra khi bị liếm / nằm sát; chơi với nhau một lúc mới chịu. Chơi nhiều thì mệt, tự nằm nghỉ. Chạm bé thì bé nhảy lên mừng. Đánh nhau chỉ là đùa, không mất máu.
+  - **Bé của bạn là bản lưu** máy bạn gửi lên lần cuối, do game điều khiển; bạn không nhìn thấy buổi thăm đang diễn ra, chỉ thấy dòng ghi trong khung chat. Vườn nào cũng chung khung cảnh, khác ở đồ trang trí.
+  - **Điểm thân của 2 bé:** mỗi trò 2 điểm, tối đa 20 / ngày / cặp. Mới quen 0, Quen thân 10, Bạn thân 60, Tri kỷ 160. Về nhà bé vui thêm (4 mỗi trò, tối đa 24), chạy nhảy thì tốn sức (tối đa 12). Ốm, ngủ, kiệt sức thì không đi được.
+  - **Chưa có máy chủ:** bạn là "hàng xóm" của game, giao diện ghi rõ. Ngày đầu 2 nhà sang làm quen, mỗi ngày thêm 1, tối đa 8. Trả lời tin nhắn bằng câu có sẵn; bé nhà họ cùng tuổi, lực chiến xấp xỉ bé mình.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
