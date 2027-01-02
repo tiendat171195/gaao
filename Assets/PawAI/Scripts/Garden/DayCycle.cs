@@ -221,9 +221,6 @@ namespace PawAI.Garden
         public bool IsNight => Night >= 0.5f;
         public bool IsBedtime => Enabled && InBedtime(Hour, _cfg);
 
-        /// <summary>Lúc `local` (đã qua / sắp tới) có phải giờ đi ngủ không.</summary>
-        public bool BedtimeAt(DateTime local) => Enabled && InBedtime(HourOf(local), _cfg);
-
         public static float HourOf(DateTime local) => (float)local.TimeOfDay.TotalHours;
 
         public static DayPhase PhaseAt(float hour, DayCycleConfig cfg)

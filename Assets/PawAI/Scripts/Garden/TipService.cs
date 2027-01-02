@@ -50,12 +50,6 @@ namespace PawAI.Garden
         /// <summary>Bong bóng mẹo hiện bấy nhiêu giây (mẹo chữa bệnh dài hơn vì có nhiều bước).</summary>
         public float TipSeconds = 7f;
         public float SickTipSeconds = 12f;
-
-        /// <summary>Vắng từ bấy nhiêu giờ trở lên thì vào game có dòng "trong lúc bạn vắng".</summary>
-        public float WelcomeBackHours = 1f;
-
-        /// <summary>Có sổ "lúc bạn vắng" (GDD G107): vắng từ bấy nhiêu phút là kể bé đã làm gì; bé vừa làm xong việc bạn nhờ thì kể sớm hơn.</summary>
-        public float AwayStoryMinutes = 5f, AwayJobMinutes = 1f;
     }
 
     /// <summary>
@@ -254,7 +248,7 @@ namespace PawAI.Garden
             {
                 case TipId.Move: return "Chạm xuống đất để bé chạy tới chỗ đó. Kéo trên mặt đất để xem chỗ khác trong vườn.";
                 case TipId.Farm: return "Vườn rau: chạm luống đất rồi chọn hạt, bé ra gieo. Thấy giọt nước là cây khát, chạm để bé tưới, chín thì chạm để bé hái. Quả để trong giỏ cạnh khay ăn, chạm giỏ hay khay đều cho bé ăn được.";
-                case TipId.Night: return "Trời tối rồi! Đom đóm bay quanh vườn, ban đêm bé buồn ngủ sớm hơn và ngủ một mạch tới sáng. Chạm bé là bé dậy chơi tiếp.";
+                case TipId.Night: return "Trời tối rồi! Đom đóm bay quanh vườn, ban đêm bé buồn ngủ sớm hơn và ngủ một mạch tới sáng. Chạm bé 2 lần là bé dậy chơi tiếp.";
                 case TipId.Camera: return "Chụm / mở 2 ngón để phóng to thu nhỏ, xoay 2 ngón để xoay vườn, kéo 2 ngón lên xuống để đổi góc nhìn.";
                 case TipId.Pet: return "Xoa qua lại trên người bé để vuốt ve: bé lim dim, gừ gừ, vui lắm. Chạm nhẹ thì bé nhảy lên mừng.";
                 case TipId.Lead: return "Chạm 2 lần vào 1 chỗ để gọi bé tới: hồ = tắm, chòi ngủ = vào ngủ, chòi ăn = ra ăn.";
@@ -284,36 +278,6 @@ namespace PawAI.Garden
                 case TipId.Thought: return "Đám mây trên đầu bé là điều bé đang nghĩ: trước là vì sao, sau là bé muốn gì. Chạm đám mây để nghe bé nghĩ tiếp, có dấu lấp lánh là bé tự nghĩ ra bằng bộ não AI.";
                 default: return "";
             }
-        }
-
-        /// <summary>Dòng "trong lúc bạn vắng" khi vào game (null nếu vắng chưa lâu / không có thú).</summary>
-        /// <param name="log">Sổ của đúng lần vắng này (null = không có): kể bé đã tự làm gì.</param>
-        public string WelcomeBack(double hoursAway, AwayLog log = null)
-        {
-            List<string> did = AwayStory.Did(log, 3);
-            bool tell = did.Count > 0 && hoursAway * 60 >= (log.Did.Exists(x => x.Act == AwayAct.Job) ? _cfg.AwayJobMinutes : _cfg.AwayStoryMinutes) - 1e-6;
-            if (!_pets.HasPet || (hoursAway < _cfg.WelcomeBackHours && !tell)) return null;
-            PetNeeds n = _pets.Current.Needs;
-            bool asleep = _pets.Current.IsSleeping;
-            var states = new List<string>();
-            if (_health.IsIll) states.Add("đang ốm");
-            if (n.Satiety < _expr.HungryBelowSatiety) states.Add("đói");
-            if (n.Hygiene < _expr.DirtyBelowHygiene) states.Add("bẩn");
-            if (!asleep && n.Energy < _expr.SleepyBelowEnergy) states.Add("buồn ngủ");
-            string away = AwayStory.Span(hoursAway);
-            string pet = _pets.Current.Name;
-            if (tell)
-                return "Bạn vắng " + away + ". " + pet + " đã " + AwayStory.Join(did) + "." +
-                       (asleep ? " Giờ bé đang ngủ " + SleepSpots.Where(_pets.Current.SleepPlace) + (states.Count > 0 ? " (" + string.Join(", ", states) + ")" : "") + "."
-                        : states.Count > 0 ? " Giờ bé đang " + string.Join(", ", states) + "." : "");
-            if (asleep)   // bé ngủ từ lúc bạn rời đi: nói rõ để bạn không tưởng bé chưa ngủ
-                return "Bạn vắng " + away + ". " + pet + " vẫn đang ngủ say " + SleepSpots.Where(_pets.Current.SleepPlace) +
-                       (states.Count > 0 ? " (" + string.Join(", ", states) + ")" : "") + ". Chạm 2 lần vào bé để gọi bé dậy.";
-            return states.Count == 0
-                ? "Bạn vắng " + away + ". " + pet + (_pets.Config.Needs.AwaySleeps && hoursAway >= 3
-                      ? " vẫn ổn, vừa ngủ một giấc dài nên khỏe khoắn lắm, và rất nhớ bạn!"   // lúc vắng bé ngủ phần lớn (Dat 12/12)
-                      : " vẫn ổn và rất nhớ bạn!")
-                : "Bạn vắng " + away + ". " + pet + " đang " + string.Join(", ", states) + ".";
         }
     }
 }

@@ -1696,14 +1696,27 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | có việc vườn đã nhờ, bé thức và khỏe | làm lần lượt, mỗi việc lâu như trên màn hình (1 lượt tưới chừng 12 tới 30 giây, bé nhỏ đi chậm hơn); đang làm dở thì làm nốt phần còn lại |
     | đang ngủ / ốm | việc chờ bé dậy / khỏi |
     | buồn vệ sinh, khát, đói | ra góc cát; ra hồ uống; ngồi chờ ở khay ăn (không tự ăn) |
-    | ban ngày | thức 25 tới 60 phút (chơi trò của loài theo tính nết, giờ, trời mưa, nếp quen; nghỉ), rồi ngủ 45 tới 130 phút |
+    | buồn ngủ | ngủ; vơi buồn ngủ thì dậy. Bao giờ ngủ, ngủ bao lâu là do từng bé (bên dưới) |
+    | còn lại | chơi trò của loài theo tính nết, giờ, trời mưa, nếp quen; hoặc nằm nghỉ |
     | gần giờ bạn hay ghé | có lúc ngồi ngóng bạn |
-    | 21:30 tới 23:00 | còn thức nếu chưa buồn ngủ |
-    | 23:00 tới 6:00 | ngủ một mạch, sáng ra thức lâu hơn |
 
+  - **Không có giờ giấc đặt sẵn** (Dat 02/01: "phần tự sống lúc offline thì tùy bé đi, ko cần cứng nhắc đâu"). Bé so độ buồn ngủ của chính mình (`AwayLife.Sleepiness`) mỗi khi hết 1 việc hoặc trở mình:
+    - mệt dồn lên lúc thức (chạy nhảy mau mệt hơn nằm chơi), vơi đi lúc ngủ; bé lười, mê ngủ dồn nhanh vơi chậm, bé ham chơi, tò mò, hiếu động thì ngược lại; năng lượng cạn thì buồn ngủ hơn;
+    - đồng hồ riêng theo nét bẩm sinh: bé dậy sớm ngủ say quanh nửa đêm, bé cú đêm thức khuya, ngủ tới giữa buổi sáng;
+    - nếp quen: quen ngủ giờ này thì dễ ngủ, quen làm việc khác giờ này thì tỉnh;
+    - giờ bạn hay ghé: bé bám bạn cố thức đợi;
+    - mỗi đợt thức, mỗi giấc 1 hứng khác nhau.
+
+    Tỉ lệ đang ngủ, đo bằng test với 12 bé mỗi kiểu (chưa có nếp quen nào):
+
+    | Kiểu bé | 0–3h | 6–9h | 12–15h | 18–21h | 21–24h |
+    |---|---|---|---|---|---|
+    | lười, dậy sớm | 93% | 65% | 83% | 93% | 100% |
+    | trung bình | 100% | 58% | 58% | 67% | 75% |
+    | ham chơi, cú đêm | 47% | 99% | 28% | 29% | 36% |
   - **Không được thêm gì:** không Coin, giờ lớn, tình thân, điểm chăm, điểm hệ, nếp quen, độ vui. Đói, bẩn, buồn, mốc ốm / mất giữ như trước. Bé không tự ý tưới rau, bắt sâu thay bạn lúc vắng. Việc bạn nhờ thì tính nhiệm vụ như khi bé làm trước mặt bạn. Góc cát không bẩn tới mức bé chê, mỗi lần vắng nhiều nhất 1 bãi trên cỏ.
-  - **Mở lại thấy gì:** vắng dưới 1 phút: cảnh y như lúc rời đi. Từ 1 phút: bé ở đúng chỗ của việc đang làm. Đang chợp mắt ban ngày mà còn sức thì vài giây sau tự dậy, không tính là bị đánh thức; ban đêm thì ngủ tiếp. Vắng từ 8 giờ: ra đón bạn như cũ.
-  - **Kể lại:** 1 dòng của game (từ 5 phút, hoặc từ 1 phút nếu bé vừa xong việc bạn nhờ); mây suy nghĩ hiện hình việc đã làm; có AI thì AI viết lời đón, trả lời "lúc vắng con làm gì" trong 3 giờ đầu; nhật ký có thêm ý đó. Không có câu viết sẵn cho bé.
+  - **Mở lại thấy gì:** vắng dưới 1 phút: cảnh y như lúc rời đi. Từ 1 phút: bé ở đúng chỗ của việc đang làm. Đang chợp mắt mà còn sức thì vài giây sau tự dậy, không tính là bị đánh thức; đang giữa "đêm" của riêng bé thì ngủ tiếp, trừ khi đó đúng là giờ bạn hay ghé. Vắng từ 8 giờ: ra đón bạn như cũ.
+  - **Không tóm tắt lúc mở game** (Dat 02/01: "cũng k cần tóm tắt"): không dòng "Bạn vắng...", mây suy nghĩ và lời đón của AI không kể lại. Trang nhật ký vẫn ghi 1 ý, và bạn hỏi "lúc vắng con làm gì" trong 3 giờ đầu thì bé (AI) trả lời đúng theo sổ.
   - **Đi săn, đi dạo, đấu, leo tháp:** bé đi cùng bạn nên việc vườn chờ, về vườn làm tiếp.
   - **Chỉnh lùi giờ máy:** không có gì xảy ra. Mở ra tắt vào liên tục: việc đang chờ không nhanh hơn.
   - **Mọi con số** ở `AwayConfig`.

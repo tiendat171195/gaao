@@ -40,8 +40,7 @@ namespace PawAI.Tests
                 var garden = new GardenConfig();
                 var care = new CareActionService(Pets, health, Evo, garden, Time, Bus);
                 Farm = new FarmService(Pets, care, Time, Bus);
-                var day = new DayCycle(() => Time.UtcNow);
-                Life = new AwayLife(Layout, garden) { Farm = Farm, ToLocal = u => u, Bedtime = day.BedtimeAt, Raining = _ => Rain, AtHome = () => Home };
+                Life = new AwayLife(Layout, garden) { Farm = Farm, ToLocal = u => u, Raining = _ => Rain, AtHome = () => Home };
                 Pets.AwayLife = Life;
                 Pets.LoadOrCreate("Kem");
                 Bus.Subscribe<CropWatered>(_ => Watered++);
@@ -50,6 +49,7 @@ namespace PawAI.Tests
                 if (before == null)
                 {
                     Pets.Current.Id = "be-thu";   // nếp cố định cho test
+                    Nature(0.5f, 0.5f);
                     Pets.Current.Meals = new MealData { UpdatedUtc = Time.UtcNow };
                     Pets.Current.Toilet = new ToiletData { UpdatedUtc = Time.UtcNow, SandDays = 9 };
                     Energy(80);
@@ -59,6 +59,18 @@ namespace PawAI.Tests
 
             public PetData Pet => Pets.Current;
             public void Energy(float v) => Pet.Needs.Set(NeedType.Energy, v);
+
+            /// <summary>Tính nết: `lively` 0 lười, mê ngủ .. 1 ham chơi, hiếu động; `owl` 0 dậy sớm .. 1 cú đêm.</summary>
+            public World Nature(float lively, float owl)
+            {
+                BrainData b = Pet.Brain ?? (Pet.Brain = new BrainData());
+                b.Traits = Enumerable.Repeat(0.5f, 7).ToList();
+                b.Traits[(int)TraitKind.Playful] = b.Traits[(int)TraitKind.Curious] = lively;
+                b.Traits[(int)TraitKind.Lazy] = 1f - lively;
+                if (b.Recall == null) b.Recall = new RecallData();
+                b.Recall.Quirks = new Quirks { Set = true, Chronotype = owl, Restless = lively, Napper = 1f - lively, Social = 0.5f, Routine = 0.5f };
+                return this;
+            }
 
             /// <summary>3 luống đã gieo từ trước, đất khô.</summary>
             public World DryBeds(int n = 3)
@@ -91,8 +103,6 @@ namespace PawAI.Tests
                 return new World(null, this, open);
             }
         }
-
-        private static readonly TimeSpan Night = TimeSpan.FromHours(10);
 
         // ------------------------------------------------------------------ việc đã nhờ
 
@@ -259,59 +269,111 @@ namespace PawAI.Tests
             TestContext.WriteLine(AwayStory.Facts(log) + " → " + AwayStory.NameOf(log.Now, log.NowWhat));
         }
 
-        [Test]
-        public void OneNight_SleepsMostly_WakesInTheMorning_Rested()
+        private static readonly DateTime Midnight = new DateTime(2026, 11, 26, 0, 0, 0, DateTimeKind.Utc);
+
+        /// <summary>Rời bé lúc 20 giờ, mỗi bé 1 kiểu; ghé xem từng nửa giờ trong khoảng from..to (giờ tính từ nửa đêm): tỉ lệ lần gặp bé đang ngủ.</summary>
+        private static double AsleepBetween(float lively, float owl, int from, int to, Action<PetData> more = null)
         {
-            for (int k = 0; k < 20; k++)
+            int asleep = 0, all = 0;
+            for (int k = 0; k < 12; k++)
+                for (double h = from; h < to; h += 0.5, all++)
+                {
+                    var w = new World(Midnight.AddHours(-4)).Nature(lively, owl);
+                    w.Pet.Id = "be-" + k;
+                    more?.Invoke(w.Pet);
+                    w.Away(TimeSpan.FromHours(4 + h));
+                    if (w.Pet.IsSleeping) asleep++;
+                }
+            return asleep / (double)all;
+        }
+
+        [Test]
+        public void NoSetHours_EachPetKeepsItsOwnRhythm()
+        {
+            foreach ((string name, float lively, float owl) in new[] { ("lười, dậy sớm", 0.1f, 0.05f), ("trung bình", 0.5f, 0.5f), ("ham chơi, cú đêm", 0.9f, 0.95f) })
             {
-                var w = new World(new DateTime(2026, 11, 26, 21, 0, 0, DateTimeKind.Utc));
-                w.Pet.Id = "be-" + k;
-                AwayScene s = w.Away(Night);   // 21 giờ → 7 giờ sáng
-                AwayLog log = w.Pet.Away;
-                Assert.That(log.Minutes(AwayAct.Sleep) / 60, Is.InRange(6.5, 9.9), w.Pet.Id + ": ngủ cả đêm");
-                Assert.That(w.Pet.Needs.Energy, Is.GreaterThan(85f), "sáng ra khỏe khoắn");
-                Assert.AreEqual(600, log.Did.Sum(n => n.Minutes), 0.5);
-                if (k < 4) TestContext.WriteLine(AwayStory.Join(AwayStory.Did(log, 9)) + " → " + AwayStory.NameOf(log.Now, log.NowWhat) + " ở " + s.At);
+                string day = "";
+                for (int h = 0; h < 24; h += 3) day += $" {h}h {AsleepBetween(lively, owl, h, h + 3):P0}";
+                TestContext.WriteLine(name + ": ngủ" + day);
             }
+            Assert.That(AsleepBetween(0.5f, 0.05f, 0, 3), Is.GreaterThan(0.85), "bé dậy sớm: nửa đêm ngủ say");
+            Assert.That(AsleepBetween(0.9f, 0.95f, 0, 3), Is.LessThan(0.6), "bé cú đêm ham chơi: nửa đêm hay còn chơi");
+            Assert.That(AsleepBetween(0.5f, 0.95f, 7, 10), Is.GreaterThan(AsleepBetween(0.5f, 0.05f, 7, 10) + 0.3), "buổi sáng thì ngược lại");
+            Assert.That(AsleepBetween(0.1f, 0.5f, 10, 20), Is.GreaterThan(AsleepBetween(0.9f, 0.5f, 10, 20) + 0.25), "bé lười ngủ ngày nhiều hơn hẳn bé ham chơi");
         }
 
         [Test]
-        public void DeepNight_OpenTheGame_PetIsAsleepAndStaysAsleep()
+        public void HabitsAndYourVisits_ShapeTheRhythm()
         {
-            var w = new World(new DateTime(2026, 11, 26, 20, 0, 0, DateTimeKind.Utc));
-            AwayScene s = w.Away(TimeSpan.FromHours(6));   // 2 giờ sáng
-            Assert.IsTrue(s.Asleep && w.Pet.IsSleeping);
-            Assert.IsFalse(s.Rouse, "nửa đêm: cứ ngủ");
-            Assert.AreNotEqual(SleepPlace.None, w.Pet.SleepPlace);
-            Assert.AreEqual(s.At, new Vector2(w.Pet.SleepX, w.Pet.SleepZ));
-        }
+            double usual = AsleepBetween(0.5f, 0.5f, 14, 17);
+            double napper = AsleepBetween(0.5f, 0.5f, 14, 17, p => p.Brain.Recall.Habits.Add(new OwnHabit { Cue = HabitCue.Afternoon, Drive = PetDrive.Nap, Strength = 1f }));
+            double busy = AsleepBetween(0.5f, 0.5f, 14, 17, p => p.Brain.Recall.Habits.Add(new OwnHabit { Cue = HabitCue.Afternoon, Drive = PetDrive.Patrol, Strength = 1f }));
+            TestContext.WriteLine($"14-17h ngủ: thường {usual:P0}, quen ngủ trưa {napper:P0}, quen đi tuần {busy:P0}");
+            Assert.That(napper, Is.GreaterThan(usual));
+            Assert.That(busy, Is.LessThan(usual));
 
-        [Test]
-        public void Daytime_MostlyNaps_ButPlaysToo_AndNapEndsWhenYouReturn()
-        {
-            int naps = 0, roused = 0, drank = 0;
-            double asleep = 0, play = 0, all = 0;
-            for (int k = 0; k < 60; k++)
+            void Waits(PetData p)
             {
-                var w = new World();
+                p.Brain.Traits[(int)TraitKind.Clingy] = 1f;
+                p.Brain.VisitHours = new List<int>(new int[24]);
+                p.Brain.VisitHours[15] = 20;   // bạn hay ghé lúc 15 giờ
+            }
+            Assert.That(AsleepBetween(0.5f, 0.5f, 14, 17, Waits), Is.LessThan(usual), "bé bám bạn cố thức đợi bạn");
+        }
+
+        [Test]
+        public void AnyPet_LivesAWholeDay_Plausibly()
+        {
+            int naps = 0, roused = 0, met = 0, drank = 0;
+            double shortest = 1, longest = 0;
+            var rng = new SeededRandom(7);
+            for (int k = 0; k < 80; k++)
+            {
+                float lively = (float)rng.NextDouble(), owl = (float)rng.NextDouble();
+                var w = new World(Midnight.AddHours(rng.NextDouble() * 24)).Nature(lively, owl);
                 w.Pet.Id = "ngay-" + k;
                 w.Pet.Meals.Thirst = 0.4f;
-                double hours = 4 + k * 0.1;   // nhiều độ dài khác nhau: 13 giờ → 19 giờ
-                AwayScene s = w.Away(TimeSpan.FromHours(hours));
-                asleep += w.Pet.Away.Minutes(AwayAct.Sleep);
-                play += w.Pet.Away.Minutes(AwayAct.Play);
-                all += hours * 60;
-                if (w.Pet.Away.Find(AwayAct.Drink) != null) drank++;
+                w.Away(TimeSpan.FromHours(24));
+                AwayLog log = w.Pet.Away;
+                double slept = log.Minutes(AwayAct.Sleep) / 1440;
+                shortest = Math.Min(shortest, slept);
+                longest = Math.Max(longest, slept);
+                Assert.AreEqual(1440, log.Did.Sum(n => n.Minutes), 1.0);
+                Assert.That(slept, Is.InRange(0.3, 0.92), w.Pet.Id + $": lanh {lively:0.00}, cú {owl:0.00}");
+                Assert.That(log.Minutes(AwayAct.Play), Is.GreaterThan(20), "bé nào cũng có chơi");
+                Assert.That(w.Pet.Needs.Energy, Is.GreaterThan(60f), "sống một mình không bao giờ kiệt sức");
+                if (log.Find(AwayAct.Drink) != null) drank++;
+
+                var noon = new World(Midnight.AddHours(8)).Nature(lively, owl);   // 8 giờ sáng rời đi, giữa buổi ghé lại
+                noon.Pet.Id = "trua-" + k;
+                AwayScene s = noon.Away(TimeSpan.FromHours(3 + k * 0.1));
+                met++;
                 if (!s.Asleep) continue;
                 naps++;
                 if (s.Rouse) roused++;
             }
-            TestContext.WriteLine($"ngủ {asleep / all:P0}, chơi {play / all:P0}, quay lại gặp đang ngủ {naps}/60");
-            Assert.That(asleep / all, Is.InRange(0.5, 0.85), "đa số là ngủ (Dat 12/12)");
-            Assert.That(play / all, Is.GreaterThan(0.05));
-            Assert.That(drank, Is.GreaterThan(5), "khát thì tự ra hồ uống");
-            Assert.AreEqual(naps, roused, "chợp mắt ban ngày mà còn sức: thấy bạn là tự dậy");
-            Assert.That(naps, Is.InRange(20, 52));
+            TestContext.WriteLine($"1 ngày ngủ {shortest:P0} tới {longest:P0}; ghé ban ngày gặp đang ngủ {naps}/{met}, tự dậy {roused}");
+            Assert.That(longest - shortest, Is.GreaterThan(0.25), "mỗi bé 1 khác");
+            Assert.That(drank, Is.GreaterThan(40), "khát thì tự ra hồ uống");
+            Assert.That(roused, Is.GreaterThan(naps * 0.7), "chợp mắt ban ngày: thấy bạn thường tự dậy");
+        }
+
+        [Test]
+        public void InItsOwnNight_PetStaysAsleep_UnlessThatIsWhenYouCome()
+        {
+            int asleep = 0;
+            for (int k = 0; k < 10; k++)
+            {
+                var w = new World(Midnight.AddHours(-4)).Nature(0.5f, 0.05f);   // bé dậy sớm
+                w.Pet.Id = "dem-" + k;
+                AwayScene s = w.Away(TimeSpan.FromHours(5));   // 1 giờ sáng
+                if (!s.Asleep) continue;
+                asleep++;
+                Assert.IsFalse(s.Rouse, "giữa đêm của bé: cứ ngủ");
+                Assert.AreNotEqual(SleepPlace.None, w.Pet.SleepPlace);
+                Assert.AreEqual(s.At, new Vector2(w.Pet.SleepX, w.Pet.SleepZ));
+            }
+            Assert.That(asleep, Is.GreaterThan(7));
         }
 
         [Test]
@@ -462,10 +524,7 @@ namespace PawAI.Tests
             log.Add(AwayAct.Job, (int)FarmJob.Water, 0.5, true);
             log.Add(AwayAct.Job, (int)FarmJob.Water, 0.5, true);
             Assert.AreEqual("Lúc bạn vắng 10 giờ, bé tưới 2 luống, ngủ 8 giờ và đuổi bướm.", AwayStory.Facts(log));
-            CollectionAssert.AreEqual(new[] { ThoughtPic.Farm, ThoughtPic.Spot, ThoughtPic.Sleep }, AwayStory.Pics(log, 3));
-            Assert.AreEqual(1, AwayStory.Pics(log, 1).Count, "bé nhỏ: 1 hình");
             Assert.IsNull(AwayStory.Facts(null));
-            Assert.That(WelcomeRules.Facts(WelcomeKind.Sulk, 90).Length + 1 + AwayStory.Facts(log, 2).Length, Is.LessThanOrEqualTo(MindPrompts.SayFactsChars), "lời đón + chuyện lúc vắng vừa khung của bộ não AI");
         }
 
         [Test]

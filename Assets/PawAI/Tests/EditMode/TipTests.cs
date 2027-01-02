@@ -216,23 +216,8 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void WelcomeBack_DescribesState()
+        public void EveryTip_HasText()
         {
-            Assert.IsNull(_tips.WelcomeBack(0.5), "vắng chưa tới 1 giờ thì thôi");
-            StringAssert.Contains("vẫn ổn", _tips.WelcomeBack(2));
-            StringAssert.Contains("khỏe khoắn", _tips.WelcomeBack(8), "vắng lâu: bé ngủ phần lớn nên khỏe");
-            _f.Pets.SetNeedForDebug(NeedType.Satiety, 10f);
-            _f.Pets.SetNeedForDebug(NeedType.Hygiene, 10f);
-            string text = _tips.WelcomeBack(6.2);
-            StringAssert.Contains("6 giờ", text);
-            StringAssert.Contains("đói", text);
-            StringAssert.Contains("bẩn", text);
-            StringAssert.Contains("3 ngày", _tips.WelcomeBack(75));
-            _f.Pets.SetNeedForDebug(NeedType.Energy, 10f);
-            _f.Care.Sleep();
-            string asleep = _tips.WelcomeBack(3);
-            StringAssert.Contains("đang ngủ", asleep, "bé ngủ từ lúc bạn rời đi: nói rõ là bé đang ngủ");
-            StringAssert.DoesNotContain("buồn ngủ", asleep);
             foreach (TipId id in Enum.GetValues(typeof(TipId))) Assert.IsNotEmpty(TipService.Text(id));
         }
     }

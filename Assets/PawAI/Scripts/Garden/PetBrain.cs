@@ -579,9 +579,10 @@ namespace PawAI.Garden
                 case PetActivity.Sleeping:
                     _asleepFor += dt;
                     if (!pet.IsSleeping) SetIdle(1f);
-                    else if (_rouse && !IsBedtime && _asleepFor >= _cfg.WakeGraceSeconds)
+                    else if (_rouse && _asleepFor >= _cfg.WakeGraceSeconds)
                     {
                         _rouse = false;
+                        if (IsBedtime) _bedtimeSnooze = _cfg.NightWakeSnoozeSeconds;
                         _care.Wake();
                         LastWake = WakeReason.OwnerBack;
                         SetIdle(1f);

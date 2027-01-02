@@ -97,7 +97,7 @@ namespace PawAI.App
             Services.Register(evo);
 
             // Nếp sống của bé lúc bạn không mở game (2/1, GDD G107): phải có trước khi nạp file, vì nạp file là tính bù luôn khoảng vắng. Cần biết: việc vườn
-            // đã nhờ (vườn rau), giờ ngủ (ngày / đêm), trời mưa. Tin báo của các việc bé làm xong thì giữ lại tới khi mọi nơi sẵn sàng (_away.Open ở dưới).
+            // đã nhờ (vườn rau), trời mưa. Tin báo của các việc bé làm xong thì giữ lại tới khi mọi nơi sẵn sàng (_away.Open ở dưới).
             var gardenCfg = new GardenConfig();
             var layout = GardenLayout.CreateDefault();
             var care = new CareActionService(_pets, health, evo, gardenCfg, time, bus, log);
@@ -108,7 +108,6 @@ namespace PawAI.App
             _away = new AwayLife(layout, gardenCfg)
             {
                 Farm = farm,
-                Bedtime = utc => dayCycle.BedtimeAt(utc.ToLocalTime()),
                 Raining = utc =>
                 {
                     DateTime local = utc.ToLocalTime();
@@ -584,7 +583,7 @@ namespace PawAI.App
             SceneFlow.CameBack(SettleAway());
         }
 
-        /// <summary>Bé đang ở đâu, làm gì lúc bạn vừa quay lại; mây suy nghĩ + nhật ký biết để kể. null = vắng chớp nhoáng, để nguyên cảnh cũ.</summary>
+        /// <summary>Bé đang ở đâu, làm gì lúc bạn vừa quay lại; nhật ký ghi lại. null = vắng chớp nhoáng, để nguyên cảnh cũ.</summary>
         private AwayScene SettleAway()
         {
             if (_away == null) return null;
@@ -592,7 +591,6 @@ namespace PawAI.App
             if (scene == null) return null;
             if (_brain != null && _brain.Welcome != WelcomeKind.None) scene.Habit = HabitKind.None;   // vắng lâu: bỏ trò đang chơi, ra đón bạn
             if (Services.TryGet(out DiaryService diary)) diary.CameBack(_away.Story);
-            _thoughts?.CameBack(_away.Story);
             _pets.Save();
             return scene;
         }

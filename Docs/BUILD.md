@@ -673,9 +673,9 @@ Thử nhanh: bảng DEV ▸ tab Bé ▸ **Lúc bạn vắng**: 30 giây, 2 phút
 
 1. **Đúng việc Dat báo:** chạm 3 luống khô, bấm Home ngay, mở lại sau 5 giây: 3 luống vẫn khô, bé đi tiếp từ chỗ đang đi. Làm lại, chờ 1 phút 30 giây: ít nhất 1 luống ướt, luống còn lại bé làm tiếp.
 2. **Tắt hẳn app** (vuốt khỏi danh sách) lúc bé đang tưới, 5 phút sau mở: 3 luống ướt, nhiệm vụ tưới nước tính đủ.
-3. **10 phút:** bé đứng ở chỗ khác, đang chơi hoặc nghỉ, có 1 dòng "Bạn vắng 10 phút. Kem đã ...". Vài giây sau có mây hình. Dòng chữ có tràn không.
-4. **Tới 7h sáng:** bé thức hoặc vừa chợp mắt, năng lượng gần đầy. Tua giờ tới sau 23 giờ rồi bấm **2 giờ**: bé ngủ, không tự dậy.
-5. **Đang chợp mắt ban ngày:** mở game thấy bé nằm ngủ chừng 5 giây rồi tự dậy, không dỗi.
+3. **10 phút:** bé đứng ở chỗ khác, đang chơi hoặc nghỉ. Không có dòng "Bạn vắng..." nào, mây suy nghĩ và lời đón không kể lại.
+4. **Mỗi bé 1 nếp:** bấm **2 giờ** liên tục chừng 12 lần, đọc dòng chữ dưới nút: lúc thức lúc ngủ, không theo khung giờ. Làm với 2 bé khác tính (1 bé lười, 1 bé cú đêm) thì giờ ngủ khác nhau.
+5. **Đang chợp mắt:** mở game thấy bé nằm ngủ chừng 5 giây rồi tự dậy, không dỗi. Đang giữa giấc dài thì ngủ tiếp, chạm 2 lần mới dậy.
 6. **Rời đi lúc đang tắm / ăn / chờ lau khăn**, vắng 10 phút: quay lại không còn khăn, tô dở hay bé kẹt dưới nước; lông khô.
 7. **Đang đi săn, leo tháp** thì bấm Home: quay lại trận như cũ. Về vườn: việc đã nhờ còn đó, bé làm tiếp.
 8. **Có bộ não AI:** vắng 2 giờ rồi chat "lúc vắng con làm gì": bé kể đúng việc trong sổ.
