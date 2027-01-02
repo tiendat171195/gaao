@@ -21,17 +21,20 @@ namespace PawAI.Garden
         /// <summary>Vắng ngắn hơn bấy nhiêu giây: quay lại thấy cảnh y như lúc rời đi (bé đứng chỗ cũ, đang dở việc gì vẫn dở việc đó).</summary>
         public double HoldSeconds = 60;
 
-        /// <summary>1 đợt thức (phút), 1 giấc ngủ ban ngày (phút): bé ham chơi thức lâu hơn, bé lười ngủ dài hơn. Phần lớn thời gian vẫn là ngủ.</summary>
-        public double AwakeFrom = 25, AwakeTo = 60, NapFrom = 45, NapTo = 130;
+        /// <summary>
+        /// Buồn ngủ (0 = tỉnh hẳn) dồn lên lúc thức, vơi đi lúc ngủ, mỗi giờ chừng này với 1 bé trung bình; bé lười, mê ngủ thì dồn nhanh vơi chậm, bé ham chơi
+        /// thì ngược lại. Không có giờ giấc nào đặt sẵn: bao giờ ngủ, ngủ bao lâu là do từng bé (<see cref="AwayLife.Sleepiness"/>).
+        /// </summary>
+        public float TirePerHour = 0.5f, RestPerHour = 0.42f;
 
-        /// <summary>Ngủ đủ chừng này năng lượng và hết giấc mới dậy (như lúc ở vườn).</summary>
-        public float RestedEnergy = 95f;
+        /// <summary>Buồn ngủ tới mức này thì đi ngủ, vơi xuống dưới mức kia thì dậy; mỗi lần thức / ngủ bé 1 hứng khác, lệch tối đa chừng Whim.</summary>
+        public float SleepAt = 0.75f, WakeAt = 0.25f, Whim = 0.18f;
 
-        /// <summary>Ban ngày bạn về đúng lúc bé đang chợp mắt: còn đủ sức từ mức này thì bé tự dậy ra chơi với bạn, khỏi phải đánh thức.</summary>
+        /// <summary>Sức kéo của: đồng hồ riêng trong người (dậy sớm hay cú đêm), nếp ngủ quen giờ này, nếp làm việc khác quen giờ này, mong bạn (giờ bạn hay ghé).</summary>
+        public float ClockPull = 0.45f, NapHabit = 0.35f, BusyHabit = 0.3f, OwnerPull = 0.35f;
+
+        /// <summary>Bạn về đúng lúc bé đang chợp mắt: còn đủ sức từ mức này và không phải "đêm" của riêng bé thì bé tự dậy ra chơi, khỏi phải đánh thức.</summary>
         public float RouseEnergy = 50f;
-
-        /// <summary>Tối sớm (từ giờ đi ngủ tới giờ này) bé còn thức ngóng bạn nếu chưa buồn ngủ; muộn hơn thì ngủ một mạch tới sáng.</summary>
-        public float LateHour = 23f;
 
         /// <summary>Góc cát bẩn thêm tối đa tới mức này lúc bạn vắng (không bao giờ bẩn tới mức bé chê), và mỗi lần vắng nhiều nhất 1 bãi trên cỏ.</summary>
         public int SandDirtCap = 4;
@@ -59,7 +62,8 @@ namespace PawAI.Garden
     /// tự chơi, tự ngủ"). C# thuần, không Unity. Khoảng vắng được chạy lại theo đúng giờ thật:
     ///  * việc vườn bạn đã nhờ: làm lần lượt, mỗi việc lâu như trên màn hình; hết giờ thì còn lại bao nhiêu để đó. Bé đang ngủ / ốm thì dậy / khỏi rồi mới làm;
     ///  * xong việc thì theo não và nhu cầu của chính bé: buồn ngủ thì ngủ, khát ra hồ, đói ngồi chờ ở khay, tới giờ bạn hay ghé thì ngóng, còn lại thì chơi
-    ///    đúng trò của loài theo tính nết, giờ, trời mưa (<see cref="HabitService.Choose"/>); đêm ngủ tới sáng;
+    ///    đúng trò của loài theo tính nết, giờ, trời mưa (<see cref="HabitService.Choose"/>). Không đặt giờ thức, giờ ngủ (Dat 2/1: "tùy bé đi, ko cần cứng nhắc"):
+    ///    bé cú đêm thức đêm, bé lười ngủ nhiều, bé bám bạn cố thức đợi đúng giờ bạn hay ghé (<see cref="Sleepiness"/>);
     ///  * không được gì thêm: không Coin, không giờ lớn, không tình thân, không điểm chăm, không vui hơn; bé cũng không tự ý tưới rau / bắt sâu thay bạn.
     /// Cùng 1 bé, cùng lúc rời đi thì luôn ra cùng 1 nếp: thông báo đoán trước khớp với lúc tính thật.
     /// </summary>
@@ -87,9 +91,8 @@ namespace PawAI.Garden
         /// <summary>Vườn rau thật (việc đã nhờ). null = không có vườn rau.</summary>
         public FarmService Farm { get; set; }
 
-        /// <summary>Giờ địa phương 0..24, có phải giờ đi ngủ, trời có mưa ở 1 lúc đã qua / sắp tới.</summary>
+        /// <summary>Giờ địa phương, trời có mưa ở 1 lúc đã qua / sắp tới.</summary>
         public Func<DateTime, DateTime> ToLocal { get; set; } = utc => utc.ToLocalTime();
-        public Func<DateTime, bool> Bedtime { get; set; }
         public Func<DateTime, bool> Raining { get; set; }
 
         /// <summary>Bé đang ở nhà (không đi săn / dạo / đấu cùng bạn, đã xong hướng dẫn đầu game). null = có.</summary>
@@ -101,7 +104,7 @@ namespace PawAI.Garden
         /// <summary>Cảnh vừa chọn ở <see cref="Settle"/> (vườn dựng lần đầu đọc ở đây). null = như thường.</summary>
         public AwayScene Scene { get; private set; }
 
-        /// <summary>Sổ của lần vắng vừa rồi nếu đủ lâu để kể. null = vắng chớp nhoáng / bé không ở nhà.</summary>
+        /// <summary>Sổ của lần vắng vừa rồi nếu đủ lâu để ghi. null = vắng chớp nhoáng / bé không ở nhà.</summary>
         public AwayLog Story => Last != null && Last.Seconds >= _cfg.HoldSeconds ? Last.Log : null;
 
         /// <summary>
@@ -147,7 +150,7 @@ namespace PawAI.Garden
                     pet.SleepZ = spot.At.Y;
                 }
                 scene.At = pet.SleepPlace == SleepPlace.Hut ? Use(ZoneType.Bed) : new Vector2(pet.SleepX, pet.SleepZ);
-                scene.Rouse = s.FellAsleepAlone && !(Bedtime?.Invoke(s.BackUtc) ?? false) && !HealthRules.IsIll(pet.Health.Stage) && pet.Needs.Energy >= _cfg.RouseEnergy;
+                scene.Rouse = s.LightSleep && !HealthRules.IsIll(pet.Health.Stage) && pet.Needs.Energy >= _cfg.RouseEnergy;
             }
             else if (s.Now == AwayAct.Play) scene.Habit = (HabitKind)s.NowWhat;
             return Scene = scene;
@@ -200,6 +203,52 @@ namespace PawAI.Garden
             }
         }
 
+        // ------------------------------------------------------------------ bé này lúc này buồn ngủ cỡ nào
+
+        /// <summary>
+        /// Đồng hồ riêng trong người bé: 1 = giữa "đêm" của bé, -1 = lúc bé tỉnh nhất. Bé dậy sớm say nhất quanh nửa đêm, bé cú đêm thì tới giữa buổi sáng mới say.
+        /// </summary>
+        public static float BodyClock(Quirks q, float hour)
+        {
+            double deepest = 23.5 + 9.0 * Math.Pow(q?.Chronotype ?? 0.5f, 1.5);
+            return (float)Math.Cos((hour - deepest) * Math.PI / 12.0);
+        }
+
+        /// <summary>0..1: bé ưa nằm (lười, mê ngủ) hay ưa chạy (ham chơi, tò mò, hiếu động). 0,5 = trung bình.</summary>
+        public static float Liveliness(BrainData b, Quirks q)
+        {
+            float go = (BrainRules.Trait(b, TraitKind.Playful) + BrainRules.Trait(b, TraitKind.Curious) + (q?.Restless ?? 0.5f)) / 3f;
+            float lie = (BrainRules.Trait(b, TraitKind.Lazy) + (q?.Napper ?? 0.5f)) / 2f;
+            return Math.Max(0f, Math.Min(1f, 0.5f + 0.9f * (go - lie)));
+        }
+
+        /// <summary>
+        /// Buồn ngủ lúc này = mệt dồn lại (`tired`) + kiệt sức + đồng hồ riêng + nếp quen giờ này - mong bạn. So với <see cref="AwayConfig.SleepAt"/> / WakeAt.
+        /// </summary>
+        public float Sleepiness(PetData pet, float tired, DateTime local)
+        {
+            AwayConfig c = _cfg;
+            BrainData b = pet.Brain;
+            float s = tired + 0.6f * Math.Max(0f, 1f - pet.Needs.Energy / 50f) + c.ClockPull * BodyClock(ElementScale.QuirksOf(pet), (float)local.TimeOfDay.TotalHours);
+            if (b?.Recall?.Habits != null)
+            {
+                HabitCue cue = RecallRules.CueOfHour(local.Hour);
+                float busy = 0f;
+                foreach (OwnHabit h in b.Recall.Habits)
+                    if (h != null && h.Cue == cue && h.Drive != PetDrive.Nap) busy = Math.Max(busy, h.Strength);
+                s += c.NapHabit * RecallRules.HabitStrength(b.Recall, cue, PetDrive.Nap) - c.BusyHabit * busy;
+            }
+            if (OwnerDue(b, local.Hour)) s -= c.OwnerPull * BrainRules.Trait(b, TraitKind.Clingy);
+            return s;
+        }
+
+        private static bool OwnerDue(BrainData b, int hour)
+        {
+            int usual = b == null ? -1 : BrainRules.UsualHour(b.VisitHours, out _);
+            int d = Math.Abs(hour - usual);
+            return usual >= 0 && Math.Min(d, 24 - d) <= 1;
+        }
+
         // ------------------------------------------------------------------ 1 lần vắng
 
         public sealed class AwaySession : IAwaySession
@@ -211,7 +260,7 @@ namespace PawAI.Garden
             private readonly List<FarmOrder> _orders;   // chỉ đoán trước: danh sách việc riêng
             private readonly List<AwayJob> _jobs = new List<AwayJob>();
             private readonly AwayLog _log = new AwayLog();
-            private DateTime _bodyAt, _start, _until, _stretchEnd, _napEnd, _sleptFrom;
+            private DateTime _bodyAt, _start, _until;
             private AwayAct _act, _before;
             private int _what, _beforeWhat;
             private FarmOrder _job;
@@ -219,19 +268,23 @@ namespace PawAI.Garden
             private Vector2 _pos;
             private HabitKind _lastPlay;
             private bool _sleeping, _messed;
+            private readonly float _lively;
+            private float _whim;    // hứng của đợt thức / giấc ngủ này
+            private float _tired;   // buồn ngủ dồn lại (chưa kể đồng hồ riêng, nếp quen)
 
             internal AwaySession(AwayLife o, PetData pet, DateTime from, bool dry)
             {
                 _o = o;
                 _dry = dry;
-                _from = _bodyAt = _start = _until = _sleptFrom = from;
+                _from = _bodyAt = _start = _until = from;
                 PetId = pet.Id;
                 _log.LeftUtc = from;
                 _rng = new SeededRandom(Hash(pet.Id) ^ (ulong)(from.Ticks / TimeSpan.TicksPerSecond), 77UL);
                 _sleeping = pet.IsSleeping;
                 _pos = _sleeping ? new Vector2(pet.SleepX, pet.SleepZ) : o._layout.PetSpawn;
-                _stretchEnd = from.AddMinutes(Between(20, 50));
-                _napEnd = from;
+                _lively = Liveliness(pet.Brain, ElementScale.QuirksOf(pet));
+                _tired = 0.5f * (1f - pet.Needs.Energy / 100f) + (_sleeping ? 0.4f : (float)Between(0, 0.25));
+                _whim = (float)Between(-o._cfg.Whim, o._cfg.Whim);
                 if (o.Farm != null)
                 {
                     IReadOnlyList<FarmOrder> now = o.Farm.Orders;
@@ -259,6 +312,9 @@ namespace PawAI.Garden
 
             /// <summary>Đang ngủ, và giấc này bé tự ngủ lúc bạn vắng (không phải giấc có từ trước khi bạn đi).</summary>
             public bool FellAsleepAlone { get; private set; }
+
+            /// <summary>Giấc bé tự ngủ, không phải "đêm" của riêng bé, hoặc đúng giờ bé mong bạn: thấy bạn là dậy.</summary>
+            public bool LightSleep { get; private set; }
 
             private double Between(double a, double b) => a + (b - a) * _rng.NextDouble();
 
@@ -301,6 +357,8 @@ namespace PawAI.Garden
                     _log.NowSinceUtc = _start;
                     pet.IsSleeping = _sleeping;
                     if (!_sleeping || FellAsleepAlone) pet.SleepPlace = SleepPlace.None;   // ngủ chỗ nào: Settle hỏi bộ não
+                    DateTime local = _o.ToLocal(now);
+                    LightSleep = _sleeping && FellAsleepAlone && (BodyClock(ElementScale.QuirksOf(pet), (float)local.TimeOfDay.TotalHours) < 0.5f || OwnerDue(pet.Brain, local.Hour));
                     OldMess(pet, now);
                 }
                 if (_dry) return;
@@ -311,13 +369,15 @@ namespace PawAI.Garden
                 if (_o._open) _o.Farm?.Release();
             }
 
-            // -------------------------------------------------------------- cơ thể: khát, buồn đi vệ sinh
+            // -------------------------------------------------------------- cơ thể: mệt, khát, buồn đi vệ sinh
 
             private void Body(PetData pet, DateTime now)
             {
                 double hours = (now - _bodyAt).TotalHours;
                 if (hours <= 0) return;
                 _bodyAt = now;
+                double tire = _act == AwayAct.Play || _act == AwayAct.Job ? 1.25 : 0.85;   // chạy nhảy mau mệt hơn nằm chơi
+                _tired = (float)Math.Max(0.0, Math.Min(1.6, _tired + hours * (_sleeping ? -_o._cfg.RestPerHour * (0.6 + 0.8 * _lively) : _o._cfg.TirePerHour * (1.5 - _lively) * tire)));
                 if (pet.Meals != null)
                 {
                     pet.Meals.Thirst = Math.Min(1f, pet.Meals.Thirst + MealRules.ThirstGain(hours, _sleeping, 0f, _o._meals));
@@ -424,20 +484,18 @@ namespace PawAI.Garden
                 bool ill = HealthRules.IsIll(pet.Health.Stage);
                 DateTime local = _o.ToLocal(at);
                 float hour = (float)local.TimeOfDay.TotalHours;
-                bool bed = _o.Bedtime?.Invoke(at) ?? false, late = bed && !(hour >= 18f && hour < c.LateHour);
-                float T(TraitKind k) => BrainRules.Trait(b, k);
+                bool worn = n.Energy < _o._garden.SleepyBelowEnergy;   // kiệt sức: như ở vườn, ngủ liền
+                float sleepy = _o.Sleepiness(pet, _tired, local) + _whim;
 
                 if (_sleeping)
                 {
-                    if (late || at < _napEnd || n.Energy < c.RestedEnergy)
+                    if (worn || sleepy > c.WakeAt)
                     {
-                        Do(AwayAct.Sleep, 0, at, 15);
+                        Do(AwayAct.Sleep, 0, at, Between(8, 25));
                         return;
                     }
                     FellAsleepAlone = false;
-                    double awake = c.AwakeFrom + (c.AwakeTo - c.AwakeFrom) * Mix(0.5f + 0.5f * (T(TraitKind.Playful) - T(TraitKind.Lazy)), (float)_rng.NextDouble());
-                    if ((at - _sleptFrom).TotalHours >= 4) awake *= 2;   // vừa ngủ cả đêm: sáng ra thức lâu hơn
-                    _stretchEnd = at.AddMinutes(awake);
+                    _whim = (float)Between(-c.Whim, c.Whim);
                 }
                 FarmOrder job = ill ? null : NextJob(at);
                 if (job != null)
@@ -459,20 +517,16 @@ namespace PawAI.Garden
                     Go(AwayAct.Toilet, ZoneType.Litter, at, c.ToiletMinutes);
                     return;
                 }
-                float sleepy = bed ? Math.Max(_o._garden.SleepyBelowEnergy, _o._garden.NightSleepyBelowEnergy) : _o._garden.SleepyBelowEnergy;
-                bool tired = n.Energy < sleepy;
-                if (!tired && pet.Meals != null && pet.Meals.Thirst >= _o._meals.ThirstyAt)
+                if (!worn && pet.Meals != null && pet.Meals.Thirst >= _o._meals.ThirstyAt)
                 {
                     Go(AwayAct.Drink, ZoneType.Pond, at, c.DrinkMinutes);
                     return;
                 }
-                if (!tired && at >= _stretchEnd && bed && !late) _stretchEnd = at.AddMinutes(Between(15, 30));   // tối sớm, chưa buồn ngủ: thức thêm chút
-                if (tired || ill || at >= _stretchEnd)
+                if (worn || ill || sleepy >= c.SleepAt)
                 {
-                    _napEnd = at.AddMinutes(c.NapFrom + (c.NapTo - c.NapFrom) * Mix(T(TraitKind.Lazy), (float)_rng.NextDouble()));
                     FellAsleepAlone = true;
-                    _sleptFrom = at;
-                    Do(AwayAct.Sleep, 0, at, 15);
+                    _whim = (float)Between(-c.Whim, c.Whim);
+                    Do(AwayAct.Sleep, 0, at, Between(8, 25));
                     return;
                 }
                 if (n.Satiety < _o._garden.HungryBelowSatiety && _before != AwayAct.Hungry)
@@ -480,7 +534,7 @@ namespace PawAI.Garden
                     Go(AwayAct.Hungry, ZoneType.FoodHut, at, Between(c.HungryFrom, c.HungryTo));
                     return;
                 }
-                if (_before != AwayAct.Wait && OwnerDue(b, local.Hour) && _rng.NextDouble() < 0.35 + 0.5 * T(TraitKind.Clingy))
+                if (_before != AwayAct.Wait && OwnerDue(b, local.Hour) && _rng.NextDouble() < 0.35 + 0.5 * BrainRules.Trait(b, TraitKind.Clingy))
                 {
                     _pos = _o._layout.PetSpawn;
                     Do(AwayAct.Wait, 0, at, Between(c.WaitFrom, c.WaitTo));
@@ -489,15 +543,13 @@ namespace PawAI.Garden
                 HabitKind play = Play(pet, b, hour, _o.Raining?.Invoke(at) ?? false);
                 if (play == HabitKind.None)
                 {
-                    Do(AwayAct.Rest, 0, at, Between(c.RestFrom, c.RestTo));
+                    Do(AwayAct.Rest, 0, at, Between(c.RestFrom, c.RestTo) * (1.4 - 0.8 * _lively));
                     return;
                 }
                 _lastPlay = play;
                 _pos = play == HabitKind.PawWater ? _o.Use(ZoneType.Pond) : _o.Lawn(_rng);
-                Do(AwayAct.Play, (int)play, at, Between(c.PlayFrom, c.PlayTo));
+                Do(AwayAct.Play, (int)play, at, Between(c.PlayFrom, c.PlayTo) * (0.6 + 0.8 * _lively));
             }
-
-            private static float Mix(float a, float b) => Math.Max(0f, Math.Min(1f, 0.5f * a + 0.5f * b));
 
             private void Go(AwayAct act, ZoneType zone, DateTime at, double minutes)
             {
@@ -510,13 +562,6 @@ namespace PawAI.Garden
                 if (_o.Farm == null) return null;
                 if (!_dry) return _o.Farm.At(at, () => _o.Farm.NextOrder());
                 return _orders.Count > 0 ? _orders[0] : null;
-            }
-
-            private static bool OwnerDue(BrainData b, int hour)
-            {
-                int usual = b == null ? -1 : BrainRules.UsualHour(b.VisitHours, out _);
-                int d = Math.Abs(hour - usual);
-                return usual >= 0 && Math.Min(d, 24 - d) <= 1;
             }
 
             /// <summary>Chơi trò gì: đúng bộ tập tính của loài, theo tính nết + giờ + trời + nếp quen, như lúc bé tự chơi ở vườn. None = nghỉ.</summary>

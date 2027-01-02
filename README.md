@@ -60,7 +60,7 @@ Thú tự làm khi rảnh: đi lang thang; đói thì tới chòi ăn đứng ch
   - Khi đói / bẩn / buồn ngủ / ốm.
   - Sau một lúc chơi: camera → kho báu → vườn rau → sổ tay của bé → quầy hàng → đi dạo → hòm thư → hình nộm → Thám hiểm → cổng thi đấu. Trời tối lần đầu: mẹo ban đêm.
   - Lần đầu bé có mong muốn: mẹo bong bóng mong muốn. Giỏ quả lần đầu đủ quả để nấu: mẹo nấu món (Phase 13).
-- Vào game sau khi vắng từ 5 phút có 1 dòng kể bé đã tự làm gì: "Bạn vắng 6 giờ. Kem đã tưới 2 luống, ngủ 4 giờ và đuổi bướm. Giờ bé đang đói." (GDD G107)
+- Lúc bạn không mở game bé vẫn sống riêng: làm nốt việc bạn nhờ, rồi chơi, ngủ theo tính nết của chính bé. Mở lại thấy bé đang làm dở việc của mình, không có dòng tóm tắt (GDD G107)
 - Hòm thư ▸ **Xem lại hướng dẫn** để hiện lại từ đầu.
 
 ## Thú "nói" bằng hình (không có thanh số)

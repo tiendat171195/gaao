@@ -381,7 +381,7 @@ namespace PawAI.Garden
             RecallData rc = b.Recall;
             Welcome = WelcomeRules.Pick(b, rc != null ? RecallRules.Affinity(rc, "player") : 0f, rc?.Quirks?.Wary ?? 0.5f, gone);
             WelcomeAwayHours = gone;
-            bool welcomed = Welcome != WelcomeKind.None && AskSay(WelcomeRules.Facts(Welcome, gone) + (AwayNow != null ? " " + AwayStory.Facts(AwayNow, 2) : ""), WelcomeRules.MoodOf(Welcome));
+            bool welcomed = Welcome != WelcomeKind.None && AskSay(WelcomeRules.Facts(Welcome, gone), WelcomeRules.MoodOf(Welcome));
             // không có LLM viết lời đón: câu LLM viết sẵn (vắng lâu mà vẫn mừng thì câu "nhớ bạn", đúng giờ quen thì câu chào), không có thì bé chỉ kêu
             if (!welcomed && Welcome == WelcomeKind.Overjoyed) Say(Line(gone >= _cfg.MissYouHours ? MindCue.Missed : MindCue.Greeted, VoiceMood.Happy), _cfg.VisitLineMinutes);
             else if (!welcomed && Welcome == WelcomeKind.None && usual && away >= 1.0) Say(Line(MindCue.Greeted, VoiceMood.Hello), _cfg.VisitLineMinutes);
@@ -397,7 +397,7 @@ namespace PawAI.Garden
             return away;
         }
 
-        /// <summary>Sổ "lúc bạn vắng" còn mới (bạn quay lại chưa quá 3 giờ): bé trả lời được "lúc vắng con làm gì". null = không có.</summary>
+        /// <summary>Sổ "lúc bạn vắng" còn mới (bạn quay lại chưa quá 3 giờ): bạn hỏi "lúc vắng con làm gì" thì bé trả lời được, không hỏi thì thôi. null = không có.</summary>
         private AwayLog AwayNow
         {
             get

@@ -1334,6 +1334,10 @@
   - Dữ kiện trong game vẫn viết trung tính "bạn" / "mình"; `Kinship.Dress` đổi ở 1 chỗ duy nhất, `LocalMindLink.Ask`: lời nhắc gửi đi và câu AI viết ra. Câu người chơi gõ thì "mình" là người chơi (`Kinship.FromOwner`).
   - Thẻ hỏi 1 lần, dòng trong Cài đặt, dặn bé lúc trò chuyện. Lưu trong não của bé.
   - Test: 2.091 logic (bộ mới `KinshipTests`), 71 UiTap, 20 GardenTap, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck đều qua; 60 server có `Pvp_OnlyAcceptsThePetTheServerHasChecked` (G105) lúc qua lúc quá giờ 10 giây, trên bản trước thay đổi này cũng vậy. Chưa chạy trong Unity thật và với model thật; kiểm trên máy: BUILD mục 37.
+- **02/01/2027 — Bé sống riêng: bỏ giờ giấc đặt sẵn, bỏ tóm tắt** (Dat: "phần tự sống lúc offline thì tùy bé đi, ko cần cứng nhắc đâu, với lại cũng k cần tóm tắt"; GDD G107)
+  - `AwayLife.Sleepiness` thay khung thức 25-60 phút / ngủ 45-130 phút / 23:00-6:00: mệt dồn theo tính nết, đồng hồ riêng, nếp quen, giờ bạn hay ghé, hứng. Thông báo vẫn dùng đúng nếp đó.
+  - Bỏ `TipService.WelcomeBack`, mây kể chuyện lúc vắng, phần kể trong lời đón của AI. Giữ trang nhật ký và câu trả lời khi người chơi hỏi.
+  - Test: 2.114 logic, 71 UiTap, 20 GardenTap, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck 3 nền đều qua. Chưa chạy trong Unity thật; kiểm trên máy: `Docs/BUILD.md` mục 38.
 - **02/01/2027 — Bé sống riêng lúc bạn không mở game** (Dat: "Lúc giao cho bé tưới nước mà tôi home app thì bé làm xong ngay lập tức... Bé tự hoạt động riêng trong lúc người chơi k vào app"; GDD G107)
   - Lỗi: `FarmService.FinishOrders` chạy lúc ẩn app / tắt app / rời vườn, đánh dấu mọi việc xong ngay. Đã bỏ hẳn.
   - Mới: `AwayLife` (C# thuần) chạy lại khoảng vắng theo giờ thật: việc đã nhờ, rồi chơi, ngủ, uống nước, chờ ăn, ngóng bạn. `PetService.TickAway` hỏi nó; thông báo dùng bản đoán trước của chính nó; `FarmService.At / Hold / Release` để việc đổi vườn đúng lúc bé làm xong và tin báo không bị sớm.

@@ -6,7 +6,7 @@ using PawAI.Pet;
 namespace PawAI.Garden
 {
     /// <summary>
-    /// Kể lại lúc bạn vắng bé đã làm gì (GDD G107), từ sổ <see cref="AwayLog"/>: dòng báo của game, hình trong mây suy nghĩ, sự thật đưa cho bộ não AI.
+    /// Lúc bạn vắng bé đã làm gì (GDD G107), đọc từ sổ <see cref="AwayLog"/>: cho trang nhật ký và cho bộ não AI khi bạn hỏi bé. Mở game không tóm tắt (Dat 2/1).
     /// Không viết câu nói thay bé: lời của bé chỉ do AI trên máy viết.
     /// </summary>
     public static class AwayStory
@@ -101,41 +101,6 @@ namespace PawAI.Garden
         {
             List<string> did = Did(log, max);
             return did.Count == 0 ? null : "Lúc bạn vắng " + Span(log.Hours) + ", bé " + Join(did) + ".";
-        }
-
-        /// <summary>Hình trong mây: việc bạn nhờ, rồi trò chơi, rồi ngủ.</summary>
-        public static List<ThoughtPic> Pics(AwayLog log, int max)
-        {
-            var pics = new List<ThoughtPic>();
-            void Add(ThoughtPic p)
-            {
-                if (p != ThoughtPic.None && pics.Count < max && !pics.Contains(p)) pics.Add(p);
-            }
-            if (log?.Did == null) return pics;
-            if (log.Did.Exists(n => n != null && n.Act == AwayAct.Job)) Add(ThoughtPic.Farm);
-            foreach (AwayNote n in Plays(log))
-            {
-                Add(PicOf((HabitKind)n.What));
-                if (pics.Count >= 2) break;
-            }
-            if (log.Minutes(AwayAct.Sleep) >= 20) Add(ThoughtPic.Sleep);
-            if (log.Find(AwayAct.Wait) != null) Add(ThoughtPic.Owner);
-            if (log.Find(AwayAct.Hungry) != null) Add(ThoughtPic.Food);
-            if (log.Find(AwayAct.Drink) != null) Add(ThoughtPic.Pond);
-            return pics;
-        }
-
-        private static ThoughtPic PicOf(HabitKind k)
-        {
-            switch (k)
-            {
-                case HabitKind.ClawTree: return ThoughtPic.Claw;
-                case HabitKind.Sunbathe:
-                case HabitKind.BellyUp: return ThoughtPic.Sun;
-                case HabitKind.CoilShade: return ThoughtPic.Shade;
-                case HabitKind.PawWater: return ThoughtPic.Pond;
-                default: return ThoughtPic.Spot;
-            }
         }
     }
 }

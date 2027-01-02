@@ -112,20 +112,13 @@ namespace PawAI.App
             HookStone();   // đá chọn hệ + nạp tiền (GDD G89, G90)
             HookShop();   // quầy hàng 18/12: pháo hoa / đèn trời diễn trong vườn
             HookCare(services);   // tình thân, sổ tay, dạy trò, đi dạo (Phase 12)
-            if (services.TryGet(out TipService tips))   // vào game sau 1 thời gian vắng: "trong lúc bạn vắng..."
-            {
-                string welcome = tips.WelcomeBack(services.Get<PetService>().LastAwayHours, services.TryGet(out AwayLife life) ? life.Story : null);
-                if (welcome != null) GardenUi.Toast(welcome, 5f);
-            }
         }
 
-        /// <summary>Bạn quay lại app (không tắt hẳn): bé ở đúng chỗ, đang làm đúng việc của lúc này + 1 dòng kể lúc vắng bé đã làm gì (GDD G107).</summary>
+        /// <summary>Bạn quay lại app (không tắt hẳn): bé ở đúng chỗ, đang làm đúng việc của lúc này (GDD G107), không có dòng tóm tắt.</summary>
         public static void CameBack(AwayScene scene)
         {
             if (Garden == null || InFight || scene == null || !_services.TryGet(out AwayLife life) || life.Story == null) return;
             Garden.Restage(scene);
-            string welcome = _services.TryGet(out TipService tips) ? tips.WelcomeBack(life.Story.Hours, life.Story) : null;
-            if (welcome != null) GardenUi.Toast(welcome, 5f);
         }
 
         /// <summary>Rời màn đấu (mọi kiểu trận): mở lại vườn, báo nhiệm vụ battle pass vừa xong trong trận.</summary>
