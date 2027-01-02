@@ -18,6 +18,7 @@ namespace PawAI.Garden.View
         public GrowthLook Look;
         public AccessoryKind Accessory;
         public EvolutionStage Stage;
+        public PetWays Ways;
     }
 
     public static class VisitHud { public static string NameOf(MeetAct a) => a.ToString(); }
@@ -58,12 +59,17 @@ namespace PawAI.Garden.View
         public FakeSteps Steps = new FakeSteps();
         public float Reach = 0.4f, Loud = 1f;
         public bool Busy, Floored;
+        public Manner Manner;
+        public float Glad => 0f;
+        public bool Turned => false;
+        public bool Glancing => false;
+        private PetWays _ways;
         private string _name;
 
         public static PlayActor Create(Transform parent, string name, VisitGuest g, Camera cam, Func<Vector3, StepGround> ground, float steps)
         {
             bool baby = g.Stage <= EvolutionStage.Baby;
-            var a = new PlayActor { Root = new GameObject(name).transform, _name = g.Name };
+            var a = new PlayActor { Root = new GameObject(name).transform, _name = g.Name, _ways = g.Ways, Manner = g.Ways?.Manner };
             a.Root.SetParent(parent, false);
             a.Avatar = DispatchProxy.Create<IPetAvatar, FakeAvatar>();
             var f = (FakeAvatar)(object)a.Avatar;
@@ -73,9 +79,18 @@ namespace PawAI.Garden.View
             return a;
         }
 
-        public static float Pace(GardenConfig cfg, EvolutionStage stage, bool run) => run ? cfg.RunSpeed : cfg.WalkSpeed;
+        public static float Pace(GardenConfig cfg, EvolutionStage stage, bool run, PetWays ways = null) => (run ? cfg.RunSpeed : cfg.WalkSpeed) * (ways?.Manner.Pace ?? 1f);
         public void Measure(float k) { }
         public void Tick(float dt) { }
+        public AvatarLook Look(float enjoy, bool asleep, bool moving) => default;
+        public void Hush() { }
+        public void React() => Log.Add(_name + ":đáp " + (Manner == null ? "chung" : MannerRules.Word(Manner.Tap)));
+        public bool Quirk(RitualCue cue)
+        {
+            int act = _ways?.ActAt(cue) ?? -1;
+            if (act >= 0) Log.Add(_name + ":nết " + RitualRules.Label((int)cue, act));
+            return act >= 0;
+        }
         public void Play(MeetBeat b) => Log.Add(_name + ":" + b.Cue);
         public void Emote(PetEmote e, float s) => Log.Add(_name + ":" + e);
         public void Trick(TrickKind k) => Log.Add(_name + ":" + k);

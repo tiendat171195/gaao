@@ -43,7 +43,7 @@ namespace PawAI.Walk.View
     {
         private static readonly Vector3 WorldPos = new Vector3(720f, 0f, 0f);   // cùng chỗ với màn đi dạo (không bao giờ mở cùng lúc)
         private const float TapMove = 22f, TapTime = 0.4f, GiveUp = 7f, SpotSeen = 11f, TagSeen = 24f, StayFor = 5f;
-        private const float Hear = 13f;
+        private const float Hear = 13f, HelloNear = 2.1f, HelloAgain = 30f;
 
         /// <summary>1 bé đang ở công viên.</summary>
         private sealed class Guest
@@ -52,6 +52,9 @@ namespace PawAI.Walk.View
             public ParkBody Body;
             public PlayActor View;
             public float Yaw, Pitch, WasUp, Enjoy, Crouch, Still, Speed;
+            public float HelloIn = 2.5f, SitAfter = 9f;   // G111
+            public bool Arrived;
+            public readonly Dictionary<int, float> Met = new Dictionary<int, float>();   // vừa chào bé nào, lúc nào
             public NVec2 Was;
         }
 
@@ -362,17 +365,19 @@ namespace PawAI.Walk.View
             Remove(p.N);
             bool mine = p.N == _session.Me;
             var look = new ParkLook(p);
+            PetWays ways = ParkCards.WaysOf(p);   // G111: theo thẻ máy chủ gửi, mọi máy tính ra cùng 1 cách chơi
             VisitGuest who = mine ? _plan.Mine : new VisitGuest
             {
-                Name = p.PetName, Dna = look.Dna, Look = BotPlayers.LookFor(look.Stage, look.Form, _cfg.Evolution), Accessory = look.Accessory, Stage = look.Stage,
+                Name = p.PetName, Dna = look.Dna, Look = BotPlayers.LookFor(look.Stage, look.Form, _cfg.Evolution), Accessory = look.Accessory, Stage = look.Stage, Ways = ways,
             };
             var g = new Guest
             {
                 Card = p,
-                Body = new ParkBody(new NVec2(p.X, p.Z), PlayActor.Pace(_pace, who.Stage, false), PlayActor.Pace(_pace, who.Stage, true)),
+                Body = new ParkBody(new NVec2(p.X, p.Z), PlayActor.Pace(_pace, who.Stage, false, ways), PlayActor.Pace(_pace, who.Stage, true, ways)) { Ways = ways },
                 View = PlayActor.Create(transform, "ParkPet" + p.N, who, _cam, at => ParkMap.Ground(ToPlan(at)), mine ? 1f : 0.6f),
             };
             _pets[p.N] = g;
+            if (g.View.Manner != null) g.SitAfter = 9f / Mathf.Pow(g.View.Manner.Rest, 1.6f);   // bé lười đứng chút là ngồi, bé hiếu động đứng hoài
             if (p.Spot >= 0) g.Body.BeAtSpot(p.Spot, p.Seat, 1f + p.N);
             else if (Math.Abs(p.X - p.Gx) + Math.Abs(p.Z - p.Gz) > 0.1f) g.Body.WalkTo(new NVec2(p.Gx, p.Gz), p.Run);
             g.Was = g.Body.Pos;
@@ -429,6 +434,7 @@ namespace PawAI.Walk.View
                 if (g.Body.Meet == null) g.Body.Tick(dt, _beats);
                 Show(g, dt);
                 foreach (ParkBeat b in _beats) Beat(g, b);
+                Hello(g, dt);
             }
             Guest me = Me;
             if (me != null)
@@ -538,7 +544,7 @@ namespace PawAI.Walk.View
             bool now = dt <= 0f;
             if (f.LengthSquared() > 1e-4f)
             {
-                float want = Mathf.Atan2(f.X, f.Y) * Mathf.Rad2Deg;
+                float want = Mathf.Atan2(f.X, f.Y) * Mathf.Rad2Deg + (v.Turned ? 180f : 0f);
                 g.Yaw = now ? want : Mathf.LerpAngle(g.Yaw, want, 1f - Mathf.Exp(-(b.Anim == ParkAnim.Run ? 12f : 8f) * dt));
             }
             // thang, máng trượt: thân nghiêng theo dốc
@@ -561,14 +567,15 @@ namespace PawAI.Walk.View
             bool lie = anim == ParkAnim.Lie;
             g.Enjoy = Mathf.MoveTowards(g.Enjoy, meet != null ? meet.Enjoy : 0f, dt * 3f);
             g.Crouch = Mathf.MoveTowards(g.Crouch, anim == ParkAnim.Crouch ? 0.75f : 0f, dt * 3f);
-            v.Avatar.SetPetted(g.Enjoy);
-            v.Avatar.SetLook(new AvatarLook { EyeOpen = lie ? 0f : 1f - 0.6f * g.Enjoy, Bounce = lie ? 0f : 0.7f });
-            v.Avatar.LookAt(lie || g.Enjoy > 0.3f ? (Vector3?)null : LookFrom(g));
+            if (moving) v.Hush();
+            v.Avatar.SetPetted(Mathf.Max(g.Enjoy, v.Glad));
+            v.Avatar.SetLook(v.Look(g.Enjoy, lie, moving));
+            v.Avatar.LookAt(lie || g.Enjoy > 0.3f || v.Turned ? (Vector3?)null : LookFrom(g));
             if (v.Full != null)
             {
                 if (moving && v.Floored) v.Full.GetUp();
                 v.Full.SetProwl(g.Crouch);
-                v.Full.SetHeld(sit: anim == ParkAnim.Sit || g.Still > 9f ? 1f : 0f, belly: anim == ParkAnim.Belly ? 1f : 0f);
+                v.Full.SetHeld(sit: anim == ParkAnim.Sit || g.Still > g.SitAfter && !v.Busy ? 1f : 0f, belly: anim == ParkAnim.Belly ? 1f : 0f);
             }
             v.Tick(dt);
             if (_cam != null && g != Me)
@@ -586,6 +593,7 @@ namespace PawAI.Walk.View
         {
             if (g.Body.Meet != null) return ViewOf(g.Body.Meet.A == g.Body ? g.Body.Meet.B : g.Body.Meet.A)?.Avatar.HeadTop;
             if (g.Body.Spot >= 0 || g.Body.Moving) return null;
+            if (g == Me && _cam != null && g.View.Glancing) return _cam.transform.position;   // bé quấn chủ hay ngoái nhìn bạn
             Guest best = null;
             float near = 5f;
             foreach (Guest o in _pets.Values)
@@ -597,6 +605,35 @@ namespace PawAI.Walk.View
                 best = o;
             }
             return best?.View.Avatar.HeadTop;
+        }
+
+        /// <summary>
+        /// G111: mới tới thì làm nết riêng "thấy bạn tới" (nếu có); đang đứng rảnh mà có bé lại gần thì mỗi bé đáp một kiểu: bé dạn nhảy mừng, bé nhát lùi lại,
+        /// bé kiêu quay lưng liếm lông. Mỗi cặp nửa phút một lần. Chỉ là cử chỉ nhìn cho vui nên không gửi qua mạng.
+        /// </summary>
+        private void Hello(Guest g, float dt)
+        {
+            bool free = g.Body.Meet == null && g.Body.Spot < 0 && !g.Body.Moving && g.Body.Anim == ParkAnim.Stand && !g.View.Busy && !g.View.Floored;
+            if (!free) return;
+            if ((g.HelloIn -= dt) > 0f) return;
+            g.HelloIn = 0.3f;
+            if (!g.Arrived)
+            {
+                g.Arrived = true;
+                if (g.View.Quirk(RitualCue.Arrive)) return;
+            }
+            if (g.View.Manner == null) return;
+            foreach (KeyValuePair<int, Guest> p in _pets)
+            {
+                Guest o = p.Value;
+                if (o == g || o.Body.Meet != null || o.Body.Spot >= 0 || NVec2.Distance(o.Body.Pos, g.Body.Pos) > HelloNear) continue;
+                if (g.Met.TryGetValue(p.Key, out float at) && Time.time < at + HelloAgain) continue;
+                g.Met[p.Key] = Time.time;
+                g.Body.TurnTo(o.Body.Pos);
+                g.View.React();
+                g.HelloIn = 1.5f;
+                return;
+            }
         }
 
         /// <summary>Cử chỉ ở các chỗ chơi.</summary>
@@ -810,7 +847,11 @@ namespace PawAI.Walk.View
             }
             if (hit == me)
             {
-                if (me.Body.Anim == ParkAnim.Stand && !me.View.Busy) me.View.Avatar.PlayHop();
+                if (me.Body.Anim == ParkAnim.Stand && me.Body.Meet == null && !me.View.Busy)
+                {
+                    me.View.React();
+                    return;
+                }
                 me.View.Fx.Hearts(1);
                 me.View.Voice(VoiceMood.Happy, 0.35f);
                 return;

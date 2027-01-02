@@ -374,7 +374,7 @@ namespace PawAI.Tests
             Run(5);
             Assert.AreEqual(1, a.Got.Count(m => m.T == ParkMsg.Play && (m.Now.A == a.N || m.Now.B == a.N)), "hàng xóm nhận lời");
             a.Say(new ParkMsg { T = ParkMsg.Move, Gx = 0f, Gz = -8f }, t);
-            Run(240);
+            Run(400);   // G111: mỗi bé hàng xóm một nhịp, có bé lười đứng nghỉ lâu (trung bình 60 hạt giống vẫn đi nhiều như trước)
             Assert.Greater(a.Count(ParkMsg.Move), 8, "hàng xóm đi lại");
             Assert.Greater(a.Count(ParkMsg.Use), 2, "và ghé chỗ chơi");
             var more = new List<Visitor>();

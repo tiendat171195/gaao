@@ -58,7 +58,19 @@ namespace PawAI.Pet
         public TapStyle Tap => (TapStyle)MannerRules.Top(Taps);
         public AfterPetStyle AfterPet => (AfterPetStyle)MannerRules.Top(AfterPets);
 
-        internal float Energy, Close, Timid, Lazy, Curious, Groomer, Proud;
+        /// <summary>Các trục tính nết 0..1 mà mọi số ở trên tính ra từ đó (G111: gửi cho máy người khác để bé hiện đúng nét ở nhà bạn, công viên).</summary>
+        public float Energy { get; internal set; } = 0.5f;
+        public float Close { get; internal set; } = 0.5f;
+        public float Timid { get; internal set; } = 0.5f;
+        public float Lazy { get; internal set; } = 0.5f;
+        public float Curious { get; internal set; } = 0.5f;
+        public float Groomer { get; internal set; } = 0.5f;
+        public float Bold { get; internal set; } = 0.5f;
+        public float Rival { get; internal set; } = 0.5f;
+        public float Trust { get; internal set; } = 0.5f;
+
+        /// <summary>Kiêu: không quấn người mà lại dạn.</summary>
+        public float Proud { get; internal set; } = 0.35f;
     }
 
     public static class MannerRules
@@ -78,11 +90,11 @@ namespace PawAI.Pet
         /// <summary>Tính dáng điệu từ não. `stage` = giai đoạn lớn 0..4. Não thiếu thì trả dáng trung bình.</summary>
         public static Manner Of(BrainData b, int stage)
         {
-            var m = new Manner();
             if (b?.Recall?.Quirks == null)
             {
-                m.Taps[0] = m.AfterPets[0] = 1f;
-                return m;
+                var plain = new Manner();
+                plain.Taps[0] = plain.AfterPets[0] = 1f;
+                return plain;
             }
             float gain = Contrast[Math.Max(0, Math.Min(Contrast.Length - 1, stage))];
             float Sharp(float v) => Clamp01(0.5f + (v - 0.5f) * gain);
@@ -90,13 +102,29 @@ namespace PawAI.Pet
             Quirks q = b.Recall.Quirks;
             float fond = Clamp01(0.5f + 0.5f * RecallRules.Affinity(b.Recall, "player")), trust = Clamp01(b.Trust);
 
-            float energy = m.Energy = Sharp(0.45f * T(TraitKind.Playful) + 0.25f * q.Restless + 0.3f * (1f - T(TraitKind.Lazy)));
-            float close = m.Close = Sharp(0.4f * T(TraitKind.Clingy) + 0.3f * q.Social + 0.3f * fond);
-            float timid = m.Timid = Sharp(0.65f * (1f - T(TraitKind.Brave)) + 0.35f * q.Wary);
-            float lazy = m.Lazy = Sharp(0.65f * T(TraitKind.Lazy) + 0.35f * q.Napper);
-            float curious = m.Curious = Sharp(T(TraitKind.Curious));
-            float groomer = m.Groomer = Sharp(q.Groomer);
-            float bold = Sharp(T(TraitKind.Brave)), rival = Sharp(T(TraitKind.Competitive));
+            return From(new[]
+            {
+                Sharp(0.45f * T(TraitKind.Playful) + 0.25f * q.Restless + 0.3f * (1f - T(TraitKind.Lazy))),
+                Sharp(0.4f * T(TraitKind.Clingy) + 0.3f * q.Social + 0.3f * fond),
+                Sharp(0.65f * (1f - T(TraitKind.Brave)) + 0.35f * q.Wary),
+                Sharp(0.65f * T(TraitKind.Lazy) + 0.35f * q.Napper),
+                Sharp(T(TraitKind.Curious)), Sharp(q.Groomer), Sharp(T(TraitKind.Brave)), Sharp(T(TraitKind.Competitive)), trust,
+            });
+        }
+
+        /// <summary>Số trục của <see cref="From"/>: Energy, Close, Timid, Lazy, Curious, Groomer, Bold, Rival, Trust (đúng thứ tự này trong <see cref="PetWays"/>).</summary>
+        public const int AxisCount = 9;
+
+        public static float[] Axes(Manner m) => new[] { m.Energy, m.Close, m.Timid, m.Lazy, m.Curious, m.Groomer, m.Bold, m.Rival, m.Trust };
+
+        /// <summary>Dáng điệu từ các trục tính nết.</summary>
+        public static Manner From(float[] axes)
+        {
+            if (axes == null || axes.Length != AxisCount) throw new ArgumentException("cần " + AxisCount + " trục", nameof(axes));
+            var m = new Manner();
+            float energy = m.Energy = Clamp01(axes[0]), close = m.Close = Clamp01(axes[1]), timid = m.Timid = Clamp01(axes[2]), lazy = m.Lazy = Clamp01(axes[3]),
+                  curious = m.Curious = Clamp01(axes[4]), groomer = m.Groomer = Clamp01(axes[5]), bold = m.Bold = Clamp01(axes[6]), rival = m.Rival = Clamp01(axes[7]),
+                  trust = m.Trust = Clamp01(axes[8]);
             float proud = m.Proud = (1f - close) * (0.35f + 0.65f * bold);
 
             m.Pace = Lerp(0.76f, 1.26f, energy);

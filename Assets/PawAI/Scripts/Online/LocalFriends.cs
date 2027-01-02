@@ -229,6 +229,7 @@ namespace PawAI.Online
                     {
                         PetName = o.PetName, DnaCode = o.DnaCode, Stage = (int)o.Stage, Form = (int)o.Form, Accessory = (int)o.Accessory,
                         Stats = NetStats.From(o.Stats), LearnedMask = o.LearnedMask, Moves = o.Moves,
+                        Ways = PetWays.Neighbour(o.DnaCode, (int)o.Stage).Write(),
                     },
                 },
             };

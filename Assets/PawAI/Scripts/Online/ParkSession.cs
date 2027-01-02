@@ -367,6 +367,7 @@ namespace PawAI.Online
         public static ParkPet Of(NetTicket t, string owner) => new ParkPet
         {
             Name = owner, PetName = NetProto.CleanName(t?.PetName) ?? "Bé", Dna = t?.DnaCode, Stage = t?.Stage ?? 0, Form = t?.Form ?? 0, Acc = t?.Accessory ?? 0,
+            Ways = PetWays.Clean(t?.Ways),
         };
 
         public static ParkPet Neighbour(int seed, int elo, int stage, GameConfig cfg)
@@ -374,5 +375,8 @@ namespace PawAI.Online
             OpponentInfo o = BotPlayers.Create(seed, elo, 100f, (EvolutionStage)Math.Max((int)EvolutionStage.Baby, Math.Min((int)EvolutionStage.Ultimate, stage)), cfg);
             return new ParkPet { Name = o.Name, PetName = o.PetName, Dna = o.DnaCode, Stage = (int)o.Stage, Form = (int)o.Form, Acc = (int)o.Accessory, Bot = true };
         }
+
+        /// <summary>Nét của bé này, máy nào cũng đọc ra như nhau: hàng xóm của game theo mã DNA (khỏi cần máy chủ mới), bé người thật theo mã họ gửi.</summary>
+        public static PetWays WaysOf(ParkPet p) => p == null ? null : p.Bot ? PetWays.Neighbour(p.Dna, p.Stage) : PetWays.Read(p.Ways);
     }
 }

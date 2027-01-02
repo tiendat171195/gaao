@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using PawAI.Core;
+using PawAI.Pet;
 
 namespace PawAI.Garden
 {
@@ -25,6 +26,9 @@ namespace PawAI.Garden
             WalkSpeed = walk;
             RunSpeed = run;
         }
+
+        /// <summary>G111: nét của bé theo thẻ trên máy chủ (máy nào cũng đọc ra như nhau). null = bé đi dáng chung.</summary>
+        public PetWays Ways { get; set; }
 
         public float WalkSpeed { get; }
         public float RunSpeed { get; }
@@ -50,6 +54,12 @@ namespace PawAI.Garden
 
         /// <summary>Đích cuối đang đi tới (đứng yên = chỗ đang đứng).</summary>
         public Vector2 Goal => _route != null ? _route[_route.Count - 1] : Pos;
+
+        /// <summary>Đang đứng rảnh thì quay mặt về điểm này.</summary>
+        public void TurnTo(Vector2 at)
+        {
+            if (_route == null && _spot < 0 && Meet == null && Vector2.Distance(at, Pos) > 0.05f) Face = at;
+        }
 
         public void WalkTo(Vector2 to, bool run)
         {
@@ -183,8 +193,8 @@ namespace PawAI.Garden
             B = b ?? throw new ArgumentNullException(nameof(b));
             Act = act;
             _field = ParkPlan.Grounds[Math.Max(0, Math.Min(ParkPlan.Grounds.Length - 1, ground))];
-            _a = new MeetPet { Walk = a.WalkSpeed, Run = a.RunSpeed };
-            _b = new MeetPet { Walk = b.WalkSpeed, Run = b.RunSpeed };
+            _a = new MeetPet { Walk = a.WalkSpeed, Run = a.RunSpeed, Ways = a.Ways };
+            _b = new MeetPet { Walk = b.WalkSpeed, Run = b.RunSpeed, Ways = b.Ways };
             _date = new PlayDate(_a, _b, nameA, nameB, bond, new SeededRandom((ulong)(uint)seed), act, _field);
             _date.Finished += x => Played |= x == act;
             Vector2 side = new Vector2(1.5f, 0.3f);

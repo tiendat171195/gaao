@@ -42,7 +42,40 @@ namespace PawAI.App
             int decor = 0;
             if (pets.Cosmetics != null)
                 foreach (DecorKind d in pets.Cosmetics.Decor) decor |= 1 << (int)d;
-            return new FriendPet { Ticket = NetTicket.From(MyTicket()), Decor = decor };
+            return new FriendPet { Ticket = MyOutingTicket(), Decor = decor };
+        }
+
+        /// <summary>Vé bé đi chơi với bé khác (công viên, nhà bạn): kèm nét riêng. Vé tìm trận thì không kèm.</summary>
+        private static NetTicket MyOutingTicket()
+        {
+            NetTicket t = NetTicket.From(MyTicket());
+            t.Ways = MyWays()?.Write();
+            return t;
+        }
+
+        /// <summary>G111: nét của bé mình lúc này, tính từ bộ não.</summary>
+        private static PetWays MyWays()
+        {
+            var pets = _services.Get<PetService>();
+            return pets.HasPet ? PetWays.Of(pets.Brain, (int)(pets.Current.Growth?.Stage ?? EvolutionStage.Baby)) : null;
+        }
+
+        /// <summary>Bảng DEV: gặp 1 bé cùng dáng nhưng trái tính hẳn với bé mình, ngay trong vườn, khỏi cần bạn bè.</summary>
+        public static bool MeetOppositeForDebug()
+        {
+            var pets = _services.Get<PetService>();
+            PetWays mine = MyWays();
+            if (mine == null || Garden == null || Garden.Pet == null || InFight || _towerMap != null || Visiting) return false;
+            var evo = _services.Get<EvolutionService>();
+            _visit = null;
+            GardenUi.Close();
+            VisitView v = Garden.BeginVisit(new VisitPlan
+            {
+                Mine = new VisitGuest { Name = pets.Current.Name, Dna = pets.Current.Dna, Look = evo.Look, Stage = evo.Stage, Ways = mine },
+                Theirs = new VisitGuest { Name = "Trái Tính", Dna = pets.Current.Dna, Look = evo.Look, Stage = evo.Stage, Ways = PetWays.Opposite(mine) },
+                Title = "DEV: 2 bé trái tính", Sub = MannerRules.Describe(PetWays.Opposite(mine).Manner), Bond = 1,
+            }, () => Visiting = false);
+            return Visiting = v != null;
         }
 
         private static void HookFriends()
@@ -400,8 +433,8 @@ namespace PawAI.App
             PawAI.Walk.View.WalkPostcardView.HideNow();
             VisitView v = Garden.BeginVisit(new VisitPlan
             {
-                Mine = new VisitGuest { Name = me.Name, Dna = me.Dna, Look = evo.Look, Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None, Stage = evo.Stage },
-                Theirs = new VisitGuest { Name = o.PetName, Dna = o.Dna, Look = BotPlayers.LookFor(o.Stage, o.Form, _services.Get<GameConfig>().Evolution), Accessory = o.Accessory, Stage = o.Stage },
+                Mine = new VisitGuest { Name = me.Name, Dna = me.Dna, Look = evo.Look, Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None, Stage = evo.Stage, Ways = MyWays() },
+                Theirs = new VisitGuest { Name = o.PetName, Dna = o.Dna, Look = BotPlayers.LookFor(o.Stage, o.Form, _services.Get<GameConfig>().Evolution), Accessory = o.Accessory, Stage = o.Stage, Ways = PetWays.Read(f.Pet.Ticket.Ways) },
                 Title = "Vườn nhà " + f.Name,
                 Sub = me.Name + " và " + o.PetName + " · " + FriendRules.NameOf(bond),
                 Bond = (int)bond,

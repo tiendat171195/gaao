@@ -279,6 +279,8 @@ Cần cả 2 thứ: **máy chủ bản này** và địa chỉ máy chủ trong 
 
 **Máy chủ cũ với game mới:** mục Bạn bè báo máy chủ cần cập nhật, công viên chuyển sang chơi với bé hàng xóm sau vài giây. **Máy chủ mới với game cũ:** chạy như trước.
 
+**Nét riêng của bé (GDD G111):** máy chủ cần bản từ 02/01/2027 mới chuyển nét riêng cho máy khác. Bản cũ hơn vẫn chạy, chỉ là bé người khác đi dáng chung. Không có bước riêng, không đổi dữ liệu.
+
 **Lùi về máy chủ cũ:** bảng và cột mới nằm yên, lên lại bản mới thì bạn bè và tin nhắn còn nguyên.
 
 ## 10. Giới hạn của giai đoạn thử nghiệm

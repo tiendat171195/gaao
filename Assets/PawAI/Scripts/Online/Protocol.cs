@@ -363,6 +363,9 @@ namespace PawAI.Online
         /// <summary>G96: các chiêu mang vào trận (bit theo SkillId, tối đa 6). 0 = chưa chọn.</summary>
         public int Moves;
 
+        /// <summary>G111: nét riêng của bé (<see cref="PetWays"/>), chỉ gửi khi ra công viên / cho bạn qua thăm. null = không gửi (tìm trận, bản cũ).</summary>
+        public string Ways;
+
         public static NetTicket From(MatchTicket t) => new NetTicket
         {
             PetName = t.PetName,

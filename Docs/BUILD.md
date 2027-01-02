@@ -715,3 +715,15 @@ Thử nhanh: bảng DEV ▸ tab Vườn ▸ **Bộ não AI**. Bấm **Nuôi th�
 6. **Nết riêng:** bấm **Thêm nết riêng**. Có AI: mây "đang nghĩ" vài giây, chọn 1, hiện câu nói, bé làm thử. Chưa có AI: bé làm thử luôn. Bấm **Làm thử: ...** để xem lại. Rồi làm đúng lúc đó thật (ví dụ cho ăn): ăn xong bé có tự làm không.
 7. **Chat** "con có nết gì hay vậy": bé nhắc đúng nết của mình không (model nhỏ có thể lạc đề).
 8. Xem chạm khi bé đang đứng cạnh hồ, dưới mưa, lúc trên ghế: không kẹt.
+
+## 42. Nét riêng ở công viên và nhà bạn (GDD G111)
+
+Thử nhanh, không cần máy chủ: bảng DEV ▸ tab Vườn ▸ **Bộ não AI** ▸ **Gặp bé trái tính**. Một bé cùng dáng nhưng trái hẳn tính tới chơi ngay trong vườn. Bấm **Về nhà** khi xong.
+
+1. Xem chào nhau: bé nào đi tới, bé nào lùi. Bấm lần lượt 6 trò: thắng, thua, được liếm, 2 bé làm khác nhau. Không bé nào kẹt dáng nằm / ngồi khi sang trò khác.
+2. Chạm từng bé lúc đang đứng: 2 kiểu đáp khác nhau, quay lưng rồi quay lại không giật.
+3. Bấm **Thêm nết riêng** 1, 2 lần rồi vào lại, chọn **Nhảy nhót**: bé làm nết riêng, bé kia bắt chước.
+4. Công viên không mạng: các bé hàng xóm đi nhanh chậm, chào nhau mỗi bé một kiểu. Dắt bé lại gần 1 bé đang đứng.
+5. Cần **máy chủ bản mới** + 2 điện thoại: nuôi 2 bé bằng 2 nút **Nuôi thử** khác nhau rồi cùng vào công viên. Máy này thấy bé máy kia đúng nét, 2 máy diễn giống nhau.
+6. Qua thăm bạn: bé của bạn cư xử đúng như lúc ở nhà bạn. Thẻ bé gửi lên trong vòng 20 giây sau khi đổi tính nết.
+7. Đủ 8 bé ở công viên: fps không tụt so với mục 40.

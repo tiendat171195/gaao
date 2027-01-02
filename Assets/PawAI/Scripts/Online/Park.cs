@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using PawAI.Core;
+using PawAI.Pet;
 
 namespace PawAI.Online
 {
@@ -11,6 +12,9 @@ namespace PawAI.Online
         public int N;
         public string Name, PetName, Dna;
         public int Stage, Form, Acc;
+
+        /// <summary>G111: nét riêng của bé (<see cref="PawAI.Pet.PetWays"/>). null = máy chủ / game bản cũ.</summary>
+        public string Ways;
 
         /// <summary>Bé hàng xóm của game (không phải người thật): giao diện ghi rõ.</summary>
         public bool Bot;
@@ -490,6 +494,7 @@ namespace PawAI.Online
         private readonly ParkHall _hall;
         private readonly ParkHall.Member _me;
         private readonly IRandom _rng;
+        private readonly Manner _manner;   // G111: hàng xóm cũng mỗi bé một nết
         private double _nextAt, _answerAt = -1, _askAt, _playEnd;
         private double _leftAt;
         private Vector2 _from;
@@ -500,6 +505,7 @@ namespace PawAI.Online
             _hall = hall;
             _me = me;
             _rng = rng;
+            _manner = PetWays.Neighbour(me.Pet.Dna, me.Pet.Stage).Manner;
             _nextAt = now + 0.5;
             _askAt = now + 25 + 30 * rng.NextDouble();
             _leftAt = now;
@@ -544,7 +550,7 @@ namespace PawAI.Online
             if (now < _nextAt || _me.AskTo >= 0) return;
             double what = _rng.NextDouble();
             if (now >= _askAt && TryAsk(now)) return;
-            if (what < 0.12) Send(new ParkMsg { T = ParkMsg.Talk, Say = _rng.Next(5) }, now);
+            if (what < 0.17 * _manner.Chatty) Send(new ParkMsg { T = ParkMsg.Talk, Say = _rng.Next(5) }, now);
             if (what < 0.5)
             {
                 int spot = _rng.Next(ParkPlan.Spots.Length);
@@ -558,11 +564,11 @@ namespace PawAI.Online
                 }
             }
             Vector2 at = Here(now), to2 = ParkPlan.Strolls[_rng.Next(ParkPlan.Strolls.Length)] + new Vector2((float)Roll(-0.9, 0.9), (float)Roll(-0.9, 0.9));
-            bool run = _rng.NextDouble() < 0.25;
+            bool run = _rng.NextDouble() < _manner.RunChance;
             Send(new ParkMsg { T = ParkMsg.Move, X = at.X, Z = at.Y, Gx = to2.X, Gz = to2.Y, Run = run }, now);
             _from = at;
             _leftAt = now;
-            _nextAt = now + Vector2.Distance(at, to2) / (run ? 2.2f : 1f) + Roll(2, 7);
+            _nextAt = now + Vector2.Distance(at, to2) / (run ? 2.2f : 1f) / _manner.Pace + Roll(1.5, 6) * _manner.Rest;
         }
 
         /// <summary>Đang đi thì ước chừng đã tới đâu (máy người chơi tự vẽ đường vòng vật cản).</summary>
@@ -583,9 +589,20 @@ namespace PawAI.Online
             ParkHall.Member to = free[_rng.Next(free.Count)];
             _me.Pet.X = Here(now).X;
             _me.Pet.Z = Here(now).Y;
-            Send(new ParkMsg { T = ParkMsg.Ask, To = to.Pet.N, Act = 1 + _rng.Next(6) }, now);
+            Send(new ParkMsg { T = ParkMsg.Ask, To = to.Pet.N, Act = Favorite() }, now);
             _nextAt = now + 3;
             return true;
+        }
+
+        /// <summary>Rủ trò mình thích: hiếu động thì rượt đuổi, kỹ tính thì liếm lông...</summary>
+        private int Favorite()
+        {
+            double sum = 0;
+            for (int a = 1; a <= 6; a++) sum += PetWays.Like(_manner, a);
+            double at = _rng.NextDouble() * sum;
+            for (int a = 1; a < 6; a++)
+                if ((at -= PetWays.Like(_manner, a)) < 0) return a;
+            return 6;
         }
 
         private void Send(ParkMsg m, double now) => _hall.On(_me.Id, m, now);

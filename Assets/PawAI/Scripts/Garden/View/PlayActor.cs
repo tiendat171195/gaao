@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
@@ -16,6 +17,9 @@ namespace PawAI.Garden.View
         public GrowthLook Look;
         public AccessoryKind Accessory;
         public EvolutionStage Stage;
+
+        /// <summary>G111: nét riêng của bé. null = chưa biết, bé đi dáng chung.</summary>
+        public PetWays Ways;
     }
 
     /// <summary>
@@ -24,7 +28,8 @@ namespace PawAI.Garden.View
     /// </summary>
     public sealed class PlayActor
     {
-        private float _lunge, _lungeT, _lungeFor = 1f, _busy;
+        private float _lunge, _lungeT, _lungeFor = 1f, _busy, _glad, _turned, _clock;
+        private readonly List<KeyValuePair<float, Action>> _later = new List<KeyValuePair<float, Action>>();
         private Camera _cam;
 
         private PlayActor() { }
@@ -38,6 +43,14 @@ namespace PawAI.Garden.View
         public PetMoodFx Fx { get; private set; }
         public PetBodyAudio Steps { get; private set; }
         public EvolutionStage Stage { get; private set; }
+
+        /// <summary>G111: nét riêng / dáng điệu của bé (null = dáng chung).</summary>
+        public PetWays Ways { get; private set; }
+        public Manner Manner => Ways?.Manner;
+
+        /// <summary>Đang lim dim vì được cưng 0..1; đang quay lưng làm ngơ.</summary>
+        public float Glad => Mathf.Clamp01(_glad);
+        public bool Turned => _turned > 0f;
 
         /// <summary>Từ tâm bé tới mũi, đo trên hình thật (m).</summary>
         public float Reach { get; private set; } = 0.4f;
@@ -58,6 +71,14 @@ namespace PawAI.Garden.View
             a.Avatar = PetAvatarFactory.Create(host, g.Dna, PetController.UsePlaceholder);
             a.Full = a.Avatar as SpeciesAvatar;
             a.Avatar.SetGrowth(g.Look);
+            a.Ways = g.Ways;
+            a._clock = UnityEngine.Random.Range(0f, MannerRules.GazeCycle);
+            if (a.Full != null && g.Ways != null)
+            {
+                Species species = g.Dna != null ? (Species)g.Dna.Species : PetVoicePlayer.Species;
+                a.Full.IdleTaste = roll => MannerRules.PickIdle(g.Ways.Manner, species, roll);
+                a.Full.IdleRest = () => g.Ways.Manner.Rest;
+            }
             AccessoryView.Attach(a.Avatar, g.Accessory);
             a.Fx = host.AddComponent<PetMoodFx>();
             a.Fx.Init(a.Avatar);
@@ -67,10 +88,12 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Tốc độ đi / chạy của bé ở tuổi này.</summary>
-        public static float Pace(GardenConfig cfg, EvolutionStage stage, bool run)
+        public static float Pace(GardenConfig cfg, EvolutionStage stage, bool run, PetWays ways = null)
         {
             float[] by = cfg.AgeSpeed;
-            return (run ? cfg.RunSpeed : cfg.WalkSpeed) * (by == null || by.Length == 0 ? 1f : by[Mathf.Min((int)stage, by.Length - 1)]);
+            float own = ways?.Manner.Pace ?? 1f;
+            if (run) own = 1f + (own - 1f) * 0.5f;   // chạy thì chênh ít hơn: chơi đuổi vẫn bắt được nhau
+            return own * (run ? cfg.RunSpeed : cfg.WalkSpeed) * (by == null || by.Length == 0 ? 1f : by[Mathf.Min((int)stage, by.Length - 1)]);
         }
 
         /// <summary>Đo từ tâm bé tới mũi trên hình thật (bé nhỏ, bé lớn, béo gầy khác nhau) để 2 bé chạm mũi đúng chỗ.</summary>
@@ -85,6 +108,17 @@ namespace PawAI.Garden.View
         public void Tick(float dt)
         {
             _busy = Mathf.Max(0f, _busy - dt);
+            _glad = Mathf.Max(0f, _glad - dt * 0.8f);
+            _turned = Mathf.Max(0f, _turned - dt);
+            _clock += dt;
+            for (int i = _later.Count - 1; i >= 0; i--)
+            {
+                float left = _later[i].Key - dt;
+                Action act = _later[i].Value;
+                _later.RemoveAt(i);
+                if (left > 0f) _later.Insert(i, new KeyValuePair<float, Action>(left, act));
+                else act();
+            }
             if (_lungeT > 0f) _lungeT = Mathf.Max(0f, _lungeT - dt / _lungeFor);
             Body.localPosition = new Vector3(0f, 0f, _lunge * Mathf.Sin(_lungeT * Mathf.PI));
         }
@@ -158,11 +192,139 @@ namespace PawAI.Garden.View
                     Avatar.PlayYawn();
                     Voice(VoiceMood.Sleepy, 0.35f);
                     break;
+                case MeetCue.Quirk:
+                    Quirk((RitualAct)b.Arg);
+                    break;
                 case MeetCue.Pant:
                     Emote(PetEmote.LickLips, 1f);
                     Sound(SoundId.Sigh, 0.3f);
                     break;
             }
+        }
+
+        // ------------------------------------------------------------------ nét riêng (G111)
+
+        /// <summary>Dáng lúc này: bé hiếu động bước nảy, bé nhát đi thấp người.</summary>
+        public AvatarLook Look(float enjoy, bool asleep, bool moving)
+        {
+            Manner m = Manner;
+            float bounce = m == null ? 0.7f : 0.3f + 0.65f * m.Energy;
+            return new AvatarLook { EyeOpen = asleep ? 0f : 1f - 0.6f * Mathf.Max(enjoy, Glad), Bounce = asleep ? 0f : bounce, Slump = m != null && moving ? m.Low : 0f };
+        }
+
+        /// <summary>Đứng rảnh lúc này có đang ngoái nhìn chủ không (bé quấn người nhìn nhiều).</summary>
+        public bool Glancing => MannerRules.Glancing(Manner, _clock);
+
+        /// <summary>Có người chạm, hoặc có bé khác lại gần: bé đáp theo nết của mình.</summary>
+        public void React()
+        {
+            TapStyle how = Manner == null ? TapStyle.Hop : MannerRules.PickTap(Manner, UnityEngine.Random.value);
+            if (Full == null && how != TapStyle.PawBat) how = TapStyle.Hop;
+            switch (how)
+            {
+                case TapStyle.Nuzzle:
+                    _glad = 1.5f;
+                    _busy = 1.6f;
+                    Lunge(0.05f, 0.9f);
+                    Fx.Hearts(1);
+                    Voice(VoiceMood.Content, 0.35f);
+                    break;
+                case TapStyle.BellyUp:
+                    Full.PlayIdle(IdleAct.RollOver, LoungeMove.Shortest + 0.4f);
+                    _busy = LoungeMove.Shortest + 0.8f;
+                    Fx.Hearts(2);
+                    Voice(VoiceMood.Happy, 0.35f);
+                    break;
+                case TapStyle.StepBack:
+                    Lunge(-Reach * 0.55f, 1.1f);
+                    Voice(VoiceMood.Surprise, 0.26f);
+                    Full.PlayIdle(IdleAct.ScanAround, 2f);
+                    _busy = 2.2f;
+                    break;
+                case TapStyle.PawBat:
+                    Emote(PetEmote.PawBat, PetEmotes.Seconds(PetEmote.PawBat) + 0.2f);
+                    Sound(SoundId.Swish, 0.2f);
+                    Voice(VoiceMood.Ask, 0.3f);
+                    break;
+                case TapStyle.TurnAway:
+                    _turned = 2.8f;
+                    _busy = 2.8f;
+                    Full.PlayIdle(IdleAct.Groom, 2.6f);
+                    break;
+                case TapStyle.Sniff:
+                    _busy = 1.8f;
+                    Full.PlayIdle(IdleAct.Sniff, 1.6f);
+                    Sound(SoundId.Sniff, 0.3f);
+                    break;
+                default:
+                    Avatar.PlayHop();
+                    _busy = Mathf.Max(_busy, 0.6f);
+                    Fx.Hearts(1);
+                    Voice(VoiceMood.Happy, 0.35f);
+                    break;
+            }
+        }
+
+        /// <summary>Nết riêng cho lúc này (không có thì thôi).</summary>
+        public bool Quirk(RitualCue cue)
+        {
+            int act = Ways?.ActAt(cue) ?? -1;
+            if (act < 0) return false;
+            Quirk((RitualAct)act);
+            return true;
+        }
+
+        /// <summary>Diễn 1 cử chỉ của nết riêng (cùng bộ với PetController.PerformRitual trong vườn).</summary>
+        public void Quirk(RitualAct act)
+        {
+            void Idle(IdleAct a, float seconds)
+            {
+                Full?.PlayIdle(a, seconds);
+                _busy = Mathf.Max(_busy, seconds + 0.2f);
+            }
+            switch (act)
+            {
+                case RitualAct.Spin: Trick(TrickKind.Spin); break;
+                case RitualAct.Bow: Trick(TrickKind.Bow); break;
+                case RitualAct.Jump: Trick(TrickKind.Jump); break;
+                case RitualAct.WashFace: Emote(PetEmote.WashFace, PetEmotes.Seconds(PetEmote.WashFace)); break;
+                case RitualAct.PawWave:
+                    float wave = PetEmotes.Seconds(PetEmote.PawBat);
+                    Emote(PetEmote.PawBat, wave);
+                    Later(wave + 0.08f, () => Emote(PetEmote.PawBat, wave));
+                    break;
+                case RitualAct.Roll: Idle(IdleAct.RollOver, LoungeMove.Shortest + 0.4f); break;
+                case RitualAct.Stretch: Idle(IdleAct.Stretch, 2.6f); break;
+                case RitualAct.TailWiggle: Emote(PetEmote.ButtWiggle, PetEmotes.Seconds(PetEmote.ButtWiggle)); break;
+                case RitualAct.Gaze: Idle(IdleAct.Sit, 2.4f); break;
+                case RitualAct.LookAround: Idle(IdleAct.ScanAround, 2.4f); break;
+                case RitualAct.Sing:
+                    VoiceMood[] song = { VoiceMood.Hello, VoiceMood.Content, VoiceMood.Happy };
+                    for (int i = 0; i < song.Length; i++)
+                    {
+                        VoiceMood v = song[i];
+                        Later(0.85f * i, () =>
+                        {
+                            Avatar.PlayCry();
+                            Voice(v, 0.42f);
+                        });
+                    }
+                    _busy = Mathf.Max(_busy, 2.6f);
+                    break;
+                default:
+                    Emote(PetEmote.ShakeOff, PetEmotes.Seconds(PetEmote.ShakeOff));
+                    Sound(SoundId.ShakeFur, 0.35f);
+                    break;
+            }
+        }
+
+        private void Later(float seconds, Action act) => _later.Add(new KeyValuePair<float, Action>(seconds, act));
+
+        /// <summary>Thôi các cử chỉ còn hẹn (bé đi chỗ khác).</summary>
+        public void Hush()
+        {
+            _later.Clear();
+            _turned = 0f;
         }
 
         public void Emote(PetEmote e, float seconds)
@@ -194,7 +356,8 @@ namespace PawAI.Garden.View
         {
             if (Loud <= 0.03f) return;
             float pan = _cam != null && Screen.width > 0 ? Mathf.Clamp(_cam.WorldToScreenPoint(Root.position).x / Screen.width * 2f - 1f, -1f, 1f) * 0.5f : 0f;
-            PetVoicePlayer.PlayFor(Stage, mood, volume * Loud, pan);
+            Manner m = Manner;   // bé hay nói kêu to hơn, giọng mỗi bé lệch nhau một chút
+            PetVoicePlayer.PlayFor(Stage, mood, volume * Loud * (m == null ? 1f : 0.65f + 0.5f * m.Chatty), pan, m?.Pitch ?? 1f);
         }
 
         /// <summary>Ngón tay ở `at` có trúng bé không: trả khoảng cách trên màn hình, không trúng = vô cực.</summary>

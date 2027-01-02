@@ -720,6 +720,7 @@ namespace PawAI.App
                 GUILayout.Label($"Nết riêng {b.Rituals.Count}/{RitualRules.Max} · đã sống {b.RitualLived} lúc từ nết trước", _small);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Thêm nết riêng", _button) && !rituals.GrowNowForDebug()) GardenUi.Toast("Bé đang nghĩ dở hoặc mây còn đang hiện, chờ vài giây rồi bấm lại");
+                if (GUILayout.Button("Gặp bé trái tính", _button) && !SceneFlow.MeetOppositeForDebug()) GardenUi.Toast("Bé đang bận, về vườn rồi bấm lại");
                 GUILayout.EndHorizontal();
                 for (int i = 0; i < b.Rituals.Count; i++)
                     if (GUILayout.Button("Làm thử: " + RitualRules.Label(b.Rituals[i]), _button)) rituals.ShowForDebug(i);

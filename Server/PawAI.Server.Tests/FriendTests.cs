@@ -91,8 +91,10 @@ namespace PawAI.Server.Tests
                 MakeFriends(a, b);
                 Assert.IsNull(List(a).Friends[0].Pet);
                 var card = new FriendPet { Ticket = NetTicket.From(b.Ticket()), Decor = 6 };
+                card.Ticket.Ways = PawAI.Pet.PetWays.Neighbour("bơ", 3).Write();
                 Assert.IsTrue(Ask<FriendChat>(b, d => b.Api.PutPet(card, d)).Ok);
                 FriendPet seen = List(a).Friends[0].Pet;
+                Assert.AreEqual(card.Ticket.Ways, seen.Ticket.Ways, "G111: qua thăm thấy đúng nét của bé bạn");
                 Assert.AreEqual("Bơ", seen.Ticket.PetName);
                 Assert.AreEqual(6, seen.Decor);
                 Assert.AreEqual(b.Pets.DnaCode, seen.Ticket.DnaCode);

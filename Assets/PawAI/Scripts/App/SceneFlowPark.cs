@@ -45,10 +45,10 @@ namespace PawAI.App
             IParkSource Local() => new LocalPark(new SeededRandom((ulong)DateTime.Now.Ticks), _services.Get<GameConfig>(), () => _services.Get<RankService>().Elo);
             _park = ParkStage.Enter(_services, new ParkPlanIn
             {
-                Mine = new VisitGuest { Name = me.Name, Dna = me.Dna, Look = evo.Look, Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None, Stage = evo.Stage },
+                Mine = new VisitGuest { Name = me.Name, Dna = me.Dna, Look = evo.Look, Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None, Stage = evo.Stage, Ways = MyWays() },
                 Source = _services.Get<INetworkManager>() as ServerNetworkManager ?? Local(),
                 Offline = Local,
-                Ticket = () => NetTicket.From(MyTicket()),
+                Ticket = MyOutingTicket,
             }, ParkClosed);
         }
 

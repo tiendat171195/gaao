@@ -18,6 +18,9 @@ namespace PawAI.Garden
     {
         Sniff = 0, Hop = 1, Wiggle = 2, Pounce = 3, Swipe = 4, Hit = 5, Dodge = 6, Tumble = 7, Tag = 8, LickOnce = 9, Hearts = 10,
         Refuse = 11, Call = 12, Trick = 13, ShakeOff = 14, Yawn = 15, Pant = 16,
+
+        /// <summary>G111: cử chỉ của nết riêng (Arg = RitualAct).</summary>
+        Quirk = 17,
     }
 
     public readonly struct MeetBeat
@@ -49,6 +52,9 @@ namespace PawAI.Garden
         /// <summary>Tốc độ đi / chạy của bé này (đã nhân theo tuổi).</summary>
         public float Walk = 1f, Run = 2.4f;
 
+        /// <summary>G111: nét riêng của bé. null = chưa biết (máy / máy chủ bản cũ).</summary>
+        public PetWays Ways;
+
         // ---- PlayDate ghi
         public Vector2 Goal;
         public bool Moving;
@@ -66,6 +72,8 @@ namespace PawAI.Garden
     /// Buổi 2 bé gặp nhau ở vườn nhà bạn (G103, C# thuần để test): lại gần hít mũi chào, rồi tự rủ nhau rượt đuổi, đánh nhau đùa, liếm lông,
     /// nằm ngủ cạnh nhau, nhảy nhót, hát đối; người chơi bấm nút thì chuyển sang trò đó. Chưa quen thì còn ngại, không cho liếm / nằm cạnh:
     /// chơi với nhau một lúc mới chịu (<see cref="Warmth"/>). Chơi nhiều thì mệt, tự tìm chỗ nằm nghỉ.
+    /// G111: biết nét của bé (<see cref="MeetPet.Ways"/>) thì bé nào ra bé đó: bé dạn chạy tới trước, bé nhát đứng chờ rồi lùi; trò nào được chọn, ai rượt ai,
+    /// thắng thì khoe gì, thua thì dỗi hay làm hòa đều theo tính nết; tới lúc thì làm nết riêng. Không biết nét bé nào thì chạy y như trước.
     /// Đường đi, hình, tiếng do View lo; ở đây chỉ quyết ai làm gì, lúc nào.
     /// </summary>
     public sealed class PlayDate
@@ -87,6 +95,13 @@ namespace PawAI.Garden
         private MeetAct _last = MeetAct.Greet;
         private bool _cut;
 
+        // ---- nét riêng (G111)
+        private static readonly Manner Plain = MannerRules.From(new[] { 0.5f, 0.5f, 0.4f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f });
+        private readonly bool _own;
+        private readonly Manner[] _m;
+        private readonly int _first;      // bé dạn hơn
+        private readonly float _share;    // lúc lại gần nhau, bé nhà mình đi bấy nhiêu phần đường
+
         private readonly MeetAct? _only;
         private readonly Vector2 _field;
 
@@ -101,6 +116,11 @@ namespace PawAI.Garden
             Theirs = theirs ?? throw new ArgumentNullException(nameof(theirs));
             _rng = rng ?? throw new ArgumentNullException(nameof(rng));
             _name = new[] { myName ?? "Bé", theirName ?? "Bạn" };
+            _own = mine.Ways != null || theirs.Ways != null;
+            _m = new[] { mine.Ways?.Manner ?? Plain, theirs.Ways?.Manner ?? Plain };
+            float a = Eager(_m[0]), b = Eager(_m[1]);
+            _first = a >= b ? 0 : 1;
+            _share = _own ? Math.Max(0.15f, Math.Min(0.85f, a / (a + b))) : 0.5f;
             Bond = Math.Max(0, Math.Min(3, bond));
             Warmth = new[] { 0.05f, 0.4f, 0.65f, 0.9f }[Bond];
             Say = "";
@@ -234,6 +254,8 @@ namespace PawAI.Garden
             {
                 0f, 1.1f * fresh, 0.9f * fresh, Warmth >= LickFrom ? 0.5f + 0.6f * Warmth : 0f, Warmth >= CuddleFrom ? 0.15f + 0.9f * Tired : 0f, 0.5f * fresh, 0.35f, 0f,
             };
+            if (_own)
+                for (int i = 1; i < w.Length; i++) w[i] *= 0.5f * (PetWays.Like(_m[0], i) + PetWays.Like(_m[1], i));
             w[(int)_last] = 0f;
             float sum = 0f;
             foreach (float x in w) sum += x;
@@ -246,6 +268,7 @@ namespace PawAI.Garden
         private void Finish(MeetAct a, float warm, float tire)
         {
             _done[(int)a]++;
+            if (_own && tire > 0f) tire *= 1.35f - 0.35f * (_m[0].Energy + _m[1].Energy);   // 2 bé hiếu động chơi dai hơn
             Warmth = Math.Min(1f, Warmth + warm);
             Tired = Math.Max(0f, Math.Min(1f, Tired + tire));
             Finished?.Invoke(a);
@@ -268,26 +291,32 @@ namespace PawAI.Garden
         private IEnumerator Greet()
         {
             Act = MeetAct.Greet;
-            Say = Bond == 0 ? _name[0] + " và " + _name[1] + " nhìn nhau dò xét..." : _name[1] + " thấy " + _name[0] + " tới, chạy ra đón!";
+            int shy = _own ? 1 - _first : 1;
+            Say = Bond == 0 ? _name[0] + " và " + _name[1] + " nhìn nhau dò xét..." : _own ? _name[_first] + " thấy " + _name[shy] + " là chạy tới liền!" : _name[1] + " thấy " + _name[0] + " tới, chạy ra đón!";
             LookAtEachOther();
             float touch = NoseGap;
             if (Bond == 0)
             {
-                Mine.Pose = Theirs.Pose = MeetPose.Crouch;
+                for (int i = 0; i < 2; i++) this[i].Pose = !_own || _m[i].Timid > 0.45f ? MeetPose.Crouch : MeetPose.Stand;   // bé dạn cứ đứng thẳng mà đi tới
                 yield return Approach(touch + 0.7f, 0.7f, 9f);
                 yield return Wait(0.7f);
-                Cue(0, MeetCue.Sniff);
+                Cue(1 - shy, MeetCue.Sniff);
                 yield return Wait(0.5f);
-                Step(1, -0.45f, Theirs.Walk);
+                if (!_own || _m[shy].Timid > 0.45f)
+                {
+                    Step(shy, _own ? -0.25f - 0.5f * _m[shy].Timid : -0.45f, this[shy].Walk);
+                    if (_own) Say = _name[shy] + " hơi ngại, lùi lại một chút.";
+                }
+                else Cue(shy, MeetCue.Hop);
                 yield return Wait(0.7f);
                 Mine.Pose = Theirs.Pose = MeetPose.Stand;
             }
             else
             {
-                Cue(1, MeetCue.Call);
-                if (Bond >= 2) Cue(0, MeetCue.Hop);
+                Cue(_own ? 1 - shy : 1, MeetCue.Call);
+                if (Bond >= 2) Cue(_own ? shy : 0, MeetCue.Hop);
             }
-            yield return Approach(touch, Bond == 0 ? 0.8f : 1f, 9f, Bond >= 2);
+            yield return Approach(touch, Bond == 0 ? 0.8f : 1f, 9f, Bond >= 2 || (_own && Bond > 0 && _m[_first].Energy > 0.65f));
             Say = _name[0] + " và " + _name[1] + " chạm mũi chào nhau.";
             Cue(0, MeetCue.Sniff);
             yield return Wait(0.35f);
@@ -301,15 +330,19 @@ namespace PawAI.Garden
                 Cue(0, MeetCue.Hearts, Bond);
                 Cue(1, MeetCue.Hearts, Bond);
             }
-            Cue(_rng.Next(2), MeetCue.Hop);
-            yield return Wait(0.6f);
+            if (_own) yield return Quirks(RitualCue.Arrive, _first);
+            else
+            {
+                Cue(_rng.Next(2), MeetCue.Hop);
+                yield return Wait(0.6f);
+            }
             Finish(MeetAct.Greet, 0.05f, 0f);
         }
 
         /// <summary>Rượt đuổi: 1 bé lắc mông chờ, bé kia vụt chạy vòng bãi cỏ; đuổi kịp thì vồ cho lăn kềnh, rồi đổi vai.</summary>
         private IEnumerator Chase()
         {
-            int hunter = _rng.Next(2), rounds = 2 + _rng.Next(2);
+            int hunter = Who(m => 0.6f * m.Rival + 0.4f * m.Bold), rounds = 2 + _rng.Next(2);
             for (int r = 0; r < rounds && !_cut; r++, hunter = 1 - hunter)
             {
                 MeetPet h = this[hunter], p = this[1 - hunter];
@@ -324,6 +357,7 @@ namespace PawAI.Garden
                 h.Pose = p.Pose = MeetPose.Stand;
                 Say = _name[hunter] + " rượt " + _name[1 - hunter] + " chạy quanh bãi cỏ!";
                 float side = Cross(p.Pos - h.Pos, p.Pos - _field) >= 0f ? 1f : -1f, t = 0f, juke = 1.6f + Next(), catchAt = 3.2f + 2.6f * Next(), heat = 1f - 0.3f * Tired;
+                if (_own) catchAt *= 1f + 0.5f * (_m[1 - hunter].Energy - _m[hunter].Energy);   // bé khỏe chân chạy được lâu mới bị tóm
                 while (!_cut && t < 11f)
                 {
                     t += _dt;
@@ -347,9 +381,11 @@ namespace PawAI.Garden
                 Cue(1 - hunter, MeetCue.Tumble);
                 Cue(hunter, MeetCue.Tag);
                 Say = _name[hunter] + " tóm được " + _name[1 - hunter] + " rồi!";
-                yield return Wait(1.5f);
+                yield return Wait(_own ? 1f : 1.5f);
+                if (_own && !_cut) yield return Boast(hunter);
                 Cue(1 - hunter, MeetCue.ShakeOff);
                 yield return Wait(0.8f);
+                if (_own && !_cut) yield return Sulk(1 - hunter);
             }
             if (_cut) yield break;
             Say = "Hai bé chạy mệt, đứng thở hổn hển.";
@@ -357,6 +393,7 @@ namespace PawAI.Garden
             Cue(1, MeetCue.Pant);
             yield return Wait(1.2f);
             Finish(MeetAct.Chase, 0.15f, 0.34f);
+            yield return Quirks(RitualCue.AfterPlay, _first);
         }
 
         /// <summary>Đánh nhau đùa: gườm nhau đi vòng, tát qua tát lại, né, vồ; cuối cùng 1 bé lăn ra chịu thua. Không mất máu, không đau.</summary>
@@ -374,12 +411,12 @@ namespace PawAI.Garden
             Mine.Moving = Theirs.Moving = false;
             Mine.Pose = Theirs.Pose = MeetPose.Stand;
             yield return Approach(NoseGap + 0.08f, 1f, 4f);
-            int blows = 5 + _rng.Next(4), who = _rng.Next(2);
+            int blows = 5 + _rng.Next(4), who = Who(m => 0.5f * m.Rival + 0.5f * m.Bold);
             int[] score = new int[2];
             for (int i = 0; i < blows && !_cut; i++)
             {
                 LookAtEachOther();
-                bool leap = i > 1 && Next() < 0.25f;
+                bool leap = i > 1 && Next() < (_own ? 0.08f + 0.36f * _m[who].Bold : 0.25f);
                 if (leap)
                 {
                     Say = _name[who] + " chồm lên " + _name[1 - who] + "!";
@@ -387,7 +424,7 @@ namespace PawAI.Garden
                     yield return Wait(0.45f);
                 }
                 else Say = _name[0] + " và " + _name[1] + " tát qua tát lại!";
-                bool dodge = Next() < 0.35f;
+                bool dodge = Next() < (_own ? 0.12f + 0.34f * _m[1 - who].Energy + 0.12f * _m[1 - who].Timid : 0.35f);
                 Cue(who, leap ? MeetCue.Pounce : MeetCue.Swipe, i & 1);
                 yield return Wait(0.13f);
                 if (dodge)
@@ -399,11 +436,11 @@ namespace PawAI.Garden
                 {
                     score[who]++;
                     Cue(1 - who, MeetCue.Hit);
-                    Step(1 - who, leap ? -0.35f : -0.12f, this[1 - who].Run);
+                    Step(1 - who, (leap ? -0.35f : -0.12f) - (_own ? 0.2f * _m[1 - who].Timid : 0f), this[1 - who].Run);   // bé nhát giật lùi xa hơn
                 }
                 yield return Wait(dodge ? 0.45f : 0.38f);
                 yield return Approach(NoseGap + 0.08f, 1.3f, 3f);
-                if (Next() < 0.72f) who = 1 - who;
+                if (Next() < (_own ? 0.72f - 0.45f * (_m[who].Rival - _m[1 - who].Rival) : 0.72f)) who = 1 - who;   // bé hiếu thắng ra đòn liên tiếp
             }
             if (_cut) yield break;
             int win = score[0] == score[1] ? _rng.Next(2) : score[0] > score[1] ? 0 : 1;
@@ -413,23 +450,34 @@ namespace PawAI.Garden
             this[1 - win].Pose = MeetPose.Belly;
             Say = _name[1 - win] + " lăn kềnh ra chịu thua " + _name[win] + ".";
             yield return Wait(0.9f);
-            Cue(win, MeetCue.Hop);
-            yield return Wait(1.3f);
+            if (_own) yield return Boast(win);
+            else
+            {
+                Cue(win, MeetCue.Hop);
+                yield return Wait(1.3f);
+            }
             this[1 - win].Pose = MeetPose.Stand;
             yield return Wait(0.5f);
             Cue(1 - win, MeetCue.ShakeOff);
+            if (_own)
+            {
+                yield return Wait(0.8f);
+                yield return Sulk(1 - win);
+            }
             yield return Approach(NoseGap, 0.8f, 3f);
             Cue(0, MeetCue.Sniff);
             Cue(1, MeetCue.Sniff);
             Say = "Đánh xong lại chạm mũi làm hòa.";
             yield return Wait(1f);
-            if (!_cut) Finish(MeetAct.Spar, 0.12f, 0.28f);
+            if (_cut) yield break;
+            Finish(MeetAct.Spar, 0.12f, 0.28f);
+            yield return Quirks(RitualCue.AfterPlay, win);
         }
 
         /// <summary>Liếm lông cho nhau, mỗi bé một lượt. Chưa quen thì bé kia né ra.</summary>
         private IEnumerator Lick()
         {
-            int first = _rng.Next(2);
+            int first = Who(m => 0.65f * m.Groomer + 0.35f * m.Close);
             if (Warmth < LickFrom)
             {
                 yield return Shy(first, "liếm");
@@ -447,21 +495,32 @@ namespace PawAI.Garden
                 yield return Go(a, cheek, a.Walk, 0.07f, 5f);
                 a.Face = b.Pos;
                 Say = _name[who] + " liếm lông cho " + _name[1 - who] + ".";
-                for (int i = 0; i < 6 && !_cut; i++)
+                int licks = _own ? 3 + (int)Math.Round(6f * (0.65f * _m[who].Groomer + 0.35f * _m[who].Close)) : 6;   // bé kỹ tính liếm thật lâu, bé khác liếm qua loa
+                bool enough = _own && _m[1 - who].Proud > 0.5f;   // bé kiêu chỉ cho liếm một chút
+                if (_own) Say = _name[who] + (licks >= 7 ? " liếm lông thật kỹ cho " : licks <= 5 ? " liếm qua loa vài cái cho " : " liếm lông cho ") + _name[1 - who] + ".";
+                if (enough) licks = Math.Min(licks, 4);
+                for (int i = 0; i < licks && !_cut; i++)
                 {
-                    b.Enjoy = 1f;
+                    b.Enjoy = _own ? 0.4f + 0.6f * _m[1 - who].Close : 1f;
                     Cue(who, MeetCue.LickOnce);
-                    if (i == 2 || i == 5) Cue(1 - who, MeetCue.Hearts, 1);
+                    if (!enough && (i == 2 || i == licks - 1)) Cue(1 - who, MeetCue.Hearts, 1);
                     yield return Wait(0.62f);
                 }
                 b.Enjoy = 0f;
                 b.Pose = MeetPose.Stand;
+                if (enough && !_cut)
+                {
+                    Say = _name[1 - who] + " rũ lông một cái: vậy đủ rồi.";
+                    Cue(1 - who, MeetCue.ShakeOff);
+                    yield return Wait(0.6f);
+                }
                 yield return Wait(0.5f);
             }
             if (_cut) yield break;
             Cue(0, MeetCue.Hearts, 2);
             Cue(1, MeetCue.Hearts, 2);
             Finish(MeetAct.Lick, 0.15f, -0.1f);
+            yield return Quirks(RitualCue.AfterPet, _first);
         }
 
         /// <summary>Nằm sát nhau ngủ gà ngủ gật: đỡ mệt nhất.</summary>
@@ -493,8 +552,16 @@ namespace PawAI.Garden
             Mine.Face = ahead;
             Theirs.Face = ahead;
             yield return Wait(0.6f);
-            Cue(_rng.Next(2), MeetCue.Yawn);
+            int sleepy = Who(m => m.Lazy);
+            Cue(sleepy, MeetCue.Yawn);
             yield return Wait(0.9f);
+            if (_own)   // bé ham ngủ nằm xuống trước, bé kia ngồi nhìn một lát
+            {
+                this[sleepy].Pose = MeetPose.Lie;
+                this[1 - sleepy].Pose = MeetPose.Sit;
+                Say = _name[sleepy] + " nằm xuống trước, " + _name[1 - sleepy] + " ngồi canh bên cạnh.";
+                yield return Wait(0.6f + 2f * Math.Max(0f, _m[1 - sleepy].Energy - 0.3f));
+            }
             Mine.Pose = Theirs.Pose = MeetPose.Lie;
             Say = _name[0] + " và " + _name[1] + " nằm sát vào nhau, lim dim ngủ.";
             for (int i = 0; i < 4 && !_cut; i++)
@@ -507,17 +574,31 @@ namespace PawAI.Garden
             Mine.Pose = Theirs.Pose = MeetPose.Stand;
             yield return Wait(0.6f);
             Finish(MeetAct.Cuddle, 0.12f, -0.4f);
+            yield return Quirks(RitualCue.AfterWake, 1 - _first);
         }
 
         /// <summary>Nhảy nhót: 1 bé làm trò, bé kia bắt chước, rồi cùng làm.</summary>
         private IEnumerator Romp()
         {
             yield return Approach(NoseGap + 0.5f, 1f, 6f);
-            int lead = _rng.Next(2);
+            int lead = Who(m => 0.6f * m.Energy + 0.4f * m.Close);
             TrickKind[] show = { TrickKind.Spin, TrickKind.Jump, TrickKind.Dance };
             for (int i = 0; i < 2 && !_cut; i++)
             {
                 TrickKind k = show[_rng.Next(show.Length)];
+                int mine = this[lead].Ways?.AnyAct ?? -1;
+                if (mine >= 0)   // có nết riêng thì khoe nết riêng, bé kia bắt chước đúng như vậy
+                {
+                    float time = QuirkSeconds(mine);
+                    Say = _name[lead] + " " + RitualRules.ActWord(mine) + ", " + _name[1 - lead] + " bắt chước theo!";
+                    LookAtEachOther();
+                    Cue(lead, MeetCue.Quirk, mine);
+                    yield return Wait(time);
+                    Cue(1 - lead, MeetCue.Quirk, mine);
+                    yield return Wait(time + 0.2f);
+                    lead = 1 - lead;
+                    continue;
+                }
                 Say = _name[lead] + " nhảy nhót, " + _name[1 - lead] + " bắt chước theo!";
                 LookAtEachOther();
                 Cue(lead, MeetCue.Trick, (int)k);
@@ -536,6 +617,7 @@ namespace PawAI.Garden
                 yield return Wait(0.55f);
             }
             Finish(MeetAct.Romp, 0.1f, 0.15f);
+            yield return Quirks(RitualCue.AfterPlay, _first);
         }
 
         /// <summary>Hát đối: ngồi đối mặt, bé này kêu bé kia đáp, cuối cùng cùng kêu.</summary>
@@ -545,12 +627,20 @@ namespace PawAI.Garden
             Mine.Pose = Theirs.Pose = MeetPose.Sit;
             LookAtEachOther();
             yield return Wait(0.7f);
-            int who = _rng.Next(2);
-            for (int i = 0; i < 5 && !_cut; i++, who = 1 - who)
+            int who = Who(m => m.Chatty);
+            for (int i = 0, quiet = 0; i < 5 && !_cut; i++)
             {
-                Say = _name[who] + " kêu, " + _name[1 - who] + " nghe rồi đáp lại.";
+                bool answers = !_own || quiet > 0 || i == 0 || Next() > (_m[who].Chatty < 0.45f ? 0.6f : 0f);   // bé ít kêu lâu lâu mới đáp
+                if (answers) Say = _name[who] + " kêu, " + _name[1 - who] + " nghe rồi đáp lại.";
+                else
+                {
+                    Say = _name[1 - who] + " kêu tiếp, " + _name[who] + " ngồi nghe.";
+                    who = 1 - who;
+                }
+                quiet = answers ? 0 : 1;
                 Cue(who, MeetCue.Call);
                 yield return Wait(1f + 0.3f * Next());
+                who = 1 - who;
             }
             if (_cut) yield break;
             Say = _only.HasValue ? "Hai bé cùng hát vang cả bãi cỏ!" : "Hai bé cùng hát vang cả vườn!";
@@ -559,6 +649,121 @@ namespace PawAI.Garden
             Cue(1, MeetCue.Call);
             yield return Wait(1.2f);
             Finish(MeetAct.Sing, 0.08f, 0.02f);
+        }
+
+        // ------------------------------------------------------------------ nét riêng (G111)
+
+        private static float Eager(Manner m) => Math.Max(0.06f, 0.1f + 0.5f * m.Bold + 0.3f * m.Energy + 0.25f * m.Close - 0.55f * m.Timid);
+
+        /// <summary>Bé nào làm trước: bé hợp hơn thì hay được chọn hơn nhiều. Không biết nét = may rủi đều nhau.</summary>
+        private int Who(Func<Manner, float> fit)
+        {
+            if (!_own) return _rng.Next(2);
+            float a = 0.08f + fit(_m[0]), b = 0.08f + fit(_m[1]);
+            a *= a * a;
+            b *= b * b;
+            return Next() * (a + b) < a ? 0 : 1;
+        }
+
+        /// <summary>Cử chỉ của nết riêng kéo dài mấy giây.</summary>
+        public static float QuirkSeconds(int act)
+        {
+            switch ((RitualAct)act)
+            {
+                case RitualAct.Roll: return 4.6f;
+                case RitualAct.Gaze: return 2.6f;
+                case RitualAct.Stretch:
+                case RitualAct.LookAround:
+                case RitualAct.Sing: return 2.8f;
+                case RitualAct.WashFace: return 2.2f;
+                case RitualAct.Shake: return 1.2f;
+                default: return 1.7f;
+            }
+        }
+
+        /// <summary>Tới lúc này thì bé nào có nết riêng làm nết đó, lần lượt từng bé cho dễ nhìn. Không bé nào có thì thôi.</summary>
+        private IEnumerator Quirks(RitualCue cue, int first)
+        {
+            for (int i = 0; i < 2 && !_cut; i++)
+            {
+                int who = i == 0 ? first : 1 - first, act = this[who].Ways?.ActAt(cue) ?? -1;
+                if (act < 0) continue;
+                Say = _name[who] + " " + RitualRules.ActWord(act) + ".";
+                Cue(who, MeetCue.Quirk, act);
+                yield return Wait(QuirkSeconds(act));
+            }
+        }
+
+        /// <summary>Thắng: nết riêng "vừa thắng trận", không có thì khoe theo tính: kiêu thì ngồi quay đi, hiếu động xoay một vòng, tình cảm liếm an ủi, còn lại nhảy lên.</summary>
+        private IEnumerator Boast(int win)
+        {
+            Manner m = _m[win];
+            int act = this[win].Ways?.ActAt(RitualCue.Won) ?? -1;
+            if (act >= 0)
+            {
+                Say = _name[win] + " thắng rồi, " + RitualRules.ActWord(act) + "!";
+                Cue(win, MeetCue.Quirk, act);
+                yield return Wait(QuirkSeconds(act));
+            }
+            else if (m.Proud > 0.5f)
+            {
+                Say = _name[win] + " ngồi vênh mặt nhìn đi chỗ khác.";
+                this[win].Face = this[win].Pos * 2f - this[1 - win].Pos;
+                this[win].Pose = MeetPose.Sit;
+                yield return Wait(1.5f);
+                this[win].Pose = MeetPose.Stand;
+            }
+            else if (m.Energy > 0.62f)
+            {
+                Cue(win, MeetCue.Trick, (int)TrickKind.Spin);
+                yield return Wait(1.5f);
+            }
+            else if (m.Close > 0.55f)
+            {
+                Say = _name[win] + " thương quá, liếm " + _name[1 - win] + " một cái.";
+                this[win].Face = this[1 - win].Pos;
+                Cue(win, MeetCue.LickOnce);
+                yield return Wait(0.7f);
+                Cue(1 - win, MeetCue.Hearts, 1);
+                yield return Wait(0.5f);
+            }
+            else
+            {
+                Cue(win, MeetCue.Hop);
+                yield return Wait(1f);
+            }
+            this[win].Face = this[1 - win].Pos;
+        }
+
+        /// <summary>Thua: nhát thì lùi ra xa, kiêu thì quay lưng dỗi, hiếu động đòi chơi nữa, còn lại thì thôi.</summary>
+        private IEnumerator Sulk(int lost)
+        {
+            Manner m = _m[lost];
+            MeetPet a = this[lost];
+            if (m.Timid > 0.6f)
+            {
+                Say = _name[lost] + " lùi ra xa một chút, nhìn chừng.";
+                Step(lost, -0.5f, a.Walk);
+                yield return Wait(0.6f);
+                a.Pose = MeetPose.Crouch;
+                yield return Wait(0.8f);
+                a.Pose = MeetPose.Stand;
+            }
+            else if (m.Proud > 0.5f || m.Rival > 0.7f)
+            {
+                Say = _name[lost] + " quay lưng dỗi, chưa chịu thua đâu.";
+                a.Face = a.Pos * 2f - this[1 - lost].Pos;
+                a.Pose = MeetPose.Sit;
+                yield return Wait(1.4f);
+                a.Pose = MeetPose.Stand;
+                a.Face = this[1 - lost].Pos;
+            }
+            else if (m.Energy > 0.6f)
+            {
+                Say = _name[lost] + " nhảy cẫng lên đòi chơi nữa!";
+                Cue(lost, MeetCue.Hop);
+                yield return Wait(0.7f);
+            }
         }
 
         /// <summary>Còn lạ: bé kia né ra, gợi ý chơi trò khác trước cho quen.</summary>
@@ -578,7 +783,7 @@ namespace PawAI.Garden
         private IEnumerator Rest(float seconds)
         {
             Act = MeetAct.Rest;
-            int who = _rng.Next(2);
+            int who = Who(m => m.Curious);
             LookAtEachOther();
             if (Tired > 0.85f)
             {
@@ -596,6 +801,7 @@ namespace PawAI.Garden
                 a.Moving = Next() < 0.6f;
                 if (a.Moving) a.Face = a.Goal;
                 Cue(1 - who, MeetCue.Sniff);
+                if (_own && _m[1 - who].Lazy > 0.6f) this[1 - who].Pose = MeetPose.Sit;
             }
             for (float t = 0f; t < seconds && !_ask.HasValue; t += _dt)
             {
@@ -645,12 +851,14 @@ namespace PawAI.Garden
             {
                 float d = Vector2.Distance(Mine.Pos, Theirs.Pos);
                 if (Math.Abs(d - gap) < 0.06f) break;
-                Vector2 axis = d > 0.02f ? (Theirs.Pos - Mine.Pos) / d : new Vector2(1f, 0f), mid = InField((Mine.Pos + Theirs.Pos) * 0.5f, 0.5f);
+                Vector2 axis = d > 0.02f ? (Theirs.Pos - Mine.Pos) / d : new Vector2(1f, 0f), mid;
+                float share = d >= gap ? _share : 1f - _share, most = Math.Max(share, 1f - share);
+                mid = InField(Mine.Pos + axis * ((d - gap) * share + gap * 0.5f), 0.5f);   // bé dạn đi tới nhiều hơn; đứng sát quá thì bé nhát dạt ra
                 Mine.Goal = mid - axis * gap * 0.5f;
                 Theirs.Goal = mid + axis * gap * 0.5f;
                 bool fast = run && d > gap + 1f;
-                Mine.Speed = (fast ? Mine.Run : Mine.Walk) * pace;
-                Theirs.Speed = (fast ? Theirs.Run : Theirs.Walk) * pace;
+                Mine.Speed = (fast ? Mine.Run : Mine.Walk) * pace * share / most;
+                Theirs.Speed = (fast ? Theirs.Run : Theirs.Walk) * pace * (1f - share) / most;
                 Mine.Moving = Vector2.Distance(Mine.Pos, Mine.Goal) > 0.03f;
                 Theirs.Moving = Vector2.Distance(Theirs.Pos, Theirs.Goal) > 0.03f;
                 LookAtEachOther();

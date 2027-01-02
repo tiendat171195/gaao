@@ -1752,7 +1752,29 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - AI bị ngắt / viết hỏng: không chọn bừa, 2 phút sau hỏi lại. Máy chưa có AI: chờ sống đủ 12 lúc rồi luật tự chọn, không có câu nói.
     - Không có màn liệt kê nết (giữ quyết định "không có màn đã học"): bạn tự nhận ra, hoặc hỏi lúc trò chuyện vì hồ sơ gửi AI có 2 nết mới nhất.
   - **Không cộng** sức đánh, Coin, giờ lớn. Tính nết đổi nhanh hơn lúc nhỏ nên phần "ý muốn" trong thang hệ (25%) và cách bé tự đánh cũng nghiêng theo nhanh hơn. Bộ kiểm của máy chủ (G105) không đổi.
-  - **Chỗ chưa có:** đi dạo dùng nhịp riêng đã có (G51), công viên / thăm nhà (G103, G108) bé vẫn đi dáng chung, loài khác mèo giữ bộ dáng lúc rảnh của loài.
+  - **Chỗ chưa có:** đi dạo dùng nhịp riêng đã có (G51), loài khác mèo giữ bộ dáng lúc rảnh của loài. Công viên và thăm nhà: xem G111.
+- **G111 — Bé mang nét riêng ra công viên và nhà bạn** (02/01/2027, `PetWays.cs`, `PlayDate`, `PlayActor`, `ParkStage`, `VisitView`, test `PetWaysTests`, ảnh `Docs/art/77_gap_nhau_khac_tinh.jpg`; Dat chọn "Làm tiếp" khi được hỏi có làm nét riêng ở công viên và nhà bạn bè không)
+  - **Người chơi khác cũng thấy đúng nét của bé:** thẻ bé gửi lên máy chủ có thêm 1 mã ngắn (tối đa 20 ký tự): 9 mức tính nết + các nết riêng (lúc nào, cử chỉ gì). Không có lời bé nói, ký ức, câu chuyện hay giờ giấc của chủ. Máy chủ chỉ cho qua mã đúng khuôn. Vé tìm trận 1vs1 không kèm mã này.
+  - **Dáng:** đi nhanh chậm, bước nảy hay thấp người, dáng lúc rảnh, lâu hay mau ngồi, kêu to nhỏ, giọng. Lúc chạy chỉ chênh một nửa để chơi đuổi vẫn bắt được nhau.
+  - **Chạm bé** ở công viên / nhà bạn: đáp theo nết của bé đó, cùng bộ 7 kiểu với vườn (G109).
+  - **Ở công viên, có bé lại gần** (2,1 m, mỗi cặp 30 giây một lần): mỗi bé đáp một kiểu. Bé quấn chủ thỉnh thoảng ngoái nhìn bạn.
+  - **2 bé chơi với nhau** (`PlayDate`, dùng cho cả 2 nơi):
+
+    | Lúc | Theo tính nết |
+    |---|---|
+    | Mới gặp | bé dạn đi tới tới 85% quãng đường và hít mũi trước; bé nhát đi thấp người, lùi lại |
+    | Tự chọn trò (nhà bạn) | hiếu động: rượt đuổi, đánh đùa; kỹ tính: liếm lông; lười: nằm cạnh; hay kêu: hát đối. Đo 10 buổi: cặp hiếu động rượt + đánh 90 lần, cặp điềm đạm 37 |
+    | Rượt đuổi, đánh đùa | ai đuổi trước, chạy được bao lâu, ra đòn liên tiếp hay né nhiều |
+    | Thắng | nết riêng "vừa thắng trận", không có thì: kiêu ngồi quay đi, hiếu động xoay vòng, tình cảm liếm an ủi |
+    | Thua | nhát lùi ra nhìn chừng, kiêu / hiếu thắng quay lưng dỗi, hiếu động đòi chơi nữa |
+    | Liếm lông | bé kỹ tính liếm lâu, bé khác liếm qua loa; bé kiêu rũ lông: vậy đủ rồi |
+    | Nhảy nhót | bé khoe nết riêng của mình, bé kia bắt chước đúng cử chỉ đó |
+
+  - **Nết riêng** làm đúng lúc: mới tới / chào xong, chơi xong, thắng, được liếm xong, ngủ dậy.
+  - **2 máy thấy như nhau:** số được làm tròn trước khi gửi và máy mình cũng dùng bản làm tròn; ở công viên trò chơi chạy theo thẻ máy chủ gửi.
+  - **Bé hàng xóm** của game: nét cố định theo mã DNA, máy tự tính nên không cần máy chủ mới. Tự rủ trò mình thích, bé lười đứng nghỉ lâu.
+  - **Bản cũ:** máy chủ cũ bỏ qua mã, game cũ không gửi mã: bé đó đi dáng chung như trước, không lỗi. Bản mạng giữ 10.
+  - Không đổi điểm thân, vui, năng lượng, Coin, sức đánh.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

@@ -117,6 +117,7 @@ namespace PawAI.Server
                     if (!DnaCodec.TryDecode(pet.Ticket.DnaCode, out _)) return Err(400, "bad", "Mã DNA không hợp lệ");
                     pet.Ticket.PetName = NetProto.CleanName(pet.Ticket.PetName) ?? "Thú";
                     pet.Decor &= 0xFFFF;
+                    pet.Ticket.Ways = PetWays.Clean(pet.Ticket.Ways);   // G111: nét riêng, sai khuôn thì bỏ
                 }
                 store.PutPet(p.Id, pet?.Ticket != null ? pet : null, time.UtcNow);
                 return Json(new FriendChat());

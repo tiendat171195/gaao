@@ -90,7 +90,7 @@ namespace PawAI.Garden.View
         {
             var a = new Actor
             {
-                Model = new MeetPet { Pos = at, Goal = at, Face = look, Walk = PlayActor.Pace(cfg, g.Stage, false), Run = PlayActor.Pace(cfg, g.Stage, true) },
+                Model = new MeetPet { Pos = at, Goal = at, Face = look, Walk = PlayActor.Pace(cfg, g.Stage, false, g.Ways), Run = PlayActor.Pace(cfg, g.Stage, true, g.Ways), Ways = g.Ways },
                 View = PlayActor.Create(transform, name, g, _cam, p => StepGrounds.Garden(GardenGround.Terrain, p.ToGround(), false), 0.7f),
             };
             NVec2 d = look - at;
@@ -137,7 +137,7 @@ namespace PawAI.Garden.View
             float speed = a.Vel.magnitude;
             NVec2 f = m.Face - m.Pos;
             bool ahead = speed > 0.15f && left > 0.55f;   // bước ngắn (lùi, vòng quanh nhau) thì mặt vẫn nhìn bé kia
-            Vector3 look = ahead ? a.Vel : new Vector3(f.X, 0f, f.Y);
+            Vector3 look = ahead ? a.Vel : new Vector3(f.X, 0f, f.Y) * (a.View.Turned ? -1f : 1f);
             if (!floored && look.sqrMagnitude > 0.0025f)
                 a.Root.rotation = Quaternion.Slerp(a.Root.rotation, Quaternion.LookRotation(look), 1f - Mathf.Exp(-(ahead ? 11f : 6f) * dt));
             a.View.Avatar.SetMoveSpeed(speed);
@@ -152,9 +152,10 @@ namespace PawAI.Garden.View
             a.View.Tick(dt);
             a.Enjoy = Mathf.MoveTowards(a.Enjoy, m.Enjoy, dt * 3f);
             a.Crouch = Mathf.MoveTowards(a.Crouch, m.Pose == MeetPose.Crouch ? 0.75f : 0f, dt * 3f);
-            a.View.Avatar.SetPetted(a.Enjoy);
-            a.View.Avatar.SetLook(new AvatarLook { EyeOpen = lie ? 0f : 1f - 0.6f * a.Enjoy, Bounce = lie ? 0f : 0.7f });
-            a.View.Avatar.LookAt(lie || a.Enjoy > 0.3f ? (Vector3?)null : other.View.Avatar.HeadTop);
+            if (speed > 0.3f) a.View.Hush();
+            a.View.Avatar.SetPetted(Mathf.Max(a.Enjoy, a.View.Glad));
+            a.View.Avatar.SetLook(a.View.Look(a.Enjoy, lie, speed > 0.06f));
+            a.View.Avatar.LookAt(lie || a.Enjoy > 0.3f || a.View.Turned ? (Vector3?)null : other.View.Avatar.HeadTop);
             if (a.View.Full != null)
             {
                 a.View.Full.SetProwl(a.Crouch);
@@ -172,7 +173,7 @@ namespace PawAI.Garden.View
 
         // ------------------------------------------------------------------ chạm
 
-        /// <summary>Chạm bé = bé nhảy lên mừng; 2 ngón / chuột phải / lăn chuột = chỉnh camera như ở nhà.</summary>
+        /// <summary>Chạm bé = bé đáp theo nết của mình (G111); 2 ngón / chuột phải / lăn chuột = chỉnh camera như ở nhà.</summary>
         private void ReadInput()
         {
             PointerSample s = _input.Read();
@@ -232,7 +233,11 @@ namespace PawAI.Garden.View
                 best = a;
             }
             if (best == null) return;
-            if (best.Model.Pose == MeetPose.Stand && !best.View.Busy) best.View.Avatar.PlayHop();
+            if (best.Model.Pose == MeetPose.Stand && !best.Model.Moving && !best.View.Busy)   // đang rảnh: đáp theo nết của bé đó
+            {
+                best.View.React();
+                return;
+            }
             best.View.Fx.Hearts(1);
             best.View.Voice(VoiceMood.Happy, 0.35f);
         }

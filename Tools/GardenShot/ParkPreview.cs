@@ -49,14 +49,15 @@ internal static class ParkPreview
         services.Register(new GardenConfig());
         services.Register(new DayCycle(() => DateTime.Now) { DebugHour = 10f });
         var dna = PawAI.Pet.DnaGenerator.Random(new PawAI.Core.SeededRandom(3));
+        PawAI.Pet.PetWays ways = PawAI.Pet.PetWays.Read("1QSDEMHMKQ0e4a");   // G111: bé quấn chủ, hiếu động; thấy bạn tới là vẫy chân, chơi xong xoay một vòng
         var local = new PawAI.Online.LocalPark(new PawAI.Core.SeededRandom(5), cfg, () => 1000);
         ParkTrip trip = null;
         bool closed = false;
         ParkStage stage = ParkStage.Enter(services, new ParkPlanIn
         {
-            Mine = new VisitGuest { Name = "Kem", Dna = dna, Stage = PawAI.Pet.EvolutionStage.Child },
+            Mine = new VisitGuest { Name = "Kem", Dna = dna, Stage = PawAI.Pet.EvolutionStage.Child, Ways = ways },
             Source = local,
-            Ticket = () => new PawAI.Online.NetTicket { PetName = "Kem", DnaCode = PawAI.Pet.DnaCodec.Encode(dna), Stage = 2 },
+            Ticket = () => new PawAI.Online.NetTicket { PetName = "Kem", DnaCode = PawAI.Pet.DnaCodec.Encode(dna), Stage = 2, Ways = ways.Write() },
         }, t => { trip = t; closed = true; });
         var begin = (System.Collections.IEnumerator)typeof(ParkStage).GetMethod("Begin", flags).Invoke(stage, null);
         bool loading = true;
@@ -97,7 +98,7 @@ internal static class ParkPreview
         {
             hud.Press(spot);
             Frame(420);
-            Console.WriteLine("chỗ " + spot + ": đang ở " + session.Mine.Spot + " | " + string.Join(" ", PlayActor.Log.Distinct().Take(12)));
+            Console.WriteLine("chỗ " + spot + ": đang ở " + session.Mine.Spot + " | " + string.Join(" ", PlayActor.Log.Distinct().Take(18)));
             PlayActor.Log.Clear();
             Shoot("cho" + spot);
         }

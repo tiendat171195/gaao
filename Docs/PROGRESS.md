@@ -1330,6 +1330,11 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Bé mang nét riêng ra công viên và nhà bạn** (Dat: "Làm tiếp"; GDD **G111**, ảnh `Docs/art/77_gap_nhau_khac_tinh.jpg`)
+  - `PetWays` (9 mức tính nết + nết riêng, mã ≤ 20 ký tự) đi kèm `NetTicket.Ways` → `ParkPet.Ways` và thẻ bạn bè. `MannerRules.From` tính dáng điệu từ 9 mức đó, vườn và máy bạn dùng chung.
+  - `PlayDate`: chào, chọn trò, thắng / thua, liếm, hát, khoe nết riêng theo từng bé; không biết nét thì chạy y như trước. `PlayActor` diễn 7 kiểu đáp + 12 cử chỉ riêng. Hàng xóm có nét theo DNA.
+  - Máy chủ: chỉ thêm việc lọc mã và chuyển đi, không đổi bảng dữ liệu. **Phải đưa máy chủ mới lên** thì người chơi khác mới thấy nét của nhau; chưa đưa thì vẫn chơi được, dáng chung.
+  - DEV: **Gặp bé trái tính**. Chưa chạy trong Unity thật. Thử trên máy: BUILD mục 42.
 - **02/01/2027 — Não quyết cả dáng điệu, mỗi giai đoạn thêm 1 nết riêng AI chọn** (GDD **G109**, BUILD mục 41, ảnh `Docs/art/75_hai_be_dang_dieu.jpg`; Dat: "Tôi cần ảnh hưởng nhiều lên bé hơn để tăng tính cá nhân hóa theo từng bé")
   - `MannerRules` (C# thuần) tính dáng điệu từ não; `PetController.Manner.cs` diễn; `PetBrain.Manner` đổi nhịp nghỉ, tầm đi, hay chạy; `SpeciesAvatar.IdleTaste` chọn dáng lúc rảnh; `PetVoicePlayer.Tone` giọng riêng.
   - `RitualRules` + `RitualService`: 8 lúc × 12 cử chỉ, AI chọn 1 trong 3 (`MindKind.Decide` với `Ritual = true`, không tính lượt phân vân). Lưu ở `BrainData.Rituals`, mất theo bé.
