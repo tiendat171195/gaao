@@ -176,24 +176,37 @@ namespace PawAI.Garden.View
         // ------------------------------------------------------------------ pháo hoa, đèn trời (26/12)
 
         /// <summary>
-        /// Đốt pháo hoa / thả đèn trời: hộp ở vòng lát đá giữa vườn, bé phản ứng, trời ban ngày tạm sẩm xuống, máy quay hạ xuống sau lưng bé rồi ngước
-        /// lên trời. Xong thì mọi thứ tự về như cũ; kéo / chụm màn hình giữa chừng là máy quay về ngay (pháo vẫn bắn). wish = điều ước ghi trên đèn.
+        /// Đốt pháo hoa / thả đèn trời: chọn 1 kịch bản của món đó (<see cref="ShowScripts"/>), bé diễn, trời ban ngày tạm sẩm xuống, máy quay tự cắt góc theo
+        /// kịch bản tới hết rồi mọi thứ về như cũ. Trong lúc đó chạm = đổi góc nhìn, kéo = xoay nhìn quanh; không thao tác nào tắt màn diễn.
+        /// wish = điều ước ghi trên đèn. Trả kịch bản đang diễn (null = không có bé).
         /// </summary>
-        public void PlaySkyShow(ShopGood good, int rockets, HabitKind reaction, string wish = "")
+        public ShowScript PlaySkyShow(ShopGood good, int rockets, HabitKind reaction, string wish = "")
         {
-            ToyShowView show = _habits != null ? _habits.PlayShow(good, rockets, reaction, wish) : null;
-            if (show == null) return;
+            ShowScript script = _habits != null ? _habits.PlayShow(good, rockets, reaction, wish) : null;
+            if (script == null) return null;
             _dayNight.Dusk = true;
-            NVec2 foot = SkyStage.Spot - SkyStage.Away * SkyStage.Back;
-            float ground = GardenGround.Height(foot.X, foot.Y);
-            if (good == ShopGood.SkyLantern) _camCtl.PlayShot(t => SkyStage.LanternShot(t, ground, Camera.aspect), show.Seconds + 1.2f);
-            else _camCtl.PlayShot(_ => SkyStage.Fireworks(ground, Camera.aspect), show.Seconds);
+            _showOn = true;
+            _camCtl.PlayShot(t => _habits.ShowShot(t, Camera.aspect), float.MaxValue, true);
+            return script;
+        }
+
+        private bool _showOn;
+
+        private void TickSkyShow()
+        {
+            if (_dayNight.Dusk && _habits.Show == null) _dayNight.Dusk = false;   // hết pháo / đèn bay khuất: trời sáng lại
+            if (!_showOn || _habits.InShow) return;
+            _showOn = false;
+            _camCtl.FinishShot();
+            _camCtl.ResumeFollow();
         }
 
         private void EndSkyShow()
         {
             if (_habits != null) _habits.StopShow();
             if (_dayNight != null) _dayNight.Dusk = false;
+            if (_showOn && _camCtl != null) _camCtl.EndShot(true);
+            _showOn = false;
         }
 
         public static GardenScene Enter(ServiceLocator services)
@@ -297,6 +310,7 @@ namespace PawAI.Garden.View
             _router.DummyTapped = () => DummyTapped?.Invoke();
             _router.ShopTapped = () => ShopTapped?.Invoke();
             _router.MailboxTapped = () => MailboxTapped?.Invoke();
+            _router.Show = () => _showOn ? _habits.Director : null;
             _router.ArenaTapped = () => ArenaTapped?.Invoke();
             _router.AdventureTapped = () => AdventureTapped?.Invoke();
             GardenZone hutZone = _layout.Get(ZoneType.FoodHut);   // Dat 17/12: chọn món ở khay thì món hiện ngay trong lòng khay
@@ -507,7 +521,7 @@ namespace PawAI.Garden.View
         private void Update()
         {
             UpdatePondSound();
-            if (_dayNight.Dusk && _habits.Show == null) _dayNight.Dusk = false;   // hết pháo / đèn bay khuất: trời sáng lại
+            TickSkyShow();
             UpdateBond(Time.deltaTime);
             if (_daily == null || Visit != null) return;
             if ((_dayCheck -= Time.deltaTime) <= 0f)   // để qua đêm: sang ngày mới thì đổi chỗ kho báu

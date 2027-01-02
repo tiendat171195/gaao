@@ -891,7 +891,7 @@
 - **Gen model đợt sau:** không còn món nào gấp (5 món đồ vườn đã dựng xong 23/12). Món có thì tốt: `Docs/MODELS_TODO.md` mục 2.
 
 - **Thử quầy hàng làm lại (18/12):** file lưu cũ lên bản 16 được túi mở đầu (6 hạt, 2 sữa, 2 táo, 1 vitamin). Chạm khay chòi ăn xem "còn N"; bảng DEV ▸ Coin ▸ **Hết đồ ăn** rồi cho ăn để thấy nút "Ra quầy mua"; −100 Coin vài lần + để bé đói xem bát cứu đói. Quầy ▸ Đồ chơi 1 lần ▸ Pháo hoa lớn ▸ Đốt ngay (DEV ▸ **Đổi phản ứng** để xem lần lượt ngắm / núp cây / chui bụi / trốn góc). Gửi ảnh / video thẻ quầy.
-- **Thử pháo hoa mới + đèn trời có điều ước (26/12):** Quầy ▸ Pháo hoa, đèn trời. (1) Pháo hoa lớn ban đêm rồi giữa trưa: Bloom có chói quá không, trời sẩm rồi sáng lại có mượt không. (2) Kéo màn hình giữa chừng: máy phải về góc cũ. (3) Đèn trời: gõ tiếng Việt có dấu bằng bàn phím máy, thẻ có bị bàn phím che không, chữ trên đèn đủ dấu không. (4) Khung hình / giây trên máy yếu lúc quả chốt nổ.
+- **Thử pháo hoa mới + đèn trời có điều ước (26/12):** Quầy ▸ Pháo hoa, đèn trời. (1) Pháo hoa lớn ban đêm rồi giữa trưa: Bloom có chói quá không, trời sẩm rồi sáng lại có mượt không. (2) Chạm đổi góc, kéo nhìn quanh: cảnh không được tắt (kịch bản mới 02/01, các bước ở `Docs/BUILD.md` mục 45). (3) Đèn trời: gõ tiếng Việt có dấu bằng bàn phím máy, thẻ có bị bàn phím che không, chữ trên đèn đủ dấu không. (4) Khung hình / giây trên máy yếu lúc quả chốt nổ.
 
 - **Thử Phase 1 gộp (nhánh claude/phase1-merged):** pull nhánh, mở Unity, **PawAI ▸ Setup Project**, build Dev, cài lại app (gói `com.tiedee.pawai`). Chơi bằng file lưu mới: trứng nở → hướng dẫn 8 bước; bỏ đói / không chơi / không tắm để xem bé tự báo nhu cầu; ném bóng tặng sẵn xem bé khều; ngồi xem vườn (gió, mây, bướm, mưa ở DEV ▸ thời tiết), thả bé xuống hồ xem sóng bơi; mấy ngày liền giờ ăn xem bé tự ra chòi đợi; biển gỗ ▸ Săn quái chương 1 (mục tiêu, nút Vồ, trùm 2 giai đoạn). Gửi tôi lỗi Console + ảnh / video.
 
@@ -1343,6 +1343,11 @@
   - Chưa chạy trong Unity thật và với model AI thật: chưa biết AI chọn ô và nói câu có hay không.
   - Test: 2.222 logic (16 mới), 97 UiTap, 20 GardenTap, 71 server, AsmdefCheck, NetStandardCheck, UnityCompileCheck (Editor, Android, iOS) đều qua. Shader mới chỉ kiểm cú pháp phần vừa sửa, chưa chạy `Tools/ShaderPreview`.
   - Còn có thể làm: cho chơi ở công viên (cần 2 máy thấy cùng nước đi), chủ chơi với bé ngay trong vườn nhà.
+- **02/01/2027 — 21 kịch bản xem pháo hoa, thả đèn; chạm là đổi góc nhìn** (Dat: "giờ chỉ còn 1 kịch bản chung. Làm nhiều kịch bản khác nhau và tap ko dismiss mà chỉ thay đổi góc nhìn. Auto chạy cảnh theo kịch bản từng món"; GDD G115, ảnh `Docs/art/83_kich_ban_phao_hoa.jpg`)
+  - **Logic (C# thuần):** `ShowScripts` (21 kịch bản bằng dữ liệu), `ShowRunner` (nhịp theo thời gian / tiếng nổ), `ShowPlaces` (chỗ nấp + vật chắn), `ShowDirector` (máy quay, 5 góc, né vật che).
+  - **View:** `GardenHabits.Show` diễn theo kịch bản, `ToyShowView` chờ bé rồi mới châm ngòi, `GardenCamera` giữ cảnh tới hết, `GardenInputRouter.ShowTouch`. DEV ▸ dòng Kịch bản.
+  - **Công cụ:** `GardenShot -show -play=mã,giờ,từ,tới,hình/giây [-tap=giây,...] -clips=thư mục` quay cả kịch bản bằng mã thật. Lưới bé theo dáng lấy từ `PetPreview` (khóa `"clip"` trong cảnh).
+  - **Test:** `ShowScriptsTests` (kịch bản nào cũng tự hết, chỗ nấp đứng được, bé trong khung ở 3 cỡ bé × 2 cỡ màn hình, chạm không làm cảnh dài ra hay ngắn đi), `ShowTapTests` (chạm, kéo, chụm, giữ khắp màn hình). Chưa chạy trong Unity thật.
 - **02/01/2027 — Xóm 1.200 người chơi ảo, sống như người chơi** (Dat: "Làm thêm nhiều người chơi ảo như người thật để game có nhiều người chơi"; GDD **G114**, BUILD mục 44, ảnh `Docs/art/79_hang_xom.jpg`, `80_hang_xom_trong_game.jpg`)
   - `Town` (ai, giờ nào chơi, đang làm gì, bé lớn tới đâu, Elo), `TownCrowd` (ra vào công viên), `NeighbourTalk` (nhắn tin), `LocalFriends` viết lại, `MixedFriends` (có máy chủ: bạn thật trước, hàng xóm sau). `ParkBot` xử sự như người chơi.
   - Trước đó: hàng xóm ai cũng cùng tuổi bé mình, lúc nào cũng "đang vắng", trả lời vài câu chung; có máy chủ thì mục Bạn bè trống trơn.

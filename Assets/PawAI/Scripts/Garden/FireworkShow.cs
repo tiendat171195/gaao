@@ -124,19 +124,19 @@ namespace PawAI.Garden
             if (!big)
             {
                 Add(ShellKind.Chrysanthemum, 0f, -0.75f, 7.9f, 3.4f, Pick(0), Gold);
-                Add(ShellKind.Saturn, 1.55f, 0.8f, 8.5f, 2.9f, Pick(1), Pick(3));
-                Add(ShellKind.Paw, 3.2f, 0f, 8.3f, 3.3f, Pick(2), Cream);
+                Add(ShellKind.Saturn, 2.6f, 0.8f, 8.5f, 2.9f, Pick(1), Pick(3));
+                Add(ShellKind.Paw, 5.5f, 0f, 8.3f, 3.3f, Pick(2), Cream);
             }
             else
             {
                 Add(ShellKind.Peony, 0f, -0.8f, 8.0f, 3.5f, Pick(0), Gold);
-                Add(ShellKind.Saturn, 1.35f, 0.8f, 8.7f, 3f, Pick(1), Pick(2));
-                Add(ShellKind.Palm, 2.7f, -1.1f, 8.2f, 3.8f, Gold, Orange);
-                Add(ShellKind.Crackle, 3.15f, 1.1f, 9.0f, 3.3f, Pick(3), Cream);
-                Add(ShellKind.Heart, 4.9f, 0f, 8.4f, 3.3f, Rose, Cream);
-                Add(ShellKind.Willow, 6.6f, -1.95f, 7.1f, 3.2f, Gold, Orange);   // chốt: 2 cây liễu vàng 2 bên, dấu chân mèo bung ở giữa
-                Add(ShellKind.Willow, 6.85f, 1.95f, 7.3f, 3.2f, Gold, Orange);
-                Add(ShellKind.Paw, 7.7f, 0f, 8.4f, 3.3f, Pick(4), Cream);
+                Add(ShellKind.Saturn, 1.6f, 0.8f, 8.7f, 3f, Pick(1), Pick(2));
+                Add(ShellKind.Palm, 3.2f, -1.1f, 8.2f, 3.8f, Gold, Orange);
+                Add(ShellKind.Crackle, 3.7f, 1.1f, 9.0f, 3.3f, Pick(3), Cream);
+                Add(ShellKind.Heart, 5.9f, 0f, 8.4f, 3.3f, Rose, Cream);
+                Add(ShellKind.Willow, 8f, -1.95f, 7.1f, 3.2f, Gold, Orange);   // chốt: 2 cây liễu vàng 2 bên, dấu chân mèo bung ở giữa
+                Add(ShellKind.Willow, 8.25f, 1.95f, 7.3f, 3.2f, Gold, Orange);
+                Add(ShellKind.Paw, 9.2f, 0f, 8.4f, 3.3f, Pick(4), Cream);
             }
             if (rockets == list.Count) return list;
             ShellPlan last = list[list.Count - 1];
