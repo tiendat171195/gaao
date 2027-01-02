@@ -755,6 +755,7 @@ namespace PawAI.Garden.View
             if (_s.TryGet(out InstinctService instinct))   // 17/12: bộ não chọn tắm kiểu gì, chạm nước thấy sao, lên bờ làm khô kiểu gì
             {
                 PetController pc = Pet;
+                pc.MannerOf = () => instinct.Manner;   // G109: dáng điệu riêng theo bộ não
                 pc.SetChooseBath(commanded =>
                 {
                     BathMind m = instinct.BathMindNow(commanded);

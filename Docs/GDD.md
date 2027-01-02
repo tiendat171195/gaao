@@ -1732,6 +1732,27 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Vắng người:** bé hàng xóm của game ra cho đủ 3 bé, ghi rõ "hàng xóm", nhường chỗ khi có người thật. Đang chơi với nhau mà bạn rủ thì bỏ ra chơi với bạn.
   - **Chạy chung với G105, G107:** vui và năng lượng không thuộc phần máy chủ kiểm nên không bị kéo về. Ẩn app lúc ở công viên thì việc vườn chờ bé về. Giai đoạn và dáng bé người khác thấy là do máy họ khai, chỉ để nhìn, không có lợi gì.
   - **Chưa có máy chủ hoặc mất mạng:** chỉ gặp bé hàng xóm, màn hình ghi "Chơi một mình".
+- **G109 — Não quyết cả dáng điệu, không chỉ việc bé làm** (02/01/2027, `Manner.cs`, `Ritual.cs`, `RitualService`, `PetController.Manner.cs`, test `MannerTests`, ảnh `Docs/art/75_hai_be_dang_dieu.jpg`; Dat: "Brain hiện đang ảnh hưởng những phần nào? Tôi cần ảnh hưởng nhiều lên bé hơn để tăng tính cá nhân hóa theo từng bé")
+  - **Trước đó** não chọn bé làm GÌ (đi đâu, ngủ đâu, mưa nắng, tắm, ăn, xin gì, nói gì, nhịp đi dạo, tự đánh, hệ lúc Adult). Còn đi kiểu gì, chạm vào thì sao, lúc rảnh làm dáng gì thì mọi bé như nhau.
+  - **Dáng điệu** (`MannerRules.Of`, tính lại mỗi 2 giây từ tính nết + nét bẩm sinh + bé có quý bạn không, không lưu gì thêm):
+
+    | Phần | Khác nhau tới đâu |
+    |---|---|
+    | Tốc độ tự đi | 0,76 → 1,26 lần; đuôi dựng bước nảy, hoặc đi thấp người rón rén |
+    | Đứng rảnh | quay ra nhìn bạn 5% → 70% thời gian; nghỉ giữa 2 việc 0,65 → 1,7 lần; đi loanh quanh gần hay xa, chạy hay đi |
+    | Dáng lúc rảnh (mèo) | liếm lông, vươn vai, vẫy đuôi, lăn ngửa, ngửi, ngó quanh, ngồi: bé nào hay làm dáng nào |
+    | Chạm vào bé | nhảy mừng · dụi đầu · lăn ngửa · lùi ra rồi ngoái nhìn · khều tay · quay lưng liếm lông · ngửi tay |
+    | Thôi vuốt | nhảy vui · đòi vuốt tiếp · liếm lại lông · bỏ đi · ngáp lim dim |
+    | Tiếng kêu | nhiều hay ít (cả câu nói lúc rảnh), giọng lệch tối đa ±3% |
+
+    Mỗi bé có 1 kiểu trội, thỉnh thoảng đổi kiểu khác. Càng lớn nét riêng càng rõ. Buồn, mệt, ốm thì dáng nhu cầu thắng để bạn vẫn đọc được. Chạm 3 lần liền vẫn là cù. Bạn gọi, dắt, cho chơi thì bé theo bạn như cũ.
+  - **Tuổi nhỏ dễ thành nết:** mỗi lần chăm / mắng / chơi đổi tính nết gấp 2,6 (Baby), 2,4 (Child), 2 (Teen), 1,3 (Adult), 1 (Ultimate) lần mức cũ, trần mỗi ngày nhân theo (`BrainRules.PliantOf`). Test: cùng 1 bé lúc nở, 7 ngày nuôi 2 kiểu ra 2 bé khác hẳn.
+  - **Nết riêng, AI chọn:** mỗi giai đoạn bé có thêm tối đa 1 nết ("ăn xong là xoay một vòng"), giữ suốt đời bé. Luật đưa 3 nết hợp những lúc bé hay trải qua + tính nết, model AI chọn 1 và nói vì sao (mây suy nghĩ), bé làm thử ngay, từ đó tới lúc là làm (cách nhau ít nhất 8 phút). 8 lúc × 12 cử chỉ: 400 bé giả lập có 380 bộ 3 nết khác nhau.
+    - Cần sống đủ 6 lúc đáng nhớ từ nết trước, mỗi ngày nhiều nhất 1 nết. Bé lớn sẵn (file cũ) có thêm dần mỗi ngày 1 nết cho tới đủ.
+    - AI bị ngắt / viết hỏng: không chọn bừa, 2 phút sau hỏi lại. Máy chưa có AI: chờ sống đủ 12 lúc rồi luật tự chọn, không có câu nói.
+    - Không có màn liệt kê nết (giữ quyết định "không có màn đã học"): bạn tự nhận ra, hoặc hỏi lúc trò chuyện vì hồ sơ gửi AI có 2 nết mới nhất.
+  - **Không cộng** sức đánh, Coin, giờ lớn. Tính nết đổi nhanh hơn lúc nhỏ nên phần "ý muốn" trong thang hệ (25%) và cách bé tự đánh cũng nghiêng theo nhanh hơn. Bộ kiểm của máy chủ (G105) không đổi.
+  - **Chỗ chưa có:** đi dạo dùng nhịp riêng đã có (G51), công viên / thăm nhà (G103, G108) bé vẫn đi dáng chung, loài khác mèo giữ bộ dáng lúc rảnh của loài.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

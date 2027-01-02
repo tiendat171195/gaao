@@ -518,6 +518,13 @@ namespace PawAI.Pet.View
             }
         }
 
+        /// <summary>G109: dáng lúc rảnh + nhịp nghỉ theo bộ não của bé (PetController nối). null = theo loài như cũ.</summary>
+        public System.Func<double, IdleAct?> IdleTaste { get; set; }
+        public System.Func<float> IdleRest { get; set; }
+
+        /// <summary>Đang làm 1 dáng lúc rảnh (liếm lông, vươn vai, lăn...).</summary>
+        public bool IdlePlaying => _cm != null ? _cm.IdleNow || _cm.OnFloor : _actT >= 0f;
+
         /// <summary>Tập tính của loài (bảng DEV / bộ não của bé gọi được). Đang làm việc khác thì bỏ qua.</summary>
         public void PlayIdle(IdleAct act, float seconds = 2.6f)
         {
@@ -1027,8 +1034,8 @@ namespace PawAI.Pet.View
             bool busy = _eatT >= 0f || _trickT >= 0f || _trainT >= 0f || _batheT >= 0f || _cryT >= 0f || _yawnT >= 0f || _atkT >= 0f || _guard > 0.01f;
             if (_actT < 0f && !busy && !sleep && !_bathing && m < 0.05f && _def.Idles != null && _def.Idles.Length > 0 && (_nextAct -= dt) <= 0f)
             {
-                PlayIdle(_def.Idles[_rnd.Next(_def.Idles.Length)], 2.2f + (float)_rnd.NextDouble() * 1.6f);
-                _nextAct = 6f + (float)_rnd.NextDouble() * 7f;
+                PlayIdle(IdleTaste?.Invoke(_rnd.NextDouble()) ?? _def.Idles[_rnd.Next(_def.Idles.Length)], 2.2f + (float)_rnd.NextDouble() * 1.6f);
+                _nextAct = (6f + (float)_rnd.NextDouble() * 7f) * (IdleRest?.Invoke() ?? 1f);
             }
             if (_actT >= 0f)
             {
@@ -1143,6 +1150,8 @@ namespace PawAI.Pet.View
             }
             else _cm.LookAt = null;
             _cm.OwnerGaze = LooksAtOwner();
+            _cm.IdleTaste = IdleTaste;
+            _cm.IdleRest = IdleRest?.Invoke() ?? 1f;
             if (flat) _cm.Solids = null;
             else Surroundings(dt);
             _cm.Update(dt);

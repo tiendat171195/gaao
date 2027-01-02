@@ -172,6 +172,10 @@ namespace PawAI.Pet
         /// <summary>Phase 24: dáng theo cảm xúc (ủ rũ, tung tăng, lảo đảo, nghiêng vào khúc cua) — avatar gán mỗi frame.</summary>
         public BodyMood Mood;
 
+        /// <summary>G109: bé này lúc rảnh hay làm dáng nào (0..1 → dáng, null = tự rút trong bộ dáng của loài), nhân khoảng nghỉ giữa 2 dáng.</summary>
+        public Func<double, IdleAct?> IdleTaste;
+        public float IdleRest = 1f;
+
         // ================================================================ đầu ra
 
         /// <summary>Vị trí / xoay / co giãn của cả thân (toạ độ local của avatar; vị trí đã nhân cỡ).</summary>
@@ -582,6 +586,9 @@ namespace PawAI.Pet
         protected virtual void JumpPose(JumpMove j, ref MotionPose p) { }
 
         /// <summary>Đang bận việc gì (không tự làm tập tính).</summary>
+        /// <summary>Đang làm 1 dáng lúc rảnh.</summary>
+        public bool IdleNow => ActT >= 0f;
+
         public bool Busy => Acting || _lounge.Wanted || _lounge.Down > 0f;
 
         /// <summary>Như <see cref="Busy"/> nhưng không kể nằm lăn: có việc này thì khoan nằm xuống.</summary>
@@ -960,8 +967,8 @@ namespace PawAI.Pet
             // tập tính lúc rảnh
             if (ActT < 0f && !Busy && !OnFloor && !_lounge.Wanted && _after == null && !Sleep && !Bathing && m < 0.05f && Hover < 0.02f && Def.Idles != null && Def.Idles.Length > 0 && (NextAct -= dt) <= 0f)
             {
-                PlayIdle(Def.Idles[Rnd.Next(Def.Idles.Length)], 2.4f + (float)Rnd.NextDouble() * 1.8f);
-                NextAct = 6f + (float)Rnd.NextDouble() * 7f;
+                PlayIdle(IdleTaste?.Invoke(Rnd.NextDouble()) ?? Def.Idles[Rnd.Next(Def.Idles.Length)], 2.4f + (float)Rnd.NextDouble() * 1.8f);
+                NextAct = (6f + (float)Rnd.NextDouble() * 7f) * IdleRest;
             }
             if (ActT >= 0f)
             {

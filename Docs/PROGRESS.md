@@ -1330,6 +1330,12 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Não quyết cả dáng điệu, mỗi giai đoạn thêm 1 nết riêng AI chọn** (GDD **G109**, BUILD mục 41, ảnh `Docs/art/75_hai_be_dang_dieu.jpg`; Dat: "Tôi cần ảnh hưởng nhiều lên bé hơn để tăng tính cá nhân hóa theo từng bé")
+  - `MannerRules` (C# thuần) tính dáng điệu từ não; `PetController.Manner.cs` diễn; `PetBrain.Manner` đổi nhịp nghỉ, tầm đi, hay chạy; `SpeciesAvatar.IdleTaste` chọn dáng lúc rảnh; `PetVoicePlayer.Tone` giọng riêng.
+  - `RitualRules` + `RitualService`: 8 lúc × 12 cử chỉ, AI chọn 1 trong 3 (`MindKind.Decide` với `Ritual = true`, không tính lượt phân vân). Lưu ở `BrainData.Rituals`, mất theo bé.
+  - `BrainRules.PliantOf`: tính nết đổi nhanh hơn lúc còn nhỏ.
+  - Còn có thể làm: dáng riêng ở công viên / thăm nhà (cần gửi dáng điệu trong bản sao của bé), dáng nằm ngủ riêng, dáng ăn mừng riêng khi thắng trận.
+  - Test: 2.158 logic (14 mới), 93 UiTap, 20 GardenTap, 70 server, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Editor, Android) đều qua. Chưa chạy trong Unity thật và với model AI thật: chưa biết AI chọn nết có hợp và câu nói có hay không.
 - **02/01/2027 — Gộp bạn bè (G103) và công viên (G108) vào `claude/main`** (Dat: "Gộp bạn bè công viên đi")
   - Nhánh `claude/youthful-tesla-hmu4gk` gộp vào bản có chống cheat (G105), xưng hô (G106), sống riêng lúc vắng (G107). Công viên đổi số G105 thành **G108** vì trùng với chống cheat; BUILD mục 39 (bạn bè), 40 (công viên).
   - **Phải sửa để chạy chung:** (1) khiêu chiến bạn nay qua `CheckedPet` như đấu hạng, game gửi bé lên trước khi mời / nhận lời (`OnlineService.WhenSent`); (2) bảng `matches` thêm cột `friendly`, phần kiểm Coin 1vs1 bỏ qua trận giao hữu (trước đó 2 bạn nhường nhau là có "trận thắng" để khai Coin). File dữ liệu cũ tự thêm cột.

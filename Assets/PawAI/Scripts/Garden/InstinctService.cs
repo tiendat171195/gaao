@@ -361,6 +361,29 @@ namespace PawAI.Garden
             }
         }
 
+        private Manner _manner;
+        private DateTime _mannerUtc;
+
+        /// <summary>G109: dáng điệu riêng của bé lúc này (tính lại mỗi 2 giây: não đổi thì đổi theo). null = chưa có thú.</summary>
+        public Manner Manner
+        {
+            get
+            {
+                if (_pets.Current == null) return _manner = null;
+                DateTime now = _time.UtcNow;
+                if (_manner != null && Math.Abs((now - _mannerUtc).TotalSeconds) < 2) return _manner;
+                _mannerUtc = now;
+                if (Recall == null) return null;
+                return _manner = MannerRules.Of(_pets.Brain, (int)(_pets.Current.Growth?.Stage ?? EvolutionStage.Baby));
+            }
+        }
+
+        /// <summary>Não vừa đổi hẳn (bé mới, bảng DEV): tính lại dáng điệu ngay.</summary>
+        public void RefreshManner() => _manner = null;
+
+        /// <summary>G109: bé vừa gặp 1 lúc có thể thành nết riêng (RitualService nghe).</summary>
+        public Action<RitualCue> Moment { get; set; }
+
         /// <summary>Tâm trạng đang có hiệu lực (null = chưa có / hết hạn).</summary>
         public Mindset CurrentMindset
         {
@@ -384,6 +407,7 @@ namespace PawAI.Garden
 
         public void Reset()
         {
+            _manner = null;
             _lastDrive.Clear();
             _arrivedUtc = DateTime.MinValue;
             _greeted = true;
@@ -489,6 +513,7 @@ namespace PawAI.Garden
                     Practice(r, hour, PetDrive.Nap, now, 0.5f);
                     break;
                 case CareKind.Wake:
+                    Moment?.Invoke(RitualCue.AfterWake);
                     break;
                 default:
                     Attention(now);
@@ -572,6 +597,8 @@ namespace PawAI.Garden
                 NoteBond(a);
             }
             if (valence >= 0.3f && _hasPos) LearnPlace(r, s, valence);   // Brain thêm 3: chỗ bé hay vui thành chỗ yêu thích
+            RitualCue? moment = MomentCue(s, valence);
+            if (moment.HasValue) Moment?.Invoke(moment.Value);
             Felt?.Invoke(s, valence, RecallRules.Bond(r, key));   // G104: bé nghĩ gì về việc vừa xảy ra
         }
 
@@ -579,6 +606,20 @@ namespace PawAI.Garden
 
         private Vector2 _petPos;
         private bool _hasPos;
+
+        private static RitualCue? MomentCue(Stimulus s, float valence)
+        {
+            switch (s)
+            {
+                case Stimulus.Fed: case Stimulus.Ate: case Stimulus.FedFavorite: return RitualCue.AfterMeal;
+                case Stimulus.Petted: return valence > 0f ? RitualCue.AfterPet : (RitualCue?)null;
+                case Stimulus.Bathed: return RitualCue.AfterBath;
+                case Stimulus.Played: return RitualCue.AfterPlay;
+                case Stimulus.RainStarted: return RitualCue.Rain;
+                case Stimulus.Won: return RitualCue.Won;
+                default: return null;
+            }
+        }
 
         private static string MomentOf(Stimulus s)
         {

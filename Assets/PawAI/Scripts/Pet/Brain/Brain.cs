@@ -306,6 +306,17 @@ namespace PawAI.Pet
         public string ThinkDay;
         public int ThinksToday, DecidesToday;
         public DateTime LastThinkUtc, LastDecideUtc;
+
+        // ---- G109 · não ảnh hưởng dáng điệu ----
+
+        /// <summary>Tính nết lúc này dễ đổi tới đâu so với bé trưởng thành hẳn (PetService đặt theo giai đoạn, <see cref="BrainRules.PliantOf"/>).</summary>
+        public float Pliant = 1f;
+
+        /// <summary>Nết riêng của bé (<see cref="RitualRules"/>), mỗi lúc đã gặp bao nhiêu lần, từ nết trước đã sống bao nhiêu lúc, ngày có nết gần nhất.</summary>
+        public List<Ritual> Rituals = new List<Ritual>();
+        public List<int> RitualSeen = new List<int>();
+        public int RitualLived;
+        public string RitualDay;
     }
 
     /// <summary>Luật bộ não (C# thuần, không ngẫu nhiên ngoài seed của bé): khởi tạo, đổi tính nết, thói quen, lời tả.</summary>
@@ -408,6 +419,8 @@ namespace PawAI.Pet
             b.WishDone = Size(b.WishDone, WishMind.Kinds, 0f);
             b.WishMissed = Size(b.WishMissed, WishMind.Kinds, 0f);
             ThoughtRules.Fix(b);
+            RitualRules.Fix(b);
+            if (float.IsNaN(b.Pliant) || b.Pliant <= 0f) b.Pliant = 1f;
             if (b.Version < 2) Upgrade(b);
             b.Trust = Clamp(b.Trust, 0f, 1f);
             b.SelfReliance = Clamp(b.SelfReliance, 0f, 1f);
@@ -501,7 +514,7 @@ namespace PawAI.Pet
         public static float Trait(BrainData b, TraitKind k) => b?.Traits != null && (int)k < b.Traits.Count ? b.Traits[(int)k] : 0.5f;
 
         /// <summary>
-        /// Đổi 1 tính nết (dương = nhiều thêm). Càng gần 2 đầu càng khó đổi thêm; mỗi tính đổi tối đa MaxDriftPerDay 1 ngày.
+        /// Đổi 1 tính nết (dương = nhiều thêm). Càng gần 2 đầu càng khó đổi thêm; mỗi tính đổi tối đa MaxDriftPerDay × Pliant 1 ngày.
         /// Trả lượng đã đổi thật.
         /// </summary>
         public static float Nudge(BrainData b, TraitKind k, float delta, string day)
@@ -515,8 +528,9 @@ namespace PawAI.Pet
             }
             int t = (int)k;
             float v = b.Traits[t];
-            float room = MaxDriftPerDay - Math.Abs(b.DriftToday[t]);
+            float room = MaxDriftPerDay * b.Pliant - Math.Abs(b.DriftToday[t]);
             if (room <= 0f) return 0f;
+            delta *= b.Pliant;
             float d = delta > 0f ? delta * (1f - v) * 2f : delta * v * 2f;   // giữa thang (0,5) đổi đúng delta, sát 2 đầu đổi chậm hẳn
             d = Clamp(d, -room, room);
             float nv = Clamp(v + d, TraitMin, TraitMax);
@@ -524,6 +538,11 @@ namespace PawAI.Pet
             b.Traits[t] = nv;
             return nv - v;
         }
+
+        private static readonly float[] PliantBy = { 2.6f, 2.4f, 2f, 1.3f, 1f };
+
+        /// <summary>G109: tuổi nhỏ tính nết còn mềm, nuôi kiểu nào thành kiểu đó; lớn rồi thì nết đã định, đổi chậm.</summary>
+        public static float PliantOf(int stage) => PliantBy[Math.Max(0, Math.Min(PliantBy.Length - 1, stage))];
 
         /// <summary>Lời tả 1 tính nết: "rất ham chơi", "khá dạn dĩ", "hơi lười", "chăm chỉ"...</summary>
         public static string Word(TraitKind k, float v)

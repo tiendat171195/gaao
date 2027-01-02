@@ -31,6 +31,7 @@ namespace PawAI.App
         private BrainService _brain;
         private InstinctService _instinct;
         private ThoughtService _thoughts;
+        private RitualService _rituals;
         private AwayLife _away;
         private PaymentService _payments;
         private MindHost _mindHost;
@@ -413,6 +414,16 @@ namespace PawAI.App
             };
             Services.Register(_thoughts);
 
+            // G109: bộ não quyết cả dáng điệu (đi, nhìn bạn, đáp lại khi chạm) + nết riêng bé tự có theo từng giai đoạn (AI chọn)
+            brain.Manner = () => _instinct.Manner;
+            _rituals = new RitualService(_pets, time, bus, _brain, _instinct, _thoughts)
+            {
+                AtLeisure = () => brain.AtLeisure,
+                Hushed = () => !SceneFlow.AtGarden || (_tutorial != null && _tutorial.Active),
+            };
+            Services.Register(_rituals);
+            _rituals.Arrived();
+
             // Mẹo hướng dẫn theo tình huống (vườn không có nút nên chỉ cho người mới đúng lúc), mỗi mẹo 1 lần
             _tips = new TipService(settings, _pets, health, evo, exprCfg, bus)
             {
@@ -580,6 +591,7 @@ namespace PawAI.App
             _pets.TickAway();
             _brain?.BeginVisit();
             _instinct?.BeginVisit();   // bạn quay lại: bé ra đón
+            _rituals?.Arrived();
             SceneFlow.CameBack(SettleAway());
         }
 

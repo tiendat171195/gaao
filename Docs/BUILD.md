@@ -702,3 +702,16 @@ Chưa có máy chủ thì thử được bước 1 và 2 với "hàng xóm" củ
 5. Có máy chủ (đã cập nhật), 2 điện thoại cùng vào: thấy nhau, rủ chơi, bên kia đồng ý, 2 máy diễn giống nhau. Bấm Kết bạn. Tắt mạng 1 máy: bé đó biến mất ở máy kia.
 6. Đang ở công viên thì bấm Home vài phút rồi mở lại: vẫn ở công viên, góc trên ghi đang nối lại rồi thấy mọi người. Về vườn: việc vườn đã nhờ còn đó, bé làm tiếp.
 7. Đủ 8 bé cùng lúc: xem fps và máy nóng.
+
+## 41. Dáng điệu và nết riêng theo não (GDD G109)
+
+Thử nhanh: bảng DEV ▸ tab Vườn ▸ **Bộ não AI**. Bấm **Nuôi thử: Quấn chủ, mê nước**, đọc dòng "Dáng điệu", đóng bảng rồi chạm, vuốt, để bé tự đi 1 phút. Sau đó bấm **Nuôi thử: Cú đêm, sợ nước** và làm lại y vậy. Nút này thay hẳn não của bé đang nuôi.
+
+1. **Chạm 1 cái, 5 lần cách nhau vài giây:** bé quấn chủ phần lớn nhảy mừng / dụi; bé cú đêm phần lớn lùi ra rồi ngồi ngoái nhìn. Lùi ra có đâm vào hàng rào, hồ, chòi không.
+2. **Vuốt rồi thả:** bé quấn chủ khều tay đòi nữa, bé cú đêm liếm lông hoặc bỏ đi. Lúc lăn ngửa chạm tiếp có bị giật dáng không.
+3. **Tốc độ:** hai bé đi loanh quanh nhanh chậm khác nhau, chân có trượt trên cỏ không.
+4. **Đứng rảnh:** bé quấn chủ hay quay hẳn ra nhìn, không xoay giật; bé kia ít nhìn.
+5. **Buồn / mệt** (hạ nhu cầu ở bảng DEV): dáng ủ rũ vẫn rõ ở cả 2 bé.
+6. **Nết riêng:** bấm **Thêm nết riêng**. Có AI: mây "đang nghĩ" vài giây, chọn 1, hiện câu nói, bé làm thử. Chưa có AI: bé làm thử luôn. Bấm **Làm thử: ...** để xem lại. Rồi làm đúng lúc đó thật (ví dụ cho ăn): ăn xong bé có tự làm không.
+7. **Chat** "con có nết gì hay vậy": bé nhắc đúng nết của mình không (model nhỏ có thể lạc đề).
+8. Xem chạm khi bé đang đứng cạnh hồ, dưới mưa, lúc trên ghế: không kẹt.

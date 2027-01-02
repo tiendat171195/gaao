@@ -36,6 +36,8 @@ namespace PawAI.Garden.View
         private WeatherView _weatherView;
         private PetTalkView _talk;
         private ThoughtService _thoughts;
+        private RitualService _rituals;
+        private InstinctService _instinct;
         private TipService _tips;
         private PetThought _toasted;
         private PetController _bound;
@@ -109,6 +111,8 @@ namespace PawAI.Garden.View
                 _lastLineAt = Time.unscaledTime;
             }));
             s.TryGet(out _tips);
+            s.TryGet(out _instinct);
+            if (s.TryGet(out _rituals)) _rituals.Perform = act => _bound != null && !_paused && _bound.PerformRitual(act);   // G109: nết riêng
             if (s.TryGet(out _thoughts))   // G104: mây suy nghĩ
             {
                 _subs.Add(bus.Subscribe<ThoughtChanged>(OnThought));
@@ -143,6 +147,7 @@ namespace PawAI.Garden.View
         {
             foreach (IDisposable d in _subs) d.Dispose();
             _subs.Clear();
+            if (_rituals != null) _rituals.Perform = null;
             if (_bound != null) _bound.Tapped = null;
         }
 
@@ -165,6 +170,7 @@ namespace PawAI.Garden.View
             }
             PetController pet = _bound;
             if (_thoughts != null && pet != null && !GardenUi.IsOpen && !_talk.Speaking && Time.unscaledTime - _startedAt > 6f) _thoughts.Tick();   // G104: phân vân, câu đầu tiên
+            if (_rituals != null && pet != null && !GardenUi.IsOpen && !_talk.Speaking && Time.unscaledTime - _startedAt > 4f) _rituals.Tick();
             // câu bé muốn nói với bạn (chào lúc bạn tới, báo điều mong nhất hôm nay, mừng khi được chiều): lần lượt, cách nhau ít nhất 4 giây
             if (_brain != null && pet != null && Time.unscaledTime - _startedAt > 2.5f && Time.unscaledTime - _lastLineAt > 4f && !GardenUi.IsOpen &&
                 _pets.Current != null && !_pets.Current.IsSleeping)
@@ -177,7 +183,7 @@ namespace PawAI.Garden.View
                 }
             }
             if (pet == null || _chatter == null || (_chatIn -= 1f) > 0f) return;
-            _chatIn = UnityEngine.Random.Range(50f, 90f);
+            _chatIn = UnityEngine.Random.Range(50f, 90f) * Mathf.Lerp(1.9f, 0.7f, _instinct?.Manner?.Chatty ?? 0.7f);   // G109: bé nói nhiều, bé ít lời
             if (pet.IsFree && !GardenUi.IsOpen) Say(ChatterCue.Idle, 1f);   // rảnh rỗi: bé nói vu vơ
         }
 
@@ -211,6 +217,7 @@ namespace PawAI.Garden.View
             if (cur == null) return;
             PetVoicePlayer.Species = PetService.SpeciesOf(cur);
             PetVoicePlayer.Stage = cur.Growth?.Stage ?? EvolutionStage.Baby;
+            PetVoicePlayer.Tone = _instinct?.Manner?.Pitch ?? 1f;   // G109: mỗi bé 1 giọng
         }
 
         /// <summary>Bé lội qua vũng nước: tóe nước + tiếng lép nhép (kiểm 4 lần mỗi giây).</summary>

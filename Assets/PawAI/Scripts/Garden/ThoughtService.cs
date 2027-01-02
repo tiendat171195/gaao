@@ -126,6 +126,17 @@ namespace PawAI.Garden
             _bus.Publish(new ThoughtChanged(t, Busy));
         }
 
+        /// <summary>Nơi khác (nết riêng, G109) cho mây hiện điều này / đóng lại nếu mây vẫn đang là nó.</summary>
+        public void Tell(PetThought t, bool busy)
+        {
+            if (!Quiet) Show(t, busy);
+        }
+
+        public void Close(PetThought t)
+        {
+            if (Now == t) Show(null, false);
+        }
+
         /// <summary>View: mây đã tan (hết giờ / bé nói câu khác / bé ngủ).</summary>
         public void Faded(PetThought t)
         {

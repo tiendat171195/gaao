@@ -35,7 +35,7 @@ namespace PawAI.Garden.View
             if (_signals == null) return 1f;
             PetActivity a = _brain.Activity;
             if (a == PetActivity.Led || a == PetActivity.Playing) return 1f;
-            return _signals.Body.GaitFactor;
+            return _signals.Body.GaitFactor * (a == PetActivity.Habit ? 1f : Ways?.Pace ?? 1f);   // G109: bé thoăn thoắt, bé lững thững
         }
 
         /// <summary>Cộng dáng theo nhu cầu vào bộ mặt từ PetExpressionService.</summary>
@@ -46,12 +46,17 @@ namespace PawAI.Garden.View
             _lastYaw = yaw;
             _lean = Mathf.Lerp(_lean, Mathf.Clamp(rate / 200f, -1f, 1f), 1f - Mathf.Exp(-dt * 6f));
             look.Lean = _lean;
-            if (_signals == null) return;
+            if (_signals == null)
+            {
+                ApplyManner(ref look);
+                return;
+            }
             NeedBody b = _signals.Body;
             look.Droop = Mathf.Max(look.Droop, b.Droop);
             look.Slump = b.Slump;
             look.Bounce = b.Bounce;
             look.Sway = b.Sway;
+            ApplyManner(ref look);
         }
 
         /// <summary>Gọi mỗi frame sau biểu cảm cũ: tính nhu cầu, cho bé diễn dấu hiệu đến lượt, cập nhật nước mắt / mùi / bùn.</summary>

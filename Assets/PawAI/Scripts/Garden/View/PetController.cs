@@ -198,6 +198,7 @@ namespace PawAI.Garden.View
             _dna = dna;
             if (_avatar is MonoBehaviour old) Destroy(old);   // OnDestroy của avatar tự xóa phần hình
             _avatar = PetAvatarFactory.Create(gameObject, dna, UsePlaceholder);
+            InitManner();   // G109: dáng lúc rảnh theo bộ não
             _fx.Init(_avatar);
             _needFx?.Init(_avatar);
             AccessoryView.Attach(_avatar, _accessory);
@@ -344,7 +345,7 @@ namespace PawAI.Garden.View
             _spinT -= dt;
 
             if (_brain.Activity == PetActivity.Reacting || _brain.Activity == PetActivity.Petted)
-                FaceTowards(_cam != null ? _cam.transform.position : transform.position);
+                FaceTowards(ReactPoint());
             UpdatePetting(dt);
             UpdateTowel();
             UpdateBlanket(dt);
@@ -550,6 +551,7 @@ namespace PawAI.Garden.View
             };
             ApplyNeedLook(ref look, dt);   // Phase 24: ủ rũ / lảo đảo / tung tăng / nghiêng vào khúc cua
             _avatar.SetLook(look);
+            bool glance = GlanceAtOwner(dt, speed);
             if (e.LookAtFood)
             {
                 _avatar.LookAt(_foodPoint);
@@ -557,7 +559,7 @@ namespace PawAI.Garden.View
             }
             else if (_stroking) _avatar.LookAt(_hand);   // được vuốt: ngước nhìn theo tay
             else if (_admireT > 0f) _avatar.LookAt(_admirePoint);   // ngước nhìn đèn lồng / nhìn món ăn vặt
-            else if (_brain.Activity == PetActivity.Reacting && _cam != null) _avatar.LookAt(_cam.transform.position);
+            else if (_brain.Activity == PetActivity.Reacting && _cam != null && _turnedT <= 0f || glance) _avatar.LookAt(_cam.transform.position);
             else if (_cam != null && ((_perched && _brain.Activity == PetActivity.Resting) || (_brain.Activity == PetActivity.Habit && HabitBelly > 0.5f)))
                 _avatar.LookAt(_cam.transform.position);   // ngồi ghế / nằm ngửa: ngoái đầu nhìn người chơi
             else _avatar.LookAt(null);
@@ -622,7 +624,7 @@ namespace PawAI.Garden.View
             // gừ gừ: vuốt một lúc mới gừ rõ dần, thả tay còn gừ thêm vài giây rồi mới tắt; bé nhỏ gừ cao hơn
             _purrT = _stroking ? Mathf.Min(3.2f, _purrT + dt) : Mathf.Max(0f, _purrT - dt);
             bool purr = _purrT > 0.25f && _brain.Activity != PetActivity.Eating;
-            Sfx.Loop(LoopId.Purr, purr, (asleep ? 0.3f : 0.55f) * Mathf.Clamp01(0.35f + _purrT / 2.2f), PetVoices.Pitch(PetVoicePlayer.Stage));
+            Sfx.Loop(LoopId.Purr, purr, (asleep ? 0.3f : 0.55f) * Mathf.Clamp01(0.35f + _purrT / 2.2f), PetVoices.Pitch(PetVoicePlayer.Stage) * PetVoicePlayer.Tone);
             if (!_stroking) return;
             _heartT -= dt;
             if (_heartT > 0f) return;
@@ -693,9 +695,7 @@ namespace PawAI.Garden.View
                 Tapped?.Invoke(true);
                 return;
             }
-            _avatar.PlayHop();
-            _fx.Hearts(1);
-            TapVoice();
+            AnswerTap();   // G109: mừng, dụi, lăn ngửa, lùi lại, khều, quay lưng, ngửi: theo nết của bé
             Tapped?.Invoke(false);
         }
 
@@ -705,7 +705,7 @@ namespace PawAI.Garden.View
         /// </summary>
         private void TapVoice()
         {
-            float r = UnityEngine.Random.value + (_tapCount >= 2 ? 0.2f : 0f);
+            float r = UnityEngine.Random.value + (_tapCount >= 2 ? 0.2f : 0f) + 0.7f * (0.7f - (Ways?.Chatty ?? 0.7f));   // bé ít nói thì hay im
             if (r < 0.55f) PetVoicePlayer.Play(VoiceMood.Happy, 0.45f, 0.05f);
             else if (r < 0.85f) PetVoicePlayer.Play(VoiceMood.Content, 0.38f, 0.05f);
         }
@@ -715,6 +715,7 @@ namespace PawAI.Garden.View
         {
             if (_stroking || InCeremony) return;
             _stroking = true;
+            _turnedT = 0f;
             _heartT = 0.2f;
             _strokePath = 0.1f;
             _strokeLast = Vector3.zero;
@@ -752,9 +753,7 @@ namespace PawAI.Garden.View
             _brain.EndPetting();
             EndTowelStroke();
             if (_brain.Activity == PetActivity.Sleeping || IsIll) return;
-            _avatar.PlayHop();
-            _fx.Hearts(2);
-            PetVoicePlayer.Play(VoiceMood.Happy, 0.5f, 0.1f);
+            AnswerStrokeEnd();   // G109: đòi vuốt tiếp, liếm lại lông, bỏ đi, lim dim... theo nết của bé
         }
 
         /// <summary>Bảo bé chạy tới đó. false = bé đang ngủ (không nghe; chạm vào bé 2 lần hoặc kéo bé để gọi dậy).</summary>

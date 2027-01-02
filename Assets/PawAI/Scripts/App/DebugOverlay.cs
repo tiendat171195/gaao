@@ -709,9 +709,20 @@ namespace PawAI.App
                     if (GUILayout.Button("Nuôi thử: " + ThoughtDemo.NameOf(life), _button))
                     {
                         ThoughtDemo.Raise(b, life, S.Get<ITimeProvider>().UtcNow, u => u.ToLocalTime());
+                        if (S.TryGet(out InstinctService fresh)) fresh.RefreshManner();
                         GardenUi.Toast("Não của bé giờ như đã nuôi " + ThoughtDemo.Days + " ngày: " + ThoughtDemo.NameOf(life));
                     }
                 GUILayout.EndHorizontal();
+            }
+            if (S.TryGet(out RitualService rituals) && S.TryGet(out InstinctService ways))   // G109: dáng điệu theo não + nết riêng
+            {
+                GUILayout.Label("Dáng điệu: " + (ways.Manner == null ? "chưa có" : MannerRules.Describe(ways.Manner)), _small);
+                GUILayout.Label($"Nết riêng {b.Rituals.Count}/{RitualRules.Max} · đã sống {b.RitualLived} lúc từ nết trước", _small);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Thêm nết riêng", _button) && !rituals.GrowNowForDebug()) GardenUi.Toast("Bé đang nghĩ dở hoặc mây còn đang hiện, chờ vài giây rồi bấm lại");
+                GUILayout.EndHorizontal();
+                for (int i = 0; i < b.Rituals.Count; i++)
+                    if (GUILayout.Button("Làm thử: " + RitualRules.Label(b.Rituals[i]), _button)) rituals.ShowForDebug(i);
             }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Tính nết mới", _button))   // thử bé tính khác: rút ngẫu nhiên lại 7 tính nết

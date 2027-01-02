@@ -736,7 +736,7 @@ namespace PawAI.Garden
                 _timer = 10f;
                 return;
             }
-            StartMove(PetActivity.Wander, RandomWanderPoint(petPos), _rng.NextDouble() < 0.15, petPos);
+            StartMove(PetActivity.Wander, RandomWanderPoint(petPos), _rng.NextDouble() < (Manner?.Invoke()?.RunChance ?? 0.15f), petPos);
         }
 
         // ---- ngủ ở đâu cũng được (Dat 25/12) ----
@@ -923,7 +923,18 @@ namespace PawAI.Garden
 
         private bool Arrived(Vector2 petPos) => Vector2.Distance(petPos, Target) <= _cfg.ArriveDistance;
 
-        private float RandomIdle() => _cfg.IdleMinSeconds + (float)_rng.NextDouble() * (_cfg.IdleMaxSeconds - _cfg.IdleMinSeconds);
+        private float RandomIdle() => (_cfg.IdleMinSeconds + (float)_rng.NextDouble() * (_cfg.IdleMaxSeconds - _cfg.IdleMinSeconds)) * (Manner?.Invoke()?.Rest ?? 1f);
+
+        /// <summary>G109: dáng điệu riêng của bé (InstinctService.Manner): đứng nghỉ lâu hay mau, hay chạy, đi xa. null = bé trung bình.</summary>
+        public Func<Manner> Manner { get; set; }
+
+        /// <summary>G109: bé đáp lại cái chạm bằng cách đi ra chỗ khác (lùi lại nhìn / bỏ đi), nhường ngay khi bạn gọi.</summary>
+        public bool React(InstinctChoice c, Vector2 petPos)
+        {
+            if (!_pets.HasPet || Asleep || Ill || c == null) return false;
+            _playerHold = 0f;
+            return Follow(c, petPos);
+        }
 
         /// <summary>Điểm lang thang ngẫu nhiên: trong vườn, không rơi vào giữa các khu.</summary>
         private Vector2 RandomWanderPoint(Vector2 from)
@@ -931,7 +942,7 @@ namespace PawAI.Garden
             for (int i = 0; i < 10; i++)
             {
                 double a = _rng.NextDouble() * Math.PI * 2.0;
-                float d = 1.5f + (float)_rng.NextDouble() * (_cfg.WanderRadius - 1.5f);
+                float d = 1.5f + (float)_rng.NextDouble() * (_cfg.WanderRadius * (Manner?.Invoke()?.Roam ?? 1f) - 1.5f);
                 var p = _layout.Clamp(from + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * d, 1f);
                 if (_layout.ZoneAt(p) == ZoneType.None) return p;
             }

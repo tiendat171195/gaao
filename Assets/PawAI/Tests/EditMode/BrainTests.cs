@@ -311,7 +311,7 @@ namespace PawAI.Tests
             StringAssert.Contains("thương bạn lắm", _diary.Latest.Text, "trang nhật ký viết lại bằng lời của bé");
             Assert.AreEqual("Mình là Kem, mê được vuốt ve.", B.SelfSummary);
             Assert.IsTrue(B.Memories.Exists(m => m.Text == "Bạn hay cho mình ăn buổi sáng"));
-            Assert.AreEqual(clingy + MindRules.MaxNudge, BrainRules.Trait(B, TraitKind.Clingy), 0.02f, "đổi tính nết có giới hạn");
+            Assert.AreEqual(clingy + MindRules.MaxNudge * BrainRules.PliantOf(0), BrainRules.Trait(B, TraitKind.Clingy), 0.04f, "đổi tính nết có giới hạn");
             Assert.AreEqual("2026-11-26", B.ReflectDay);
             Assert.AreEqual("Ba mẹ ơi, nắng đẹp ghê!", _brain.TakeThought(MindCue.Idle));
             Assert.IsNull(_brain.TakeThought(MindCue.Idle), "câu đã nói thì bỏ");

@@ -66,6 +66,9 @@ namespace PawAI.Pet
         public int Kind;
         public MindPet Pet;
 
+        /// <summary>G109, Decide: các lựa chọn là nết riêng bé sắp có (không phải việc làm ngay).</summary>
+        public bool Ritual;
+
         /// <summary>Reflect: ngày được ngẫm (yyyy-MM-dd), tên ngày ("Thứ năm 26/11"), trời hôm đó, trang nhật ký luật viết (sự kiện trong ngày).</summary>
         public string Day;
         public string DayTitle;

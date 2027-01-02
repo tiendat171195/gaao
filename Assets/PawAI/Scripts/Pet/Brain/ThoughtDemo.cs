@@ -37,6 +37,10 @@ namespace PawAI.Pet
             Trait(TraitKind.Clingy, water ? 0.9f : 0.15f);
             Trait(TraitKind.Brave, water ? 0.6f : 0.35f);
             Trait(TraitKind.Curious, water ? 0.6f : 0.4f);
+            Trait(TraitKind.Playful, water ? 0.8f : 0.3f);
+            Trait(TraitKind.Lazy, water ? 0.25f : 0.55f);
+            Trait(TraitKind.Competitive, water ? 0.4f : 0.5f);
+            b.Trust = water ? 0.85f : 0.35f;
             DateTime local = toLocal(utc);
             for (int d = Days; d >= 1; d--)
             {
@@ -56,6 +60,14 @@ namespace PawAI.Pet
             string past = BrainRules.DayKey(toLocal(utc.AddDays(-3)));
             BrainRules.Remember(b, water ? "hôm đó bạn tắm cho bé ở hồ, nước bắn tung tóe" : "đêm đó bé rình đom đóm một mình tới khuya", past, 3);
             b.Sayings?.Clear();
+            RitualRules.Fix(b);   // G109: những lúc bé này hay trải qua; nết riêng bắt đầu lại từ đầu
+            b.Rituals.Clear();
+            b.RitualDay = null;
+            b.RitualLived = RitualRules.LivedToGrow * 2;
+            for (int i = 0; i < RitualRules.CueCount; i++) b.RitualSeen[i] = 0;
+            b.RitualSeen[(int)RitualCue.AfterMeal] = Days;
+            b.RitualSeen[(int)(water ? RitualCue.AfterBath : RitualCue.AfterWake)] = Days;
+            b.RitualSeen[(int)(water ? RitualCue.AfterPet : RitualCue.Rain)] = Days;
             b.LastThinkUtc = b.LastDecideUtc = default;
             b.ThinksToday = b.DecidesToday = 0;
         }

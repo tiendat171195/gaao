@@ -714,21 +714,21 @@ namespace PawAI.Garden
         /// <summary>
         /// Bé phân vân giữa 2–3 việc não đang muốn làm: AI chọn việc thứ mấy + bé nghĩ gì. `done` gọi đúng 1 lần (-1 = không chọn được).
         /// </summary>
-        public bool AskDecide(List<string> options, string facts, Action<int, string> done)
+        public bool AskDecide(List<string> options, string facts, Action<int, string> done, bool ritual = false)
         {
             BrainData b = Data;
-            if (b == null || done == null || options == null || options.Count < 2 || !CanThink || DecidesLeft <= 0) return false;
+            if (b == null || done == null || options == null || options.Count < 2 || !CanThink || !ritual && DecidesLeft <= 0) return false;
             MindPet pet = Sketch();
             if (pet == null) return false;
             var req = new MindRequest
             {
-                Kind = (int)MindKind.Decide, Pet = pet, DayFacts = BrainRules.Clean(facts, MindPrompts.ThinkFactsChars),
+                Kind = (int)MindKind.Decide, Ritual = ritual, Pet = pet, DayFacts = BrainRules.Clean(facts, MindPrompts.ThinkFactsChars),
                 Weather = BrainRules.Clean(WeatherOf?.Invoke(Today), 40),
             };
             foreach (string o in options)
                 if (req.Options.Count < MindRules.MaxDecideOptions) req.Options.Add(BrainRules.Clean(o, MindRules.MaxDecideChars - 1));
             if (!MindRules.Valid(req, out _)) return false;
-            CountThought(b, MindKind.Decide);
+            if (!ritual) CountThought(b, MindKind.Decide);   // nết riêng: cả đời bé chỉ vài lần, không tính lượt
             _thinkDone = r => done(r != null && r.Choice >= 0 && r.Choice < req.Options.Count ? r.Choice : -1, r?.Reason);
             Send(req, MindKind.Decide);
             return true;
@@ -1636,6 +1636,7 @@ namespace PawAI.Garden
                     if (line != null && !s.Habits.Contains(line)) s.Habits.Add(line);
                 }
             }
+            s.Habits.InsertRange(0, RitualRules.Lines(b));   // G109: nết riêng đứng đầu (hồ sơ gọn lúc chat vẫn có)
             if (s.Habits.Count > MindRules.MaxHabits) s.Habits.RemoveRange(MindRules.MaxHabits, s.Habits.Count - MindRules.MaxHabits);
             return s;
         }

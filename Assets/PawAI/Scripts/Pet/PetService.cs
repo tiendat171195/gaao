@@ -356,6 +356,7 @@ namespace PawAI.Pet
                 if (p == null) return null;
                 BrainData b = p.Brain ?? (p.Brain = BrainRules.NewBrain(p.Hidden, SpeciesOf(p)));
                 BrainRules.Fix(b);
+                b.Pliant = BrainRules.PliantOf((int)(p.Growth?.Stage ?? EvolutionStage.Baby));   // G109: bé nhỏ dễ đổi tính hơn
                 return b;
             }
         }

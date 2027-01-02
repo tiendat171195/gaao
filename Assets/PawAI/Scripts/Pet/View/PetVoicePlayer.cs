@@ -12,6 +12,9 @@ namespace PawAI.Pet.View
 
         public static EvolutionStage Stage { get; set; } = EvolutionStage.Baby;
 
+        /// <summary>G109: giọng riêng của bé này, lệch tối đa ±3% (Manner.Pitch).</summary>
+        public static float Tone { get; set; } = 1f;
+
         private static VoiceMood _said;
         private static float _saidPitch = 1f;
 
@@ -23,7 +26,7 @@ namespace PawAI.Pet.View
         {
             float j = UnityEngine.Mathf.Min(0.03f, jitter);
             _said = mood;
-            _saidPitch = PetVoices.Pitch(Stage) * (1f + UnityEngine.Random.Range(-j, j));
+            _saidPitch = PetVoices.Pitch(Stage) * Tone * (1f + UnityEngine.Random.Range(-j, j));
             Sfx.Play(PetVoices.Sound(Species, mood), volume, _saidPitch);
         }
 
