@@ -891,7 +891,7 @@
 - **Gen model đợt sau:** không còn món nào gấp (5 món đồ vườn đã dựng xong 23/12). Món có thì tốt: `Docs/MODELS_TODO.md` mục 2.
 
 - **Thử quầy hàng làm lại (18/12):** file lưu cũ lên bản 16 được túi mở đầu (6 hạt, 2 sữa, 2 táo, 1 vitamin). Chạm khay chòi ăn xem "còn N"; bảng DEV ▸ Coin ▸ **Hết đồ ăn** rồi cho ăn để thấy nút "Ra quầy mua"; −100 Coin vài lần + để bé đói xem bát cứu đói. Quầy ▸ Đồ chơi 1 lần ▸ Pháo hoa lớn ▸ Đốt ngay (DEV ▸ **Đổi phản ứng** để xem lần lượt ngắm / núp cây / chui bụi / trốn góc). Gửi ảnh / video thẻ quầy.
-- **Thử pháo hoa mới + đèn trời có điều ước (26/12):** Quầy ▸ Pháo hoa, đèn trời. (1) Pháo hoa lớn ban đêm rồi giữa trưa: Bloom có chói quá không, trời sẩm rồi sáng lại có mượt không. (2) Kéo màn hình giữa chừng: máy phải về góc cũ. (3) Đèn trời: gõ tiếng Việt có dấu bằng bàn phím máy, thẻ có bị bàn phím che không, chữ trên đèn đủ dấu không. (4) Khung hình / giây trên máy yếu lúc quả chốt nổ.
+- **Thử pháo hoa mới + đèn trời có điều ước (26/12):** Quầy ▸ Pháo hoa, đèn trời. (1) Pháo hoa lớn ban đêm rồi giữa trưa: Bloom có chói quá không, trời sẩm rồi sáng lại có mượt không. (2) Chạm đổi góc, kéo nhìn quanh: cảnh không được tắt (kịch bản mới 02/01, các bước ở `Docs/BUILD.md` mục 45). (3) Đèn trời: gõ tiếng Việt có dấu bằng bàn phím máy, thẻ có bị bàn phím che không, chữ trên đèn đủ dấu không. (4) Khung hình / giây trên máy yếu lúc quả chốt nổ.
 
 - **Thử Phase 1 gộp (nhánh claude/phase1-merged):** pull nhánh, mở Unity, **PawAI ▸ Setup Project**, build Dev, cài lại app (gói `com.tiedee.pawai`). Chơi bằng file lưu mới: trứng nở → hướng dẫn 8 bước; bỏ đói / không chơi / không tắm để xem bé tự báo nhu cầu; ném bóng tặng sẵn xem bé khều; ngồi xem vườn (gió, mây, bướm, mưa ở DEV ▸ thời tiết), thả bé xuống hồ xem sóng bơi; mấy ngày liền giờ ăn xem bé tự ra chòi đợi; biển gỗ ▸ Săn quái chương 1 (mục tiêu, nút Vồ, trùm 2 giai đoạn). Gửi tôi lỗi Console + ảnh / video.
 
@@ -1330,12 +1330,59 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Mùa do máy chủ định, mùa xuân, tuyết; đi dạo đổi theo ngày đêm và thời tiết** (GDD **G112**, BUILD mục 47, ảnh `Docs/art/86_mua_xuan.jpg`)
+  - `SeasonService` (lịch `GET /v1/season`, nhớ trong file tài khoản) → `WeatherService.Season` → `Atmosphere` → biến shader `_PawAISeason` (x = xuân, w = tuyết phủ; 0 = cảnh như cũ). Số phiên bản mạng vẫn 10. **Phải đưa máy chủ mới lên** thì lệnh `season` mới có tác dụng; máy chủ cũ thì game luôn là mùa xuân.
+  - Làm mùa khác: bật trong `SeasonCalendar.Dressed`, thêm luật ở `Atmosphere`, màu ở `PawAIScenery.hlsl`, hoa / lá ở 1 bộ dựng như `SpringGen`.
+  - Xem thử: `GardenShot` mặc định là mùa xuân; `-snow`, `-rain`, `-noseason`; `-walk -wonder=10..14`, `-parade`. Bảng DEV có nút Tuyết và 4 mùa.
+  - Chưa chạy trong Unity thật và điện thoại: cần đo fps lúc tuyết rơi, và xem hoa xuân có làm nặng vườn không.
 - **02/01/2027 — Đi dạo để ngắm cảnh, mỗi chuyến một khác** (Dat: "làm phần đi dạo hay hơn đi. Làm lại góc camera nữa, điều chỉnh các nút xuống góc dưới nhiều hơn để người dùng ngắm cảnh..."; GDD **G110**, ảnh `Docs/art/76_di_dao_moi_chuyen.jpg`)
   - **Góc máy:** 6 góc sẵn lùi xa, hạ thấp; góc mặc định tự nghiêng về phía cảnh đẹp (`WalkScenic`) và về phía bạn tí hon đang nấp. `GardenShot -walk -camera`: máy trong thân cây nhiều nhất 0,50% (góc Bên hông).
   - **Nút:** dồn xuống sát đáy, để yên 6 giây thì mờ.
   - **Mới:** 10 điều lạ trên trời, 12 bạn tí hon, ném que, 3 điều muốn ngắm + tem, trang sổ tay.
   - `GardenShot -walk -seek` đo bạn tí hon có lọt khung hình không: 119 chỗ nấp, thấy trung bình 6,9 giây, 2 chỗ dưới 1,5 giây (trước khi chỉnh máy và chọn lại chỗ nấp: 39 chỗ). Chưa tính bụi cỏ, dương xỉ che. Xem trước: `-wonder=Whale`, `-peeks=3`, `-parade`.
   - Chưa chạy trong Unity thật: cần thử trên máy nhịp máy quay nghiêng, chỗ ngậm que ở từng dáng bé, và fps lúc có đèn trời / bong bóng.
+- **02/01/2027 — Vật phẩm thường cũng thành khối 3D, kém đá 1 bậc** (Dat: "Làm tương tự nhưng ko cần premium giống đá"; GDD G89, ảnh `Docs/art/84_vat_pham_xoay.jpg`)
+  - `ItemSpin` + 22 ảnh xoay ở `Resources/UI/Items` chụp từ model của game; Ngọc Mắt Mèo dùng `GemCut.CatEye`. Thêm món mới: thêm dòng trong `Tools/Icons/render_models.py`, chụp với `SPIN=23,30,204`, ghép bằng `item_sheets.py`; chưa có ảnh thì tự lùi về icon dán.
+  - Xem phim: cảnh `phim_da_quay`, `phim_da_an`, `phim_da_phao` của UiPreview. Chưa chạy trong Unity thật (BUILD mục 24).
+- **02/01/2027 — Đá chọn hệ xoay vòng, lấp lánh, nằm trong tủ nhung viền vàng** (Dat: "Làm hiệu ứng đá xoay vòng và lấp lánh. Tạo cảm giác luxury và premium"; GDD G89, ảnh `Docs/art/82_da_xoay_lap_lanh.jpg`)
+  - 5 viên đá mài 3D dựng bằng code (`GemCut`), `GemSpin` vẽ lên giao diện: 1 viên tự xoay, hoặc cả bộ chạy vòng. Gắn vào thẻ hỏi, chọn, kệ, quà, mua, xác nhận, quầy, túi, battle pass.
+  - Xem phim: `DA_FPS=15 DA_SEC=7.5 dotnet run --project Tools/UiPreview -- <ra> phim_da`. Chưa chạy trong Unity thật: fps lúc mở thẻ 5 viên phải đo trên máy (BUILD mục 24).
+- **02/01/2027 — Cờ ca-rô vẽ trên đất vườn** (GDD **G113**, BUILD mục 43, ảnh `Docs/art/81_co_ca_ro.jpg`; Dat: "Làm thêm trò tic tac toe khi bé qua vườn nhau ... Bé chơi bằng brain ai của mình, tùy bé thông minh hay ko")
+  - Luật + đầu óc chơi cờ: `BoardMind.cs` (C# thuần). Diễn biến: `PlayDate.Board.cs`. Nền đất: `BoardBed` (lưới ~13.000 đỉnh, tính ở luồng phụ) + `BoardView`; cỏ rạp bằng biến shader `_PawAIBoard` (Grass, Foliage). Mây có bàn cờ nhỏ: `PetThought.Board`. AI chọn ô: `BrainService.AskBoard` (`MindKind.Decide` với `Board = true`). Lưu ở `BrainData.Board`, mất theo bé.
+  - Máy chủ: thêm `NetTicket.Board` (lọc mã) và `VisitReport.Board`, không đổi bảng dữ liệu, số phiên bản mạng vẫn 10. **Phải đưa máy chủ mới lên** thì bé của bạn mới chơi đúng sức và trò này mới được tính điểm thân.
+  - Xem thử: `Tools/GardenShot -board=... -cats=...` (ảnh), `-visit=khôn mình,khôn bạn,mầm[,ai]` (chạy đúng `VisitView` trọn buổi, in câu kể + mây); `UiPreview co_*`.
+  - Chưa chạy trong Unity thật và với model AI thật: chưa biết AI chọn ô và nói câu có hay không.
+  - Test: 2.222 logic (16 mới), 97 UiTap, 20 GardenTap, 71 server, AsmdefCheck, NetStandardCheck, UnityCompileCheck (Editor, Android, iOS) đều qua. Shader mới chỉ kiểm cú pháp phần vừa sửa, chưa chạy `Tools/ShaderPreview`.
+  - Còn có thể làm: cho chơi ở công viên (cần 2 máy thấy cùng nước đi), chủ chơi với bé ngay trong vườn nhà.
+- **02/01/2027 — Cổng vườn đóng mở, xin qua chơi trong hòm thư, nhiều khách cùng lúc** (Dat: "Làm thêm phần đóng cổng để ko ai qua vườn...", "Nếu đóng cổng thì ai muốn qua chơi phải request vào hộp thư", "Mỗi lần request hiệu lực 15p..."; GDD **G116**, BUILD mục 46, ảnh `Docs/art/85_cong_vuon.jpg`)
+  - **Trước đó:** cổng chỉ là khe hở ở hàng rào, qua nhà bạn là 2 bé diễn trong máy mình, chủ nhà không thấy khách, 2 người qua cùng lúc không thấy nhau.
+  - **Phòng vườn:** dùng lại `ParkHall` / `ParkSession` / `ParkMeet` của công viên với 1 `MeetPlace` khác (`MeetPlace.Yard`): ghế 0 là bé chủ nhà, tối đa 4 khách, 1 bãi trận + 2 bãi trò hiền. `LocalYard` chạy đúng bộ luật đó trong máy khi không có máy chủ. Nước cờ của bé nào do máy của chủ bé đó quyết rồi gửi cho các máy khác (`ParkMsg.Cell`).
+  - **Máy chủ:** bảng `gates`, `visit_asks`; `PUT /v1/me/gate`, `/v1/friends/{id}/knock`. Cổng đóng thì máy chủ không cho vào phòng, game sửa trong máy cũng không lách được.
+  - **View:** `YardCrew` dựng các bé theo phiên, `YardVisit` (qua nhà bạn, thay `VisitView` đã bỏ), `YardHost` (tiếp khách ở nhà, mượn bé thật qua `PetController.Company`). `PetPuppet`, `PetTags` tách từ công viên ra dùng chung. `GardenGateView` + `StructureGen.GateLeaf`.
+  - **Công cụ:** `GardenShot -gate=open|closed|ajar`, `-visit=...,khách=4` chạy đúng `YardCrew` với 5 bé, `fbx_pose.py` bẻ dáng bé cho ảnh. `UiPreview cong_`.
+  - **Test:** 2.305 logic (gồm `YardTests`, phần cổng trong `SocialTests`), 76 máy chủ (`GateServerTests`), 114 UiTap, 29 GardenTap, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Editor, Android, iOS) đều qua. Chưa chạy trong Unity thật, chưa chạy trên máy chủ thật, chưa đo fps 5 bé trên điện thoại.
+- **02/01/2027 — 21 kịch bản xem pháo hoa, thả đèn; chạm là đổi góc nhìn** (Dat: "giờ chỉ còn 1 kịch bản chung. Làm nhiều kịch bản khác nhau và tap ko dismiss mà chỉ thay đổi góc nhìn. Auto chạy cảnh theo kịch bản từng món"; GDD G115, ảnh `Docs/art/83_kich_ban_phao_hoa.jpg`)
+  - **Logic (C# thuần):** `ShowScripts` (21 kịch bản bằng dữ liệu), `ShowRunner` (nhịp theo thời gian / tiếng nổ), `ShowPlaces` (chỗ nấp + vật chắn), `ShowDirector` (máy quay, 5 góc, né vật che).
+  - **View:** `GardenHabits.Show` diễn theo kịch bản, `ToyShowView` chờ bé rồi mới châm ngòi, `GardenCamera` giữ cảnh tới hết, `GardenInputRouter.ShowTouch`. DEV ▸ dòng Kịch bản.
+  - **Công cụ:** `GardenShot -show -play=mã,giờ,từ,tới,hình/giây [-tap=giây,...] -clips=thư mục` quay cả kịch bản bằng mã thật. Lưới bé theo dáng lấy từ `PetPreview` (khóa `"clip"` trong cảnh).
+  - **Test:** `ShowScriptsTests` (kịch bản nào cũng tự hết, chỗ nấp đứng được, bé trong khung ở 3 cỡ bé × 2 cỡ màn hình, chạm không làm cảnh dài ra hay ngắn đi), `ShowTapTests` (chạm, kéo, chụm, giữ khắp màn hình). Chưa chạy trong Unity thật.
+- **02/01/2027 — Xóm 1.200 người chơi ảo, sống như người chơi** (Dat: "Làm thêm nhiều người chơi ảo như người thật để game có nhiều người chơi"; GDD **G114**, BUILD mục 44, ảnh `Docs/art/79_hang_xom.jpg`, `80_hang_xom_trong_game.jpg`)
+  - `Town` (ai, giờ nào chơi, đang làm gì, bé lớn tới đâu, Elo), `TownCrowd` (ra vào công viên), `NeighbourTalk` (nhắn tin), `LocalFriends` viết lại, `MixedFriends` (có máy chủ: bạn thật trước, hàng xóm sau). `ParkBot` xử sự như người chơi.
+  - Trước đó: hàng xóm ai cũng cùng tuổi bé mình, lúc nào cũng "đang vắng", trả lời vài câu chung; có máy chủ thì mục Bạn bè trống trơn.
+  - Dấu "hàng xóm" ở hồ sơ, chat, công viên, và nay cả 1vs1 (`OpponentInfo.Near`, `NetPlayer.Near`; trước máy chủ giấu việc đối thủ là ảo).
+  - Còn có thể làm: hàng xóm qua thăm vườn mình, để lại quà không có giá trị Coin; bảng xếp hạng (hiện game chưa có bảng nào).
+  - Công cụ: `UiPreview <thư mục> townscenes 2027-01-02T20:30 9` ra file cảnh vài bé hàng xóm đang chơi giờ đó; `UiPreview` nay gộp cả `Online`.
+  - Test: 2.204 logic (35 mới), 97 UiTap (4 mới), 20 GardenTap, 71 server, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Editor, Android, iOS) đều qua.
+  - Chưa chạy trong Unity thật, máy chủ thật, điện thoại thật. Cần đo: 6 bé ở công viên nặng bao nhiêu so với 4.
+- **02/01/2027 — Khăn tắm to hơn, trùm kín bé, màu nổi hơn** (Dat: "Khăn lau hiện tại hơi khó xem. Làm khăn trùm lên bé nhiều hơn"; GDD G61, ảnh `Docs/art/78_khan_tam_trum.jpg`)
+  - Khăn 62 × 44 cm (trước 46 × 29), choàng từ mông tới vai và 2 bên hông; hàng giữa khăn bám nhẹ theo sống lưng nên bé ngồi dốc lưng khăn không tụt về đuôi. Khăn ấm và chăn không đổi.
+  - Khăn xanh dương viền kem thay khăn kem; bé lông xanh / tím tự dùng khăn vàng.
+  - Hình dựng bằng Blender từ đúng code vải của game. Chưa chạy trong Unity thật. Thử trên máy: BUILD mục 19.
+- **02/01/2027 — Bé mang nét riêng ra công viên và nhà bạn** (Dat: "Làm tiếp"; GDD **G111**, ảnh `Docs/art/77_gap_nhau_khac_tinh.jpg`)
+  - `PetWays` (9 mức tính nết + nết riêng, mã ≤ 20 ký tự) đi kèm `NetTicket.Ways` → `ParkPet.Ways` và thẻ bạn bè. `MannerRules.From` tính dáng điệu từ 9 mức đó, vườn và máy bạn dùng chung.
+  - `PlayDate`: chào, chọn trò, thắng / thua, liếm, hát, khoe nết riêng theo từng bé; không biết nét thì chạy y như trước. `PlayActor` diễn 7 kiểu đáp + 12 cử chỉ riêng. Hàng xóm có nét theo DNA.
+  - Máy chủ: chỉ thêm việc lọc mã và chuyển đi, không đổi bảng dữ liệu. **Phải đưa máy chủ mới lên** thì người chơi khác mới thấy nét của nhau; chưa đưa thì vẫn chơi được, dáng chung.
+  - DEV: **Gặp bé trái tính**. Chưa chạy trong Unity thật. Thử trên máy: BUILD mục 42.
 - **02/01/2027 — Não quyết cả dáng điệu, mỗi giai đoạn thêm 1 nết riêng AI chọn** (GDD **G109**, BUILD mục 41, ảnh `Docs/art/75_hai_be_dang_dieu.jpg`; Dat: "Tôi cần ảnh hưởng nhiều lên bé hơn để tăng tính cá nhân hóa theo từng bé")
   - `MannerRules` (C# thuần) tính dáng điệu từ não; `PetController.Manner.cs` diễn; `PetBrain.Manner` đổi nhịp nghỉ, tầm đi, hay chạy; `SpeciesAvatar.IdleTaste` chọn dáng lúc rảnh; `PetVoicePlayer.Tone` giọng riêng.
   - `RitualRules` + `RitualService`: 8 lúc × 12 cử chỉ, AI chọn 1 trong 3 (`MindKind.Decide` với `Ritual = true`, không tính lượt phân vân). Lưu ở `BrainData.Rituals`, mất theo bé.

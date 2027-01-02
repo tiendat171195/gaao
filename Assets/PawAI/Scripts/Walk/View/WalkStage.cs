@@ -214,12 +214,7 @@ namespace PawAI.Walk.View
         {
             yield return new WaitForSecondsRealtime(6.5f);
             if (_leaving || _sky == null) yield break;
-            float h = _sky.Hour;
-            string line = _sky.Rain > 0.3f ? "Trời mưa lất phất, " + _petName + " ngậm lá sen che mưa"
-                : _sky.Night > 0.6f ? "Trời tối rồi, đèn lồng dọc đường đã sáng, đom đóm bay quanh " + _petName
-                : h >= 4.6f && h < 8f ? "Sáng sớm, sương còn giăng mỏng trên đồi"
-                : h >= 16.3f && h < 19f ? "Nắng chiều vàng ươm trên đồi cỏ"
-                : null;
+            string line = WalkExtras.SkyLine(_walks != null ? _walks.Conditions() : WalkConditions.Plain(_sky.Hour), _petName);
             if (line != null && _runner != null && _runner.CurrentMoment < 0) _hud.Hint(line, 4f);
         }
 

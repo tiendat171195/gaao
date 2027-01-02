@@ -64,6 +64,52 @@ namespace PawAI.Tests
             }
         }
 
+        /// <summary>Trời, giờ, mùa nào thì gặp đúng thứ của lúc đó (G112).</summary>
+        [Test]
+        public void WeatherHourAndSeasonChangeWhatYouMeet()
+        {
+            WalkConditions spring = At(10f), springNight = At(22.5f), rain = At(10f, true), snow = At(10f);
+            spring.Season = springNight.Season = YearSeason.Spring;
+            snow.Snow = snow.Snowing = true;
+            snow.Clear = snow.Sunny = false;
+            var wonders = new Dictionary<string, HashSet<int>>();
+            var peeks = new Dictionary<string, HashSet<int>>();
+            var wishes = new Dictionary<string, HashSet<int>>();
+            foreach ((string name, WalkConditions c) in new[] { ("thường", At(10f)), ("xuân", spring), ("đêm xuân", springNight), ("mưa", rain), ("tuyết", snow) })
+            {
+                wonders[name] = new HashSet<int>();
+                peeks[name] = new HashSet<int>();
+                wishes[name] = new HashSet<int>();
+                for (int i = 0; i < 60; i++)
+                {
+                    WalkExtrasPlan p = WalkExtras.Plan(Map, Scene.Blockers, c, null, new Random(i));
+                    wonders[name].UnionWith(p.Wonders);
+                    wishes[name].UnionWith(p.Wishes);
+                    peeks[name].UnionWith(p.Hiders.Select(h => h.Kind));
+                }
+            }
+            void Only(Dictionary<string, HashSet<int>> got, int kind, params string[] when)
+            {
+                foreach (KeyValuePair<string, HashSet<int>> g in got) Assert.That(g.Value.Contains(kind), Is.EqualTo(when.Contains(g.Key)), kind + " lúc " + g.Key);
+            }
+            Only(wonders, (int)WalkWonder.PetalDance, "xuân");
+            Only(wonders, (int)WalkWonder.Carps, "xuân");
+            Only(wonders, (int)WalkWonder.GlowBlooms, "đêm xuân");
+            Only(wonders, (int)WalkWonder.RainNotes, "mưa");
+            Only(wonders, (int)WalkWonder.Crystals, "tuyết");
+            Only(peeks, (int)WalkPeek.Bud, "xuân");
+            Only(peeks, (int)WalkPeek.Moonflower, "đêm xuân");
+            Only(peeks, (int)WalkPeek.Frog, "mưa");
+            Only(peeks, (int)WalkPeek.Snowman, "tuyết");
+            Only(wishes, (int)WalkWish.Puddle, "mưa");
+            Only(wishes, (int)WalkWish.SnowPlay, "tuyết");
+            Only(wishes, (int)WalkWish.Stars, "đêm xuân");
+            foreach (WalkWonder k in new[] { WalkWonder.Balloons, WalkWonder.Kites, WalkWonder.Bubbles, WalkWonder.Planes }) Assert.That(wonders["tuyết"], Has.No.Member((int)k));
+            var lines = new[] { spring, springNight, rain, snow }.Select(c => WalkExtras.SkyLine(c, "Miu")).ToList();
+            Assert.That(lines, Has.None.Null);
+            Assert.That(lines.Distinct().Count(), Is.EqualTo(4));
+        }
+
         [Test]
         public void StampsUnlockTheRareOnes()
         {

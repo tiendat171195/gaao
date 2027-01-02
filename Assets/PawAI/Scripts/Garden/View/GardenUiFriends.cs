@@ -28,8 +28,14 @@ namespace PawAI.Garden.View
         public int Version;
         public List<FriendRow> Asking = new List<FriendRow>(), Friends = new List<FriendRow>(), Sent = new List<FriendRow>();
 
+        /// <summary>Hàng xóm của game (G114): đã là bạn / đang chơi quanh đây mà chưa quen. Nhóm riêng, không lẫn với bạn thật.</summary>
+        public List<FriendRow> Near = new List<FriendRow>(), Around = new List<FriendRow>();
+
         /// <summary>Mã của mình, có gạch ("ABCD-EFGH"); null = chưa có (không mạng).</summary>
         public string Code;
+
+        /// <summary>G116: "Cổng vườn đang mở"; null = không có hàng này.</summary>
+        public string Gate;
 
         /// <summary>1 dòng dưới tiêu đề: đang chơi không mạng, lỗi máy chủ... null = không có.</summary>
         public string Note;
@@ -38,7 +44,7 @@ namespace PawAI.Garden.View
     public sealed class FriendsActs
     {
         public Action<string> Open, Accept, Refuse;
-        public Action Add, CopyCode;
+        public Action Add, CopyCode, Gate;
     }
 
     /// <summary>1 tin trong khung nhắn tin.</summary>
@@ -92,6 +98,13 @@ namespace PawAI.Garden.View
                 Btn(body, "Thêm bạn", UiStyle.Mint, new Vector2(314f, top - 54f), new Vector2(240f, 96f), 34, UiIcon.Plus).onClick.AddListener(() => acts.Add?.Invoke());
                 top -= 124f;
             }
+            if (!string.IsNullOrEmpty(p.Gate))   // G116: đóng / mở cổng ngay từ đây, khỏi ra tận góc vườn
+            {
+                Button gate = Ui.Button(body, p.Gate, UiStyle.Light, new Vector2(868f, 84f), UiIcon.Home, 32, -1f, "Gate");
+                Ui.Place((RectTransform)gate.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, top - 42f), new Vector2(868f, 84f));
+                gate.onClick.AddListener(() => acts.Gate?.Invoke());
+                top -= 100f;
+            }
             if (!string.IsNullOrEmpty(p.Note))
             {
                 float h = Lines(p.Note, 28, 868f) * 38f + 8f;
@@ -100,7 +113,7 @@ namespace PawAI.Garden.View
                 top -= h + 14f;
             }
             float bottom = -FriendH * 0.5f + 36f;
-            int count = p.Asking.Count + p.Friends.Count + p.Sent.Count;
+            int count = p.Asking.Count + p.Friends.Count + p.Near.Count + p.Sent.Count + p.Around.Count;
             if (count == 0)
             {
                 float mid = (top + bottom) * 0.5f;
@@ -112,7 +125,8 @@ namespace PawAI.Garden.View
                 return;
             }
             const float RowH = 142f, TitleH = 58f;
-            int titles = (p.Asking.Count > 0 ? 1 : 0) + (p.Friends.Count > 0 && count > p.Friends.Count ? 1 : 0) + (p.Sent.Count > 0 ? 1 : 0);
+            bool alone = count == p.Friends.Count;
+            int titles = (p.Asking.Count > 0 ? 1 : 0) + (p.Friends.Count > 0 && !alone ? 1 : 0) + (p.Near.Count > 0 ? 1 : 0) + (p.Sent.Count > 0 ? 1 : 0) + (p.Around.Count > 0 ? 1 : 0);
             RectTransform list = ScrollBox(body, new Vector2(0f, (top + bottom) * 0.5f), new Vector2(FriendW - 48f, top - bottom), count * RowH + titles * TitleH);
             float y = 0f;
             void Title(string t)
@@ -131,10 +145,14 @@ namespace PawAI.Garden.View
             }
             if (p.Asking.Count > 0) Title("Muốn kết bạn với bạn");
             Rows(p.Asking);
-            if (p.Friends.Count > 0 && count > p.Friends.Count) Title("Bạn của bạn");
+            if (p.Friends.Count > 0 && !alone) Title("Bạn của bạn");
             Rows(p.Friends);
+            if (p.Near.Count > 0) Title("Hàng xóm của game");
+            Rows(p.Near);
             if (p.Sent.Count > 0) Title("Đã mời, chờ trả lời");
             Rows(p.Sent);
+            if (p.Around.Count > 0) Title("Hàng xóm đang chơi quanh đây");
+            Rows(p.Around);
         }
 
         private static void FriendRowView(RectTransform list, FriendRow r, FriendsActs acts, float y, float h)
@@ -182,6 +200,33 @@ namespace PawAI.Garden.View
                 Sfx.Play(SoundId.UiTap, 0.3f);
                 acts.Open?.Invoke(r.Id);
             });
+        }
+
+        /// <summary>Chạm 1 bé khách trong vườn nhà mình (G116): 7 trò ngang hàng, cùng cỡ, cùng màu giấy. Chạm ra ngoài / X = thôi.</summary>
+        public static void ShowGuest(string title, string sub, Action<MeetAct> ask)
+        {
+            RectTransform area = Bubble("Guest");
+            if (area == null) return;
+            const float W = 960f, H = 470f;
+            RectTransform card = BubbleCard(area, new Vector2(W, H));
+            Head(card, title, Close, UiIcon.Paw);
+            float top = H * 0.5f - HeadH;
+            Text s = Ui.Fit(Ui.Label(card, sub, 29, UiTheme.InkSoft, TextAnchor.MiddleCenter), 20);
+            s.supportRichText = false;
+            Box(s, new Vector2(0f, top - 16f), new Vector2(W - 90f, 42f));
+            MeetAct[] acts = VisitHud.GardenActs;
+            for (int i = 0; i < acts.Length; i++)
+            {
+                MeetAct act = acts[i];
+                var size = new Vector2(214f, 108f);
+                Button b = Ui.Button(card, VisitHud.NameOf(act), UiStyle.Light, size, VisitHud.IconOf(act), 26, -1f, "Act" + act);
+                Ui.Place((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2((i < 4 ? i - 1.5f : i - 5f) * 222f, top - (i < 4 ? 100f : 220f)), size);
+                b.onClick.AddListener(() =>
+                {
+                    Close();
+                    ask?.Invoke(act);
+                });
+            }
         }
 
         /// <summary>Nhập mã kết bạn. `submit` nhận chữ vừa gõ + hàm trả lời (lỗi, null = xong thì thẻ tự đóng): sai mã thì chữ còn nguyên để sửa.</summary>

@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using PawAI.Core;
+using PawAI.Pet;
 
 namespace PawAI.Garden
 {
     /// <summary>
-    /// Thân 1 bé trong công viên (G108, C# thuần): đang đi đâu, đang chơi chỗ nào, hay đang chơi với bé khác. Màn hình chỉ vẽ theo <see cref="Pos"/>, <see cref="Up"/>,
+    /// Thân 1 bé trong công viên hoặc vườn có khách (G108, G116, C# thuần): đang đi đâu, đang chơi chỗ nào, hay đang chơi với bé khác. Màn hình chỉ vẽ theo <see cref="Pos"/>, <see cref="Up"/>,
     /// <see cref="Face"/>, <see cref="Anim"/>.
     /// </summary>
     public sealed class ParkBody
@@ -17,14 +18,23 @@ namespace PawAI.Garden
         private int _spot = -1, _seat;
         private float _hopFrom, _hop = 1f;
         private Vector2 _hopAt;
+        private readonly WalkGrid _grid;
 
-        public ParkBody(Vector2 at, float walk, float run)
+        /// <param name="grid">Đi theo mặt bằng nào (mặc định: công viên).</param>
+        public ParkBody(Vector2 at, float walk, float run, WalkGrid grid = null)
         {
+            _grid = grid ?? ParkMap.Grid;
             Pos = at;
             Face = at + new Vector2(0f, 1f);
             WalkSpeed = walk;
             RunSpeed = run;
         }
+
+        /// <summary>G111: nét của bé theo thẻ trên máy chủ (máy nào cũng đọc ra như nhau). null = bé đi dáng chung.</summary>
+        public PetWays Ways { get; set; }
+
+        /// <summary>G116: đầu óc chơi cờ của bé (null = đoán theo nét).</summary>
+        public BoardMind Mind { get; set; }
 
         public float WalkSpeed { get; }
         public float RunSpeed { get; }
@@ -50,6 +60,23 @@ namespace PawAI.Garden
 
         /// <summary>Đích cuối đang đi tới (đứng yên = chỗ đang đứng).</summary>
         public Vector2 Goal => _route != null ? _route[_route.Count - 1] : Pos;
+
+        /// <summary>Đang đứng rảnh thì quay mặt về điểm này.</summary>
+        public void TurnTo(Vector2 at)
+        {
+            if (_route == null && _spot < 0 && Meet == null && Vector2.Distance(at, Pos) > 0.05f) Face = at;
+        }
+
+        /// <summary>Bé này có nơi khác dẫn đi (bé thật trong vườn nhà): chép chỗ đứng + hướng nhìn.</summary>
+        public void Follow(Vector2 at, Vector2 face)
+        {
+            if (Meet != null) return;
+            _route = null;
+            _spot = -1;
+            Pos = at;
+            Face = face;
+            Anim = ParkAnim.Stand;
+        }
 
         public void WalkTo(Vector2 to, bool run)
         {
@@ -93,7 +120,7 @@ namespace PawAI.Garden
             if (Up > 0.02f)   // đang ở trên cao: nhảy xuống chỗ trống gần nhất rồi mới đi
             {
                 _hopFrom = Up;
-                _hopAt = ParkMap.Stand(Pos);
+                _hopAt = _grid.Stand(Pos);
                 _hop = 0f;
             }
             _spot = -1;
@@ -103,7 +130,7 @@ namespace PawAI.Garden
 
         private void Go(Vector2 to, bool run)
         {
-            _route = ParkMap.Route(_hop < 1f ? _hopAt : Pos, to);
+            _route = _grid.Route(_hop < 1f ? _hopAt : Pos, to);
             _leg = 0;
             _run = run;
         }
@@ -164,7 +191,7 @@ namespace PawAI.Garden
     }
 
     /// <summary>
-    /// 2 bé chơi chung 1 lượt (G108): cùng chạy ra bãi cỏ rồi chơi đúng trò đã rủ bằng <see cref="PlayDate"/>. Chạy theo bước cố định từ cùng 1 số ngẫu nhiên nên
+    /// 2 bé chơi chung 1 lượt (G108, G116): cùng chạy ra bãi cỏ rồi chơi đúng trò đã rủ bằng <see cref="PlayDate"/>. Chạy theo bước cố định từ cùng 1 số ngẫu nhiên nên
     /// máy 2 người chơi và người đứng xem đều thấy cùng diễn biến (ai tóm được ai, ai lăn ra thua).
     /// </summary>
     public sealed class ParkMeet
@@ -177,14 +204,16 @@ namespace PawAI.Garden
         private float _acc, _gather;
         private readonly List<ParkBeat> _none = new List<ParkBeat>();
 
-        public ParkMeet(ParkBody a, ParkBody b, string nameA, string nameB, MeetAct act, int ground, int bond, int seed)
+        /// <param name="place">Ở đâu (mặc định: công viên): bãi số `ground` lấy theo nơi đó.</param>
+        public ParkMeet(ParkBody a, ParkBody b, string nameA, string nameB, MeetAct act, int ground, int bond, int seed, MeetPlace place = null)
         {
             A = a ?? throw new ArgumentNullException(nameof(a));
             B = b ?? throw new ArgumentNullException(nameof(b));
             Act = act;
-            _field = ParkPlan.Grounds[Math.Max(0, Math.Min(ParkPlan.Grounds.Length - 1, ground))];
-            _a = new MeetPet { Walk = a.WalkSpeed, Run = a.RunSpeed };
-            _b = new MeetPet { Walk = b.WalkSpeed, Run = b.RunSpeed };
+            Vector2[] grounds = (place ?? MeetPlace.Park).Grounds;
+            _field = grounds[Math.Max(0, Math.Min(grounds.Length - 1, ground))];
+            _a = new MeetPet { Walk = a.WalkSpeed, Run = a.RunSpeed, Ways = a.Ways, Mind = a.Mind };
+            _b = new MeetPet { Walk = b.WalkSpeed, Run = b.RunSpeed, Ways = b.Ways, Mind = b.Mind };
             _date = new PlayDate(_a, _b, nameA, nameB, bond, new SeededRandom((ulong)(uint)seed), act, _field);
             _date.Finished += x => Played |= x == act;
             Vector2 side = new Vector2(1.5f, 0.3f);
@@ -198,6 +227,9 @@ namespace PawAI.Garden
         public ParkBody A { get; }
         public ParkBody B { get; }
         public MeetAct Act { get; }
+
+        /// <summary>Kịch bản buổi chơi (bàn cờ, ý nghĩ, bộ não AI nối vào đây).</summary>
+        public PlayDate Date => _date;
         public bool Gathering { get; private set; } = true;
 
         /// <summary>Đã chơi trọn trò (bé còn ngại, không cho liếm / nằm cạnh thì không tính).</summary>

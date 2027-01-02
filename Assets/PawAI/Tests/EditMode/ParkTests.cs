@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -214,7 +215,7 @@ namespace PawAI.Tests
         }
 
         private static ParkHall Hall(System.Func<string, string, bool> friends = null, int fill = 0) =>
-            new ParkHall(new SeededRandom(9), friends, fill > 0 ? i => new ParkPet { Name = "Hàng xóm " + i, PetName = "Bé" + i, Stage = 1 } : (System.Func<int, ParkPet>)null, fill);
+            new ParkHall(new SeededRandom(9), friends, fill > 0 ? new FixedCrowd(i => new ParkPet { Name = "Hàng xóm " + i, PetName = "Bé" + i, Stage = 1 }, fill) : null);
 
         [Test]
         public void Hall_PlayersMeet_MoveAndLeave()
@@ -374,7 +375,7 @@ namespace PawAI.Tests
             Run(5);
             Assert.AreEqual(1, a.Got.Count(m => m.T == ParkMsg.Play && (m.Now.A == a.N || m.Now.B == a.N)), "hàng xóm nhận lời");
             a.Say(new ParkMsg { T = ParkMsg.Move, Gx = 0f, Gz = -8f }, t);
-            Run(240);
+            Run(400);   // G111: mỗi bé hàng xóm một nhịp, có bé lười đứng nghỉ lâu (trung bình 60 hạt giống vẫn đi nhiều như trước)
             Assert.Greater(a.Count(ParkMsg.Move), 8, "hàng xóm đi lại");
             Assert.Greater(a.Count(ParkMsg.Use), 2, "và ghé chỗ chơi");
             var more = new List<Visitor>();
@@ -387,7 +388,7 @@ namespace PawAI.Tests
         public void Hall_Neighbours_StopTheirGame_WhenAPersonAsks_AndHaveDifferentNames()
         {
             int made = 0;
-            var h = new ParkHall(new SeededRandom(9), null, i => new ParkPet { PetName = made++ < 2 ? "Xíu" : "Bé " + made, Stage = 2 }, 3);
+            var h = new ParkHall(new SeededRandom(9), null, new FixedCrowd(i => new ParkPet { PetName = made++ < 2 ? "Xíu" : "Bé " + made, Stage = 2 }, 3));
             var a = new Visitor(h, "a");
             double t = 0;
             ParkPlayInfo pair = null;
@@ -485,18 +486,48 @@ namespace PawAI.Tests
         public void LocalPark_Offline_HasNeighboursOnly()
         {
             var cfg = new GameConfig();
-            var s = new ParkSession(new LocalPark(new SeededRandom(3), cfg, () => 1000), () => new NetTicket { PetName = "Kem", Stage = 2 });
+            var s = new ParkSession(new LocalPark(new SeededRandom(3), cfg, () => new DateTime(2027, 1, 2, 13, 0, 0, DateTimeKind.Utc)), () => new NetTicket { PetName = "Kem", Stage = 2 });
             for (int i = 0; i < 300; i++) s.Update(0.1f);
             Assert.IsTrue(s.Online);
             Assert.IsFalse(s.Live);
             Assert.AreEqual(1, s.People);
-            Assert.AreEqual(4, s.Pets.Count);
+            Assert.That(s.Pets.Count, Is.InRange(LocalPark.Quiet, LocalPark.Busy), "20 giờ tối: công viên đông");
             foreach (ParkPet p in s.Pets.Where(p => p.N != s.Me))
             {
-                Assert.IsTrue(p.Bot);
-                Assert.IsNotEmpty(p.PetName);
-                Assert.AreEqual(2, (int)new ParkLook(p).Stage, 1);
+                Assert.IsTrue(p.Bot, "thẻ ghi rõ là hàng xóm");
+                Assert.IsNotNull(p.Who);
+                Assert.AreEqual(Town.Of(p.Who.Value).PetName, p.PetName);
+                Assert.AreEqual(Town.Of(p.Who.Value).Name, p.Name);
             }
+            Assert.AreEqual(s.Pets.Count - 1, s.Pets.Where(p => p.Bot).Select(p => p.Who).Distinct().Count());
+        }
+
+        [Test]
+        public void LocalPark_IsNeverEmpty_AroundTheClock_AndPeopleComeAndGo()
+        {
+            var cfg = new GameConfig();
+            var line = new List<string>();
+            for (int h = 0; h < 24; h += 2)
+            {
+                var now = new DateTime(2027, 1, 2, h, 0, 0, DateTimeKind.Utc);
+                var s = new ParkSession(new LocalPark(new SeededRandom((ulong)h + 1), cfg, () => now), () => new NetTicket { PetName = "Kem", Stage = 2 });
+                int went = 0, came = 0, least = 99, most = 0;
+                s.Went += _ => went++;
+                s.Came += _ => came++;
+                for (int i = 0; i < 6000; i++)   // 10 phút
+                {
+                    now = now.AddSeconds(0.1);
+                    s.Update(0.1f);
+                    if (i < 300) continue;
+                    least = Math.Min(least, s.Pets.Count);
+                    most = Math.Max(most, s.Pets.Count);
+                }
+                line.Add((h + 7) % 24 + "h:" + least + "-" + most + " (tới " + came + ", về " + went + ")");
+                Assert.That(least, Is.GreaterThanOrEqualTo(LocalPark.Quiet - 2), line.Last());
+                Assert.That(most, Is.LessThanOrEqualTo(LocalPark.Busy + 1), line.Last());
+                Assert.Greater(came, 0, line.Last());
+            }
+            TestContext.WriteLine(string.Join(", ", line));
         }
 
         [Test]

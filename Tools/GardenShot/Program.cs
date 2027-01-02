@@ -35,6 +35,9 @@ namespace GardenShot
             ["dummy"] = (0.2f, 11.4f, 0f, 32f, 6.5f),        // soi hình nộm
             ["terrace"] = (3.6f, 9.2f, 0f, 50f, 12.5f),
             ["gate"] = (6.2f, -9.6f, 0f, 50f, 12.5f),
+            ["leaves"] = (9.5f, -10.3f, 58f, 30f, 5.4f),      // soi 2 cánh cổng (G116), như người chơi xoay máy về phía cổng
+            ["leavesgame"] = (8.6f, -10.2f, 0f, 50f, 8f),     // cổng nhìn từ hướng máy mặc định
+            ["leavesout"] = (10.3f, -10.4f, -96f, 22f, 5.2f),   // từ ngoài vườn nhìn vào
             ["low"] = (0.6f, 0.6f, -14f, 30f, 12.5f),        // người chơi hạ máy thấp nhất: thấy trời, núi
             ["lowpond"] = (5.8f, 1.2f, 24f, 30f, 11f),
             ["near"] = (0.4f, -1.6f, 0f, 38f, 7f),
@@ -141,6 +144,8 @@ namespace GardenShot
             var weather = new GameObject("Weather").AddComponent<WeatherView>();
             weather.Now = new WeatherNow { Day = WeatherKind.Sunny, Cloud01 = 0.2f };
             if (args.Contains("-rain")) weather.Now = new WeatherNow { Day = WeatherKind.Showers, Raining = true, Rain01 = 0.8f, Cloud01 = 0.9f };
+            if (args.Contains("-snow")) weather.Now = new WeatherNow { Day = WeatherKind.Snow, Snowing = true, Snow01 = 1f, Cloud01 = 0.75f };
+            if (!args.Contains("-noseason")) weather.SeasonNow = PawAI.Core.YearSeason.Spring;   // mùa xuân (G112); -noseason = cảnh thường
             string soaked = args.FirstOrDefault(x => x.StartsWith("-wet="));   // -wet=0..1: đất ướt + vũng nước (sau mưa)
             if (soaked != null) weather.Wet = float.Parse(soaked.Substring(5), CultureInfo.InvariantCulture);
             GardenAtmosphere atmo = GardenAtmosphere.Create(parent.transform, built.Scenery, weather, day, () => pet);
@@ -159,11 +164,26 @@ namespace GardenShot
             string facing = args.FirstOrDefault(a => a.StartsWith("-face="));   // -face=158: mặt bé quay hướng nào (độ)
             cat.transform.rotation = Quaternion.Euler(0f, facing != null ? float.Parse(facing.Substring(6), CultureInfo.InvariantCulture) : 158f, 0f);
             built.Scenery.PetFeet = () => cat.transform.position;
-            if (args.Contains("-cpu") && !args.Any(a => a.StartsWith("-stink=")))   // Raster không vẽ ActorModel: dựng lưới thật của bé tại chỗ
+            bool board = args.Any(a => a.StartsWith("-board=") || a.StartsWith("-visit="));   // bàn cờ ca-rô 2 bé vẽ trên đất (BoardPreview): bé mẫu lẻ cất đi
+            if (board) BoardPreview.Build(parent.transform, args);
+            if (args.Contains("-cpu") && !board && !args.Any(a => a.StartsWith("-stink=")))   // Raster không vẽ ActorModel: dựng lưới thật của bé tại chỗ
                 ArenaPreview.Actor(cat.transform, cat.Path, cat.Path.Substring(cat.Path.LastIndexOf('/') + 1), Vector3.zero, 0f, cat.Height, Color.white);
 
             var bow = new GardenRainbow();
             GlowFx bowFx = null;
+
+            // cổng vườn (G116): -gate=open (mặc định) | closed | ajar (đóng, đang có bé khách đi qua)
+            GardenGateView gate = GardenGateView.Create(parent.transform);
+            string how = args.FirstOrDefault(a => a.StartsWith("-gate="))?.Substring(6) ?? "open";
+            gate.Set(how == "open", true);
+            if (how == "ajar")
+                for (int i = 0; i < 90; i++)
+                {
+                    Time.deltaTime = 1f / 30f;
+                    gate.Pass(gate.Center);
+                    gate.Tick();
+                }
+            if (args.Any(a => a.StartsWith("-visit="))) return BoardPreview.Visit(parent.transform, cam, args[1], args, new YardMap(layout, GardenGround.Terrain, built.Scenery.Plan.Trees, built.Scenery.Plan.HideBushes), gate);
 
             if (Has("-tap")) return TapCheck.Run(cam, layout, farmView) == 0 ? 0 : 1;
 

@@ -25,7 +25,8 @@ Shader "PawAI/Grass"
         float3 GrassOffset(float3 positionWS, half weight)
         {
             // rẽ cỏ khỏi đường nhìn: chỉ ngọn lá cỏ dại cao. Lá thấp chỉ có 2 tam giác, ngọn đi xa mà lưng lá đứng yên thì lá bè ra thành mảng.
-            return PawAIWind(positionWS, weight, _WindScale) + PawAIPetPush(positionWS, weight) + PawAINearPush(positionWS, saturate(weight * 4.0 - 2.0));
+            return PawAIWind(positionWS, weight, _WindScale) + PawAIPetPush(positionWS, weight) + PawAINearPush(positionWS, saturate(weight * 4.0 - 2.0))
+                 + PawAIBoardPress(positionWS);
         }
         ENDHLSL
 
@@ -77,7 +78,10 @@ Shader "PawAI/Grass"
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 N = normalize(i.normalWS);
-                half3 color = PawAILight(i.color.rgb, i.positionWS, N, i.positionCS, _Wrap, 0.05, _Translucency);
+                half3 albedo = PawAIFresh(i.color.rgb);
+                half gloss = 0.05;
+                PawAISnow(albedo, gloss, i.positionWS, float3(0.0, 1.0, 0.0), 0.2 + 0.42 * saturate(i.color.a * 1.4));   // tuyết bám từ ngọn xuống
+                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, _Wrap, gloss, _Translucency);
                 color = MixFog(color, i.fogFactor);
                 return half4(color, 1.0);
             }

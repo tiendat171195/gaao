@@ -185,6 +185,7 @@ Cho người thích chăm sóc bé hơn đánh nhau. Số liệu đầy đủ: `
 - **Dạy trò** (sổ tay ▸ Trò ▸ **Dạy**): màn hiện chuỗi mũi tên (vd Ngồi ↓↓↓, Xoay vòng ←↑→). Vuốt đúng thứ tự ở đâu cũng được; đủ chuỗi thì bé thử làm theo — bé vui / no thì dễ làm được. Đúng 5 lần là thuộc. Mỗi ngày 12 lượt dạy. Trò đã thuộc: **Làm** để bảo bé làm bất cứ lúc nào. **Thuộc 4 trò = đủ điều kiện lên Ultimate thay cho 4 chiêu đấu.**
 - **Sổ kỷ niệm** (sổ tay ▸ Kỷ niệm): tự ghi ngày bé chào đời, những lần đầu tiên, lên cấp tình thân, lớn lên, món khoái, trò mới, khỏi ốm, bạn mới, hoa mới... Sinh nhật tròn 1 tuần / 2 tuần / 1 tháng / 50 / 100 / 200 ngày / 1 năm có quà Coin. Bé mất thì sổ kỷ niệm theo bé lên bia mộ.
 - **Đi dạo** (biển gỗ ▸ Đi dạo cùng bé, hoặc sổ tay ▸ Đi dạo): bé tự đi theo đường mòn qua đồi cỏ, rừng, suối; **không có quái**, không thua. Bạn chọn lối ở ngã rẽ, theo bé vào các chốn nhỏ.
+- **Mùa và thời tiết** (GDD G112): mùa do máy chủ định, đổi cả vườn và đường dạo. Mùa xuân có hoa nở, cánh hoa bay, chim én. Ngày, đêm, mưa, tuyết mỗi lúc gặp thứ khác nhau khi đi dạo.
   - **Nhịp đi theo ý bé:** hứng lên thì chạy, tò mò thì rảo bước, buồn ngủ hay mỏi chân thì đi chậm. Muốn nhanh hơn thì bấm **Giục bé** (bé mệt thì bé chịu).
   - **Góc máy:** kéo 1 ngón để xoay, chụm / xoè 2 ngón để xa gần, hoặc bấm **Góc máy** chọn 1 trong 6 góc sẵn.
   - **Mỗi chuyến một khác:** trên trời có lúc có khinh khí cầu, đèn trời, sứa ánh sáng..., chạm vào là có đáp lại. Dọc đường có **bạn tí hon** nấp sau gốc cây, thấy thò đầu ra thì chạm để bạn ấy đi cùng. Bấm **Ném que** cho bé chạy đi nhặt.
@@ -269,9 +270,10 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 - **Điểm danh:** bảng 7 ngày tự mở lần vào game đầu tiên mỗi ngày (ngày mới bắt đầu lúc 6 giờ sáng GMT+7): 8 → 10 → 12 → 14 → 16 → 20 → **40 Coin**. Lỡ 1 ngày thì lùi 1 bậc.
 - **Battle pass theo mùa, mỗi mùa 5 tuần** (chân mèo ▸ Battle pass, GDD G92): mỗi ngày 3 nhiệm vụ, mỗi tuần 5 nhiệm vụ, đủ 100 điểm lên 1 mốc, 30 mốc. Hàng thường miễn phí, hàng VIP 100 Ngọc cho 1 mùa, không tự gia hạn. Không thích đánh nhau: mỗi ngày đổi được 1 nhiệm vụ.
 - **Kho báu:** mỗi ngày có 2 **ụ đất có dấu X lấp lánh** trong vườn. Chạm vào, bé chạy tới đào: được Coin, đôi khi bánh thưởng hoặc nước tăng lực.
-- **Bạn bè** (chân mèo ▸ Bạn bè, GDD G103): kết bạn bằng mã, nhắn tin, khiêu chiến giao hữu, dẫn bé qua vườn nhà bạn cho 2 bé rượt đuổi, đánh nhau, liếm lông nhau. Chưa nối máy chủ thì bạn là hàng xóm của game.
-- **Công viên** (biển gỗ ▸ Ra ngoài ▸ Công viên, GDD G108): chỗ chung, gặp bé của người chơi khác đang online, 8 chỗ chơi, rủ nhau chơi, kết bạn tại chỗ. Chưa nối máy chủ thì gặp bé hàng xóm của game.
-- **Hòm thư** chứa thông báo của game (GDD G93). Cờ đỏ dựng lên (có dấu "!") là có thư chưa đọc. Gửi thư cho người chơi: `Server/README.md` mục 7.
+- **Bạn bè** (chân mèo ▸ Bạn bè, GDD G103): kết bạn bằng mã, nhắn tin, khiêu chiến giao hữu, dẫn bé qua vườn nhà bạn cho 2 bé rượt đuổi, đánh nhau, liếm lông nhau, chơi cờ ca-rô vẽ trên đất (G113). Có thêm hàng xóm của game cho đông vui, ghi rõ ở nhóm riêng (GDD G114).
+- **Cổng vườn** (góc phải phía trước, hoặc trong mục Bạn bè, GDD G116): mở thì bạn bè dắt bé qua lúc nào cũng được, tối đa 4 bé cùng lúc; đóng thì ai muốn qua phải gửi lời xin vào hòm thư, hiệu lực 15 phút. Cờ ca-rô, rượt đuổi, đánh nhau mỗi lúc chỉ 1 trận.
+- **Công viên** (biển gỗ ▸ Ra ngoài ▸ Công viên, GDD G108): chỗ chung, gặp bé của người chơi khác đang online, 8 chỗ chơi, rủ nhau chơi, kết bạn tại chỗ. Vắng người thì hàng xóm của game dắt bé ra chơi.
+- **Hòm thư** chứa thông báo của game (GDD G93) và lời xin qua chơi lúc cổng vườn đóng (G116). Cờ đỏ dựng lên (có dấu "!") là có thư chưa đọc. Gửi thư cho người chơi: `Server/README.md` mục 7.
 
 ## Coin, quầy hàng (làm lại 18/12, gọn lại 22/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
 
@@ -282,7 +284,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
   | Kệ | Món (gói · giá) | Dùng |
   |---|---|---|
   | Thức ăn | Hạt 5 bát · 50 · Táo 4 quả · 32 · Sữa 4 chén · 34 · Cá 3 con · 40 · Pate 3 hộp · 45 · Cháo 3 bát · 27 | **Mọi món ở khay chòi ăn đều lấy từ túi**: thẻ chọn món ghi "còn 3" / "hết", hết thì nút "Ra quầy mua". Túi hết + không đủ tiền + bé đói: khay vẫn cho 1 **bát cứu đói** (2 bát / ngày). Bắt đầu chơi có sẵn 6 bát hạt, 2 chén sữa, 2 quả táo, 1 viên vitamin |
-  | Đồ chơi 1 lần | Pháo hoa nhỏ (3 quả) · 45 · Pháo hoa lớn (8 quả) · 100 · Đèn trời · 35 | Máy quay ngước lên trời, mỗi quả một kiểu nổ, quả cuối là dấu chân mèo; đèn trời ghi được điều ước (tối đa 50 chữ) hiện trên mặt đèn. Kéo màn hình là về góc cũ. Bé gan thì ngồi ngắm reo (+vui); bé nhát thì núp sau gốc cây, chui bụi hoặc trốn vào góc (xem nhiều lần quen dần) |
+  | Đồ chơi 1 lần | Pháo hoa nhỏ (3 quả) · 45 · Pháo hoa lớn (8 quả) · 100 · Đèn trời · 35 | Máy quay ngước lên trời, mỗi quả một kiểu nổ, quả cuối là dấu chân mèo; đèn trời ghi được điều ước (tối đa 50 chữ) hiện trên mặt đèn. 21 kịch bản, mỗi món một bộ (GDD G115): bé gan thì nhảy múa, đuổi tàn lửa; bé nhát thì chui bụi, nấp sau ghế, trốn vào chòi. Cảnh tự chạy tới hết, **chạm để đổi góc nhìn**, kéo để nhìn quanh |
   | Thuốc & vitamin | Thuốc cảm · 50 · Thuốc đặc trị · 120 · Vitamin 3 viên · 42 · Nước tăng lực · 28 | Thuốc cảm chữa Ốm, thuốc đặc trị chữa cả Nguy kịch (lần ốm đầu được tặng 1 lọ). Vitamin +15 sức +10 vui (1 viên / ngày). Nước +35 sức |
   | Đá Lửa, Nước, Ánh sáng, Thép, Bóng tối | 1 viên · 1.500 Coin, hoặc 50 Ngọc | Dùng 1 lần lúc bé Teen sắp lên Adult: bé thành đúng hệ của viên đá. Giữ tối đa 3 viên mỗi hệ, bé mất vẫn còn (GDD G89). |
   | Ngọc Mắt Mèo | 50 · 110 · 240 Ngọc, giá do Google Play / App Store hiện | Tiền tệ mua bằng tiền thật, để đổi đá chọn hệ. Không kiếm được khi chơi, không đổi ra Coin, bé mất vẫn còn (GDD G90, cài đặt ở `Docs/BUILD.md` mục 24) |
@@ -319,7 +321,7 @@ Có 2 chế độ, tự chọn theo file `Assets/PawAI/Resources/PawAIServer.txt
   - Chạm cổng đấu trường ▸ **Tìm trận**. Màn tìm hiện số giây đã chờ và khoảng đang tìm.
   - Lúc đầu tìm đối thủ chênh Elo ±100, lực chiến ±10%. Chờ 30 giây thì nới ra ±200 / ±20%.
   - Chờ 60 giây thì có thêm nút **Đấu tập** (với bot), vẫn tìm tiếp. Bấm **Hủy tìm** để thôi.
-- **Người chơi ảo** (chế độ offline, hoặc máy chủ vắng người):
+- **Người chơi ảo** (chế độ offline, hoặc máy chủ vắng người), từ GDD G114 là xóm 1.200 người có giờ vào game, bé lớn dần, gặp được cả ở Bạn bè và công viên:
   - Mỗi người chơi ảo có biệt danh, có thú riêng (DNA, tên, cùng giai đoạn tiến hóa với thú bạn, dạng Adult, có người đeo phụ kiện).
   - Mỗi người có lối đánh riêng: Hăng / Thủ / Kỹ thuật / Cân bằng. Elo càng cao đánh càng giỏi.
   - Họ vuốt chiêu y như người chơi, không ăn gian.

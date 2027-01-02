@@ -236,6 +236,7 @@ namespace PawAI.Garden.View
         {
             if (_dead) return;
             if (paused) _bath?.Abort(_avatar);   // đang tắm dở: lên bờ
+            if (paused) EndCompany();
             if (paused) CancelCeremony();
             enabled = !paused;
             if (_agent != null && _agent.isOnNavMesh)
@@ -297,6 +298,7 @@ namespace PawAI.Garden.View
             _fx.SetHealth(0f, false, false);
             if (_blanket != null) _blanket.Motion.TakeOff();
             _needFx?.SetLasting(false, false, false);
+            EndCompany();
             PetDeathFx.Play(gameObject, _avatar, done);
         }
 
@@ -306,6 +308,7 @@ namespace PawAI.Garden.View
             float dt = Time.deltaTime;
             // đang ở dưới hồ: bộ não tính đường từ chỗ xuống nước trên bờ (lòng hồ không nằm trên NavMesh)
             _brain.Update(dt, (_bathHeld ? _bath.Anchor : transform.position).ToGround());
+            if (StepCompany(dt)) return;   // G116: đang chơi với khách, buổi chơi dẫn bé (PetController.Company.cs)
             UpdateMeal(dt);   // bữa ăn từ từ (PetController.Meal.cs): tới tô, ăn từng miếng, phần thừa
             if (!IsPlaying) _playOwner = null;
             _admireT -= dt;
@@ -352,11 +355,13 @@ namespace PawAI.Garden.View
             StepCeremony(dt);
             if (_brain.Activity == PetActivity.Training) FaceTowards(_trainPoint);
             if (_brain.Activity == PetActivity.Habit && _faceGoal.HasValue && !_brain.IsMoving) FaceTowards(_faceGoal.Value);
-            if (_brain.Activity != PetActivity.Habit && (HabitPerch.HasValue || _faceGoal.HasValue || HabitBend != 0f || HabitBelly != 0f))   // bị gọi giữa chừng: thôi đậu / thôi quay
+            if (_brain.Activity != PetActivity.Habit && (HabitPerch.HasValue || _faceGoal.HasValue || HabitSit || HabitLook.HasValue || HabitBend != 0f || HabitBelly != 0f))   // bị gọi giữa chừng: thôi đậu / thôi quay
             {
                 HabitPerch = null;
                 HabitBend = 0f;
                 HabitBelly = 0f;
+                HabitSit = false;
+                HabitLook = null;
                 _faceGoal = null;
                 _habitSpeed = 1f;
             }
@@ -415,7 +420,7 @@ namespace PawAI.Garden.View
                             : v > 2.4f ? AvatarPose.Run : v > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
             bool habit = _brain.Activity == PetActivity.Habit && !_dead;
             if (_avatar is SpeciesAvatar held3d)   // dáng giữ lâu chỉ thân có bộ chuyển động riêng mới có
-                held3d.SetHeld(sit: _perched && _benchSeat.HasValue && _brain.Activity == PetActivity.Resting ? 1f : 0f,
+                held3d.SetHeld(sit: _perched && _benchSeat.HasValue && _brain.Activity == PetActivity.Resting || habit && HabitSit ? 1f : 0f,
                                bend: habit ? HabitBend : 0f, belly: habit ? HabitBelly : 0f, knead: kneading ? 1f : 0f);
             if (_avatar is SpeciesAvatar spun) spun.TurnLed = _spinT > 0f;
             UpdateExpression(dt, v);
@@ -558,6 +563,7 @@ namespace PawAI.Garden.View
                 if (speed < 0.15f) FaceTowards(_foodPoint);   // đứng yên thì quay cả người về phía chòi ăn
             }
             else if (_stroking) _avatar.LookAt(_hand);   // được vuốt: ngước nhìn theo tay
+            else if (_brain.Activity == PetActivity.Habit && HabitLook.HasValue) _avatar.LookAt(HabitLook.Value);   // ngước theo quả pháo / chiếc đèn
             else if (_admireT > 0f) _avatar.LookAt(_admirePoint);   // ngước nhìn đèn lồng / nhìn món ăn vặt
             else if (_brain.Activity == PetActivity.Reacting && _cam != null && _turnedT <= 0f || glance) _avatar.LookAt(_cam.transform.position);
             else if (_cam != null && ((_perched && _brain.Activity == PetActivity.Resting) || (_brain.Activity == PetActivity.Habit && HabitBelly > 0.5f)))
@@ -659,7 +665,7 @@ namespace PawAI.Garden.View
 
         public void Tap()
         {
-            if (InCeremony) return;   // đang làm lễ tiến hóa: chạm không làm gì
+            if (InCeremony || TapInCompany()) return;   // đang làm lễ tiến hóa: chạm không làm gì
             if (AskedFirst())   // sắp có hệ: hỏi dùng đá chọn hệ hay để bé tự chọn
             {
                 _tapGlow = 1f;
@@ -1006,6 +1012,8 @@ namespace PawAI.Garden.View
             HabitPerch = null;
             HabitBend = 0f;
             HabitBelly = 0f;
+            HabitSit = false;
+            HabitLook = null;
             _habitSpeed = 1f;
             _brain.EndHabit();
         }
@@ -1015,6 +1023,12 @@ namespace PawAI.Garden.View
 
         /// <summary>Tập tính: nằm ngửa phơi bụng 0..1. Hết tập tính tự về 0.</summary>
         public float HabitBelly { get; set; }
+
+        /// <summary>Tập tính: ngồi gọn (giữ tới khi tắt). Hết tập tính tự tắt.</summary>
+        public bool HabitSit { get; set; }
+
+        /// <summary>Tập tính: mắt + đầu dõi theo điểm này (thế giới). null = nhìn tự nhiên.</summary>
+        public Vector3? HabitLook { get; set; }
 
         /// <summary>Tập tính đậu lên cao (chim đậu cành): điểm thế giới hình bé ngồi lên (bé vẫn đứng dưới gốc trên NavMesh). null = thôi.</summary>
         public Vector3? HabitPerch { get; set; }

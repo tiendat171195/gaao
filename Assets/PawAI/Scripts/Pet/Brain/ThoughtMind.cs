@@ -54,6 +54,16 @@ namespace PawAI.Pet
         public string FavPlace, FavMoment;
     }
 
+    /// <summary>G113 · Bé đang nghĩ nước cờ ca-rô: bàn cờ nhỏ trong mây, ô đang ngó tới.</summary>
+    public sealed class ThoughtBoard
+    {
+        public int[] Cells;
+
+        /// <summary>Đang ngó ô nào (-1 = chưa), định vạch dấu gì (1 = X, 2 = O), đã quyết chưa.</summary>
+        public int Look = -1, Mark = 1;
+        public bool Chosen;
+    }
+
     /// <summary>1 điều bé đang nghĩ: các hình, việc đang phân vân, câu bộ não AI viết.</summary>
     public sealed class PetThought
     {
@@ -66,6 +76,9 @@ namespace PawAI.Pet
         /// <summary>Đang phân vân giữa mấy việc (rỗng = không phân vân), đã chọn việc thứ mấy (-1 = chưa).</summary>
         public List<ThoughtPic> Options = new List<ThoughtPic>();
         public int Pick = -1;
+
+        /// <summary>G113: đang nghĩ cờ (null = không). Có thì hiện bàn cờ nhỏ thay cho hàng hình.</summary>
+        public ThoughtBoard Board;
 
         /// <summary>Điều bé nghĩ bằng chữ (bộ não AI viết). null = chỉ có hình.</summary>
         public string Words;
@@ -187,6 +200,22 @@ namespace PawAI.Pet
                 case Personality.Moody: return new ThoughtStyle { Tempo = 1.1f, Sway = 5f, SwaySpeed = 3.1f, Size = 0.97f };
                 default: return new ThoughtStyle { Tempo = 0.9f, Sway = 3f, SwaySpeed = 1.8f, Size = 1f };
             }
+        }
+
+        /// <summary>Kiểu mây của bé chỉ biết dáng điệu (bé của bạn, G113): theo nét nổi nhất.</summary>
+        public static Personality Leaning(Manner m)
+        {
+            if (m == null) return Personality.Calm;
+            var by = new[] { (m.Energy, Personality.Playful), (m.Rival, Personality.Fiery), (m.Timid, Personality.Shy), (m.Lazy, Personality.Lazy), (m.Curious, Personality.Curious) };
+            float best = 0.58f;
+            Personality p = Personality.Calm;
+            foreach ((float v, Personality kind) in by)
+                if (v > best)
+                {
+                    best = v;
+                    p = kind;
+                }
+            return p;
         }
 
         // ---- việc bé muốn ----

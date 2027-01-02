@@ -396,6 +396,7 @@ Plugin để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện tho�
 - **Khăn lau sau tắm (26/12), cần xem trên máy thật:** bảng DEV ▸ tắm ▸ cho bé ướt rồi xoa lên lưng.
   1. Console không có dòng `Thiếu shader PawAI/Towel`. Có dòng đó thì khăn vẫn hiện nhưng trắng trơn: gửi tôi lỗi shader.
   2. Khăn ôm lưng, không có lông hay da đâm qua mặt khăn (thử cả Baby và Adult), khăn không lọt vào đầu.
+     Từ 02/01/2027 khăn to hơn: phải choàng từ mông tới vai, phủ 2 bên hông, không tụt về phía đuôi khi bé ngồi. Bé lông kem / cam dùng khăn xanh, bé lông xanh / tím dùng khăn vàng.
   3. Mép khăn tơi bông mềm, không thấy từng lớp tách rời khi phóng gần.
   4. fps lúc đang xoa: vải chỉ tính lúc khăn đang hiện. Tụt rõ thì gửi tôi tên máy, tôi giảm số hạt vải.
   5. Khăn ấm (27/12): cho bé ốm rồi chạm vào bé, cả lúc đứng lẫn lúc ngủ đắp chăn. Khăn cam đào ôm lưng (hoặc nằm trên mặt chăn), chà rồi tự cất, có hơi ấm mỏng, ban đêm hơi không sáng chói.
@@ -475,6 +476,10 @@ Xem nhanh: bảng DEV ▸ **Màn chọn 4 mèo (thay bé này)**. Bé đang nuô
 - [ ] Chọn hệ rồi tắt app ngay đầu lễ: mở lại đá vẫn còn trong túi.
 - [ ] Trả tiền (giả) xong tắt app ngay: mở lại Ngọc tự vào ví, đúng số của gói, không nhân đôi.
 - [ ] Bản **không** tick Development: không có cửa hàng giả, chưa có máy chủ thì không bán Ngọc hoặc các gói xám.
+
+- [ ] Mở thẻ chọn đá: 5 viên xoay mượt, lóe sáng khi mặt cắt bắt đèn, không viên nào răng cưa hay tràn sáng ra ngoài viền vàng. Để thẻ mở 1 phút trên máy yếu: fps không tụt so với lúc đóng thẻ.
+- [ ] Battle pass: 5 viên đá chạy vòng trong nguyệt quế, cuộn danh sách quà không giật.
+- [ ] Quầy hàng, kệ thức ăn, túi, khay đồ ăn: món nghiêng qua lại mượt, không nhòe 2 hình, mép không có viền tối. Mở lần đầu không khựng (lúc nạp ảnh xoay).
 
 ### Thử với cửa hàng thật
 
@@ -686,7 +691,7 @@ Thử nhanh: bảng DEV ▸ tab Bé ▸ **Lúc bạn vắng**: 30 giây, 2 phút
 Chưa có máy chủ thì thử được bước 1 và 2 với "hàng xóm" của game. Từ bước 3 cần 2 điện thoại và máy chủ bản mới (`Server/README.md` mục 9).
 
 1. Chân mèo ▸ **Bạn bè**: danh sách, 1 người bạn, khung nhắn tin không bị cắt chữ, bàn phím không che ô gõ.
-2. **Qua nhà chơi**: 2 bé chạm mũi chào rồi tự chơi, bấm đủ 6 nút. **Về nhà**: vườn, rau, đồ trang trí, bé của mình trở lại y như cũ.
+2. **Qua nhà chơi**: 2 bé chạm mũi chào rồi tự chơi, bấm đủ 7 nút (cờ ca-rô: mục 43). **Về nhà**: vườn, rau, đồ trang trí, bé của mình trở lại y như cũ.
 3. 2 máy: máy A chép mã, máy B dán vào **Thêm bạn**, máy A nhận. Nhắn qua lại: tin tới ngay, có chấm đỏ khi chưa đọc.
 4. **Khiêu chiến** (bé 2 bên từ Teen): máy kia hiện thẻ mời, nhận lời thì vào trận, hết trận ghi "không tính Elo", Coin không đổi. Vừa chăm bé xong mời ngay có thể thấy "Đang gửi dữ liệu bé" 1 thoáng.
 5. Tắt app máy B rồi khiêu chiến từ máy A: game hỏi có đấu với bé do máy điều khiển không.
@@ -696,7 +701,7 @@ Chưa có máy chủ thì thử được bước 1 và 2 với "hàng xóm" củ
 ## 40. Công viên (GDD G108)
 
 1. Biển gỗ ▸ Ra ngoài: có 3 ô, ô Công viên không bị cắt ở màn nhỏ.
-2. Chưa nối máy chủ: vào công viên, góc trên ghi "Chơi một mình", vài bé "hàng xóm" lần lượt tới.
+2. Chưa nối máy chủ: vào công viên, góc trên ghi "Chơi một mình" kèm số bé hàng xóm, vài bé đang chơi sẵn (mục 44).
 3. Chạm bãi cỏ, chạm từng chỗ chơi: bé đi vòng qua vật cản, chân không lún, nhảy / trượt khớp với bạt và cầu trượt.
 4. Rủ 1 bé chơi đủ 6 trò. Bấm **Nghỉ chơi**, rồi **Về nhà**: về vườn có dòng báo vui lên. Vào ra nhiều lần trong ngày thì hết được cộng vui.
 5. Có máy chủ (đã cập nhật), 2 điện thoại cùng vào: thấy nhau, rủ chơi, bên kia đồng ý, 2 máy diễn giống nhau. Bấm Kết bạn. Tắt mạng 1 máy: bé đó biến mất ở máy kia.
@@ -715,3 +720,76 @@ Thử nhanh: bảng DEV ▸ tab Vườn ▸ **Bộ não AI**. Bấm **Nuôi th�
 6. **Nết riêng:** bấm **Thêm nết riêng**. Có AI: mây "đang nghĩ" vài giây, chọn 1, hiện câu nói, bé làm thử. Chưa có AI: bé làm thử luôn. Bấm **Làm thử: ...** để xem lại. Rồi làm đúng lúc đó thật (ví dụ cho ăn): ăn xong bé có tự làm không.
 7. **Chat** "con có nết gì hay vậy": bé nhắc đúng nết của mình không (model nhỏ có thể lạc đề).
 8. Xem chạm khi bé đang đứng cạnh hồ, dưới mưa, lúc trên ghế: không kẹt.
+
+## 42. Nét riêng ở công viên và nhà bạn (GDD G111)
+
+Thử nhanh, không cần máy chủ: bảng DEV ▸ tab Vườn ▸ **Bộ não AI** ▸ **Gặp bé trái tính**. Một bé cùng dáng nhưng trái hẳn tính tới chơi ngay trong vườn. Bấm **Về nhà** khi xong.
+
+1. Xem chào nhau: bé nào đi tới, bé nào lùi. Bấm lần lượt 6 trò: thắng, thua, được liếm, 2 bé làm khác nhau. Không bé nào kẹt dáng nằm / ngồi khi sang trò khác.
+2. Chạm từng bé lúc đang đứng: 2 kiểu đáp khác nhau, quay lưng rồi quay lại không giật.
+3. Bấm **Thêm nết riêng** 1, 2 lần rồi vào lại, chọn **Nhảy nhót**: bé làm nết riêng, bé kia bắt chước.
+4. Công viên không mạng: các bé hàng xóm đi nhanh chậm, chào nhau mỗi bé một kiểu. Dắt bé lại gần 1 bé đang đứng.
+5. Cần **máy chủ bản mới** + 2 điện thoại: nuôi 2 bé bằng 2 nút **Nuôi thử** khác nhau rồi cùng vào công viên. Máy này thấy bé máy kia đúng nét, 2 máy diễn giống nhau.
+6. Qua thăm bạn: bé của bạn cư xử đúng như lúc ở nhà bạn. Thẻ bé gửi lên trong vòng 20 giây sau khi đổi tính nết.
+7. Đủ 8 bé ở công viên: fps không tụt so với mục 40.
+
+## 43. Cờ ca-rô trên đất vườn (GDD G113)
+
+Thử nhanh, không cần máy chủ: bảng DEV ▸ tab Vườn ▸ **Bộ não AI** ▸ **Gặp bé trái tính** ▸ **Cờ ca-rô**. Bé của bạn khôn thì gặp bé khờ, và ngược lại. Dòng **Cờ ca-rô** ở tab đó cho biết bé đang khôn cỡ nào, đã biết gì, thắng thua bao nhiêu.
+
+1. Cỏ tróc ra từng mảng, mép đất lẫn vào cỏ, không có viền thẳng, không nhấp nháy. Không còn cọng cỏ, bông hoa nào đâm xuyên lên trong bàn cờ. Lòng rãnh màu đất, không lòi màu cỏ.
+2. Chân bé kéo tới đâu nét hiện tới đó, đất văng ngay chân trước. Bé đứng trên mặt đất, không chìm chân.
+3. Mây trên đầu mỗi bé: ô sáng trong bàn cờ nhỏ khớp với ô bé vạch sau đó. Mây không che nút, không ra ngoài màn hình.
+4. Có bộ não AI: mây có 3 chấm rồi hiện câu bé nghĩ, bé vạch đúng ô sáng. Xem câu có hợp nước cờ không, chờ có lâu quá không (tối đa 7 giây).
+5. Xem 4, 5 ván: bé khờ có lúc quên chặn, mơ tới chuyện khác; bé khôn chặn và giăng bẫy. Thua vì quên chặn thì ván sau có lúc "nhớ ván trước".
+6. Đang chơi dở bấm trò khác: cỏ mọc lại nhanh, 2 bé sang trò mới, không kẹt. Bấm lại **Cờ ca-rô** lúc đất chưa liền cỏ: lùa đất xóa dấu, chơi tiếp.
+7. Ban đêm, trời mưa, bóng cây: bàn cờ vẫn đọc được. fps lúc 2 bé đang cào đất không tụt.
+8. Về nhà: bãi cỏ vườn mình nguyên vẹn. Hỏi bé trong chat "hôm nay chơi gì với bạn".
+9. Cần **máy chủ bản mới** + 2 điện thoại: qua thăm bạn thấy bé bạn chơi đúng sức của nó; bên bạn có dòng "chơi cờ ca-rô".
+
+## 44. Xóm người chơi ảo (GDD G114)
+
+Thử nhanh, không cần máy chủ: bảng DEV ▸ mục **Hàng xóm** ghi bao nhiêu người đang chơi lúc này, có 3 nút **Thêm lời mời**, **Nhắn trước**, **Rủ đấu**.
+
+1. Chân mèo ▸ **Bạn bè**: có nhóm "Muốn kết bạn với bạn", "Hàng xóm của game", "Hàng xóm đang chơi quanh đây". Chấm xanh khớp với dòng "đang ở vườn", "đang săn quái"... Kéo danh sách mượt, chữ không bị cắt.
+2. Chạm 1 người quanh đây ▸ **Kết bạn**: trong 1 phút họ trả lời và nhắn câu chào.
+3. Nhắn cho người có chấm xanh: vài giây sau có trả lời. Nhắn cho người đang vắng, tắt game, lát sau mở lại: tin trả lời đã có, giờ gửi hợp lý. Thử gõ không dấu, thử hỏi "bạn là người thật hả": phải nói là hàng xóm của game.
+4. **Khiêu chiến** người có chấm xanh: thẻ chờ vài giây rồi vào trận, hoặc báo đang bận. Hết trận: Elo, Coin không đổi, khung nhắn tin có dòng kết quả và 1 câu của họ.
+5. Công viên buổi tối: vào là có bé đang chơi sẵn, tổng khoảng 6 bé. Nói "Chào bạn", rủ 1 bé chơi, bấm **Kết bạn** trên thẻ. Đứng 5 phút: có bé về, có bé tới. **Xem fps và máy nóng so với mục 40**, vì nay đông hơn (trước 4 bé).
+6. 1vs1 ▸ Tìm trận: màn tìm thấy ghi "(hàng xóm)" sau tên người chơi ảo.
+7. Cần **máy chủ bản mới** cho bước 5 và 6 lúc có mạng. Mục Bạn bè thì không cần: bạn thật ở trên, hàng xóm ở dưới. Tắt mạng rồi mở Bạn bè: bạn thật còn trong danh sách, hàng xóm vẫn nhắn được.
+
+## 45. Kịch bản pháo hoa, đèn trời (GDD G115)
+
+Thử nhanh: bảng DEV ▸ mục Coin có dòng **Kịch bản i/21**, bấm **Kế** để chọn, **Diễn** để xem ngay, không tốn pháo.
+
+1. Xem lần lượt vài kịch bản mỗi món: bé có chạy tới đúng chỗ nấp không, có kẹt vào vòm hoa, ghế, bụi không, động tác có khớp tiếng nổ không.
+2. Chạm liên tục trong lúc cảnh chạy: mỗi lần đổi 1 góc và hiện dòng "Góc nhìn: ...", cảnh không tắt, bé không bỏ đi. Chạm trúng bé cũng vậy.
+3. Kéo ngang dọc: máy xoay nhìn quanh rồi tự trả về. Chụm 2 ngón: không có gì xảy ra.
+4. Để yên tới hết: máy tự về góc quen, lúc đó chạm vườn lại như cũ.
+5. Máy quay có chui vào cây, nhà, hay bị che mất bé không. Thử cả bé Baby lẫn bé Ultimate.
+6. **fps ở góc Từ trên cao** lúc quả chốt của pháo lớn nổ: góc này hạt sáng bay sát ống kính nên nặng nhất.
+7. Mua pháo thật vài lần liền: không lần nào trùng kịch bản lần trước.
+
+## 46. Cổng vườn, nhiều khách (GDD G116)
+
+Thử nhanh, không cần máy chủ: bảng DEV có 3 nút **Ghé chơi** (1 hàng xóm là bạn dắt bé qua ngay), **Xin qua** (1 hàng xóm gửi lời xin, cổng phải đang đóng), **Lời xin +14 phút** (mọi lời xin già đi, chờ 1 phút là hết hạn).
+
+1. Chạm cổng ở góc phải phía trước: thẻ hiện ra, bấm **Đóng cổng**. 2 cánh khép lại, có tiếng kẽo kẹt, then cài xuống. Mở lại thì nhấc then trước rồi cánh mới dang. Chạm biển gỗ và hòm thư gần đó vẫn mở đúng thẻ của chúng.
+2. Cổng mở, bấm **Ghé chơi** 2 lần: 2 bé đi qua cổng vào vườn, có bảng tên. Bé nhà mình ra chào. Chạm 1 bé khách ▸ chọn **Cờ ca-rô**: 2 bé ra bãi chơi. Trong lúc đó chạm bé khách kia rủ **Đánh nhau**: phải báo chờ trận kia xong. Gọi bé nhà mình đi ăn giữa ván: bé bỏ ván đi ăn, không bị kẹt dáng.
+3. Đóng cổng lúc đang có khách: các bé chơi nốt rồi đi ra cổng, cổng hé ra cho bé qua rồi tự khép.
+4. Cổng đóng, bấm **Xin qua**: cờ hòm thư dựng lên, trong hòm thư có lời xin với "còn 15 phút". **Mời qua chơi** thì lát sau bé tới. Xin lần nữa, bấm **Lời xin +14 phút**, để hòm thư mở: hết giờ thì hàng đó tự biến mất.
+5. **fps và máy nóng khi có 5 bé trong vườn**, nhất là lúc có bàn cờ. Nặng quá thì giảm `YardPlan.Guests`.
+6. Cần **máy chủ bản mới và 3 máy**: A đóng cổng, B và C xin qua, A nhận cả 2. B, C vào vườn A, cả 3 máy phải thấy cùng ván cờ, cùng nước đi. Quá 15 phút từ lúc xin mà B chưa vào: thẻ của A trên máy B trở lại nút **Xin qua chơi**. A tắt game: B, C vẫn chơi tiếp với bé nhà A.
+7. Máy chủ bản cũ: thẻ cổng ghi rõ đóng cổng mới chặn được hàng xóm của game. Qua nhà bạn sau khoảng 7 giây thì vào được, chỉ có 2 bé như trước.
+
+## 47. Mùa xuân, tuyết, đi dạo theo ngày đêm (GDD G112)
+
+Thử nhanh, không cần máy chủ: bảng DEV ▸ Thời tiết có nút **Tuyết**, dưới đó là **Mùa thật / Xuân / Hạ / Thu / Đông**.
+
+1. Vườn ngày xuân: có khóm hoa ven lối, cánh hoa bay, én lượn. Hoa không mọc đè lên lối đi, đồ chơi, luống rau.
+2. Bấm **Tuyết**: đất trắng dần, bé đi in dấu chân. Bấm trời khác: tuyết tan dần. Vào săn quái hoặc leo tháp lúc đang tuyết: cảnh đấu không dính tuyết.
+3. Đi dạo 4 lần: ngày xuân, đêm, mưa, tuyết. Mỗi lần câu tả trời lúc ra cổng, điều lạ, bạn tí hon phải khác. Trời tuyết: chạm đất tung bột tuyết, nút ném ra cầu tuyết và vỡ khi rơi.
+4. Đêm: chạm cỏ thì đom đóm bay lên.
+5. **fps lúc tuyết rơi** ở cả vườn lẫn đường dạo, trên máy yếu nhất bạn có.
+6. Máy chủ bản mới: chạy lệnh `season winter` (Server/README mục 10), mở lại app: sổ thời tiết ghi "Mùa đông". Nhớ đặt lại `season spring`.

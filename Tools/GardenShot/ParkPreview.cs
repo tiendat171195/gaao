@@ -20,10 +20,12 @@ internal static class ParkPreview
 {
     private static readonly Color[] Coats = { new Color(1f, 1f, 1f), new Color(1f, 0.78f, 0.5f), new Color(0.72f, 0.74f, 0.8f), new Color(0.95f, 0.85f, 0.7f) };
 
-    internal static void Cat(Transform stage, Vector3 at, Vector3 facing, bool baby, int coat)
+    internal static GameObject Cat(Transform stage, Vector3 at, Vector3 facing, bool baby, int coat, string posed = null)
     {
         string name = baby ? "Cat_Baby" : "Cat_Teen";
-        GameObject cat = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("Pets/Species/" + name));
+        GameObject prefab = Resources.Load<GameObject>(posed ?? "Pets/Species/" + name);
+        if (prefab == null) return null;
+        GameObject cat = UnityEngine.Object.Instantiate(prefab);
         cat.transform.SetParent(stage, false);
         cat.transform.localPosition = at;
         cat.transform.localRotation = Quaternion.LookRotation(facing);
@@ -31,6 +33,7 @@ internal static class ParkPreview
         var fur = new Material(Shader.Find("PawAI/Model")) { color = Coats[coat] };
         fur.SetTexture("_BaseMap", Resources.Load<Texture2D>("ModelTextures/" + name + "_Albedo"));
         foreach (MeshRenderer r in cat.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = fur;
+        return cat;
     }
 
     /// <summary>"-play": chạy đúng ParkStage của game với công viên không mạng (bé hàng xóm), lần lượt ra từng chỗ chơi rồi rủ 1 bé chơi; chụp dọc đường.</summary>
@@ -49,14 +52,15 @@ internal static class ParkPreview
         services.Register(new GardenConfig());
         services.Register(new DayCycle(() => DateTime.Now) { DebugHour = 10f });
         var dna = PawAI.Pet.DnaGenerator.Random(new PawAI.Core.SeededRandom(3));
-        var local = new PawAI.Online.LocalPark(new PawAI.Core.SeededRandom(5), cfg, () => 1000);
+        PawAI.Pet.PetWays ways = PawAI.Pet.PetWays.Read("1QSDEMHMKQ0e4a");   // G111: bé quấn chủ, hiếu động; thấy bạn tới là vẫy chân, chơi xong xoay một vòng
+        var local = new PawAI.Online.LocalPark(new PawAI.Core.SeededRandom(5), cfg, () => new DateTime(2027, 1, 2, 13, 0, 0, DateTimeKind.Utc));   // 20 giờ ở Việt Nam
         ParkTrip trip = null;
         bool closed = false;
         ParkStage stage = ParkStage.Enter(services, new ParkPlanIn
         {
-            Mine = new VisitGuest { Name = "Kem", Dna = dna, Stage = PawAI.Pet.EvolutionStage.Child },
+            Mine = new VisitGuest { Name = "Kem", Dna = dna, Stage = PawAI.Pet.EvolutionStage.Child, Ways = ways },
             Source = local,
-            Ticket = () => new PawAI.Online.NetTicket { PetName = "Kem", DnaCode = PawAI.Pet.DnaCodec.Encode(dna), Stage = 2 },
+            Ticket = () => new PawAI.Online.NetTicket { PetName = "Kem", DnaCode = PawAI.Pet.DnaCodec.Encode(dna), Stage = 2, Ways = ways.Write() },
         }, t => { trip = t; closed = true; });
         var begin = (System.Collections.IEnumerator)typeof(ParkStage).GetMethod("Begin", flags).Invoke(stage, null);
         bool loading = true;
@@ -97,7 +101,7 @@ internal static class ParkPreview
         {
             hud.Press(spot);
             Frame(420);
-            Console.WriteLine("chỗ " + spot + ": đang ở " + session.Mine.Spot + " | " + string.Join(" ", PlayActor.Log.Distinct().Take(12)));
+            Console.WriteLine("chỗ " + spot + ": đang ở " + session.Mine.Spot + " | " + string.Join(" ", PlayActor.Log.Distinct().Take(18)));
             PlayActor.Log.Clear();
             Shoot("cho" + spot);
         }

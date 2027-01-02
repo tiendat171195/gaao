@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using PawAI.Core;
 using PawAI.Garden.View;
 using PawAI.Pet;
@@ -39,6 +40,31 @@ namespace UiPreview
                     }
                 }
             }
+        }
+
+        /// <summary>"townscenes yyyy-MM-ddTHH:mm [số bé]": vài hàng xóm (G114) đang chơi đúng giờ đó (giờ Việt Nam), bé từ Baby tới Teen. Ra file cảnh như trên + towns.txt (tên, bé, giai đoạn, đang làm gì, câu nhắn đầu).</summary>
+        private static void TownScenes(string dir, string when, int count)
+        {
+            Directory.CreateDirectory(dir);
+            DateTime utc = DateTime.SpecifyKind(DateTime.Parse(when, System.Globalization.CultureInfo.InvariantCulture), DateTimeKind.Utc).AddHours(-7);
+            var rng = new SeededRandom(12);
+            List<int> on = PawAI.Online.Town.Playing(utc).Where(i => PawAI.Online.Town.StageAt(PawAI.Online.Town.LifeOf(i), utc) <= EvolutionStage.Teen).ToList();
+            var lines = new List<string>();
+            for (int n = 0; n < count && on.Count > 0; n++)
+            {
+                int who = on[rng.Next(on.Count)];
+                on.Remove(who);
+                PawAI.Online.TownPerson p = PawAI.Online.Town.Of(who);
+                EvolutionStage stage = PawAI.Online.Town.StageAt(p.Life, utc);
+                PawAI.Online.TownNow now = PawAI.Online.Town.At(who, utc);
+                string name = "h" + n + (stage >= EvolutionStage.Teen ? "_teen" : "_baby");
+                File.WriteAllText(Path.Combine(dir, name + ".json"), "{ \"name\": \"" + name + "\", \"cols\": 1, \"pets\": [ { \"model\": \"" + (stage >= EvolutionStage.Teen ? "Cat_Teen" : "Cat_Baby") + "\", \"dna\": \"" +
+                                  p.DnaCode + "\", \"cute\": " + (stage >= EvolutionStage.Teen ? "0.25" : "0.6") + ", \"cool\": 0, \"yaw\": 150, \"fur\": 0 } ] }");
+                var scene = new PawAI.Online.TalkScene { Pet = p.PetName, MyPet = "Mochi", Voice = p.Life.Voice, Doing = now.Doing, Stage = stage, Hour = PawAI.Online.Town.HourOf(utc), Elo = 1000 };
+                lines.Add(string.Join("\t", name, p.Name, p.PetName, stage, PawAI.Online.Town.Describe(now.Doing), PawAI.Online.NeighbourTalk.Reply("Đang làm gì đó?", scene, rng)));
+            }
+            File.WriteAllLines(Path.Combine(dir, "towns.txt"), lines);
+            Console.WriteLine(string.Join("\n", lines));
         }
 
         /// <summary>Mở màn chọn với lứa `seed`; `log` ghi các việc màn gọi ra. Dùng chung cho Tools/UiTapTests.</summary>

@@ -26,12 +26,24 @@ namespace PawAI.Garden
         Jellies = 8,
         /// <summary>Cá voi mây bơi ngang trời (mở khi có 3 tem).</summary>
         Whale = 9,
+        /// <summary>Cơn lốc nhỏ toàn cánh hoa đào (G112: ngày xuân).</summary>
+        PetalDance = 10,
+        /// <summary>Cờ cá chép bơi trong gió (ngày xuân).</summary>
+        Carps = 11,
+        /// <summary>Hoa đêm phát sáng trôi lơ lửng, chạm thì nở bung (đêm xuân).</summary>
+        GlowBlooms = 12,
+        /// <summary>Giọt mưa to lơ lửng, mỗi giọt 1 nốt nhạc (lúc mưa).</summary>
+        RainNotes = 13,
+        /// <summary>Bông tuyết pha lê khổng lồ xoay chầm chậm (lúc có tuyết).</summary>
+        Crystals = 14,
     }
 
     /// <summary>Các "bạn tí hon" nấp sau gốc cây, tảng đá dọc đường: tìm ra thì nhảy ra chào rồi lon ton đi theo bé. Chỉ thêm vào cuối.</summary>
     public enum WalkPeek
     {
         Sprout = 0, Mushroom = 1, Pebble = 2, Fluff = 3, Acorn = 4, Dew = 5, Daisy = 6, Cloud = 7, Rain = 8, Ember = 9, Moon = 10, Star = 11,
+        /// <summary>G112: nụ hoa (ban ngày mùa xuân), ếch con đội lá (mưa, sau mưa), người tuyết (có tuyết), hoa quỳnh (đêm xuân).</summary>
+        Bud = 12, Frog = 13, Snowman = 14, Moonflower = 15,
     }
 
     /// <summary>"Điều muốn ngắm" của chuyến: 3 việc nhỏ, làm cũng được mà không cũng được. Đủ 3 thì được 1 con tem trong sổ.</summary>
@@ -55,6 +67,12 @@ namespace PawAI.Garden
         Cuddle = 7,
         /// <summary>Ngồi nghỉ ngắm cảnh 1 lần.</summary>
         Rest = 8,
+        /// <summary>Chạm đất cho nước bắn 3 lần (lúc mưa).</summary>
+        Puddle = 9,
+        /// <summary>Chạm tung tuyết 3 lần (lúc có tuyết).</summary>
+        SnowPlay = 10,
+        /// <summary>Nối 3 ngôi sao (đêm quang).</summary>
+        Stars = 11,
     }
 
     /// <summary>1 bạn tí hon đang nấp: ở đoạn nào, mét nào, sau vật cản nào (x, z, bán kính).</summary>
@@ -77,7 +95,7 @@ namespace PawAI.Garden
     /// <summary>Tên + luật chọn điều lạ, bạn tí hon, điều muốn ngắm (C# thuần, tất định theo Random truyền vào).</summary>
     public static class WalkExtras
     {
-        public const int WonderCount = 10, PeekCount = 12, WishCount = 9, WishesPerTrip = 3;
+        public const int WonderCount = 15, PeekCount = 16, WishCount = 12, WishesPerTrip = 3;
 
         /// <summary>Không lặp lại điều lạ của từng này lần gần nhất (còn đủ thứ khác để chọn).</summary>
         public const int Remember = 4;
@@ -105,6 +123,11 @@ namespace PawAI.Garden
                 case WalkWonder.Umbrellas: return "Ô giấy nhảy múa";
                 case WalkWonder.Jellies: return "Sứa ánh sáng";
                 case WalkWonder.Whale: return "Cá voi mây";
+                case WalkWonder.PetalDance: return "Lốc hoa đào";
+                case WalkWonder.Carps: return "Cờ cá chép";
+                case WalkWonder.GlowBlooms: return "Hoa đêm phát sáng";
+                case WalkWonder.RainNotes: return "Giọt mưa biết hát";
+                case WalkWonder.Crystals: return "Bông tuyết khổng lồ";
                 default: return null;
             }
         }
@@ -124,6 +147,11 @@ namespace PawAI.Garden
                 case WalkWonder.Umbrellas: return "Mấy chiếc ô giấy đang nhảy múa trong mưa. Chạm thử xem";
                 case WalkWonder.Jellies: return "Sứa... bơi giữa không trung? Chạm nhẹ thôi";
                 case WalkWonder.Whale: return "Suỵt... cá voi mây đang bơi ngang trời";
+                case WalkWonder.PetalDance: return "Hoa đào cuộn thành lốc nhỏ kìa! Chạm cho hoa tung khắp trời";
+                case WalkWonder.Carps: return "Đàn cá chép đang bơi trong gió xuân. Chạm cho cá quẫy đuôi";
+                case WalkWonder.GlowBlooms: return "Hoa đêm đang trôi... Chạm vào một bông để nó nở";
+                case WalkWonder.RainNotes: return "Mấy giọt mưa này không chịu rơi. Chạm thử, mỗi giọt một nốt nhạc";
+                case WalkWonder.Crystals: return "Bông tuyết to chưa kìa! Chạm vào nghe tiếng ngân";
                 default: return null;
             }
         }
@@ -144,6 +172,10 @@ namespace PawAI.Garden
                 case WalkPeek.Ember: return "Đốm Đèn";
                 case WalkPeek.Moon: return "Trăng Non";
                 case WalkPeek.Star: return "Sao Rơi";
+                case WalkPeek.Bud: return "Nụ Đào";
+                case WalkPeek.Frog: return "Ếch Lá";
+                case WalkPeek.Snowman: return "Tuyết Tròn";
+                case WalkPeek.Moonflower: return "Hoa Quỳnh";
                 default: return null;
             }
         }
@@ -165,6 +197,10 @@ namespace PawAI.Garden
                 case WalkPeek.Ember: return "Trời tối mới gặp";
                 case WalkPeek.Moon: return "Đêm nào đó, khi sổ có 2 con tem";
                 case WalkPeek.Star: return "Rất hiếm. Nghe nói phải có 4 con tem";
+                case WalkPeek.Bud: return "Ban ngày mùa xuân mới ra ngoài";
+                case WalkPeek.Frog: return "Mưa xong vẫn còn ngồi chơi";
+                case WalkPeek.Snowman: return "Phải có tuyết mới gặp";
+                case WalkPeek.Moonflower: return "Chỉ thức vào đêm xuân";
                 default: return null;
             }
         }
@@ -175,7 +211,7 @@ namespace PawAI.Garden
             switch ((WalkWish)w)
             {
                 case WalkWish.Peeks: case WalkWish.Fetch: case WalkWish.Spots: return 2;
-                case WalkWish.Wonder: case WalkWish.Trees: case WalkWish.Flowers: return 3;
+                case WalkWish.Wonder: case WalkWish.Trees: case WalkWish.Flowers: case WalkWish.Puddle: case WalkWish.SnowPlay: case WalkWish.Stars: return 3;
                 default: return 1;
             }
         }
@@ -193,6 +229,9 @@ namespace PawAI.Garden
                 case WalkWish.Spots: return "Cho bé ghé 2 chỗ lấp lánh";
                 case WalkWish.Cuddle: return "Giữ tay vuốt ve bé";
                 case WalkWish.Rest: return "Ngồi nghỉ ngắm cảnh một lát";
+                case WalkWish.Puddle: return "Chạm đất cho nước mưa bắn lên";
+                case WalkWish.SnowPlay: return "Chạm cho tuyết tung lên";
+                case WalkWish.Stars: return "Nối 3 ngôi sao trên trời";
                 default: return null;
             }
         }
@@ -202,16 +241,21 @@ namespace PawAI.Garden
         /// <summary>Điều lạ này có hợp giờ, trời lúc này và số tem đang có không.</summary>
         public static bool Possible(WalkWonder k, WalkConditions c, int stamps)
         {
-            bool night = c.Time == WalkTime.Night, dark = night || c.Time == WalkTime.Evening;
+            bool night = c.Time == WalkTime.Night, dark = c.Dark;
             switch (k)
             {
-                case WalkWonder.Balloons: return !dark && !c.Rain;
-                case WalkWonder.Kites: case WalkWonder.Bubbles: case WalkWonder.Seeds: case WalkWonder.Planes: return !dark && !c.Rain;
+                case WalkWonder.Balloons: return !dark && !c.Rain && !c.Snowing;
+                case WalkWonder.Kites: case WalkWonder.Bubbles: case WalkWonder.Seeds: case WalkWonder.Planes: return !dark && !c.Rain && !c.Snow;
                 case WalkWonder.Lanterns: return dark && !c.Rain;
                 case WalkWonder.Meteors: return night && !c.Rain && c.Clear;
                 case WalkWonder.Umbrellas: return c.Rain;
                 case WalkWonder.Jellies: return (dark || c.Rain) && stamps >= 1;
                 case WalkWonder.Whale: return stamps >= 3;
+                case WalkWonder.PetalDance: return c.Spring && !dark && !c.Rain;
+                case WalkWonder.Carps: return c.Spring && !dark && !c.Rain && !c.Snow;
+                case WalkWonder.GlowBlooms: return c.Spring && dark;
+                case WalkWonder.RainNotes: return c.Rain;
+                case WalkWonder.Crystals: return c.Snow;
                 default: return false;
             }
         }
@@ -221,13 +265,17 @@ namespace PawAI.Garden
             double w = seen == 0 ? 2.5 : 1.0;   // thứ chưa từng thấy thì dễ gặp hơn
             if (k == WalkWonder.Kites && c.Windy) w *= 2;
             if (k == WalkWonder.Whale) w *= 0.6;
+            if (Seasonal(k)) w *= 2.5;   // thứ chỉ mùa này, trời này mới có thì ưu tiên
             return w;
         }
+
+        /// <summary>Chỉ gặp đúng mùa / đúng lúc có tuyết.</summary>
+        public static bool Seasonal(WalkWonder k) => k == WalkWonder.PetalDance || k == WalkWonder.Carps || k == WalkWonder.GlowBlooms || k == WalkWonder.Crystals;
 
         /// <summary>Bạn tí hon kiểu này có ra chơi ở cảnh này, lúc này không (0 = không; số lớn = dễ gặp).</summary>
         public static float PeekWeight(WalkPeek k, WalkZone z, WalkConditions c, int stamps, bool rock)
         {
-            bool dark = c.Time == WalkTime.Night || c.Time == WalkTime.Evening;
+            bool dark = c.Dark;
             switch (k)
             {
                 case WalkPeek.Sprout: return 0.8f;
@@ -242,6 +290,10 @@ namespace PawAI.Garden
                 case WalkPeek.Ember: return dark ? 2.5f : 0f;
                 case WalkPeek.Moon: return dark && stamps >= 2 ? 0.9f : 0f;
                 case WalkPeek.Star: return stamps >= 4 ? 0.35f : 0f;
+                case WalkPeek.Bud: return c.Spring && !dark ? z == WalkZone.Cherry ? 3f : 1.5f : 0f;
+                case WalkPeek.Frog: return c.Rain || c.AfterRain ? 2f : 0f;
+                case WalkPeek.Snowman: return c.Snow ? 3.5f : 0f;
+                case WalkPeek.Moonflower: return c.Spring && dark ? 1.8f : 0f;
                 default: return 0f;
             }
         }
@@ -254,7 +306,7 @@ namespace PawAI.Garden
             var plan = new WalkExtrasPlan();
             PickWonders(plan, c, data, stamps, rng);
             if (covers != null) Hide(plan, map, covers, c, data, stamps, rng);
-            PickWishes(plan, data, rng);
+            PickWishes(plan, c, data, rng);
             return plan;
         }
 
@@ -339,7 +391,7 @@ namespace PawAI.Garden
             return true;
         }
 
-        private static void PickWishes(WalkExtrasPlan plan, PawAI.Core.WalkData data, Random rng)
+        private static void PickWishes(WalkExtrasPlan plan, WalkConditions c, PawAI.Core.WalkData data, Random rng)
         {
             List<int> last = data?.LastWishes;
             int From(params WalkWish[] group)
@@ -354,8 +406,28 @@ namespace PawAI.Garden
             // 1 việc phải để mắt tìm, 1 việc chạm vào cảnh, 1 việc làm cùng bé
             bool sky = plan.Wonders.Count > 0, hide = plan.Hiders.Count >= 2;
             plan.Wishes.Add(hide && sky ? From(WalkWish.Peeks, WalkWish.Wonder) : hide ? (int)WalkWish.Peeks : sky ? (int)WalkWish.Wonder : (int)WalkWish.Photo);
-            plan.Wishes.Add(From(WalkWish.Trees, WalkWish.Flowers, WalkWish.Spots));
+            // trời đang có gì thì hay rủ chơi với thứ đó: mưa, tuyết, sao
+            WalkWish? sky2 = c.Snow ? WalkWish.SnowPlay : c.Rain ? WalkWish.Puddle : c.Time == WalkTime.Night && c.Clear ? WalkWish.Stars : (WalkWish?)null;
+            if (sky2.HasValue && (last == null || !last.Contains((int)sky2.Value)) && rng.NextDouble() < 0.75) plan.Wishes.Add((int)sky2.Value);
+            else plan.Wishes.Add(c.Snow ? From(WalkWish.Trees, WalkWish.Spots) : From(WalkWish.Trees, WalkWish.Flowers, WalkWish.Spots));
             plan.Wishes.Add(plan.Wishes[0] == (int)WalkWish.Photo ? From(WalkWish.Fetch, WalkWish.Cuddle, WalkWish.Rest) : From(WalkWish.Photo, WalkWish.Fetch, WalkWish.Cuddle, WalkWish.Rest));
+        }
+
+        /// <summary>1 dòng tả trời lúc ra cổng: mùa, giờ và nắng mưa tuyết ghép lại nên mỗi lúc 1 câu.</summary>
+        public static string SkyLine(WalkConditions c, string pet)
+        {
+            if (c.Snowing) return c.Dark ? "Đêm tuyết lặng lẽ, đèn lồng hắt vàng trên nền trắng" : c.Spring ? "Tuyết muộn giữa mùa xuân! Hoa vẫn nở dưới lớp tuyết mỏng" : "Tuyết đang rơi, " + pet + " để lại dấu chân suốt đường";
+            if (c.Snow) return "Tuyết ngừng rồi, đường còn trắng. Chạm xuống đất cho tuyết tung lên nhé";
+            if (c.Rain) return c.Dark ? "Mưa đêm rì rào, " + pet + " ngậm lá sen đi dưới ánh đèn" : c.Spring ? "Mưa xuân lất phất, " + pet + " ngậm lá sen che đầu" : "Trời mưa lất phất, " + pet + " ngậm lá sen che mưa";
+            if (c.AfterRain) return "Mưa vừa tạnh, cảnh vật còn đọng nước. Tìm cầu vồng đi";
+            switch (c.Time)
+            {
+                case WalkTime.Dawn: return c.Spring ? "Sớm xuân, sương còn giăng và chim đã hót" : "Sáng sớm, sương còn giăng mỏng trên đồi";
+                case WalkTime.Sunset: return c.Spring ? "Chiều xuân, nắng vàng rót qua cánh hoa" : "Nắng chiều vàng ươm trên đồi cỏ";
+                case WalkTime.Evening: return "Trời vừa tối, đèn lồng dọc đường lần lượt sáng";
+                case WalkTime.Night: return c.Spring ? "Đêm xuân, đom đóm dậy từ trong cỏ. Chạm vào cỏ thử xem" : "Trời tối rồi, đom đóm bay quanh " + pet;
+                default: return c.Spring ? "Xuân rồi! Hoa nở dọc đường, én lượn trên đầu" : null;
+            }
         }
 
         private static int Draw(List<int> pool, Func<int, double> weight, Random rng)

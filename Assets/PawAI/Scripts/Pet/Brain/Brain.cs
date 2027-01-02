@@ -317,6 +317,11 @@ namespace PawAI.Pet
         public List<int> RitualSeen = new List<int>();
         public int RitualLived;
         public string RitualDay;
+
+        // ---- G113 · cờ ca-rô ----
+
+        /// <summary>Bài học + thành tích chơi cờ (<see cref="BoardRules"/>).</summary>
+        public BoardMemory Board = new BoardMemory();
     }
 
     /// <summary>Luật bộ não (C# thuần, không ngẫu nhiên ngoài seed của bé): khởi tạo, đổi tính nết, thói quen, lời tả.</summary>
@@ -420,6 +425,7 @@ namespace PawAI.Pet
             b.WishMissed = Size(b.WishMissed, WishMind.Kinds, 0f);
             ThoughtRules.Fix(b);
             RitualRules.Fix(b);
+            BoardRules.Fix(b);
             if (float.IsNaN(b.Pliant) || b.Pliant <= 0f) b.Pliant = 1f;
             if (b.Version < 2) Upgrade(b);
             b.Trust = Clamp(b.Trust, 0f, 1f);

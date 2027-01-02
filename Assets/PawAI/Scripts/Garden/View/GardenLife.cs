@@ -347,6 +347,11 @@ namespace PawAI.Garden.View
                                                                  : "Mưa phùn lất phất... vườn rau được tưới rồi", 3f);
                 Say(ChatterCue.Idle, 1f, 1.2f, true);   // đang mưa: câu về mưa (thích / ghét theo tính cách)
             }
+            else if (e.SnowStarted)
+            {
+                pet.Cheer(2);
+                GardenUi.Toast("Tuyết rơi rồi! " + name + " để lại dấu chân khắp vườn", 3f);
+            }
             else if (e.RainStopped && !e.RainbowStarted)
             {
                 if (pet.IsFree) pet.Avatar?.PlayBathe();   // rũ nước khỏi lông

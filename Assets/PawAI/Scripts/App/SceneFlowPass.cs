@@ -64,7 +64,7 @@ namespace PawAI.App
             return true;
         }
 
-        private static bool MailWaiting => _services.TryGet(out NoticeService mail) && mail.Unread > 0;
+        private static bool MailWaiting => VisitAsked || _services.TryGet(out NoticeService mail) && mail.Unread > 0;
 
         /// <summary>
         /// Lần vào vườn đầu tiên trong ngày (hoặc đang chơi mà qua 6 giờ sáng, hoặc mở lại app sang ngày mới): bảng điểm danh tự mở, đúng 1 lần.
@@ -121,7 +121,7 @@ namespace PawAI.App
             if (Garden == null || InFight) return;
             TipDone(TipId.Daily);
             TutorialDid(TutorialSignal.MailOpened);
-            GardenUi.ShowMail(_services.Get<NoticeService>(), open);
+            GardenUi.ShowMail(_services.Get<NoticeService>(), open, VisitAsks());
         }
     }
 }

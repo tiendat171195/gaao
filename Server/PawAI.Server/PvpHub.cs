@@ -156,6 +156,9 @@ namespace PawAI.Server
             if (playerId != null && _online.TryGetValue(playerId, out PvpConnection c)) c.Send(m);
         }
 
+        /// <summary>G116: chủ vườn vừa đóng cổng, khách đang ở trong chơi nốt rồi về.</summary>
+        public void SendGuestsHome(string owner) => _match.Post(() => _match.SendGuestsHome(owner));
+
         /// <summary>Cắt kết nối PvP của tài khoản (vd vừa chuyển sang máy khác).</summary>
         public void Kick(string playerId)
         {

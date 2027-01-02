@@ -184,7 +184,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - "Người chơi giả" vào hàng chờ cách nhau 2–9 giây, Elo ±250, lực chiến ±30% quanh mình.
     - Ghép trúng người giả thì máy tự điều khiển đối thủ bằng Bot.
 - **G10c · Người chơi ảo cho PvP (bạn chốt: "tạo nhiều bot như người chơi thật" để không thiếu người tìm trận):**
-  - 600 người chơi ảo cố định theo số hiệu. Mỗi người luôn có cùng biệt danh, cùng thú (DNA + tên), cùng lối đánh, 35% có đeo phụ kiện.
+  - 600 người chơi ảo cố định theo số hiệu (từ G114: 1.200, có giờ giấc và bé lớn dần). Mỗi người luôn có cùng biệt danh, cùng thú (DNA + tên), cùng lối đánh, 35% có đeo phụ kiện.
   - Khi ghép trận:
     - Elo của họ đặt quanh Elo của bạn (±180), lực chiến ±20%.
     - Thú cùng giai đoạn tiến hóa với thú bạn. Dạng Adult hợp lối đánh: Hăng → Lửa / Bóng Tối, Thủ → Thép, Kỹ thuật → Nước, Cân bằng → Ánh Sáng.
@@ -1019,6 +1019,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Tắm do bộ não chọn**, mỗi lần 3 thứ: kiểu tắm (kiểu quen của loài, lội, bơi, **bơi xa ngụp cả người**), cảm giác lúc chạm nước (lạnh / tò mò / thích / vui), cách làm khô (tự chải / **chờ bạn lau khăn** / **chui bụi cọ người** / phơi nắng). Theo loài, tâm trạng, thích nước, tính cách, giờ, mưa nắng, độ bẩn, sức và lần tắm trước (ít lặp kiểu vừa tắm; vừa kêu lạnh thì lần sau ít kêu nữa).
   - **Lau khăn** chỉ khi bạn bảo bé đi tắm (bạn đang ở đó); xoa lên lưng bé tới khi khô = 1 việc chăm sóc (+vui, +tình thân, tập Chăm sóc); rắn / rùa không chờ lau. Chui bụi chỉ khi vườn có bụi và trời không mưa; loài vảy / chim / rồng không chui bụi.
     - **Khăn bông thật (26/12, `Garden/Scenery/{TowelGen,TowelCloth,TowelMotion,BodyShell}.cs`, shader `PawAI/Towel`):** khăn gấp tư nằm trên cỏ cạnh bé; chạm bé thì khăn bung ra vắt qua lưng, chà theo tay, dồn nếp, buông 2 bên hông; lông khô là khăn tự cất. Khăn to nhỏ theo thân bé, không che đầu, không xuyên vào thân. Giữ bằng code, không gen model: vải phải uốn theo từng bé.
+      - **Trùm kín, dễ thấy (02/01/2027, Dat: "Khăn lau hiện tại hơi khó xem. Làm khăn trùm lên bé nhiều hơn"):** khăn to gấp đôi (62 × 44 cm), choàng từ mông tới vai, phủ 2 bên hông, 2 góc trước ôm qua vai nên nhìn từ phía mặt bé vẫn thấy. Màu xanh dương viền kem; bé lông xanh hoặc tím thì khăn vàng nắng (`TowelGen.BathFor`). Cách lau giữ nguyên. Ảnh `Docs/art/78_khan_tam_trum.jpg`.
     - **Khăn ấm lúc bé ốm (27/12, Dat: "Đổi luôn khăn ấm"):** cùng vải thật, nhìn là biết khăn khác: khăn mặt nhỏ, cam đào, viền kem, thêu dấu chân mèo, hơi ấm bay lên. Mỗi lần chạm bé ốm, khăn tự hạ xuống lưng, chà vài nhát rồi cất (1,5 giây), chạm tiếp thì lau thêm. Bé đang ngủ đắp chăn thì khăn lau trên mặt chăn. Tính lượt chăm vẫn ngay lúc chạm như cũ.
     - **Chăn lúc bé ốm ngủ (27/12, Dat: "Đổi luôn cái chăn"; `Garden/Scenery/{BlanketMotion,LieShell}.cs`, `Garden/View/{BlanketView,PetController.Blanket}.cs`):** chăn chần bông cam, đầu chăn viền kem, thêu dấu chân. Bé ốm nằm hẳn xuống thì chăn rơi nhẹ, phủ theo dáng đang nằm (cuộn tròn, nghiêng, ngửa, loaf), chừa đầu; chăn phập phồng theo nhịp thở, bé trở mình thì chăn rủ lại, dậy thì chăn cất. Ngủ trên cỏ dốc, đệm chòi hay ghế đều đắp đúng chỗ. Lượt chăm "đắp chăn" tính như cũ.
   - **Chỗ đào kho báu**: ụ đất mới xới + góc rương chôn ló lên thay dấu X; đào thì rương trồi lên mở nắp.
@@ -1029,7 +1030,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Thức ăn** (1 phần = 1 bữa ở khay): Hạt 5 bát / 40 · Táo 4 / 24 · Sữa 4 / 28 · Cá 3 / 33 · **Pate** 3 hộp / 42 (món mới: no 40, vui 14, chén nông, bé liếm) · Cháo 3 / 27 (bé ốm chỉ ăn cháo). Khay chòi ăn lấy từ túi, thẻ chọn món ghi "còn N" / "hết"; hết thì "Ra quầy mua".
   - **Lưới đỡ**: túi mở đầu 6 hạt + 2 sữa + 2 táo + 1 vitamin; **bát cứu đói** khi túi hết món ăn được + ví không đủ mua gói rẻ nhất + bé đói (no < 35), tối đa 2 bát / ngày; lần ốm đầu thuốc là quà.
   - **Thuốc & vitamin**: Thuốc cảm 50 (chữa Ốm, không chữa Nguy kịch), Thuốc đặc trị 120 (chữa cả Nguy kịch), Vitamin 3 viên / 36 (+15 năng lượng +10 vui, 1 viên / ngày có tác dụng), Nước tăng lực 25 (+35 năng lượng). Không cho dùng khi không cần (đang khỏe, đầy sức ≥ 92, đã uống thuốc đợt này).
-  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Màn bắn pháo và thả đèn làm lại ngày 26/12: xem G83.
+  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Màn bắn pháo và thả đèn làm lại ngày 26/12: xem G83; bé diễn theo 21 kịch bản: xem G115.
   - **Bé phản ứng theo tính cách** (`ShowRules.Fear` = nhát (1 − gan dạ) + tính cách (Nhút nhát, Thất thường sợ hơn; Tò mò, Nóng nảy, Kiêu hãnh ít sợ) + pháo lớn ồn hơn − quen dần sau mỗi lần xem + chút ngẫu nhiên): sợ < 0,4 **ngồi ngắm** (mỗi tiếng nổ nhún lên reo, +22 vui); < 0,62 **núp sau gốc cây** ló đầu nhìn, nổ to thì rụt lại (+10 vui); cao hơn: **chui bụi** nằm im, bụi run theo tiếng nổ, hoặc (≥ 0,82 / không có bụi gần) **trốn vào góc ổ ngủ** quay lưng co rúm (−4 vui). Hết pháo thì chui ra liếm lông / vẫy đuôi. Đèn trời: luôn ngồi ngắm. Bé ngủ / ốm thì không đốt được.
   - **Thu nhập giảm, đồ lâu dài ×1,5** (bảng đủ ở `Docs/ECONOMY.md`): quà chuỗi ngày 10…60, nhiệm vụ 6–12 + xong cả 3 là 15, kho báu 5–10, quà tình thân 4–8, điều ước 4, quảng cáo 10, hình nộm 2 / 4 / 6, PvP 20, Thám hiểm 6 + 2 × màn (22/12: 4 + màn); phụ kiện 120–380, trang trí 180–450, đồ chơi vườn 90–200, gói hạt 25–60.
   - **Mô phỏng 30 ngày, tính lại 22/12** (`EconomyForecast`, `Tools/EconomyBalance`): bản 18/12 bỏ sót Coin của Leo tháp, sổ quái, 1vs1 và sinh nhật. Tính đủ, quầy không còn đồ lâu dài, thưởng tháp / thám hiểm / sổ quái đã giảm: ví ngày 30 là 897 (chơi ít) / 1.335 (thường) / 1.761 (cày), ví thấp nhất > 270. Coin sẽ dư dần sau tháng đầu nếu không có chỗ tiêu lâu dài mới. Bảng đủ ở `Docs/ECONOMY.md`.
@@ -1290,7 +1291,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Sửa kèm:** menu chân mèo bỏ nút Cho ăn xanh; danh sách ít dòng bỏ dòng đầu xanh; trang 1vs1 hai nút vào trận cùng màu, bỏ nút Leo tháp lặp lại; nút X của tấm ảnh đi dạo về cùng màu các nút X khác.
 - **G83 — Pháo hoa làm lại, đèn trời ghi điều ước** (26/12/2026, `Garden/{FireworkShow,SkyStage,WishRules}.cs`, `Garden/View/ToyShowView*.cs`, `GardenCamera.PlayShot`, `DayNightView.Dusk`; Dat: "làm lại hiệu ứng pháo hoa luôn nhé. Thả đèn trời thì cho ghi điều ước"). Ảnh `Docs/art/42_phao_hoa_den_troi.jpg`.
   - **Vì sao pháo cũ dở:** máy quay của vườn cúi 50 độ nên không bao giờ thấy trời. Pháo nổ ở độ cao ~6,5 m, lọt ra ngoài mép trên màn hình, chỉ còn vài tia rơi trên nền cỏ.
-  - **Sân khấu:** hộp pháo / đèn luôn đặt ở vòng lát đá giữa vườn. Máy hạ xuống sau lưng bé rồi ngước lên trời, hết màn thì tự về góc cũ; kéo, chụm hoặc lăn là về ngay. Ban ngày trời tạm sẩm như 20:30 rồi sáng lại, giờ trong vườn không đổi.
+  - **Sân khấu:** hộp pháo / đèn luôn đặt ở vòng lát đá giữa vườn. Máy hạ xuống sau lưng bé rồi ngước lên trời, hết màn thì tự về góc cũ. *(Từ 02/01/2027: có 21 kịch bản với nhiều góc máy, chạm là đổi góc, kéo không tắt cảnh nữa, xem G115.)* Ban ngày trời tạm sẩm như 20:30 rồi sáng lại, giờ trong vườn không đổi.
   - **8 kiểu quả:** mẫu đơn, hoa cúc, liễu, cọ, sao Thổ, lách tách, trái tim, dấu chân mèo. Hộp nhỏ 3 quả (~9 giây), hộp lớn 8 quả (~14 giây); quả chốt luôn là dấu chân mèo. Tia có đuôi, đổi màu, rơi theo trọng lực, để lại khói; mỗi quả nổ hắt màu lên vườn.
   - **Đèn trời:** chạm Ghi điều ước → thẻ ở nửa trên màn hình (bàn phím che nửa dưới), tối đa **50 chữ**, để trống vẫn thả được, đóng thẻ thì đèn còn trong túi. Chữ viết bằng Grandstander lên mặt đèn, tự chia tối đa 5 dòng, luôn quay về người xem. Đèn lơ lửng ~3 giây cho đọc rồi bay lên, sau 17 giây hóa thành ngôi sao.
   - **Điều ước không lưu, không gửi máy chủ, không đưa cho LLM.** Emoji bị bỏ vì font không có.
@@ -1364,6 +1365,16 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Giá:** 1.500 Coin hoặc 50 Ngọc (G90) / viên, 5 hệ cùng giá, giữ tối đa 3 viên mỗi hệ. Bé đầu tiên lên Adult (ngày 5–7) thì ví khoảng 680 Coin nên chưa đủ; để dành thì có sau khoảng 2 tuần (`Docs/ECONOMY.md` mục 5).
   - **Bé mất:** đá nằm trong túi của người chơi nên vẫn còn, dùng cho bé sau.
   - **Đá tự chọn hệ** (`ShopGood.StoneAny`): quà mốc 30 VIP của battle pass (G92), không bán. Nhận xong hiện thẻ chọn 1 trong 5 viên; đóng thẻ hoặc hết mùa thì viên đá nằm trong túi, chạm để chọn sau. Đá chung của bản sáng 26/12 còn trong file cũ cũng thành loại này.
+  - **Đá xoay và lấp lánh** (02/01/2027, `Garden/Gems/GemCut.cs`, `View/GemSpin.cs`, `View/GardenUiGems.cs`, test `GemCutTests`, ảnh `Docs/art/82_da_xoay_lap_lanh.jpg`; Dat: "Làm hiệu ứng đá xoay vòng và lấp lánh. Tạo cảm giác luxury và premium"). Mỗi viên là khối đá mài 2 mặt thật, xoay 7,5 giây 1 vòng, nán lại lúc quay mặt, lướt nhanh lúc quay cạnh. Từng mặt cắt soi bóng 4 ngọn đèn phòng chụp; mặt nào hắt thẳng vào mắt thì trắng lên và nở tia 4 cánh, quanh đá có bụi sáng. Thẻ vừa mở thì đá quay tít rồi chậm dần.
+  - **Bày ở đâu:** thẻ chọn, kệ đá, đá quà: 5 tủ nhung viền vàng cùng màu. Thẻ mua và thẻ xác nhận: 1 viên lớn trên sân khấu có tia vàng. Chỗ nói chung "đá chọn hệ" (thẻ hỏi, quầy hàng, quà mốc 30 và thẻ mua VIP): 5 viên chạy vòng quanh nhau. Icon nhỏ ở biển gỗ, đồng Coin và Ngọc cạnh giá tiền vẫn đứng yên để mắt dồn vào đá. Món đang khóa thì mờ, xoay nhưng không lóe.
+  - **Cách vẽ:** lưới UI dựng lại mỗi khung hình bằng C#, không shader riêng, không ảnh động; mỗi viên 1 lượt vẽ, cuộn khuất thì nghỉ.
+  - **Vật phẩm khác cùng kiểu, kém đá 1 bậc** (02/01/2027, `View/ItemSpin.cs`, `GardenUiGems.cs`, `Tools/Icons/item_sheets.py`, ảnh `Docs/art/84_vat_pham_xoay.jpg`; Dat: "Làm tương tự nhưng ko cần premium giống đá. Vì đá là vật phẩm premium nên cần nhìn xịn hơn. Chỉ cần làm các vật khác giống style tí thôi"). Nhìn là biết 3 bậc:
+    - **Đá chọn hệ:** tủ nhung viền vàng, xoay trọn vòng, quầng sáng, tia lóe và bụi lấp lánh.
+    - **Ngọc Mắt Mèo:** khối ngọc mài mặt, nghiêng qua lại, con ngươi luôn nhìn ra, ít tia, không quầng, không nhung.
+    - **Vật phẩm thường** (13 món ở quầy, tô hạt, 4 loại quả, giỏ, rương, hộp quà, Coin): chính model của món nghiêng qua lại 30° mỗi bên, vệt đèn trượt trên mặt, khoảng 4 giây lóe 1 tia nhỏ. Bày trên kệ giấy mật ong, mọi ô cùng màu.
+    - **Ở đâu:** quầy hàng, các kệ, túi đồ, khay đồ ăn, thẻ mua đá và mua Ngọc, battle pass, điểm danh. Danh sách dài thì chỉ món nhận được mới động; món khóa hoặc đã nhận thì mờ và đứng yên. Đồng Coin và Ngọc cạnh giá tiền, icon ở biển gỗ, lời báo và mây suy nghĩ giữ hình dán đứng yên.
+    - **Cách vẽ:** mỗi món 1 ảnh 880 × 880 gồm 23 góc chụp, trộn 2 góc kề nhau cho mượt; mỗi món 1 lượt vẽ, 5 tấm vuông. Ảnh nén ASTC khoảng 0,35 MB mỗi món, chỉ nạp món đang hiện.
+    - Pháo hoa nhỏ và thuốc đặc trị có hình riêng, trước dùng chung hình với pháo hoa lớn và thuốc cảm.
   - Tắt cả tính năng: `Features.ElementStone = false`, game về đúng luật cũ, không hỏi.
 - **G90 — Ngọc Mắt Mèo, tiền tệ mua bằng tiền thật** (26/12/2026, `Core/Economy/{Gems,Purchases}.cs`, `Economy/{GemWallet,PaymentService}.cs`, `Store/UnityStore.cs`, `Server/PawAI.Server/Purchases.cs`; Dat: "Làm thêm tính năng nạp tiền được không", rồi "Nạp tiền cho nạp thành dạng tiền tệ khác rồi dùng đó, đừng cho thẳng vnđ").
   - **Tiền thật chỉ hiện ở 1 chỗ:** thẻ mua Ngọc. Món trong game có giá bằng Ngọc. Ngọc không kiếm được khi chơi, không đổi ra Coin, không chuyển cho người khác.
@@ -1636,17 +1647,17 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chỉnh giờ máy:** tắt mạng, chỉnh tới từng ngày lấy quà rồi bật mạng lại thì trước đây về ngay ngày đúng và làm lại được mãi. Giờ mở lố bao nhiêu ngày thì ngày game đứng yên chờ bấy nhiêu ngày thật. Máy lỡ sai ngày xa 1 lần chỉ chờ 2 ngày. Lần đầu có giờ máy chủ thì bỏ qua chuyện cũ. Máy không bao giờ bật mạng thì không phát hiện được.
   - **Cố ý để nguyên** (đã có giới hạn): cho ăn (no thì từ chối, tốn thức ăn), vuốt ve và đồ chơi (20 phút / ngày), điều ước (8 / ngày), đi dạo (chuyến đầu), tình thân (45 / ngày), điểm tập (30 mỗi hướng / ngày, trần 20%), nhiệm vụ và quà ngày, sổ tay quái và rương (1 lần), hạt rơi khi săn và 1 Coin thắng lại màn cũ (tốn 10 năng lượng).
   - **Nhịp lớn người chơi thường:** giờ thưởng khoảng 6,1 còn 5,3 giờ / ngày. Adult 5,6 thành 5,7 ngày, Ultimate 12,0 thành 12,3 ngày (tính tay theo bảng PACING mục 3, 2 màn săn mới và 1,2 tầng tháp mỗi ngày, trung bình 2 sao).
-- **G103 — Bạn bè: kết bạn, nhắn tin, khiêu chiến, qua thăm nhà** (02/01/2027, `Online/Friends.cs`, `SocialService`, `LocalFriends`, `Garden/PlayDate.cs`, `VisitView`, `SceneFlowFriends`; người dùng: "làm thêm phần kết bạn, nhắn tin cho bạn, khiêu chiến với bạn, qua thăm nhà bạn, 2 bé gặp nhau ở vườn nhà bạn, có thể tương tác với nhau như rượt đuổi, đánh nhau, liếm nhau...")
+- **G103 — Bạn bè: kết bạn, nhắn tin, khiêu chiến, qua thăm nhà** (02/01/2027, `Online/Friends.cs`, `SocialService`, `LocalFriends`, `Garden/PlayDate.cs`, `VisitView` (từ G116 là `YardVisit`), `SceneFlowFriends`; người dùng: "làm thêm phần kết bạn, nhắn tin cho bạn, khiêu chiến với bạn, qua thăm nhà bạn, 2 bé gặp nhau ở vườn nhà bạn, có thể tương tác với nhau như rượt đuổi, đánh nhau, liếm nhau...")
   - **Lối vào:** chân mèo ▸ Bạn bè. Chấm đỏ khi có lời mời hoặc tin chưa đọc.
   - **Kết bạn:** mỗi người có mã 8 ký tự; nhập mã là gửi lời mời, bên kia nhận mới thành bạn. Tối đa 50 bạn, 20 lời mời chờ. Hủy bạn được, chặn được.
   - **Nhắn tin:** tối đa 160 chữ, 20 tin / phút, giữ 200 tin gần nhất mỗi cặp. Kết quả trận khiêu chiến và chuyến thăm cũng ghi vào khung chat.
   - **Khiêu chiến:** bạn đang chơi thì nhận lời trong 30 giây rồi 2 người đấu thật. Bạn vắng thì đấu với bé của bạn do máy điều khiển, hỏi trước khi vào. Không tính Elo, không có Coin; giờ lớn và nhiệm vụ tính như đấu tập (G102). Vẫn cần bé từ Teen như PvP.
-  - **Qua nhà chơi:** 2 bé chạm mũi chào nhau rồi tự rủ nhau chơi; bấm nút để chọn Rượt đuổi, Đánh nhau, Liếm lông, Nằm cạnh, Nhảy nhót, Hát đối. Mới quen thì bé còn ngại, né ra khi bị liếm / nằm sát; chơi với nhau một lúc mới chịu. Chơi nhiều thì mệt, tự nằm nghỉ. Chạm bé thì bé nhảy lên mừng. Đánh nhau chỉ là đùa, không mất máu.
-  - **Bé của bạn là bản lưu** máy bạn gửi lên lần cuối, do game điều khiển; bạn không nhìn thấy buổi thăm đang diễn ra, chỉ thấy dòng ghi trong khung chat. Vườn nào cũng chung khung cảnh, khác ở đồ trang trí.
+  - **Qua nhà chơi:** 2 bé chạm mũi chào nhau rồi tự rủ nhau chơi; bấm nút để chọn Rượt đuổi, Đánh nhau, Liếm lông, Nằm cạnh, Nhảy nhót, Hát đối (thêm Cờ ca-rô: G113). Mới quen thì bé còn ngại, né ra khi bị liếm / nằm sát; chơi với nhau một lúc mới chịu. Chơi nhiều thì mệt, tự nằm nghỉ. Chạm bé thì bé nhảy lên mừng. Đánh nhau chỉ là đùa, không mất máu.
+  - **Bé của bạn là bản lưu** máy bạn gửi lên lần cuối, do game điều khiển (từ G116: bạn đang ngắm vườn thì gặp đúng bé thật, và nhiều người qua cùng lúc được); bạn không nhìn thấy buổi thăm đang diễn ra, chỉ thấy dòng ghi trong khung chat. Vườn nào cũng chung khung cảnh, khác ở đồ trang trí.
   - **Điểm thân của 2 bé:** mỗi trò 2 điểm, tối đa 20 / ngày / cặp. Mới quen 0, Quen thân 10, Bạn thân 60, Tri kỷ 160. Về nhà bé vui thêm theo điểm thân vừa nhận (tối đa 24, hết điểm trong ngày thì thôi), chạy nhảy thì tốn sức (tối đa 12). Ốm, ngủ, kiệt sức thì không đi được.
   - **Chạy chung với phần kiểm của máy chủ (G105):** mời và nhận lời khiêu chiến thì game gửi bé lúc này lên trước, máy chủ chỉ nhận bé đúng giai đoạn đã kiểm và kẹp chỉ số như đấu hạng. Trận thắng giao hữu không được tính là trận thắng 1vs1 khi kiểm Coin. Đi thăm và giao hữu không đụng tới số nào máy chủ sửa.
   - **Ẩn app lúc đang ở nhà bạn:** bé đi cùng bạn nên việc vườn chờ, như lúc đi săn, đi dạo (G107).
-  - **Chưa có máy chủ:** bạn là "hàng xóm" của game, giao diện ghi rõ. Ngày đầu 2 nhà sang làm quen, mỗi ngày thêm 1, tối đa 8. Trả lời tin nhắn bằng câu có sẵn; bé nhà họ cùng tuổi, lực chiến xấp xỉ bé mình.
+  - **Chưa có máy chủ:** bạn là "hàng xóm" của game, giao diện ghi rõ. Từ 02/01/2027 họ có đời sống riêng, và có máy chủ thì vẫn còn: xem G114.
 - **G104 — Mây suy nghĩ: thấy bé đang nghĩ gì, vì sao** (02/01/2027, `ThoughtMind.cs`, `ThoughtService`, `ThoughtCloud`, test `ThoughtTests`, `ThoughtTapTests`, ảnh `Docs/art/72_may_suy_nghi.jpg`; Dat: "làm nét lại Brain của bé, tôi cần thể hiện việc bé suy nghĩ trong game hay hơn, cá nhân hóa hơn trong suốt quá trình nuôi và phát triển của bé. Cần thể hiện được Model AI là key feature của game")
   - **Vì sao cần:** não đã học thật (nếp quen, thích / ghét, giờ của chủ, chỗ ruột) nhưng ngoài vườn bé tự đi làm việc mà không cho thấy lý do, AI chạy cũng không có dấu hiệu gì, và Baby nói câu dài như Ultimate.
   - **Mây hình "vì sao → muốn gì":** bé tự chọn việc thì mây hiện chuỗi hình lấy thẳng từ não của chính bé (`ThoughtRules.Explain`): nếp quen, giờ chờ chủ, đói / mệt, cảm giác đã học, chỗ ruột, trời, nét bẩm sinh. Cùng 1 việc, 2 bé nuôi khác nhau thì lý do khác nhau. Không nhắc tới hệ (thẻ chọn hệ vẫn giấu bé nghiêng hệ nào).
@@ -1729,7 +1740,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Kết bạn:** nút ngay trên thẻ của bé kia, gửi lời mời như nhập mã.
   - **Không có chữ tự gõ:** chỉ 8 câu có sẵn, vì ở đây toàn người lạ.
   - **Thưởng:** mỗi lượt chơi vui +5, mỗi chỗ khác nhau +3, cả ngày tối đa 24. Mất 2 / 1 năng lượng, tối đa 14 mỗi buổi. Không có Coin, không có giờ lớn.
-  - **Vắng người:** bé hàng xóm của game ra cho đủ 3 bé, ghi rõ "hàng xóm", nhường chỗ khi có người thật. Đang chơi với nhau mà bạn rủ thì bỏ ra chơi với bạn.
+  - **Vắng người:** hàng xóm của game dắt bé ra cho đủ 4 tới 6 bé (G114), thẻ của bé ghi rõ "hàng xóm", nhường chỗ khi có người thật. Đang chơi với nhau mà bạn rủ thì bỏ ra chơi với bạn.
   - **Chạy chung với G105, G107:** vui và năng lượng không thuộc phần máy chủ kiểm nên không bị kéo về. Ẩn app lúc ở công viên thì việc vườn chờ bé về. Giai đoạn và dáng bé người khác thấy là do máy họ khai, chỉ để nhìn, không có lợi gì.
   - **Chưa có máy chủ hoặc mất mạng:** chỉ gặp bé hàng xóm, màn hình ghi "Chơi một mình".
 - **G109 — Não quyết cả dáng điệu, không chỉ việc bé làm** (02/01/2027, `Manner.cs`, `Ritual.cs`, `RitualService`, `PetController.Manner.cs`, test `MannerTests`, ảnh `Docs/art/75_hai_be_dang_dieu.jpg`; Dat: "Brain hiện đang ảnh hưởng những phần nào? Tôi cần ảnh hưởng nhiều lên bé hơn để tăng tính cá nhân hóa theo từng bé")
@@ -1752,7 +1763,6 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - AI bị ngắt / viết hỏng: không chọn bừa, 2 phút sau hỏi lại. Máy chưa có AI: chờ sống đủ 12 lúc rồi luật tự chọn, không có câu nói.
     - Không có màn liệt kê nết (giữ quyết định "không có màn đã học"): bạn tự nhận ra, hoặc hỏi lúc trò chuyện vì hồ sơ gửi AI có 2 nết mới nhất.
   - **Không cộng** sức đánh, Coin, giờ lớn. Tính nết đổi nhanh hơn lúc nhỏ nên phần "ý muốn" trong thang hệ (25%) và cách bé tự đánh cũng nghiêng theo nhanh hơn. Bộ kiểm của máy chủ (G105) không đổi.
-  - **Chỗ chưa có:** đi dạo dùng nhịp riêng đã có (G51), công viên / thăm nhà (G103, G108) bé vẫn đi dáng chung, loài khác mèo giữ bộ dáng lúc rảnh của loài.
 - **G110 — Đi dạo để ngắm cảnh, mỗi chuyến 1 khác** (02/01/2027, `WalkScenic`, `WalkWonders` (luật), `WalkWonderGen` (hình), `WalkWonderView`, `WalkPeekView`, `WalkStage.Extras`, `WalkHud`, test `WalkExtrasTests`, ảnh `Docs/art/76_di_dao_moi_chuyen.jpg`; Dat: "làm lại góc camera nữa, điều chỉnh các nút xuống góc dưới nhiều hơn để người dùng ngắm cảnh... nhiều tương tác hơn... tránh đi 1 lần là chán"):
   - **Góc máy:** lùi xa, hạ thấp, bé ở 1/3 dưới màn, 2/3 trên là cây, đồi, trời. Để góc mặc định thì máy tự nghiêng chậm về phía có cảnh đẹp; kéo tay hay chọn góc khác thì máy nghe theo bạn. 6 góc sẵn đều chỉnh lại. Góc nhớ từ bản cũ bỏ 1 lần cho ai cũng thấy góc mới.
   - **Nút:** 5 nút tròn nhỏ sát đáy: trái là Về nhà, Giục bé, Ném que; phải là Góc máy, Chụp ảnh. Không chạm 6 giây thì cả hàng mờ đi, chạm bất kỳ đâu là rõ lại. Tên cảnh chỉ hiện vài giây lúc tới vùng mới.
@@ -1762,6 +1772,128 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **3 điều muốn ngắm:** mỗi chuyến 3 việc nhẹ nhàng trong 9 loại, 2 chuyến liền không trùng (trừ việc đầu). Đủ 3 thì được 1 con tem. Không đủ thì thôi, không mất gì, không đếm giờ, không Coin.
   - **Sổ tay ▸ Đi dạo:** số tem, bạn tí hon (chưa gặp thì có gợi ý), điều lạ đã thấy.
   - **Lưu:** thêm vào `WalkData`, file cũ vẫn đọc được.
+  - **Chỗ chưa có:** đi dạo dùng nhịp riêng đã có (G51), loài khác mèo giữ bộ dáng lúc rảnh của loài. Công viên và thăm nhà: xem G111.
+- **G111 — Bé mang nét riêng ra công viên và nhà bạn** (02/01/2027, `PetWays.cs`, `PlayDate`, `PlayActor`, `ParkStage`, `VisitView`, test `PetWaysTests`, ảnh `Docs/art/77_gap_nhau_khac_tinh.jpg`; Dat chọn "Làm tiếp" khi được hỏi có làm nét riêng ở công viên và nhà bạn bè không)
+  - **Người chơi khác cũng thấy đúng nét của bé:** thẻ bé gửi lên máy chủ có thêm 1 mã ngắn (tối đa 20 ký tự): 9 mức tính nết + các nết riêng (lúc nào, cử chỉ gì). Không có lời bé nói, ký ức, câu chuyện hay giờ giấc của chủ. Máy chủ chỉ cho qua mã đúng khuôn. Vé tìm trận 1vs1 không kèm mã này.
+  - **Dáng:** đi nhanh chậm, bước nảy hay thấp người, dáng lúc rảnh, lâu hay mau ngồi, kêu to nhỏ, giọng. Lúc chạy chỉ chênh một nửa để chơi đuổi vẫn bắt được nhau.
+  - **Chạm bé** ở công viên / nhà bạn: đáp theo nết của bé đó, cùng bộ 7 kiểu với vườn (G109).
+  - **Ở công viên, có bé lại gần** (2,1 m, mỗi cặp 30 giây một lần): mỗi bé đáp một kiểu. Bé quấn chủ thỉnh thoảng ngoái nhìn bạn.
+  - **2 bé chơi với nhau** (`PlayDate`, dùng cho cả 2 nơi):
+
+    | Lúc | Theo tính nết |
+    |---|---|
+    | Mới gặp | bé dạn đi tới tới 85% quãng đường và hít mũi trước; bé nhát đi thấp người, lùi lại |
+    | Tự chọn trò (nhà bạn) | hiếu động: rượt đuổi, đánh đùa; kỹ tính: liếm lông; lười: nằm cạnh; hay kêu: hát đối. Đo 10 buổi: cặp hiếu động rượt + đánh 90 lần, cặp điềm đạm 37 |
+    | Rượt đuổi, đánh đùa | ai đuổi trước, chạy được bao lâu, ra đòn liên tiếp hay né nhiều |
+    | Thắng | nết riêng "vừa thắng trận", không có thì: kiêu ngồi quay đi, hiếu động xoay vòng, tình cảm liếm an ủi |
+    | Thua | nhát lùi ra nhìn chừng, kiêu / hiếu thắng quay lưng dỗi, hiếu động đòi chơi nữa |
+    | Liếm lông | bé kỹ tính liếm lâu, bé khác liếm qua loa; bé kiêu rũ lông: vậy đủ rồi |
+    | Nhảy nhót | bé khoe nết riêng của mình, bé kia bắt chước đúng cử chỉ đó |
+
+  - **Nết riêng** làm đúng lúc: mới tới / chào xong, chơi xong, thắng, được liếm xong, ngủ dậy.
+  - **2 máy thấy như nhau:** số được làm tròn trước khi gửi và máy mình cũng dùng bản làm tròn; ở công viên trò chơi chạy theo thẻ máy chủ gửi.
+  - **Bé hàng xóm** của game: nét cố định theo mã DNA, máy tự tính nên không cần máy chủ mới. Tự rủ trò mình thích, bé lười đứng nghỉ lâu.
+  - **Bản cũ:** máy chủ cũ bỏ qua mã, game cũ không gửi mã: bé đó đi dáng chung như trước, không lỗi. Bản mạng giữ 10.
+  - Không đổi điểm thân, vui, năng lượng, Coin, sức đánh.
+- **G112 — Mùa do máy chủ định, nắng mưa tuyết, ngày đêm đổi cả vườn và đường dạo; mùa xuân trước** (02/01/2027, `SeasonData`, `SeasonBoard` (máy chủ), `WeatherService`, `Atmosphere`, `SpringGen`, `SeasonView`, `WalkWonders`, test `SeasonTests`, `WalkExtrasTests`, ảnh `Docs/art/86_mua_xuan.jpg`; Dat: "Làm phần đi dạo có thay đổi tùy theo ngày nữa, ban ngày ban đêm khác nhau, nắng mưa tuyết khác nhau. Mùa trong game do server quy định, ảnh hưởng cả vườn và đi dạo. Làm phần mùa xuân trước"):
+  - **Mùa:** máy chủ giữ lịch mùa (đổi ngay hoặc hẹn ngày bằng lệnh `season`), game tải về và nhớ, mất mạng vẫn đổi đúng ngày. Chưa nối được máy chủ lần nào, hoặc máy chủ chưa đặt lịch: mùa xuân. Hạ, thu, đông hiện chỉ đổi tỉ lệ nắng mưa tuyết, **chưa có cảnh riêng**.
+  - **Mùa xuân (vườn + đường dạo):** cỏ non lấm tấm hoa, cây lá tròn trổ hoa, phong ra lá non; khóm uất kim hương, thủy tiên, dạ lan hương ven lối; cánh hoa bay ngang; chim én lượn ban ngày lúc không mưa tuyết; bướm đông gấp rưỡi. Màn đấu và leo tháp không theo mùa.
+  - **Tuyết:** kiểu trời thứ 5. Xuân 8%, đông 34% số ngày. Hạt tuyết bay, mặt đất trắng dần, cây cỏ đọng tuyết, bé in dấu chân. Tuyết ngừng thì tan dần. Không tính là mưa (không tưới vườn, không cần lá che).
+  - **Đi dạo theo lúc:**
+
+    | Lúc | Điều lạ trên trời | Bạn tí hon | Chạm / việc muốn làm |
+    |---|---|---|---|
+    | Ngày xuân | Lốc hoa đào, Cờ cá chép | Nụ Đào | chạm lốc cho hoa tung |
+    | Đêm xuân | Hoa đêm phát sáng | Hoa Quỳnh | chạm cỏ: đom đóm bay lên; nối 3 ngôi sao (đêm quang) |
+    | Mưa | Giọt mưa biết hát | Ếch Lá (cả lúc vừa tạnh) | chạm đất cho nước bắn |
+    | Có tuyết | Bông tuyết khổng lồ | Tuyết Tròn | tung bột tuyết, rũ tuyết khỏi cây, ném cầu tuyết thay que |
+
+  - Thứ chỉ có đúng mùa thì dễ gặp hơn. Trời tuyết không có diều, bong bóng, máy bay giấy, khinh khí cầu (lúc đang rơi). Câu tả trời lúc ra cổng ghép theo giờ, mùa, thời tiết.
+  - Tổng cộng nay có 15 điều lạ, 16 bạn tí hon, 12 kiểu việc muốn làm. Luật đi dạo giữ nguyên: không thua, không giờ, không Coin.
+- **G113 — Cờ ca-rô vẽ trên đất vườn** (02/01/2027, `BoardMind.cs`, `PlayDate.Board.cs`, `BoardBed.cs`, `BoardView`, test `BoardPlayTests`, ảnh `Docs/art/81_co_ca_ro.jpg`; Dat: "Làm thêm trò tic tac toe khi bé qua vườn nhau, vẽ ô trên đất của vườn. Bé chơi bằng brain ai của mình, tùy bé thông minh hay ko"; số G112 để cho phần mùa và thời tiết)
+  - **Ở đâu:** nút thứ 7 **Cờ ca-rô** lúc thăm vườn nhà bạn; 2 bé tò mò cũng tự rủ nhau chơi. Công viên chưa có.
+  - **Diễn biến:** 2 bé cào cỏ ra một khoảng đất trên bãi cỏ trước sân đá, mỗi bé kẻ 2 đường, rồi thay nhau đi tới ô mình chọn vạch X (bé nhà mình) / O (bé bạn), quay về chỗ cho bạn kia nghĩ. Đủ 3 nét thì bé thắng chạy gạch ngang cả hàng. Bé hiếu thắng / hiếu động mà thua thì đòi gỡ, tối đa 3 ván. Một ván khoảng 30 tới 40 giây. Chơi xong cỏ mọc trùm lại; đổi trò giữa chừng thì cỏ mọc nhanh.
+  - **Nét vẽ là đất thật:** cỏ tróc từng mảng, nét là rãnh móng lõm có gờ đất 2 bên, chân kéo tới đâu nét hiện tới đó, đất vụn văng theo nhát cào. Ăn nắng, mưa, bóng như mặt vườn.
+  - **Khôn hay khờ lấy từ bộ não của chính bé** (0..100):
+
+    | Phần | Lấy từ đâu |
+    |---|---|
+    | 34% bẩm sinh | gene ẩn, cả đời không đổi |
+    | 32% được dạy | số lần chơi cùng, đi dạo, làm trò, chiều ý bé, tập, trò chuyện |
+    | 22% tò mò | tính nết |
+    | 12% biết tập trung | bớt lười, bớt nhấp nhổm |
+    | nhân theo tuổi | Baby 50%, Child 68%, Teen 84%, Adult 95%, Ultimate 100% |
+
+  - **5 điều bé biết hay chưa:** nhìn ra nước thắng, chặn bạn, chọn ô tốt, giăng bẫy 2 hướng, tính trước để né bẫy. Mỗi nước bé có thể nhìn ra hoặc sót, tùy mức khôn. Khờ, mệt thì lơ đãng nghĩ tới quả bóng, giấc ngủ rồi vạch đại.
+  - **Cùng mức khôn vẫn chơi khác nhau:** hiếu thắng lo ăn nên hay quên chặn; nhát lo thủ nên hay bỏ lỡ nước thắng; kỹ tính nghĩ lâu, ít sót; lười vạch ô gần nhất; mỗi bé có 1 ô thích riêng.
+  - **Đo 4.000 ván:** khôn 85 gặp khờ 10 thắng 84%, hòa 12%, thua 4%. 2 bé cùng rất khôn hòa 82% trở lên. Cùng mức 50, bé hiếu thắng quên chặn nhiều gấp 1,7 lần bé nhát.
+  - **Học từ ván thua:** quên chặn mà thua thì lần sau dễ nhớ chặn hơn, bị bẫy thì biết né và bắt chước chiêu đó. Có trần mỗi ngày và trần theo mức khôn, nên chơi liền chục ván không thành cao thủ.
+  - **Bộ não AI trên máy:** khi bé thấy 2, 3 ô hay như nhau thì AI chọn 1 ô và nói vì sao, bé vạch đúng ô đó. Hết ván AI nói 1 câu. Tối đa 14 nước mỗi ngày, chờ tối đa 7 giây, không kịp thì bé tự quyết. AI không được chọn ô mà bé không nghĩ ra, nên khôn khờ vẫn do bé. Chưa có AI thì mây chỉ có hình, không có câu viết sẵn trong miệng bé.
+  - **Thấy bé đang nghĩ:** mây có bàn cờ nhỏ, ô sáng chạy theo mắt bé, dấu mờ hiện thử rồi rõ lên khi quyết. Lơ đãng thì mây là chuyện đang mơ. 3 chấm và dấu lấp lánh chỉ hiện khi AI chạy thật.
+  - **Bé của bạn** chơi theo mức khôn của chính bé đó: thẻ bé gửi kèm mã 8 ký tự (mức khôn, 5 điều đã biết, ô thích; không có lời nói hay ký ức). **Cần máy chủ bản mới.** Máy chủ cũ: đoán theo tính nết và tuổi. Hàng xóm của game: cố định theo mã DNA, có bé khờ có bé sáng dạ.
+  - **Thưởng:** chỉ tính điểm thân như mọi trò khác (2 điểm, 20 điểm mỗi ngày). Không Coin, không cộng giờ lớn.
+
+- **G114 · Xóm người chơi ảo: nhiều người hơn, sống như người chơi** (Dat 02/01/2027: "Làm thêm nhiều người chơi ảo như người thật để game có nhiều người chơi"; ảnh `Docs/art/79_hang_xom.jpg`, `80_hang_xom_trong_game.jpg`)
+  - **1.200 người cùng lúc** (`Town`), trước là 600 cái tên không có đời sống. Mọi thứ tính ra từ số hiệu + giờ thật, không lưu gì, nên bạn bè, công viên, 1vs1 và máy chủ đều thấy đúng cùng 1 người đang làm đúng việc đó.
+
+    | Mỗi người có | Chi tiết |
+    |---|---|
+    | Bé riêng | DNA, tên, phụ kiện, hệ, nét riêng (G111). Bé lớn theo ngày thật: khoảng Baby 4%, Child 9%, Teen 17%, Adult 30%, Ultimate 40% |
+    | Giờ giấc | 5 nếp: dậy sớm, văn phòng, đi học, cú đêm, bận con nhỏ. Có ngày bận, giờ ngủ, cuối tuần chơi nhiều hơn. 21 giờ đông nhất (khoảng 10% cả xóm), 3 tới 5 giờ sáng gần như không ai |
+    | Việc đang làm | ở vườn, công viên, đi dạo, săn quái, 1vs1, leo tháp; vài phút đổi 1 việc. Bé chưa Teen thì không đấu, không leo tháp |
+    | Sức đấu | Elo, lực chiến theo tuổi bé, độ chăm, tay nghề; lên xuống từng ngày |
+    | Giọng nhắn tin | ấm áp, sôi nổi, nhắn cụt, hay đùa, dịu dàng |
+
+  - Người cũ nghỉ chơi, người mới vào: 40% ở 1 tới 4 tuần, còn lại 1 tới 5 tháng. Nhờ vậy lúc nào cũng có bé còn nhỏ.
+  - **Gặp họ ở đâu**
+
+    | Chỗ | Chưa có máy chủ | Có máy chủ |
+    |---|---|---|
+    | Bạn bè | tối đa 20 hàng xóm; ngày đầu 3 nhà sang làm quen, sau đó 1 hoặc 2 nhà mỗi ngày | bạn thật đứng trước, hàng xóm ở nhóm riêng, tối đa 10 và bớt dần theo số bạn thật |
+    | Quanh đây | mục mới: 3 người đang chơi lúc này, chạm để kết bạn. 5 phút đổi lượt | như bên |
+    | Nhắn tin | đang chơi thì trả lời sau vài giây, vắng thì vài phút, đang ngủ thì sáng dậy | như bên |
+    | Khiêu chiến | đang chơi thì nhận lời hoặc bận; vắng thì hỏi có đấu với bé do máy điều khiển không | như bên |
+    | Công viên | 4 bé lúc khuya tới 6 bé lúc đông, kể cả bé bạn; vào là có người sẵn, hết giờ chơi thì chào rồi về, người khác tới | như bên, người thật vào thì họ nhường chỗ |
+    | 1vs1 | ưu tiên người cùng giai đoạn, gần Elo, đang chơi; dùng đúng Elo và lực chiến của họ nếu vừa tầm | như bên |
+
+  - **Nhắn tin:** bắt ý câu bạn gõ (có dấu hay không dấu) rồi trả lời theo việc họ đang làm, tuổi bé, giờ trong ngày, không lặp câu vừa nói. Họ tự nhắn trước tối đa 4 lần / ngày cho cả xóm, cách nhau ít nhất 9 phút: bé lên giai đoạn, rủ ra công viên, kể chuyện, lâu không gặp. Rủ đấu tối đa 1 lần / ngày. Câu do mình soạn sẵn, **không dùng model AI**: model nhỏ dễ nói mình là người thật, và sức máy để dành cho não của bé. Đây là lời chủ nhà, không phải lời bé, nên không phạm luật "bé chỉ nói bằng AI".
+  - **Ở công viên** họ xử sự như người chơi: chào lại khi được chào, ra chỗ bạn rủ, nhận lời hay bận tùy người, chơi xong thì cười, không rủ dồn.
+  - **Thật thà với người chơi** (game có bán Ngọc và VIP):
+    - hồ sơ, khung nhắn tin, thẻ ở công viên, màn tìm thấy đối thủ đều ghi nhỏ "hàng xóm"; hỏi có phải người thật không thì họ nói không;
+    - không câu nào nhắc nạp, mua, VIP; không xin và không cho số điện thoại, địa chỉ; không tán tỉnh;
+    - số người thật ở công viên đếm riêng, không cộng hàng xóm;
+    - ai nhắn chuyện tự làm đau mình thì họ chỉ tới người giúp được (115, 111).
+  - **Không mở đường cày:** không Coin, giờ lớn, Elo. Điểm thân với cả xóm cộng lại tối đa 60 / ngày (mỗi nhà 20).
+  - **Bản cũ:** hàng xóm đã kết bạn giữ nguyên tên và bé. Máy chủ cũ với game mới: công viên vẫn chỉ 3 bé không tên chủ, 1vs1 không có chữ "hàng xóm". Bản mạng giữ 10.
+
+- **G115 — 21 kịch bản xem pháo hoa, thả đèn; chạm là đổi góc nhìn** (02/01/2027, `Garden/{ShowScripts,ShowRunner,ShowPlaces,ShowDirector}.cs`, `Garden/View/GardenHabits.Show.cs`, `GardenCamera.PlayShot(held)`, `GardenInputRouter.ShowTouch`, test `ShowScriptsTests` + `GardenTapTests/ShowTapTests`; Dat: "Mấy phần bé sợ này nọ rồi, giờ chỉ còn 1 kịch bản chung. Làm nhiều kịch bản khác nhau và tap ko dismiss mà chỉ thay đổi góc nhìn. Auto chạy cảnh theo kịch bản từng món"). Ảnh `Docs/art/83_kich_ban_phao_hoa.jpg`.
+  - **Vì sao chỉ còn 1 kịch bản:** từ G83 máy quay đứng yên nhìn lên trời nên bé sợ chạy đi là ra khỏi hình; bé lại quen tiếng nổ quá nhanh, xem vài lần là bé nào cũng chỉ ngồi ngắm; chạm đất hay kéo màn hình thì cảnh tắt.
+  - **Mỗi món một bộ riêng:**
+
+    | Món | Kịch bản |
+    |---|---|
+    | Pháo nhỏ (7) | **thích:** Đuổi tàn lửa, Ngồi ngắm, Giật mình rồi mê · **hơi sợ:** Núp sau vòm hoa, Bạo dần · **sợ:** Chui bụi · **rất sợ:** Nép vào bạn |
+    | Pháo lớn (9) | **thích:** Nhảy múa dưới pháo, Ngắm từ thềm nhà, Chạy vòng quanh pháo · **hơi sợ:** Từ vòm hoa ra ghế gỗ, Núp sau gốc cây, Lấy hết can đảm · **sợ:** Trong bụi thò đầu · **rất sợ:** Chạy loạn rồi trốn chòi, Nấp sau quầy hàng |
+    | Đèn trời (5) | **thích:** Tiễn đèn, Chạy theo đèn, Nằm ngửa ngắm sao, Sợ đèn rồi quen, Vẫy chào |
+
+  - **Chọn kịch bản nào:** nỗi sợ hôm đó (`ShowRules`) chọn nhóm, tính cách hợp thì dễ gặp gấp 3, 9 kịch bản vừa xem nhường lượt nên không lặp lại ngay. Xem nhiều thì bớt sợ tối đa 0,1 (trước 0,35), tâm trạng mỗi hôm lệch ±0,25 (trước ±0,08): bé nhát vẫn có lúc sợ, bé gan vẫn có lúc giật mình.
+  - **Tự chạy từ đầu tới cuối:** hộp pháo chờ bé vào chỗ rồi mới châm ngòi (tối đa 7 giây). Từng nhịp bám theo tiếng nổ thật. Cả cảnh dài khoảng 15 đến 23 giây, có đoạn kết rồi tự về góc quen, không có nút bỏ qua. Bé bị gọi đi giữa chừng thì cảnh vẫn chạy tới hết.
+  - **Chạm = đổi góc:** Mặt bé → Sau lưng bé → Bầu trời → Từ trên cao → Tự động (kịch bản tự cắt góc). Góc trùng với hình đang xem, hoặc từ sau lưng bé không thấy trời, thì bỏ qua. Kéo = xoay nhìn quanh, thả 1,6 giây thì máy tự trả về. Trong lúc đó không lệnh nào tới bé.
+  - **Máy quay tự né** cây, bụi, nhà, chòi, quầy, ghế, chân vòm hoa; bé chạy làm vật che mất thì cắt sang chỗ khác, không sớm hơn 1,3 giây một lần. Tim và dấu chân mèo luôn quay mặt về máy.
+  - **Không câu thoại nào của bé viết sẵn:** dòng báo mở màn là lời của game.
+
+- **G116 — Cổng vườn đóng mở, nhiều bạn qua cùng lúc, mỗi lúc 1 trận** (02/01/2027, `Core/Park/MeetPlace.cs` (`YardPlan`, `VisitRules`), `Online/{Park.Yard,LocalYard,LocalFriends.Gate,YardUrge}.cs`, `Garden/Park/{YardMap,YardCast}.cs`, `GardenGateView`, `Walk/View/{YardCrew,YardVisit,YardHost}.cs`, `SceneFlowYard`, máy chủ `GameStore.Gate.cs`; test `YardTests`, `SocialTests`, `GateServerTests`; Dat: "Làm thêm phần đóng cổng để ko ai qua vườn. Mở cổng thì bạn bè qua dc. Cho nhiều người qua cùng lúc dc. Nhưng các phần game như tic tac toe thì chỉ 1 trận cùng thời điểm thôi", "Nếu đóng cổng thì ai muốn qua chơi phải request vào hộp thư", "Mỗi lần request hiệu lực 15p, nếu dc approve mà vào sau thời gian đó thì invite mất hiệu lực"). Ảnh `Docs/art/85_cong_vuon.jpg`.
+  - **Cổng:** 2 cánh gỗ ở góc phải phía trước. Chạm cổng, hoặc hàng "Cổng vườn đang mở / đóng" ở thẻ Bạn bè, để đổi. Người chơi mới và người chơi cũ đều bắt đầu với cổng mở, như trước nay.
+  - **Cổng mở:** bạn bè qua lúc nào cũng được, tối đa 4 bé khách cùng bé chủ nhà.
+  - **Cổng đóng:** ai muốn qua thì bấm **Xin qua chơi** ở thẻ của bạn. Lời xin nằm trên cùng trong hòm thư của chủ nhà, cờ hòm thư dựng lên, có đồng hồ đếm ngược và 2 nút ngang hàng **Mời qua chơi** / **Để hôm khác**.
+  - **Hiệu lực 15 phút, tính từ lúc gửi.** Được mời ở phút thứ 10 thì còn 5 phút để vào. Hết giờ thì lời xin tự biến khỏi hòm thư, lời mời cũng mất. Đã vào rồi thì chơi tiếp bình thường. Giờ do máy chủ tính, chỉnh giờ điện thoại không kéo dài được. Đổi số phút hoặc mốc tính: chỉ sửa `VisitRules.Minutes`, `VisitRules.EndsMs`.
+  - **Không dồn thư:** mỗi người chỉ có 1 lời xin ở mỗi nhà, chờ nhiều nhất 5 nhà; 1 nhà nhận nhiều nhất 20 lời xin đang chờ. Bị từ chối thì 5 phút sau mới xin lại được. Mở cổng ra thì mọi lời xin được gỡ, người đang chờ được báo qua luôn.
+  - **Đóng cổng lúc đang có khách:** các bé chơi nốt trò đang dở (nhiều nhất 30 giây) rồi về.
+  - **Mỗi lúc 1 trận:** cờ ca-rô, rượt đuổi, đánh nhau dùng chung bãi lớn trước nhà nên phải chờ lượt ("Bơ và Kem đang chơi dở, xong trận đó rồi tới lượt mình nhé"). Trò hiền (liếm lông, nằm cạnh, nhảy nhót, hát đối) ra 2 bãi nhỏ, chơi được cùng lúc với trận. Bé rảnh đứng trên bãi thì tự lùi ra mép ngồi xem. 2 bé do máy điều khiển đang đánh trận mà có người thật muốn chơi thì nhường sân.
+  - **Chủ nhà đang ngắm vườn:** khách hiện ngay trong vườn, chơi với đúng bé thật. Chạm 1 bé khách để rủ chơi. Bé đang ngủ hoặc đang bận thì từ chối và nói lý do. **Chủ nhà vắng:** bé ở nhà là bản gửi lên lần cuối, tự tiếp khách (như G103).
+  - **Mọi máy thấy cùng 1 cảnh:** cùng hạt ngẫu nhiên thì diễn ra y như nhau (như công viên, G108), nước cờ gửi qua máy chủ. Vào xem giữa ván cũng thấy đúng bàn cờ.
+  - **Hàng xóm của game** cũng theo cổng: có nhà đóng cổng vài giờ, trả lời lời xin trong vài giây nếu đang chơi. Cổng mình mở: họ tự ghé, nhiều nhất 2 bé cùng lúc và 8 lượt mỗi ngày, mỗi lượt 2,5 đến 5 phút, nhường chỗ khi bạn thật qua. Cổng đóng: cả ngày chỉ xin 2 lần.
+  - **Không mở thêm đường cày:** tiếp khách không có Coin, giờ lớn, Elo. Bé vui lên chung trần mỗi ngày với công viên và tốn sức như thường. Điểm thân giữ trần mỗi ngày của G103.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

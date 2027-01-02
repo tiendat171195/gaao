@@ -65,6 +65,8 @@ namespace PawAI.Online
         /// <summary>Thư gửi mọi người chơi. Máy chủ bản cũ chưa có đường dẫn này thì trả 404, game bỏ qua.</summary>
         public void Notices(Action<ApiResult<NoticesReply>> done) => Call("GET", "/v1/notices", null, done, false);
 
+        public void Season(Action<ApiResult<SeasonReply>> done) => Call("GET", "/v1/season", null, done, false);
+
         public void Guest(GuestRequest body, Action<ApiResult<AuthReply>> done) => Call("POST", "/v1/auth/guest", body, done, false);
 
         public void Me(Action<ApiResult<MeReply>> done) => Call("GET", "/v1/me", null, done);
@@ -90,7 +92,13 @@ namespace PawAI.Online
 
         // ---- bạn bè (G103) ----
 
-        public void Friends(Action<ApiResult<FriendsReply>> done) => Call("GET", "/v1/friends", null, done);
+        public void Friends(Action<ApiResult<FriendsReply>> done) => Call("GET", "/v1/friends?gate=1", null, done);   // gate=1: bản game này biết xem cổng vườn (G116)
+
+        /// <summary>G116: đóng / mở cổng vườn; xin qua nhà bạn, rút lời xin; trả lời người xin qua nhà mình.</summary>
+        public void SetGate(bool open, Action<ApiResult<FriendsReply>> done) => Call("PUT", "/v1/me/gate", new GateRequest { Open = open }, done);
+        public void Knock(string id, Action<ApiResult<FriendsReply>> done) => Call("POST", "/v1/friends/" + Uri.EscapeDataString(id) + "/knock", null, done);
+        public void CancelKnock(string id, Action<ApiResult<FriendsReply>> done) => Call("DELETE", "/v1/friends/" + Uri.EscapeDataString(id) + "/knock", null, done);
+        public void AnswerKnock(string id, bool yes, Action<ApiResult<FriendsReply>> done) => Call("POST", "/v1/friends/" + Uri.EscapeDataString(id) + "/knock/answer", new KnockAnswer { Yes = yes }, done);
 
         public void AddFriend(string code, Action<ApiResult<FriendsReply>> done) => Call("POST", "/v1/friends/add", new AddFriendRequest { Code = code }, done);
 

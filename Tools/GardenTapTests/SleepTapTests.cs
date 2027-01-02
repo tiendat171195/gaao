@@ -147,6 +147,13 @@ namespace GardenTapTests
                 Step(0.03f);
             }
 
+            /// <summary>1 mẫu ngón tay bất kỳ (kéo, chụm, giữ).</summary>
+            public void Touch(PointerPhase phase, Vector2 at, int count = 1, Vector2 second = default)
+            {
+                _next = new PointerSample { Phase = phase, Position = at, Second = second, Count = count, Time = Time.unscaledTime };
+                Step(0.03f);
+            }
+
             public void DoubleTap(Vector2 at)
             {
                 Tap(at);

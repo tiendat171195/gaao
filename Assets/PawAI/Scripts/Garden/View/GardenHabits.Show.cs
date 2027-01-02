@@ -1,26 +1,35 @@
+using System.Collections.Generic;
 using PawAI.Core;
-using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Pet;
 using PawAI.Pet.View;
 using UnityEngine;
+using NVec2 = System.Numerics.Vector2;
+using NVec3 = System.Numerics.Vector3;
 
 namespace PawAI.Garden.View
 {
     /// <summary>
-    /// Bé xem pháo hoa / đèn trời mua ở quầy (Dat 18/12: "bé chiêm ngưỡng pháo hoa hoặc sợ núp sau cây hoặc chui vào góc, bụi cây").
-    /// Luật chọn phản ứng (gan dạ, tính cách, đã xem mấy lần) ở <c>ShowRules</c> (Economy); ở đây chỉ diễn:
-    /// <list type="bullet">
-    /// <item>ShowWatch: tới chỗ ngồi cạnh hộp pháo (SkyStage.PetSpot, 26/12), ngồi ngẩng nhìn, mỗi tiếng nổ nhún lên reo, hết thì vẫy đuôi.</item>
-    /// <item>ShowPeekTree: chạy ra núp sau gốc cây gần nhất (phía khuất hộp pháo), khom thấp ló nhìn; nổ to thì rụt lại, giật tai.</item>
-    /// <item>ShowHideBush: lao vào bụi cây gần nhất nằm im, bụi run theo từng tiếng nổ; hết nổ mới rón rén chui ra.</item>
-    /// <item>ShowHideCorner: chạy vào góc ổ ngủ (mái hiên chòi), quay lưng lại, co rúm; hết nổ đứng dậy liếm lông cho bình tĩnh.</item>
-    /// </list>
+    /// Bé diễn theo kịch bản pháo hoa / đèn trời (2/1; 21 kịch bản ở <see cref="ShowScripts"/>, mỗi món một bộ). Ở đây chỉ diễn: chạy tới chỗ của nhịp, giữ dáng,
+    /// làm động tác, phản xạ với tiếng nổ. Máy quay cũng đọc <see cref="ShowRunner"/> đó qua <see cref="ShowDirector"/> (GardenScene.PlaySkyShow).
+    /// Hộp pháo chờ bé vào chỗ mở màn rồi mới châm ngòi. Bé bị gọi đi giữa chừng thì pháo và máy quay vẫn chạy tới hết kịch bản.
     /// </summary>
     public sealed partial class GardenHabits
     {
         private ToyShowView _show;
-        private int _bangSeen;
+        private ShowRunner _run;
+        private ShowDirector _director;
+        private ShowPlaces _places;
+        private Vector3 _lanternAt;
+        private float _petTall = 0.6f, _bangT, _shotAt, _showT;
+        private int _bangSeen, _actSeen, _showBush = -1, _lap, _showBang;
+        private bool _showLantern;
+        private NVec2 _showFrom;
+        private Vector3 _spotAt;
+        private static readonly List<string> Recent = new List<string>();
+
+        /// <summary>Bảng DEV: ép diễn đúng kịch bản này (Id). null = tự chọn.</summary>
+        public static string ForceScript { get; set; }
 
         /// <summary>Có bụi cây trong tầm chạy của bé (ShopService hỏi trước khi chọn phản ứng "chui bụi").</summary>
         public bool BushNearPet()
@@ -31,222 +40,231 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>
-        /// Đặt hộp pháo hoa / đèn trời ở sân khấu giữa vườn (<see cref="SkyStage"/>) rồi cho bé phản ứng `reaction`. wish = điều ước ghi trên đèn.
-        /// Trả màn diễn (null = không có bé trong vườn). Bé đang ngủ / bận thì pháo vẫn bắn, chỉ là bé không phản ứng.
+        /// Đặt hộp pháo hoa / đèn trời ở sân khấu giữa vườn (<see cref="SkyStage"/>), chọn kịch bản theo phản ứng `reaction` + tính cách, rồi cho bé diễn.
+        /// wish = điều ước ghi trên đèn. Trả kịch bản (null = không có bé trong vườn).
         /// </summary>
-        public ToyShowView PlayShow(ShopGood good, int rockets, HabitKind reaction, string wish = "")
+        public ShowScript PlayShow(ShopGood good, int rockets, HabitKind reaction, string wish = "")
         {
             PetController pc = _pet?.Invoke();
             if (pc == null) return null;
             StopShow();
-            Vector3 at = SkyStage.Spot.ToGarden();
-            ToyShowView show = ToyShowView.Play(transform, good, at, rockets, wish);
+            Personality who = _pets?.Current?.Hidden != null ? _pets.Current.Hidden.Personality : Personality.Calm;
+            ShowScript script = ShowScripts.Find(ForceScript);
+            if (script == null || !script.Plays(good)) script = ShowScripts.Pick(good, reaction, who, Recent, Random.value);
+            if (script == null) return null;
+            Recent.Remove(script.Id);
+            Recent.Add(script.Id);
+            if (Recent.Count > 9) Recent.RemoveAt(0);
+
+            ToyShowView show = ToyShowView.Play(transform, good, SkyStage.Spot.ToGarden(), rockets, wish, true);
             _show = show;
-            _bangSeen = 0;
-            if (HabitService.IsShowReaction(reaction) && _pets != null && _pets.HasPet)
-            {
-                float secs = Mathf.Clamp(show.Seconds + 7f, 10f, HabitService.ShowSeconds + 4f);
-                pc.BeginHabit(new HabitPlan { Kind = reaction, Seconds = secs, Voice = HabitService.VoiceOf(reaction) });
-            }
-            return show;
+            _showLantern = show.IsLantern;
+            _bangSeen = _showBang = _lap = 0;
+            _shotAt = _showT = 0f;
+            _places = new ShowPlaces(_layout, TreeSpots?.Invoke(), Bushes?.Invoke()?.Spots);
+            _showFrom = pc.transform.position.ToGround();
+            _showBush = _places.NearestBush(_showFrom);
+            _petTall = Sa(pc) is SpeciesAvatar sa ? Mathf.Clamp(sa.HeadTop.y - pc.transform.position.y, 0.3f, 1.8f) : 0.6f;
+            _run = new ShowRunner(script);
+            _director = new ShowDirector(_places, GardenGround.Height);
+            _actSeen = 0;
+            _spotAt = pc.transform.position;
+            if (_pets != null && _pets.HasPet)
+                pc.BeginHabit(new HabitPlan { Kind = script.Reaction, Seconds = show.Seconds + 24f, Voice = VoiceMood.Ask });
+            return script;
         }
 
-        /// <summary>Đang có màn pháo hoa / đèn trời (null = không).</summary>
+        /// <summary>Đang có màn pháo hoa / đèn trời, trời còn sẩm (null = không).</summary>
         public ToyShowView Show => _show != null && !_show.Finished ? _show : null;
+
+        /// <summary>Kịch bản còn đang chạy (kể cả đoạn kết sau quả cuối): máy quay do đạo diễn cầm, chạm là đổi góc.</summary>
+        public bool InShow => _run != null && !_run.Over;
+
+        /// <summary>Đạo diễn máy quay của màn này.</summary>
+        public ShowDirector Director => InShow ? _director : null;
 
         /// <summary>Dẹp màn đang diễn (bắn hộp mới, vào trận, đi dạo).</summary>
         public void StopShow()
         {
             if (_show != null) Destroy(_show.gameObject);
             _show = null;
+            _run = null;
+            _director = null;
         }
 
-        private Vector3 ShowAt(Vector3 pos) => _show != null ? _show.At : pos + Vector3.forward * 3f;
+        /// <summary>Khung hình máy quay ở giây `t` của cảnh quay (GardenCamera gọi mỗi khung).</summary>
+        public SkyPose ShowShot(float t, float aspect)
+        {
+            float dt = Mathf.Max(0f, t - _shotAt);
+            _shotAt = t;
+            PetController pc = _pet?.Invoke();
+            Vector3 pet = pc != null ? pc.transform.position : _spotAt;
+            float face = float.NaN;
+            if (_run != null && _run.Acting.Look != ShowLook.You)
+            {
+                bool near = _run.Arrived || Flat(_spotAt - pet).sqrMagnitude < 6.25f;   // sắp tới nơi: đặt máy sẵn theo hướng bé sẽ quay mặt, khỏi phải vòng theo
+                Vector3 to = near ? FaceTo(_run.Acting, _run.Arrived ? pet : _spotAt) - (_run.Arrived ? pet : _spotAt) : _spotAt - pet;
+                if (Flat(to).sqrMagnitude > 0.04f) face = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            }
+            var f = new ShowFrame
+            {
+                Pet = pet.ToNumerics(), Goal = _spotAt.ToNumerics(), PetYaw = pc != null ? pc.transform.eulerAngles.y : SkyStage.Yaw, PetTall = _petTall, FaceYaw = face,
+                Lantern = _lanternAt.ToNumerics(), IsLantern = _showLantern, T = _showT, Aspect = aspect,
+            };
+            return _director != null ? _director.Step(dt, _run.Cam, _run.CamSerial, f) : SkyStage.Fireworks(0f, aspect);
+        }
 
-        private bool ShowOver => _show == null || _show.Finished;
+        /// <summary>Mỗi khung: kịch bản tiến lên, hộp pháo châm ngòi khi bé vào chỗ. Chạy cả khi bé đã bỏ đi.</summary>
+        private void TickShow(PetController pc, float dt)
+        {
+            if (_run == null || _run.Over) return;
+            if (_show != null)
+            {
+                _lanternAt = _show.IsLantern ? _show.LanternAt : _show.At;
+                _showBang = _show.Bangs;
+                _showT = _show.T;
+            }
+            bool acting = pc != null && _plan != null && HabitService.IsShowReaction(_plan.Kind);
+            bool there = !acting || (_actSeen == _run.ActSerial && pc.GroundDistance(_spotAt) < 0.32f);
+            _run.Step(dt, _showBang, _show == null || _show.Finished, there);
+            if (_run.Ready && _show != null) _show.Light();
+        }
 
         private void BeginShow(HabitPlan plan, Vector3 pos)
         {
-            Vector3 at = ShowAt(pos);
-            Vector3 away = Flat(pos - at);
-            if (away.sqrMagnitude < 0.01f) away = Vector3.back;
-            away.Normalize();
-            _bangSeen = _show != null ? _show.Bangs : 0;
-            switch (plan.Kind)
-            {
-                case HabitKind.ShowPeekTree:
-                    PickTree(pos);
-                    if (Vector3.Distance(Flat(_tree), Flat(pos)) > 14f) goto case HabitKind.ShowHideCorner;   // không có cây gần
-                    Vector3 behind = Flat(_tree - at);
-                    if (behind.sqrMagnitude < 0.01f) behind = away;
-                    _goal = _tree + behind.normalized * (0.85f * _treeScale);   // phía khuất hộp pháo
-                    _goal.y = 0f;
-                    break;
-                case HabitKind.ShowHideBush:
-                {
-                    GardenBushes bushes = Bushes?.Invoke();
-                    _bush = bushes != null ? bushes.Nearest(pos, 14f) : -1;
-                    if (_bush < 0) goto case HabitKind.ShowHideCorner;   // không có bụi gần: trốn vào góc
-                    var spot = bushes.Spots[_bush];
-                    _goal = new Vector3(spot.Front.X, 0f, spot.Front.Y);
-                    _anchor = new Vector3(spot.Pos.X, spot.Pos.Y, spot.Pos.Z);
-                    break;
-                }
-                case HabitKind.ShowHideCorner:
-                    plan.Kind = HabitKind.ShowHideCorner;
-                    _goal = new Vector3(GardenSpots.BedShelter.X, 0f, GardenSpots.BedShelter.Y);
-                    if (Vector3.Distance(_goal, at) < 3f) _goal = PointNear(pos + away * 5f, 0f, 1.5f);   // ổ ngủ ngay cạnh hộp pháo: chạy xa ra
-                    break;
-                default:   // ShowWatch: ngồi cạnh hộp pháo, quay lưng về máy quay
-                    _goal = (_show != null && _show.IsLantern ? SkyStage.LanternPetSpot : SkyStage.PetSpot).ToWorld();
-                    break;
-            }
+            _actSeen = 0;
+            if (_run == null || _run.Over) plan.Seconds = 0.1f;   // bảng DEV / file cũ gọi mà không có màn diễn nào: thôi
+        }
+
+        private Vector3 SpotOf(ShowBeat b, Vector3 pos)
+        {
+            if (b.Go == ShowSpot.Lap) return ShowPlaces.Lap(_lap).ToGarden();
+            if (b.Go == ShowSpot.Stay) return pos;
+            return _places.At(b.Go, _showFrom, _petTall, Mathf.Max(1, _showBang), _showBush, _showLantern, _lanternAt.ToGround()).ToGarden();
         }
 
         private void ShowReact(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
         {
-            Vector3 at = ShowAt(pos);
-            Vector3 sky = _show != null ? _show.LookAt : at + Vector3.up * 5f;   // dõi theo quả đang bay / chiếc đèn
-            bool bang = _show != null && _show.Bangs > _bangSeen;
-            float loud = bang ? _show.LastBang : 0f;
-            if (bang) _bangSeen = _show.Bangs;
-            bool scared = _plan.Kind != HabitKind.ShowWatch;
-            if (_phase == 0)   // tới chỗ xem / chỗ núp: sợ thì chạy thục mạng
+            if (_run == null || _run.Over) { Done(pc); return; }
+            ShowBeat b = _run.Acting;
+            bool fresh = _actSeen != _run.ActSerial;
+            if (fresh)
             {
-                if (scared) sa?.SetProwl(0.35f);
-                pc.HabitMove(_goal, scared || pc.GroundDistance(_goal) > 3f, scared ? 1.25f : 1.15f);   // ở xa thì chạy lại cho kịp quả đầu
-                if (bang && scared) Voice(VoiceMood.Surprise);
-                if (pc.GroundDistance(_goal) < 0.3f || _phaseT > (scared ? 8f : 11f))
-                {
-                    Phase(1);
-                    _count = 0;
-                    if (_plan.Kind == HabitKind.ShowWatch) Idle(pc, IdleAct.Sit, 2f);
-                }
+                _actSeen = _run.ActSerial;
+                _spotAt = SpotOf(b, pos);
+                if (b.Say.HasValue) Voice(b.Say.Value);
+                if (b.Go == ShowSpot.Bush || b.Go == ShowSpot.BushMouth) _boundBushes?.Rustle(_showBush, 0.8f, 3);
+                if (b.Act != ShowAct.None) Act(pc, b.Act, pos);
+            }
+            else if (b.Go == ShowSpot.UnderLantern) _spotAt = SpotOf(b, pos);
+            bool bang = _showBang > _bangSeen;
+            _bangSeen = _showBang;
+            float loud = _show != null ? _show.LastBang : 0f;
+
+            bool moving = b.Go != ShowSpot.Stay && pc.GroundDistance(_spotAt) > (b.Go == ShowSpot.UnderLantern ? 0.45f : 0.25f) && (b.Go == ShowSpot.Lap || b.Go == ShowSpot.UnderLantern || !_run.Arrived);
+            if (b.Go == ShowSpot.Lap && !moving)   // tới 1 điểm trên vòng thì nhắm điểm kế: chạy liền một mạch
+            {
+                _lap++;
+                _spotAt = ShowPlaces.Lap(_lap).ToGarden();
+                moving = true;
+            }
+            bool low = b.Pose == ShowPose.Crouch || b.Pose == ShowPose.Cower;
+            pc.HabitSit = !moving && b.Pose == ShowPose.Sit && b.Act != ShowAct.Hop && b.Act != ShowAct.Leap;
+            pc.HabitBelly = !moving && b.Pose == ShowPose.Belly ? 1f : 0f;
+            pc.HabitLook = EyesOn(b, pos);
+            _bangT = bang && b.OnBang == ShowBang.Flinch ? 0.7f : Mathf.Max(0f, _bangT - dt);
+            float prowl = moving ? (low && b.Run ? 0.35f : low ? 0.6f : 0f) : b.Pose == ShowPose.Cower ? 1f : b.Pose == ShowPose.Crouch ? (_bangT > 0f ? 1f : 0.55f) : 0f;
+            sa?.SetProwl(prowl);
+            if (moving)
+            {
+                // nhịp đầu mà bé đang ở xa: chạy cho nhanh, đừng để bạn chờ
+                bool run = b.Run || (_run.Index == 0 && pc.GroundDistance(_spotAt) > 2.5f);
+                pc.HabitMove(_spotAt, run, b.Run ? b.Speed : run ? 1.25f : 1f);
                 return;
             }
-            switch (_plan.Kind)
+            pc.HabitHold(FaceTo(b, pos));
+            if (bang && b.OnBang != ShowBang.None) OnBang(pc, b.OnBang, pos, loud);
+        }
+
+        private Vector3? EyesOn(ShowBeat b, Vector3 pos)
+        {
+            switch (b.Look)
             {
-                case HabitKind.ShowWatch:
-                    if (_phase == 1)
-                    {
-                        pc.HabitHold(sky);
-                        if (bang && loud > 0f)   // mỗi tiếng nổ: nhún lên reo, lấp lánh vui
-                        {
-                            _count++;
-                            if (_count % 2 == 1) pc.Avatar?.PlayHop();
-                            if (_count % 3 == 1) Voice(VoiceMood.Happy);
-                            _g.Burst(pos + Vector3.up * 0.7f, new Color(2.2f, 1.9f, 1.1f), 5, 1.2f, 0.04f, 0.35f, null, 0f, 2f);
-                        }
-                        if (ShowOver && _phaseT > 1.5f)
-                        {
-                            Phase(9);
-                            Voice(VoiceMood.Content);
-                            Idle(pc, IdleAct.TailFlick, 1.6f);
-                        }
-                    }
-                    else
-                    {
-                        pc.HabitHold();
-                        if (_phaseT > 2f) Done(pc);
-                    }
+                case ShowLook.Sky: return _show != null ? _show.LookAt : (Vector3?)null;   // dõi theo quả đang bay / chiếc đèn
+                case ShowLook.Box: return _show != null ? _show.At + Vector3.up * 0.3f : (Vector3?)null;
+                case ShowLook.You: return Camera.main != null ? Camera.main.transform.position : (Vector3?)null;
+                default: return null;
+            }
+        }
+
+        private Vector3 FaceTo(ShowBeat b, Vector3 pos)
+        {
+            Vector3 box = SkyStage.Spot.ToGarden();
+            switch (b.Look)
+            {
+                case ShowLook.Box: return box;
+                case ShowLook.Away: return pos + Flat(pos - box).normalized * 3f;
+                case ShowLook.You: return Camera.main != null ? Camera.main.transform.position : box;
+                default: return _showLantern ? _lanternAt : (SkyStage.Spot + SkyStage.Away * SkyStage.BurstAway).ToGarden();
+            }
+        }
+
+        private void Act(PetController pc, ShowAct act, Vector3 pos)
+        {
+            SpeciesAvatar sa = Sa(pc);
+            switch (act)
+            {
+                case ShowAct.Sniff: Idle(pc, IdleAct.Sniff, 1.1f); break;
+                case ShowAct.Hop: pc.Avatar.PlayHop(); break;
+                case ShowAct.Leap: pc.Pounce(); break;
+                case ShowAct.Spin: pc.Avatar.PlayHop(); break;
+                case ShowAct.PawWave: sa?.PlayEmote(PetEmote.PawBat, 0.6f); break;
+                case ShowAct.Wiggle: sa?.PlayEmote(PetEmote.ButtWiggle); break;
+                case ShowAct.Groom: Idle(pc, IdleAct.Groom, 2f); break;
+                case ShowAct.Stretch: Idle(pc, IdleAct.Stretch, 2f); break;
+                case ShowAct.Yawn: pc.Avatar.PlayYawn(); break;
+                case ShowAct.Scan: Idle(pc, IdleAct.ScanAround, 1.2f); break;
+                case ShowAct.TailFlick: Idle(pc, IdleAct.TailFlick, 2f); break;
+                case ShowAct.ShakeOff: sa?.PlayEmote(PetEmote.ShakeOff); break;
+                case ShowAct.Sigh: sa?.PlayEmote(PetEmote.Sigh); break;
+                case ShowAct.Howl: Idle(pc, IdleAct.Howl, 1.8f); break;
+                case ShowAct.Flop: sa?.PlayEmote(PetEmote.Flop); break;
+            }
+        }
+
+        private void OnBang(PetController pc, ShowBang kind, Vector3 pos, float loud)
+        {
+            if (_showLantern) return;
+            switch (kind)
+            {
+                case ShowBang.Hop:
+                case ShowBang.Cheer:
+                    if (kind == ShowBang.Hop || _showBang % 2 == 1) pc.Avatar.PlayHop();
+                    if (_showBang % 3 == 1) Voice(VoiceMood.Happy);
+                    Sparkle(pos);
                     break;
-                case HabitKind.ShowPeekTree:
-                    if (_phase == 1)
+                case ShowBang.Dance:   // nhún, xoay người, khua chân: mỗi tiếng nổ một kiểu
+                    switch (_showBang % 3)
                     {
-                        pc.HabitHold(at);
-                        _swept = Mathf.MoveTowards(_swept, 0.55f, dt * 0.8f);   // khom thấp ló đầu nhìn
-                        if (bang)   // nổ: rụt lại, giật tai
-                        {
-                            _swept = 1f;
-                            Idle(pc, IdleAct.EarTwitch, 0.8f);
-                            if (loud >= 1f) Voice(VoiceMood.Surprise);
-                        }
-                        sa?.SetProwl(_swept);
-                        if (ShowOver && _phaseT > 1.5f)
-                        {
-                            Phase(9);
-                            sa?.SetProwl(0f);
-                            pc.HabitMove(_goal + Flat(at - _goal).normalized * 0.8f, false, 0.7f);   // bước ra ngó xem hết chưa
-                            Voice(VoiceMood.Ask);
-                        }
+                        case 0: Sa(pc)?.PlayEmote(PetEmote.PawBat, 0.5f); break;
+                        case 1: Sa(pc)?.PlayTrick(TrickKind.Spin); break;
+                        default: pc.Avatar.PlayHop(); break;
                     }
-                    else
-                    {
-                        if (_phaseT > 1.2f) pc.HabitHold(at);
-                        if (_phaseT > 1.3f && _phaseT - dt <= 1.3f) Idle(pc, IdleAct.Groom, 1.4f);
-                        if (_phaseT > 3f) Done(pc);
-                    }
+                    if (_showBang % 3 == 1) Voice(VoiceMood.Happy);
+                    Sparkle(pos);
                     break;
-                case HabitKind.ShowHideBush:
-                {
-                    GardenBushes bushes = _boundBushes;
-                    if (bushes == null || _bush < 0) { Done(pc); return; }
-                    var spot = bushes.Spots[_bush];
-                    Vector3 center = new Vector3(_anchor.x, 0f, _anchor.z);
-                    if (_phase == 1)   // lách vào giữa bụi
-                    {
-                        sa?.SetProwl(0.95f);
-                        pc.HabitMove(center + Flat(_goal - center).normalized * 0.12f, false, 0.7f);
-                        if (pc.GroundDistance(center) < spot.Radius * 0.35f || _phaseT > 4f)
-                        {
-                            Phase(2);
-                            bushes.Rustle(_bush, 0.8f, 3);
-                        }
-                    }
-                    else if (_phase == 2)   // nằm im, bụi run theo tiếng nổ
-                    {
-                        pc.HabitHold(_goal);
-                        sa?.SetProwl(1f);
-                        if (bang) bushes.Rustle(_bush, 0.4f + loud * 0.4f, loud >= 1f ? 2 : 1, true);
-                        if (ShowOver && _phaseT > 2f)
-                        {
-                            Phase(3);
-                            sa?.SetProwl(0.5f);
-                            bushes.Rustle(_bush, 0.7f, 3);
-                            pc.HabitMove(_goal + Flat(_goal - center).normalized * 0.5f, false, 0.6f);   // rón rén chui ra
-                            Voice(VoiceMood.Ask);
-                        }
-                    }
-                    else
-                    {
-                        if (_phaseT > 1f)
-                        {
-                            sa?.SetProwl(0f);
-                            pc.HabitHold();
-                        }
-                        if (_phaseT > 1.1f && _phaseT - dt <= 1.1f) Idle(pc, IdleAct.ScanAround, 1.2f);
-                        if (_phaseT > 2.8f) Done(pc);
-                    }
+                case ShowBang.Flinch:
+                    Idle(pc, IdleAct.EarTwitch, 0.8f);
+                    if (loud >= 1f && Random.value < 0.35f) Voice(VoiceMood.Surprise);
                     break;
-                }
-                default:   // ShowHideCorner
-                    if (_phase == 1)
-                    {
-                        pc.HabitHold(pos + Flat(pos - at));   // quay lưng về phía tiếng nổ
-                        sa?.SetProwl(1f);
-                        if (bang)
-                        {
-                            Idle(pc, IdleAct.EarTwitch, 0.8f);
-                            if (Random.value < 0.4f) Voice(VoiceMood.Sad);
-                        }
-                        if (ShowOver && _phaseT > 2f)
-                        {
-                            Phase(9);
-                            sa?.SetProwl(0f);
-                            Idle(pc, IdleAct.Groom, 1.8f);   // liếm lông cho bình tĩnh lại
-                        }
-                    }
-                    else
-                    {
-                        pc.HabitHold();
-                        if (_phaseT > 2.4f)
-                        {
-                            Voice(VoiceMood.Content);
-                            Done(pc);
-                        }
-                    }
+                case ShowBang.Shiver:
+                    if (_run.Acting.Go == ShowSpot.Bush) _boundBushes?.Rustle(_showBush, 0.4f + loud * 0.4f, loud >= 1f ? 2 : 1);
+                    else Idle(pc, IdleAct.EarTwitch, 0.8f);
+                    if (Random.value < 0.25f) Voice(VoiceMood.Sad);
                     break;
             }
         }
+
+        private void Sparkle(Vector3 pos) => _g.Burst(pos + Vector3.up * 0.7f, new Color(2.2f, 1.9f, 1.1f), 5, 1.2f, 0.04f, 0.35f, null, 0f, 2f);
     }
 }

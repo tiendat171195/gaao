@@ -115,6 +115,47 @@ namespace UiPreview
             Garden("vuon_da_qua", h => StoneCards.Gift(two, f => { }));
             Garden("vuon_da_ke", h => StoneCards.Shelf(1250, 60, two, stonePrice, false, f => { }));
             Garden("vuon_da_xacnhan", h => { ready(h); StoneCards.Confirm("Mochi", AdultForm.Fire, form(AdultForm.Fire), ok => { }); });
+            // phim đá xoay (GDD G89): DA_FPS hình / giây, DA_SEC giây, mỗi thẻ 1 phim
+            void Film(string name, Action<GardenHud> act) => Garden(name, h =>
+            {
+                int fps = int.Parse(Environment.GetEnvironmentVariable("DA_FPS") ?? "15"), n = (int)(fps * float.Parse(Environment.GetEnvironmentVariable("DA_SEC") ?? "4", System.Globalization.CultureInfo.InvariantCulture));
+                act(h);
+                for (int i = 0; i < n; i++)
+                {
+                    UiDump.Run(1f / fps, 1f / fps);
+                    UiDump.Write(_out, name + "_f" + i.ToString("000"), GardenBack);
+                }
+            });
+            if (_only.Any(o => o.StartsWith("phim_da")))
+            {
+                Film("phim_da_hoi", h => { ready(h); StoneCards.Ask("Mochi", i => { }); });
+                Film("phim_da_chon", h => { ready(h); StoneCards.Pick("Mochi", two, 0, form, f => { }); });
+                Film("phim_da_mua", h => { ready(h); StoneCards.Buy(AdultForm.Water, form(AdultForm.Water), 1650, 60, 0, 1500, 50, null, null, false, i => { }); });
+                GardenUi.GridTile G(string name, string sub, UiIcon icon, string price, string locked = null) => new GardenUi.GridTile { Name = name, Sub = sub, Icon = icon, Price = price, Locked = locked };
+                Film("phim_da_quay", h => GardenUi.ShowGrid("Quầy hàng", "Bạn có 1250 Coin\nĐồ ăn trong túi: 4 bát hạt, 2 chén sữa", new[]
+                {
+                    T("Thức ăn", "Hạt, cá, táo, sữa, pate, cháo", UiIcon.Kibble), T("Pháo hoa, đèn trời", "Đốt 1 lần cho bé xem", UiIcon.Lantern), T("Thuốc, vitamin", "Chữa bệnh, thêm sức", UiIcon.Medicine),
+                    T("Túi đồ", "Đang có 3 loại món", UiIcon.Bag), T("Đá chọn hệ", "5 viên cho 5 hệ, dùng 1 lần", UiIcon.Stone), T("Ngọc Mắt Mèo", "Đang có 60", UiIcon.Gem),
+                }, GardenUi.GridKind.Icon, i => { }, UiIcon.Bag));
+                Film("phim_da_an", h => GardenUi.ShowGrid("Thức ăn", "Bạn có 42 Coin · mua về cất trong túi, cho ăn ở khay chòi ăn", new[]
+                {
+                    G("Hạt", "5 bát · có 4\nBữa chính rẻ, no lâu, ăn xong hay khát", UiIcon.Kibble, "50", "50 Coin · thiếu 8"), G("Táo", "4 quả\nNhẹ bụng, thêm sức, đỡ khát", UiIcon.Apple, "32"),
+                    G("Sữa", "4 chén · có 2\nHết khát, vui, lưng lửng bụng", UiIcon.Milk, "34"), G("Cá", "3 con\nBé mê, vui nhiều, hơi khát", UiIcon.Fish, "40"),
+                    G("Pate", "3 hộp\nBữa sang: no nhất, vui nhất", UiIcon.Pate, "45", "45 Coin · thiếu 3"), G("Cháo", "3 bát\nBé ốm chỉ ăn được cháo", UiIcon.Porridge, "27"),
+                }, GardenUi.GridKind.Goods, i => { }, UiIcon.Kibble));
+                Film("phim_da_phao", h => GardenUi.ShowGrid("Pháo hoa, đèn trời", "Bạn có 1250 Coin · đốt 1 lần là hết", new[]
+                {
+                    G("Pháo hoa nhỏ", "1 hộp\n3 quả pháo hoa. Bé ngắm say mê", UiIcon.FireworkSmall, "45"), G("Pháo hoa lớn", "1 hộp\n8 quả nổ to rực trời", UiIcon.Firework, "100"), G("Đèn trời", "1 chiếc\nGhi điều ước rồi thả bay", UiIcon.Lantern, "35"),
+                    G("Thuốc đặc trị", "1 lọ\nChữa cả Ốm lẫn Nguy kịch", UiIcon.StrongMedicine, "120"), G("Vitamin", "3 viên\n+năng lượng, +vui", UiIcon.Vitamin, "42"), G("Nước tăng lực", "1 chai\n+năng lượng nhiều", UiIcon.Energy, "28"),
+                }, GardenUi.GridKind.Goods, i => { }, UiIcon.Lantern));
+                Film("phim_da_soi", h =>   // soi 5 viên cỡ lớn
+                {
+                    Transform c = GardenUi.GemBench();
+                    for (int i = 0; i < 5; i++) GemSpin.Single(c, EvolutionRules.Forms[i], 250f, new Vector2(0.5f, 0.5f), new Vector2(i % 2 == 0 ? -250f : 250f, 640f - i / 2 * 420f), true);
+                    GemSpin.CatEye(c, 250f, new Vector2(0.5f, 0.5f), new Vector2(-250f, -620f));
+                    GemSpin.Ring(c, 170f, 200f, new Vector2(0.5f, 0.5f), new Vector2(250f, -200f), true);
+                });
+            }
             Garden("vuon_uoctrong", h => GardenUi.AskWish(t => { }));
             Garden("vuon_bao", h =>
             {
@@ -272,6 +313,12 @@ namespace UiPreview
 
 namespace PawAI.Garden.View
 {
+    public static partial class GardenUi
+    {
+        /// <summary>Bàn soi đá: 1 tấm nhung gần kín màn.</summary>
+        public static Transform GemBench() => JewelCase(Bubble("Bench"), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1040f, 1800f));
+    }
+
     /// <summary>Bản giả đủ cho TutorialView: không có vườn thật, chỉ xem thẻ lời dẫn.</summary>
     public sealed class GardenScene : MonoBehaviour
     {

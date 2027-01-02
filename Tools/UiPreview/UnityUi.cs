@@ -801,12 +801,15 @@ namespace UnityEngine.UI
         public void AddTriangle(int a, int b, int c) { I.Add(a); I.Add(b); I.Add(c); }
     }
 
+    public class CanvasRenderer : Component { public bool cull; }
+
     public class Graphic : Behaviour
     {
         public Color color { get; set; } = Color.white;
         public bool raycastTarget { get; set; } = true;
         public RectTransform rectTransform => (RectTransform)transform;
         public virtual Texture mainTexture => null;
+        public CanvasRenderer canvasRenderer { get; } = new CanvasRenderer();
         public void SetVerticesDirty() { }
         protected virtual void OnPopulateMesh(VertexHelper vh) { }
         internal VertexHelper Populate() { var vh = new VertexHelper(); OnPopulateMesh(vh); return vh; }

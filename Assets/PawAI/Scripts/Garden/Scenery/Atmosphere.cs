@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using PawAI.Core;
 using static PawAI.Garden.TerrainMath;
 
 namespace PawAI.Garden.Scenery
@@ -49,6 +50,18 @@ namespace PawAI.Garden.Scenery
 
         /// <summary>Lá rơi (chiếc / giây cả vườn).</summary>
         public float LeafFall;
+
+        /// <summary>Tuyết đang rơi 0..1 / tuyết phủ mặt đất, mái nhà, tán cây 0..1 (G112).</summary>
+        public float SnowFall, SnowCover;
+
+        /// <summary>Mùa xuân 0..1: cỏ non, cây trổ hoa, hoa nhỏ rải trong cỏ (shader `_PawAISeason`).</summary>
+        public float Spring;
+
+        /// <summary>Cánh hoa bay ngang khung hình (cánh / giây): chỉ mùa xuân lúc không mưa.</summary>
+        public float Petals;
+
+        /// <summary>Số chim én lượn (ban ngày mùa xuân, không mưa tuyết).</summary>
+        public int Swallows;
     }
 
     /// <summary>
@@ -69,7 +82,13 @@ namespace PawAI.Garden.Scenery
         /// <summary>Chim nhỏ tối đa trong vườn.</summary>
         public const int MaxBirds = 4;
 
-        public static AtmosphereLook Compute(WeatherNow w, float wetness, float night, float sunPitch, int maxButterflies = MaxButterflies)
+        /// <summary>Mùa xuân bướm đông gấp rưỡi.</summary>
+        public const int SpringButterflies = MaxButterflies * 3 / 2;
+
+        public const int MaxSwallows = 3;
+
+        /// <param name="season">Mùa máy chủ định (G112). null = không theo mùa (màn đấu, công cụ).</param>
+        public static AtmosphereLook Compute(WeatherNow w, float wetness, float night, float sunPitch, int maxButterflies = MaxButterflies, YearSeason? season = null)
         {
             float rain = w.Raining ? Clamp01(Math.Max(0.2f, w.Rain01)) : 0f;
             float cloud = Clamp01(w.Cloud01);
@@ -99,6 +118,29 @@ namespace PawAI.Garden.Scenery
             a.LeafFall = 0.12f + a.Wind * 0.5f + a.Gust * 0.5f;
             a.Dragonflies = butterflyTime && day > 0.7f ? (cloud > 0.85f ? 1 : MaxDragonflies) : 0;
             a.Birds = butterflyTime ? (cloud > 0.85f ? MaxBirds / 2 : MaxBirds) : 0;
+            a.SnowCover = Clamp01(w.Snow01);
+            if (w.Snowing || a.SnowCover > 0.05f)
+            {
+                // trời tuyết: gió lặng, bướm chuồn chuồn trốn, chim còn vài con, nhìn không xa; tuyết tan thì đất hơi ướt
+                a.SnowFall = w.Snowing ? 1f : 0f;
+                a.Wind *= 0.6f;
+                a.Gust *= 0.5f;
+                a.FogEnd = w.Snowing ? 135f : a.FogEnd;
+                a.Butterflies = a.Dragonflies = 0;
+                a.Birds = Math.Min(a.Birds, MaxBirds / 2);
+                a.Motes = 0f;
+                a.LeafFall *= 0.3f;
+                if (!w.Snowing) a.Wet = Math.Max(a.Wet, 0.5f * (1f - a.SnowCover));
+            }
+            if (season == YearSeason.Spring)
+            {
+                a.Spring = 1f;
+                a.Petals = (1f - rain) * (a.SnowFall > 0f ? 0.6f : 1.6f + 2.4f * a.Wind) * (1f - 0.35f * night);
+                a.LeafFall *= 1.4f;
+                a.Butterflies = a.Butterflies * 3 / 2;
+                a.Motes = Clamp01(a.Motes * 1.3f);
+                a.Swallows = butterflyTime && a.SnowCover < 0.3f ? MaxSwallows : 0;
+            }
             return a;
         }
 

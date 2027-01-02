@@ -3,6 +3,7 @@ using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Garden;
 using PawAI.Garden.Scenery;
+using PawAI.Garden.View;
 using UnityEngine;
 using NVec2 = System.Numerics.Vector2;
 using Random = UnityEngine.Random;
@@ -10,7 +11,7 @@ using Random = UnityEngine.Random;
 namespace PawAI.Walk.View
 {
     /// <summary>Ngón tay vừa chạm trúng gì trên đường.</summary>
-    public enum Touched { None = 0, Water = 1, Tree = 2, Flower = 3, Grass = 4, Star = 5 }
+    public enum Touched { None = 0, Water = 1, Tree = 2, Flower = 3, Grass = 4, Star = 5, Puddle = 6, Snow = 7 }
 
     /// <summary>
     /// Chạm cảnh dọc đường đi dạo (23/12, Dat: "mang tính khám phá chữa lành"): chạm gì thứ đó đáp lại nhẹ nhàng. Nước gợn vòng, cây rung rụng lá đúng loại
@@ -126,12 +127,25 @@ namespace PawAI.Walk.View
                 Drop(world, pan);
                 return Touched.Water;
             }
+            if (_sky.Snow > 0.35f)   // đất phủ tuyết: bột tuyết tung lên
+            {
+                SnowFx.Puff(_fx, world + Vector3.up * 0.05f, 16);
+                if (Nearest(hit, 0.75f, out Bloom under)) _leaves?.Burst(under.At + Vector3.up * 0.4f, 0.28f, 5, under.A, under.B, 0.7f, 0.042f);   // rũ tuyết khỏi hoa
+                Sfx.Play(SoundId.BushRustle, 0.22f, Random.Range(1.25f, 1.5f), pan);
+                return Touched.Snow;
+            }
             if (Nearest(hit, 0.75f, out Bloom b))
             {
                 Bloomed(b, pan);
                 return Touched.Flower;
             }
-            Sweep(world, pan);
+            if (_sky.Rain > 0.25f)
+            {
+                Drop(world + Vector3.up * 0.03f, pan);
+                return Touched.Puddle;
+            }
+            if (_sky.Night > 0.6f) Fireflies(world, pan);
+            else Sweep(world, pan);
             return Touched.Grass;
         }
 
@@ -207,6 +221,7 @@ namespace PawAI.Walk.View
         {
             bool needles = kind == TreeKind.Pine || kind == TreeKind.TallPine;
             Color a = needles ? new Color(0.45f, 0.4f, 0.2f) : WalkLeaves.ColorOf(kind), b = needles ? new Color(0.33f, 0.48f, 0.24f) : WalkLeaves.ColorOf(kind);
+            if (_sky.Snow > 0.35f) SnowFx.Puff(_fx, _stage.TransformPoint(at), 22, 0.6f);   // tuyết trên cành đổ ào xuống
             _leaves.Burst(at, 0.55f, needles ? 10 : 15, a, b, 0.45f, kind == TreeKind.Cherry ? 0.05f : kind == TreeKind.Maple ? 0.09f : needles ? 0.04f : 0.07f);
             Sfx.Play(SoundId.BushRustle, 0.3f, Random.Range(0.85f, 1.1f), pan);
             if (_life == null || Time.time < _birdAt || Random.value > 0.3f) return;
@@ -223,6 +238,23 @@ namespace PawAI.Walk.View
             _life?.Stir(top);
             Sfx.Play(SoundId.GlowNote, 0.16f, Scale[Random.Range(0, Scale.Length)], pan);
             Sfx.Play(SoundId.BushRustle, 0.12f, Random.Range(1.1f, 1.3f), pan);
+        }
+
+        /// <summary>Đêm: chạm cỏ thì đom đóm đang ngủ giật mình bay lên.</summary>
+        private void Fireflies(Vector3 at, float pan)
+        {
+            _sky.AddGust(0.35f);
+            for (int i = 0; i < 9; i++)
+            {
+                Vector3 d = Random.insideUnitSphere;
+                _fx.Emit(new Glow
+                {
+                    Pos = at + new Vector3(d.x * 0.4f, 0.1f, d.z * 0.4f), Vel = new Vector3(d.x * 0.5f, Random.Range(0.35f, 0.9f), d.z * 0.5f), Drag = 0.35f, Color = GlowFx.Hdr(new Color(0.85f, 1f, 0.4f, 0.95f), 2f),
+                    EndColor = new Color(0.7f, 1f, 0.3f, 0f), Size = Random.Range(0.06f, 0.1f), EndSize = 0.04f, Life = Random.Range(2.2f, 4f), FadeIn = 0.15f, Shape = GlowShape.Dot,
+                });
+            }
+            Sfx.Play(SoundId.GlowNote, 0.18f, Scale[Random.Range(0, Scale.Length)], pan);
+            Sfx.Play(SoundId.BushRustle, 0.14f, Random.Range(1f, 1.2f), pan);
         }
 
         private void Sweep(Vector3 at, float pan)

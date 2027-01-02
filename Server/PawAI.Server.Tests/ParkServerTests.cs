@@ -4,16 +4,25 @@ using System.Numerics;
 using NUnit.Framework;
 using PawAI.Core;
 using PawAI.Online;
+using PawAI.Pet;
 
 namespace PawAI.Server.Tests
 {
     /// <summary>Công viên chung (GDD G108) chạy thật: máy chủ + 2 người chơi nối WebSocket.</summary>
     public partial class ServerTests
     {
+        /// <summary>Nét riêng mỗi máy gửi lên (G111); không có trong bảng = bản game cũ, không gửi.</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> WaysSent = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
+
         private static ParkSession EnterPark(Player p)
         {
             Connect(p);
-            return new ParkSession(p.Net, () => NetTicket.From(p.Ticket()));
+            return new ParkSession(p.Net, () =>
+            {
+                NetTicket t = NetTicket.From(p.Ticket());
+                WaysSent.TryGetValue(p.Id, out t.Ways);
+                return t;
+            });
         }
 
         [Test]
@@ -89,8 +98,42 @@ namespace PawAI.Server.Tests
                 ParkSession pa = EnterPark(a);
                 PumpUntil(() => pa.Pets.Count >= 3, 15, () => { a.Pump(); pa.Update(0.01f); });
                 Assert.AreEqual(1, pa.People);
-                Assert.IsTrue(pa.Pets.Where(p => p.N != pa.Me).All(p => p.Bot));
+                Assert.IsTrue(pa.Pets.Where(p => p.N != pa.Me).All(p => p.Bot && p.Who != null), "ghi rõ là hàng xóm, biết là ai để kết bạn");
+                Assert.IsTrue(pa.Pets.Where(p => p.N != pa.Me).All(p => p.Name == Town.Of(p.Who.Value).Name && p.PetName == Town.Of(p.Who.Value).PetName), "máy chủ và máy người chơi cùng biết một người");
                 pa.Leave();
+            }
+        }
+
+        /// <summary>G111: nét riêng đi trọn vòng máy A → máy chủ → máy B, cả ở công viên lẫn thẻ bạn bè; bản game cũ không gửi thì vẫn chơi được, gửi bậy thì máy chủ bỏ.</summary>
+        [Test]
+        public void Park_AndFriends_SeeThePetsOwnWays()
+        {
+            using (var server = new LiveServer(o => o.ParkNeighbours = 0))
+            {
+                Player a = NewPlayer(server, "Kem"), b = NewPlayer(server, "Bơ"), old = NewPlayer(server, "Cũ"), bad = NewPlayer(server, "Phá");
+                string kem = PetWays.Neighbour("kem", 3).Write(), bo = PetWays.Neighbour("bơ", 3).Write();
+                WaysSent[a.Id] = kem;
+                WaysSent[b.Id] = bo;
+                WaysSent[bad.Id] = "<size=99>xin chào";
+                Player[] all = { a, b, old, bad };
+                ParkSession[] s = all.Select(EnterPark).ToArray();
+                void Pump()
+                {
+                    for (int i = 0; i < all.Length; i++)
+                    {
+                        all[i].Pump();
+                        s[i].Update(0.01f);
+                    }
+                }
+                PumpUntil(() => s.All(x => x.Online && x.Pets.Count == 4), 15, Pump);
+                foreach (ParkSession x in s)   // máy nào cũng thấy cùng 1 bộ nét, kể cả nét của chính mình
+                {
+                    Assert.AreEqual(kem, x.Pets.Single(p => p.PetName == "Kem").Ways);
+                    Assert.AreEqual(bo, ParkCards.WaysOf(x.Pets.Single(p => p.PetName == "Bơ")).Write());
+                    Assert.IsNull(x.Pets.Single(p => p.PetName == "Cũ").Ways);
+                    Assert.IsNull(x.Pets.Single(p => p.PetName == "Phá").Ways, "sai khuôn thì không chuyển cho ai");
+                }
+                foreach (ParkSession x in s) x.Leave();
             }
         }
     }

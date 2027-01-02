@@ -13,7 +13,7 @@ namespace PawAI.Walk.View
         private WalkTouch _touch;
         private Vector3 _glance;
         private float _glanceT;
-        private int _pokes;
+        private int _pokes, _pats;
         private bool _glancing;
 
         private Touched Poke(Vector2 screen)
@@ -24,6 +24,13 @@ namespace PawAI.Walk.View
             LookAt(at);
             if (k == Touched.Tree) Did(WalkWish.Trees);
             else if (k == Touched.Flower) Did(WalkWish.Flowers);
+            else if (k == Touched.Puddle) Did(WalkWish.Puddle);
+            else if (k == Touched.Star) Did(WalkWish.Stars);
+            else if (k == Touched.Snow)
+            {
+                Did(WalkWish.SnowPlay);
+                if (++_pats % 3 == 1 && _runner.Phase == WalkPhase.Walking) _pet.Avatar.PlayHop();   // bé nhảy chồm theo bột tuyết
+            }
             // bé đang dừng ngắm cảnh: chạm nước, chạm hoa ngay trước mặt thì với tay khều theo
             if (_runner.Phase == WalkPhase.Linger && !_moments.Active && (k == Touched.Water || k == Touched.Flower) && (at - _pet.Center).magnitude < 2f) _pet.Avatar.PlayEmote(PetEmote.PawBat);
             return k;

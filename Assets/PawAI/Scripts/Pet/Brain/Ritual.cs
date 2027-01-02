@@ -46,6 +46,9 @@ namespace PawAI.Pet
         public static string Label(int cue, int act) =>
             cue >= 0 && cue < CueCount && act >= 0 && act < ActCount ? CueWords[cue] + " là " + ActWords[act] : null;
 
+        /// <summary>Chỉ cử chỉ ("giơ chân vẫy vẫy"), để kể chuyện 2 bé đang chơi với nhau.</summary>
+        public static string ActWord(int act) => act >= 0 && act < ActCount ? ActWords[act] : null;
+
         public static string Label(Ritual r) => r == null ? null : Label(r.Cue, r.Act);
 
         public static void Fix(BrainData b)

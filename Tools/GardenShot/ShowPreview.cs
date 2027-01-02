@@ -15,9 +15,10 @@ namespace GardenShot
 {
     /// <summary>
     /// Quay phim pháo hoa / đèn trời ngoài Unity (26/12): vườn thật (GardenBuilder...), mã thật của màn diễn, tô bằng <see cref="Raster"/>.
+    ///   ... GardenShot.dll model ra -show -tex=ảnh -clips=dáng bé -play=mã kịch bản,giờ,từ,tới,hình/giây [-tap=giây,giây]   (ShowPlay.cs)
     ///   ... GardenShot.dll model ra -show -tex=ảnh -look=x,z,yaw,pitch,cao,lùi,fov@giờ  soi góc máy
     /// </summary>
-    public static class ShowPreview
+    public static partial class ShowPreview
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         private static Camera _cam;
@@ -52,6 +53,7 @@ namespace GardenShot
             }
             string gift = args.FirstOrDefault(a => a.StartsWith("-giftopen="));
             if (gift != null) Gift(args[1], gift.Substring(10).Split(',').Select(x => float.Parse(x, Inv)).ToArray());
+            if (args.Any(a => a.StartsWith("-play="))) Play(args[1], args);
             string film = args.FirstOrDefault(a => a.StartsWith("-film="));
             if (film != null) Film(args[1], film.Substring(6).Split(','), args.FirstOrDefault(a => a.StartsWith("-wish="))?.Substring(6) ?? "");
             return 0;

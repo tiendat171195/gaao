@@ -176,6 +176,12 @@ namespace PawAI.Garden.View
                 UpdateCommand(s);
                 return;
             }
+            if (Show?.Invoke() is ShowDirector show)
+            {
+                ShowTouch(s, show);
+                return;
+            }
+            _showFinger = false;
             CameraMouse(s);
             if (TwoFinger(s)) return;
             if (HoldForCommand(s)) return;
@@ -192,6 +198,42 @@ namespace PawAI.Garden.View
                     break;
                 case PointerPhase.Ended:
                     Handle(_gestures.Up(s.Position.ToNumerics(), s.Time));
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------------ màn pháo hoa / đèn trời đang chạy (2/1)
+
+        /// <summary>Đạo diễn của màn pháo hoa / đèn trời đang chạy (null = không có): lúc đó chạm = đổi góc nhìn, kéo = xoay nhìn quanh, không lệnh nào tới bé.</summary>
+        public Func<ShowDirector> Show { get; set; }
+
+        private bool _showFinger, _showDrag;
+        private Vector2 _showAt, _showLast;
+
+        private void ShowTouch(PointerSample s, ShowDirector show)
+        {
+            if (_gestures.IsDown || _gestures.IsDragging)   // ngón tay đặt xuống từ trước khi màn mở: bỏ cử chỉ cũ
+            {
+                if (_gestures.IsDragging) _camCtl.EndPan();
+                _gestures.Cancel();
+            }
+            switch (s.Phase)
+            {
+                case PointerPhase.Began:
+                    _showFinger = !(PointerBlocker != null && PointerBlocker(s.Position)) && !Ui.OverUi(s.Position);
+                    _showDrag = false;
+                    _showAt = _showLast = s.Position;
+                    break;
+                case PointerPhase.Moved:
+                    if (!_showFinger) break;
+                    if (!_showDrag && (s.Position - _showAt).magnitude < Mathf.Max(18f, Screen.height * 0.018f)) break;   // run tay: vẫn là chạm
+                    _showDrag = true;
+                    show.Drag((s.Position.x - _showLast.x) / Mathf.Max(1, Screen.width), (s.Position.y - _showLast.y) / Mathf.Max(1, Screen.height));
+                    _showLast = s.Position;
+                    break;
+                case PointerPhase.Ended:
+                    if (_showFinger && !_showDrag) GardenUi.Toast("Góc nhìn: " + show.Tap(), 1.3f);
+                    _showFinger = false;
                     break;
             }
         }

@@ -25,17 +25,9 @@ namespace PawAI.Walk.View
     /// </summary>
     public sealed class ParkHud : MonoBehaviour
     {
-        private sealed class NameTag
-        {
-            public RectTransform Root, Say;
-            public Text SayText;
-            public float Age = -1f, For;
-        }
-
         private static readonly UiIcon[] SpotIcons = { UiIcon.Drop, UiIcon.Bowl, UiIcon.Up, UiIcon.Down, UiIcon.Fish, UiIcon.Paw, UiIcon.Sun, UiIcon.BubbleToy };
-        private static readonly Color Rim = Prim.Hex("#B98A54");
 
-        private readonly Dictionary<int, NameTag> _tags = new Dictionary<int, NameTag>();
+        private PetTags _tags;
         private readonly RectTransform[] _spots = new RectTransform[ParkPlan.Spots.Length];
         private readonly Text[] _spotCounts = new Text[ParkPlan.Spots.Length];
         private readonly List<GameObject> _busyOff = new List<GameObject>();
@@ -73,6 +65,7 @@ namespace PawAI.Walk.View
             RectTransform safe = Ui.Canvas("PawAI_ParkHud", 40, out _canvas, transform);
             _world = Ui.Node(safe, "World");
             Ui.Stretch(_world);
+            _tags = new PetTags(_world);
 
             RectTransform chip = Ui.Chip(safe, UiIcon.Leaf, "Công viên", new Vector2(620f, 120f), out _title, UiStyle.Glass, "ParkChip");
             Ui.Place(chip, new Vector2(0f, 1f), new Vector2(334f, -100f), new Vector2(620f, 120f));
@@ -320,106 +313,24 @@ namespace PawAI.Walk.View
 
         // ------------------------------------------------------------------ bảng tên, câu nói trên đầu
 
-        public void AddPet(int n, string text, bool friend)
-        {
-            RemovePet(n);
-            var t = new NameTag { Root = Ui.Node(_world, "Pet" + n) };
-            t.Root.SetAsLastSibling();
-            Ui.Place(t.Root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10f, 46f));
-            if (!string.IsNullOrEmpty(text))
-            {
-                Image back = Ui.Rounded(t.Root, BattleUi.PillColor, 23f, "Back");
-                Ui.Stretch(back.rectTransform);
-                Text label = Ui.Label(t.Root, text, 26, friend ? UiTheme.Gold : UiTheme.OnWood, TextAnchor.MiddleCenter, true);
-                label.horizontalOverflow = HorizontalWrapMode.Overflow;
-                t.Root.sizeDelta = new Vector2(Mathf.Max(70f, label.preferredWidth + 36f), 46f);
-                Ui.Stretch(label.rectTransform, friend ? 30f : 8f, 0f, 8f, 0f);
-                if (friend)
-                {
-                    t.Root.sizeDelta += new Vector2(30f, 0f);
-                    Image heart = Ui.Icon(t.Root, UiIcon.Heart, UiTheme.HeartPink, 26f);
-                    Ui.Place(heart.rectTransform, new Vector2(0f, 0.5f), new Vector2(26f, 0f), new Vector2(26f, 26f));
-                }
-            }
-            t.Say = Ui.Node(t.Root, "Say");
-            Ui.Place(t.Say, new Vector2(0.5f, 1f), new Vector2(0f, 62f), new Vector2(200f, 78f));
-            Ui.Stretch(Ui.Rounded(t.Say, Rim, 30f, "Rim").rectTransform, -4f, -4f, -4f, -4f);
-            Tail(t.Say, Rim, 28f, -2f);
-            Ui.Stretch(Ui.Rounded(t.Say, UiTheme.Card, 27f, "Paper").rectTransform);
-            Tail(t.Say, UiTheme.Card, 20f, 2f);
-            t.SayText = Ui.Label(t.Say, "", 32, UiTheme.Ink, TextAnchor.MiddleCenter, true);
-            t.SayText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Ui.Stretch(t.SayText.rectTransform, 10f, 4f, 10f, 4f);
-            t.Say.gameObject.SetActive(false);
-            _tags[n] = t;
-        }
-
-        private static void Tail(RectTransform parent, Color color, float size, float y)
-        {
-            Image t = Ui.Img(parent, null, color, "Tail");
-            Ui.Place(t.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, y), new Vector2(size, size));
-            t.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        }
-
-        public void RemovePet(int n)
-        {
-            if (!_tags.TryGetValue(n, out NameTag t)) return;
-            _tags.Remove(n);
-            Destroy(t.Root.gameObject);
-        }
-
-        public void ClearPets()
-        {
-            foreach (NameTag t in _tags.Values) Destroy(t.Root.gameObject);
-            _tags.Clear();
-        }
-
-        public void Bubble(int n, string text)
-        {
-            if (!_tags.TryGetValue(n, out NameTag t)) return;
-            t.SayText.text = text;
-            t.Say.sizeDelta = new Vector2(Mathf.Max(90f, t.SayText.preferredWidth + 56f), 78f);
-            t.Age = 0f;
-            t.For = 3f + 0.05f * text.Length;
-            t.Say.gameObject.SetActive(true);
-            t.Root.SetAsLastSibling();
-        }
+        public void AddPet(int n, string text, bool friend) => _tags.Add(n, text, friend);
+        public void RemovePet(int n) => _tags.Remove(n);
+        public void ClearPets() => _tags.Clear();
+        public void Bubble(int n, string text) => _tags.Bubble(n, text);
 
         /// <summary>Đặt bảng tên trên đầu bé; khuất / xa quá thì ẩn.</summary>
-        public void PlacePet(int n, Camera cam, Vector3 head, float far)
-        {
-            if (!_tags.TryGetValue(n, out NameTag t)) return;
-            bool on = OnScreen(cam, head, out Vector2 at, out float depth) && depth < far;
-            if (t.Root.gameObject.activeSelf != on) t.Root.gameObject.SetActive(on);
-            if (!on) return;
-            float zoom = Mathf.Clamp(7f / depth, 0.62f, 1f);
-            t.Root.localScale = Vector3.one * zoom;
-            t.Root.anchoredPosition = at + new Vector2(0f, 40f * zoom);
-        }
+        public void PlacePet(int n, Camera cam, Vector3 head, float far) => _tags.Place(n, cam, head, far);
 
         public void PlaceSpot(int spot, Camera cam, Vector3 at, bool show)
         {
             RectTransform t = _spots[spot];
             Vector2 p = Vector2.zero;
             float depth = 0f;
-            bool on = show && !PanelOpen && OnScreen(cam, at, out p, out depth);
+            bool on = show && !PanelOpen && PetTags.OnScreen(_world, cam, at, out p, out depth);
             if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on);
             if (!on) return;
             t.localScale = Vector3.one * Mathf.Clamp(8f / depth, 0.7f, 1f);
             t.anchoredPosition = p;
-        }
-
-        private bool OnScreen(Camera cam, Vector3 world, out Vector2 at, out float depth)
-        {
-            at = Vector2.zero;
-            depth = 0f;
-            if (cam == null) return false;
-            Vector3 p = cam.WorldToScreenPoint(world);
-            depth = p.z;
-            if (p.z <= 0.3f) return false;
-            Vector3 l = _world.InverseTransformPoint(new Vector3(p.x, p.y, 0f));
-            at = new Vector2(l.x, l.y);
-            return true;
         }
 
         // ------------------------------------------------------------------ màn mờ
@@ -464,16 +375,7 @@ namespace PawAI.Walk.View
             }
             _lineGroup.alpha = Mathf.MoveTowards(_lineGroup.alpha, show ? 1f : 0f, dt * 4f);
 
-            foreach (NameTag t in _tags.Values)
-            {
-                if (t.Age < 0f) continue;
-                t.Age += dt;
-                float s = t.Age < 0.18f ? UiPop.EaseOutBack(t.Age / 0.18f) : 1f - Mathf.Clamp01((t.Age - t.For) / 0.2f);
-                t.Say.localScale = Vector3.one * s;
-                if (t.Age < t.For + 0.2f) continue;
-                t.Age = -1f;
-                t.Say.gameObject.SetActive(false);
-            }
+            _tags.Tick(dt);
         }
     }
 }

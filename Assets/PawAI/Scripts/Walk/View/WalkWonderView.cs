@@ -48,6 +48,11 @@ namespace PawAI.Walk.View
                 case WalkWonder.Umbrellas: return new Look(9, 5f, 15f, 2f, 15f, 0.8f, 0.25f, 0f);
                 case WalkWonder.Jellies: return new Look(9, 7f, 26f, 4f, 16f, 1.35f, 0.22f, 0.05f);
                 case WalkWonder.Whale: return new Look(2, 58f, 58f, 13f, 13f, 1.2f, 1.7f, 0f);
+                case WalkWonder.PetalDance: return new Look(4, 6f, 15f, -4f, 4f, 1.1f, 0.35f, 0f);
+                case WalkWonder.Carps: return new Look(7, 9f, 22f, 6f, 17f, 1.15f, 0.25f, 0f);
+                case WalkWonder.GlowBlooms: return new Look(13, 5f, 20f, 0f, 15f, 1.5f, 0.15f, 0.05f);
+                case WalkWonder.RainNotes: return new Look(12, 4.5f, 13f, -2f, 14f, 0.9f, 0.12f, 0f);
+                case WalkWonder.Crystals: return new Look(11, 5f, 18f, 1f, 16f, 1.1f, 0.18f, -0.03f);
                 default: return new Look(0, 1f, 1f, 0f, 0f, 1f, 0f, 0f);
             }
         }
@@ -72,6 +77,9 @@ namespace PawAI.Walk.View
         private float _left, _age, _streakIn, _streakAge = 99f;
         private Vector3 _streakAt;
         private bool _leaving;
+
+        /// <summary>Tung cánh hoa ra quanh 1 chỗ trong cảnh (WalkStage nối vào WalkLeaves).</summary>
+        public System.Action<Vector3, int> Scatter;
 
         /// <summary>Loại đang hiện (-1 = trời thường).</summary>
         public int Kind { get; private set; } = -1;
@@ -283,6 +291,37 @@ namespace PawAI.Walk.View
                     rot = Quaternion.Euler(-5f * Mathf.Cos(t * 0.4f) - 12f * Mathf.Sin(act * 2f * Mathf.PI), b.Yaw, 5f * Mathf.Sin(t * 0.3f));
                     if (b.Tail != null) b.Tail.localRotation = Quaternion.Euler(20f * Mathf.Sin(t * 1.3f), 0f, 0f);
                     break;
+                case WalkWonder.PetalDance:
+                {
+                    float floor = _map.Height(b.Mid.x, b.Mid.z) + 1.25f * b.Size;   // lốc chạy sát mặt đất
+                    b.Mid.y = Mathf.Lerp(b.Mid.y, floor, 1f - Mathf.Exp(-dt * 2f));
+                    b.Pos = b.Mid + new Vector3(Mathf.Sin(t * 0.5f), 0.15f * Mathf.Sin(t * 1.3f) + 0.9f * bump, Mathf.Cos(t * 0.37f));
+                    rot = Quaternion.Euler(6f * Mathf.Sin(t * 0.8f), t * 170f + turn * 1.5f, 6f * Mathf.Cos(t * 0.7f));
+                    size *= 1f + 0.5f * bump;
+                    break;
+                }
+                case WalkWonder.Carps:
+                {
+                    Vector3 wind = _sky != null ? _sky.WindDirection : Vector3.right;
+                    b.Pos.y += 0.35f * Mathf.Sin(t * 0.8f) + 0.7f * bump;
+                    float head = Mathf.Atan2(-wind.x, -wind.z) * Mathf.Rad2Deg;   // miệng cá đón gió
+                    rot = Quaternion.Euler(7f * Mathf.Sin(t * 1.1f), head + 11f * Mathf.Sin(t * 2.1f) + 22f * bump * Mathf.Sin(act * 26f), 8f * Mathf.Sin(t * 1.4f));
+                    break;
+                }
+                case WalkWonder.GlowBlooms:
+                    b.Pos += new Vector3(Mathf.Sin(t * 0.4f) * 0.3f, Mathf.Sin(t * 0.7f) * 0.2f, 0f);
+                    rot = Quaternion.Euler(18f * Mathf.Sin(t * 0.5f), b.Yaw + t * 14f + turn, 18f * Mathf.Cos(t * 0.6f));
+                    size *= 0.85f + 0.06f * Mathf.Sin(t * 1.6f) + 0.55f * bump;
+                    break;
+                case WalkWonder.RainNotes:
+                    b.Pos.y += 0.16f * Mathf.Sin(t * 1.1f) - 0.3f * bump * Mathf.Cos(act * 16f);
+                    rot = Quaternion.Euler(0f, _cam != null ? _cam.transform.eulerAngles.y + 180f : 0f, 5f * Mathf.Sin(t * 1.3f));
+                    size *= 1f + 0.16f * bump * Mathf.Sin(act * 30f);
+                    break;
+                case WalkWonder.Crystals:
+                    b.Pos += new Vector3(Mathf.Sin(t * 0.5f) * 0.35f, 0.15f * Mathf.Sin(t * 0.8f), 0f);
+                    rot = Face(b.Pos) * Quaternion.Euler(20f * Mathf.Sin(t * 0.6f), 35f * Mathf.Sin(t * 0.45f) + turn, t * 16f);
+                    break;
                 default:   // bong bóng
                     b.Pos += new Vector3(Mathf.Sin(t * 0.8f) * 0.25f, Mathf.Sin(t * 0.6f) * 0.2f, 0f);
                     rot = Quaternion.identity;
@@ -337,6 +376,16 @@ namespace PawAI.Walk.View
                     _fx.Draw(new Glow { Pos = at, Color = GlowFx.Hdr(c, hot), Size = 2.6f * b.Size, Shape = GlowShape.Dot });
                     break;
                 }
+                case WalkWonder.GlowBlooms:
+                {
+                    Color c = b.Variant % 3 == 0 ? new Color(0.55f, 0.75f, 1f) : b.Variant % 3 == 1 ? new Color(0.8f, 0.6f, 1f) : new Color(1f, 0.65f, 0.8f);
+                    c.a = (0.14f + 0.14f * night) * g;
+                    _fx.Draw(new Glow { Pos = at, Color = GlowFx.Hdr(c, hot), Size = 1.7f * b.Size, Shape = GlowShape.Dot });
+                    break;
+                }
+                case WalkWonder.Crystals:
+                    if (Random.value < 0.03f) _fx.Twinkle(at + Random.insideUnitSphere * (0.45f * b.Size), new Color(0.85f, 0.95f, 1f, 1f), 0.4f, 0.7f);
+                    break;
                 case WalkWonder.Whale:
                     if (b.Variant == 0 && Random.value < 0.25f)   // bụi sao rơi theo thân
                         _fx.Twinkle(at + Random.insideUnitSphere * 6f, new Color(0.85f, 0.95f, 1f, 1f), 1.1f, 1.4f);
@@ -414,6 +463,26 @@ namespace PawAI.Walk.View
             float pitch = 0.8f + 0.12f * (b.Variant % 5);
             switch ((WalkWonder)Kind)
             {
+                case WalkWonder.PetalDance:
+                    Scatter?.Invoke(_stage.InverseTransformPoint(at), 34);
+                    Sfx.Play(SoundId.Breeze, 0.4f, 1.1f, pan);
+                    Sfx.Play(SoundId.GlowNote, 0.2f, pitch, pan);
+                    return;
+                case WalkWonder.Carps:
+                    _fx.Burst(at, new Color(0.7f, 0.9f, 1f, 0.8f), 8, 1.5f, 0.12f, 0.8f, null, 0.5f, 1f, false, GlowShape.Halo, 0.3f);
+                    Sfx.Play(SoundId.WaterDrop, 0.35f, pitch, pan);
+                    Sfx.Play(SoundId.Breeze, 0.25f, 1.2f, pan);
+                    return;
+                case WalkWonder.GlowBlooms:
+                case WalkWonder.Crystals:
+                    for (int i = 0; i < 7; i++) _fx.Twinkle(at + Random.insideUnitSphere * 0.7f, GlowFx.Hdr(new Color(0.85f, 0.92f, 1f, 1f), 1.5f), Random.Range(0.25f, 0.6f), Random.Range(0.6f, 1.2f));
+                    Sfx.Play(SoundId.GlowNote, 0.38f, pitch * (Kind == (int)WalkWonder.Crystals ? 1.35f : 1f), pan);
+                    return;
+                case WalkWonder.RainNotes:
+                    _fx.Ring(at, new Color(0.75f, 0.9f, 1f, 0.8f), 0.1f, 1.1f, 0.6f);
+                    Sfx.Play(SoundId.WaterDrop, 0.3f, pitch, pan);
+                    Sfx.Play(SoundId.GlowNote, 0.35f, pitch, pan);
+                    return;
                 case WalkWonder.Balloons:
                     _fx.Flash(at - Vector3.up * 4f * b.Size, GlowFx.Hdr(new Color(1f, 0.65f, 0.25f, 0.9f), 2f), 3.4f, 0.6f);
                     _fx.Burst(at, new Color(1f, 0.45f, 0.55f, 0.95f), 7, 3.2f, 1f, 1.7f, null, -0.5f, 1.2f, false, GlowShape.Heart, 0.6f);

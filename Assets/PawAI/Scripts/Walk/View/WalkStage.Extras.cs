@@ -31,6 +31,7 @@ namespace PawAI.Walk.View
             _extras = _walks != null ? _walks.PlanExtras(scene.Map, scene.Blockers, rng) : WalkExtras.Plan(scene.Map, scene.Blockers, WalkConditions.Plain(_sky.Hour), null, rng);
             _wishes = new WalkWishes(_extras.Wishes);
             _wonders = WalkWonderView.Create(transform, scene.Map, _cam, _glow, _sky);
+            _wonders.Scatter = (at, n) => _leaves?.Burst(at, 0.9f, n, new Color(1f, 0.76f, 0.85f), new Color(1f, 0.93f, 0.96f), 1.6f, 0.055f);
             _peeks = WalkPeekView.Create(transform, scene.Map, _cam, _glow, _extras.Hiders);
             _peeks.FirstPeek = () =>
             {
@@ -155,7 +156,8 @@ namespace PawAI.Walk.View
         // ------------------------------------------------------------------ ném que
 
         private const float Flight = 0.85f;
-        private Transform _stick;
+        private Transform _stick, _wood, _ball;
+        private bool _snowball;
         private Vector3 _stickFrom, _stickTo;
         private float _stickT = -1f;   // giây kể từ lúc ném; -1 = không có que
         private bool _stickHeld;
@@ -173,7 +175,11 @@ namespace PawAI.Walk.View
             NVec2 to = _runner.Target;
             _stickTo = new Vector3(to.X, _runner.Map.FootY(to.X, to.Y) + 0.03f, to.Y);
             _stickFrom = transform.InverseTransformPoint(_cam.transform.position + _cam.transform.forward * 0.9f - _cam.transform.up * 0.55f);
-            if (_stick == null) _stick = SceneryUnity.Spawn(WalkWonderGen.Stick(), transform, "Stick").transform;
+            // có tuyết thì nắm cầu tuyết thay que: rơi xuống là vỡ tung, bé chạy ra ngơ ngác tìm
+            _snowball = _sky.Snow > 0.35f;
+            if (_snowball && _ball == null) _ball = SceneryUnity.Spawn(WalkWonderGen.Snowball(), transform, "Snowball").transform;
+            if (!_snowball && _wood == null) _wood = SceneryUnity.Spawn(WalkWonderGen.Stick(), transform, "Stick").transform;
+            _stick = _snowball ? _ball : _wood;
             _stick.SetParent(transform, false);
             _stick.gameObject.SetActive(true);
             _stick.localScale = Vector3.one;
@@ -218,7 +224,7 @@ namespace PawAI.Walk.View
             }
             if (_runner.Fetching) return;
             // về tới đường mòn (hoặc bạn đổi ý bảo bé đi chỗ khác): nhả que
-            bool brought = _stickHeld;
+            bool brought = _stickHeld || (_snowball && _stick != null && !_stick.gameObject.activeSelf);
             _stickT = -1f;
             if (_stick != null) _stick.gameObject.SetActive(false);
             _moments.ShowCarry(true);
@@ -226,7 +232,7 @@ namespace PawAI.Walk.View
             _pet.Fx.Hearts(1);
             PetVoicePlayer.Play(VoiceMood.Happy, 0.4f);
             _fetched++;
-            if (_fetched == 1) _hud.Hint(_petName + " mang que về cho bạn, đòi ném nữa kìa", 2.6f);
+            if (_fetched == 1) _hud.Hint(_snowball ? _petName + " tìm mãi không thấy cầu tuyết đâu, đòi ném nữa kìa" : _petName + " mang que về cho bạn, đòi ném nữa kìa", 2.6f);
             Did(WalkWish.Fetch);
         }
 
@@ -235,6 +241,13 @@ namespace PawAI.Walk.View
         /// <summary>Que rơi xuống cỏ: bụi lá tung lên, đôi khi làm cả đàn chim giật mình bay vút.</summary>
         private void Landed()
         {
+            if (_snowball)
+            {
+                _stick.gameObject.SetActive(false);
+                SnowFx.Puff(_glow, transform.TransformPoint(_stickTo), 30, 2f);
+                Sfx.Play(SoundId.BushRustle, 0.4f, 1.5f);
+                return;
+            }
             Sfx.Play(SoundId.BushRustle, 0.25f, Random.Range(0.9f, 1.2f));
             _leaves?.Burst(_stickTo + Vector3.up * 0.1f, 0.3f, 9, new Color(0.55f, 0.7f, 0.3f), new Color(0.85f, 0.75f, 0.4f), 0.9f, 0.05f);
             _life?.Stir(_stickTo + Vector3.up * 0.3f);
@@ -249,7 +262,7 @@ namespace PawAI.Walk.View
         private void Grab()
         {
             Transform head = _pet.Avatar.HeadAnchor;
-            if (head == null) return;
+            if (head == null || _snowball) return;
             _stickHeld = true;
             _stick.SetParent(head, false);
             _stick.localPosition = head.InverseTransformPoint(_pet.Avatar.MouthPosition);

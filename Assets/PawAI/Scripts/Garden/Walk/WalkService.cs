@@ -190,10 +190,13 @@ namespace PawAI.Garden
         public Func<float> Hour { get; set; }
 
         /// <summary>Giờ + trời lúc này (khoảnh khắc, bưu thiếp, ánh sáng của màn đi dạo).</summary>
+        /// <summary>Mùa lúc này (App gắn, G112). null = không theo mùa.</summary>
+        public Func<PawAI.Core.YearSeason?> Season { get; set; }
+
         public WalkConditions Conditions()
         {
             float hour = Hour != null ? Hour() : (float)_toLocal(_time.UtcNow).TimeOfDay.TotalHours;
-            return Weather != null ? WalkConditions.From(hour, Weather(), DaySalt?.Invoke() ?? 0u) : WalkConditions.Plain(hour);
+            return Weather != null ? WalkConditions.From(hour, Weather(), DaySalt?.Invoke() ?? 0u, Season?.Invoke()) : WalkConditions.Plain(hour);
         }
 
         /// <summary>Kế hoạch khoảnh khắc cho chuyến sắp đi (giờ, trời, tính nết bé, không lặp chuyến trước).</summary>

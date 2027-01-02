@@ -177,9 +177,11 @@ class Painter:
             v[:, 4:7] = lin(v[:, 4:7])
         buf = lin(np.asarray(dst.convert("RGB"), np.float32) / 255)
         W, Hp = dst.width, dst.height
+        cl = o.get("clip")      # khung cắt (RectMask2D)
+        L, T, W, Hp = (max(0, round(cl[0] * S)), max(0, round((H - cl[3]) * S)), min(W, round(cl[2] * S)), min(Hp, round((H - cl[1]) * S))) if cl else (0, 0, W, Hp)
         for t in tri:
             p = v[t]
-            x0, y0 = max(0, int(math.floor(p[:, 0].min() - .5))), max(0, int(math.floor(p[:, 1].min() - .5)))
+            x0, y0 = max(L, int(math.floor(p[:, 0].min() - .5))), max(T, int(math.floor(p[:, 1].min() - .5)))
             x1, y1 = min(W, int(math.ceil(p[:, 0].max() + .5))), min(Hp, int(math.ceil(p[:, 1].max() + .5)))
             if x1 <= x0 or y1 <= y0:
                 continue

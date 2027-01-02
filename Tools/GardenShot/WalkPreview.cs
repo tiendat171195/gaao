@@ -249,8 +249,12 @@ internal static class WalkPreview
         float seconds = Opt(args, "-sec=", 5f);
         int visits = (int)Opt(args, "-visits=", 3f);
         bool act = args.Contains("-act");
-        WeatherService rain = !args.Contains("-rain") && !args.Contains("-drizzle") ? null
-            : new WeatherService(new PawAI.Core.SystemTimeProvider()) { ForcedForDebug = args.Contains("-rain") ? WeatherKind.Showers : WeatherKind.Drizzle };
+        // mùa xuân là cảnh đang chạy (G112); -noseason = cảnh thường. -rain, -drizzle, -snow: trời
+        WeatherService rain = new WeatherService(new PawAI.Core.SystemTimeProvider())
+        {
+            ForcedForDebug = args.Contains("-rain") ? WeatherKind.Showers : args.Contains("-drizzle") ? WeatherKind.Drizzle : args.Contains("-snow") ? WeatherKind.Snow : WeatherKind.Sunny,
+        };
+        if (!args.Contains("-noseason")) rain.Season = _ => PawAI.Core.YearSeason.Spring;
         var cat = new GameObject("Pet").AddComponent<ActorModel>();
         cat.Path = "Pets/Species/Cat_Teen";
         cat.Height = 0.62f;
@@ -364,7 +368,7 @@ internal static class WalkPreview
             string poke = args.FirstOrDefault(v => v.StartsWith("-poke="));
             float flock = Opt(args, "-flock=", -1f);
             if (flock > 0f) typeof(WalkLife).GetMethod("Settle", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(life, new object[] { edge, along + flock });
-            // -wonder=Balloons: điều lạ trên trời; -peeks=3: có 3 bạn tí hon đi theo + bạn đang nấp phía trước; -parade: bày đủ 12 bạn tí hon trước ống kính
+            // -wonder=Balloons: điều lạ trên trời; -peeks=3: có 3 bạn tí hon đi theo + bạn đang nấp phía trước; -parade: bày đủ bạn tí hon trước ống kính
             foreach (WalkWonderView v in stage.GetComponentsInChildren<WalkWonderView>(true)) v.gameObject.SetActive(false);
             foreach (WalkPeekView v in stage.GetComponentsInChildren<WalkPeekView>(true)) v.gameObject.SetActive(false);
             WalkWonderView wonders = null;
@@ -422,6 +426,7 @@ internal static class WalkPreview
                 }
                 cover.Tick(sky.Rain, Time.deltaTime);
                 foreach (MonoBehaviour m in stage.GetComponentsInChildren<MonoBehaviour>(false)) if (m.enabled) m.Tick();
+                leaves.Petals = sky.Petals;
                 leaves.Step(Time.deltaTime, feet + new Vector3(dir.X, 0f, dir.Y) * 4f, new Vector3(0.8f, 0f, 0.6f), 0.35f, 0.3f);
                 if (what == 'e') scent.Draw(map.Nooks[int.Parse(es[0])], Time.deltaTime, 1f);
                 if (nooks.Current == null) continue;

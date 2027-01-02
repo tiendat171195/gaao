@@ -33,6 +33,7 @@ namespace PawAI.App
         private static readonly string[] TabNames = { "Bé", "Lớn", "Vườn", "Săn", "Máy" };
 
         private bool _open;
+        private int _script;
         private int _tab;
         private float _scale = 1f;
         private Rect _toggleRect, _panelRect;
@@ -135,6 +136,7 @@ namespace PawAI.App
                 default:   // Máy: xóa hết, máy chủ, thông báo, model, khung hình
                     DrawReset();
                     DrawServer();
+                    DrawTown();
                     DrawNotifications();
                     DrawModels();
                     DrawAvatar();
@@ -591,7 +593,7 @@ namespace PawAI.App
             if (!S.TryGet(out WeatherService weather)) return;
             Section("Thời tiết");
             WeatherNow now = weather.Now;
-            GUILayout.Label($"{weather.Forecast}{(now.Raining ? " · đang mưa" : "")}{(now.Rainbow ? " · cầu vồng" : "")} · " +
+            GUILayout.Label($"{weather.Forecast}{(now.Raining ? " · đang mưa" : now.Snowing ? " · đang rơi tuyết" : "")}{(now.Rainbow ? " · cầu vồng" : "")} · " +
                             $"mây {now.Cloud01:0.00} · đất ướt {weather.WetnessNow:0.00}{(weather.ForcedForDebug.HasValue ? " (ép)" : "")}", _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Thật", _button)) Force(weather, null, false);
@@ -602,6 +604,14 @@ namespace PawAI.App
             if (GUILayout.Button("Mây", _button)) Force(weather, WeatherKind.Cloudy, false);
             if (GUILayout.Button("Mưa phùn", _button)) Force(weather, WeatherKind.Drizzle, false);
             if (GUILayout.Button("Mưa rào", _button)) Force(weather, WeatherKind.Showers, false);
+            if (GUILayout.Button("Tuyết", _button)) Force(weather, WeatherKind.Snow, false);
+            GUILayout.EndHorizontal();
+            if (!S.TryGet(out SeasonService seasons)) return;
+            GUILayout.Label(SeasonCalendar.Name(seasons.Now) + (seasons.ForcedForDebug.HasValue ? " (ép)" : seasons.Steps.Count > 0 ? " (lịch máy chủ)" : " (chưa có lịch)"), _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Mùa thật", _button)) seasons.ForcedForDebug = null;
+            for (int i = 0; i < SeasonCalendar.Count; i++)
+                if (GUILayout.Button(SeasonCalendar.Name((YearSeason)i).Substring(4), _button)) seasons.ForcedForDebug = (YearSeason)i;
             GUILayout.EndHorizontal();
         }
 
@@ -720,7 +730,9 @@ namespace PawAI.App
                 GUILayout.Label($"Nết riêng {b.Rituals.Count}/{RitualRules.Max} · đã sống {b.RitualLived} lúc từ nết trước", _small);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Thêm nết riêng", _button) && !rituals.GrowNowForDebug()) GardenUi.Toast("Bé đang nghĩ dở hoặc mây còn đang hiện, chờ vài giây rồi bấm lại");
+                if (GUILayout.Button("Gặp bé trái tính", _button) && !SceneFlow.MeetOppositeForDebug()) GardenUi.Toast("Bé đang bận, về vườn rồi bấm lại");
                 GUILayout.EndHorizontal();
+                GUILayout.Label("Cờ ca-rô: " + SceneFlow.BoardForDebug(), _small);   // G113
                 for (int i = 0; i < b.Rituals.Count; i++)
                     if (GUILayout.Button("Làm thử: " + RitualRules.Label(b.Rituals[i]), _button)) rituals.ShowForDebug(i);
             }
@@ -864,6 +876,19 @@ namespace PawAI.App
                         if (r != UseRefusal.None) GardenUi.Toast("Chưa bắn được: " + r);
                     }
                     GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();   // xem lần lượt từng kịch bản pháo hoa / đèn trời
+                    ShowScript pick = ShowScripts.All[_script % ShowScripts.All.Count];
+                    GUILayout.Label("Kịch bản " + (_script % ShowScripts.All.Count + 1) + "/" + ShowScripts.All.Count + ": " + pick.Name, _small);
+                    if (GUILayout.Button("Kế", _button)) _script++;
+                    if (GUILayout.Button("Diễn", _button))
+                    {
+                        GardenHabits.ForceScript = pick.Id;
+                        shop.DebugGive(pick.Goods[0], 1);
+                        UseRefusal r = shop.Use(pick.Goods[0]);
+                        GardenHabits.ForceScript = null;
+                        if (r != UseRefusal.None) GardenUi.Toast("Chưa diễn được: " + r);
+                    }
+                    GUILayout.EndHorizontal();
                 }
                 DrawPayments();
                 if (S.TryGet(out CosmeticsService cos) && S.Get<PetService>().Cosmetics is CosmeticsData c)
@@ -982,6 +1007,34 @@ namespace PawAI.App
             GUILayout.EndHorizontal();
             if (online != null && online.State != OnlineState.Online && GUILayout.Button("Nối lại máy chủ", _button)) online.OnResume();
         }
+
+        /// <summary>Hàng xóm của game (GDD G114): bao nhiêu người đang chơi lúc này, gọi sẵn vài chuyện khỏi chờ.</summary>
+        private void DrawTown()
+        {
+            if (!S.TryGet(out SocialService social) || social.Near == null) return;
+            Section("Hàng xóm");
+            if (_townCount == null || Time.unscaledTime >= _townAt)   // quét cả xóm: 10 giây một lần
+            {
+                DateTime now = S.Get<ITimeProvider>().UtcNow;
+                _townCount = $"{Town.Size} nhà · đang chơi {Town.Playing(now).Count}, ở công viên {Town.Playing(now, TownDoing.Park).Count} · ở Việt Nam là {Town.HourOf(now):0.0} giờ";
+                _townAt = Time.unscaledTime + 10f;
+            }
+            GUILayout.Label(_townCount, _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Thêm lời mời", _button)) social.Near.DevArrive();
+            if (GUILayout.Button("Nhắn trước", _button) && !social.Near.DevTalk()) GardenUi.Toast("Chưa có hàng xóm nào là bạn");
+            if (GUILayout.Button("Rủ đấu", _button) && !social.Near.DevDuel()) GardenUi.Toast("Cần 1 hàng xóm có bé từ Teen, và bạn đang ở vườn");
+            GUILayout.EndHorizontal();
+            GUILayout.Label("Vườn nhà (G116): " + SceneFlow.YardForDebug(), _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Ghé chơi", _button)) GardenUi.Toast(SceneFlow.DevVisitor());
+            if (GUILayout.Button("Xin qua", _button)) GardenUi.Toast(SceneFlow.DevKnock());
+            if (GUILayout.Button("Lời xin +14 phút", _button)) SceneFlow.DevAgeKnocks();
+            GUILayout.EndHorizontal();
+        }
+
+        private string _townCount;
+        private float _townAt;
 
         /// <summary>Thông báo nhắc chăm thú: trạng thái + lịch sẽ hẹn nếu ẩn app ngay bây giờ + gửi thử.</summary>
         private void DrawNotifications()

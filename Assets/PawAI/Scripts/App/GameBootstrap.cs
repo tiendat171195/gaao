@@ -40,6 +40,7 @@ namespace PawAI.App
         public const string RealStoreKey = "PawAI.Dev.RealStore";   // bản Dev: 1 = dùng cửa hàng thật (sandbox) thay cửa hàng giả
 #endif
         private float _tickTimer;
+        private SeasonService _seasons;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoCreate()
@@ -105,7 +106,12 @@ namespace PawAI.App
             var farm = new FarmService(_pets, care, time, bus, null, null, log);   // vườn rau: gieo, tưới, hái, bé ăn quả (Phase 10.2)
             var settings = new SettingsService(save, bus);
             var dayCycle = new DayCycle(() => time.UtcNow.ToLocalTime()) { Enabled = settings.DayNightOn };
-            var weather = new WeatherService(time, null, () => _pets.Daily?.Salt ?? 0U, bus, null, _pets, log) { Farm = farm };
+            // mùa của trời đất do máy chủ định (G112): lịch nhớ từ lần nối trước, đổi cả vườn lẫn đường dạo
+            var seasons = new SeasonService(time, bus);
+            seasons.Receive(account.Seasons);
+            Services.Register(seasons);
+            _seasons = seasons;
+            var weather = new WeatherService(time, null, () => _pets.Daily?.Salt ?? 0U, bus, null, _pets, log) { Farm = farm, Season = seasons.At };
             _away = new AwayLife(layout, gardenCfg)
             {
                 Farm = farm,
@@ -220,6 +226,7 @@ namespace PawAI.App
             Services.Register(kitchen);
             Services.Register(weather);
             walks.Weather = () => weather.Now;   // đi dạo: khoảnh khắc + bưu thiếp theo trời của vườn
+            walks.Season = () => weather.SeasonNow;
             walks.DaySalt = () => _pets.Daily?.Salt ?? 0U;
             var wishes = new WishService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), economy, null, calendar.Clock, log)
             {
@@ -249,7 +256,7 @@ namespace PawAI.App
             if (url != null)
             {
                 var api = new ServerApi(url, new UnityHttpTransport());
-                _online = new OnlineService(api, save, serializer, _pets, rank, clock, bus, log) { Mail = mail, DevBuild = Debug.isDebugBuild };
+                _online = new OnlineService(api, save, serializer, _pets, rank, clock, bus, log) { Mail = mail, Seasons = seasons, DevBuild = Debug.isDebugBuild };
                 Services.Register(_online);
                 gems.Connected = () => _online.Connected;   // Ngọc mua bằng tiền thật: chỉ tiêu lúc máy chủ ghi được ngay (GDD G105)
                 bus.Subscribe<GemsChanged>(e => { if (e.Delta < 0) _online.UploadIfChanged(); });
@@ -259,7 +266,9 @@ namespace PawAI.App
                 if (Features.Friends)
                 {
                     serverNet.KeepOnline = true;   // bạn bè thấy mình đang chơi, tin nhắn + lời khiêu chiến tới ngay
-                    _social = new SocialService(new ServerFriends(api, serverNet, () => _online.State == OnlineState.Online));
+                    // bạn thật đứng trước, hàng xóm của game theo sau cho đỡ vắng (GDD G114)
+                    _social = new SocialService(new MixedFriends(new ServerFriends(api, serverNet, () => _online.State == OnlineState.Online),
+                                                                 new LocalFriends(save, time, new SeededRandom(rng.NextUInt()), cfg, SceneFlow.MyFriendPet)));
                 }
                 _online.Start();
                 Debug.Log("[PawAI] Máy chủ: " + url);
@@ -267,7 +276,7 @@ namespace PawAI.App
             else
             {
                 _net = new LocalNetworkManager(time, new SeededRandom(rng.NextUInt()), cfg);
-                if (Features.Friends) _social = new SocialService(new LocalFriends(save, time, new SeededRandom(rng.NextUInt()), cfg, SceneFlow.MyFriendPet, () => rank.Elo));
+                if (Features.Friends) _social = new SocialService(new LocalFriends(save, time, new SeededRandom(rng.NextUInt()), cfg, SceneFlow.MyFriendPet));
                 Debug.Log("[PawAI] Chưa cấu hình máy chủ: chơi offline, PvP với người chơi ảo trên máy");
             }
             Services.Register(_net);
@@ -354,7 +363,7 @@ namespace PawAI.App
             // Điều bé mong nhất hôm nay (Phase 14.5): mỗi sáng bé tự chọn trong những việc làm được hôm nay (có AI thì AI chọn + nói
             // vì sao), luật thực hiện: mong muốn đầu tiên trong ngày là nó, bé hay đòi nó hơn; mong chơi bóng thì bé hay tự đẩy bóng chơi.
             _brain.IntentOptions = () => wishes.DayOptions();
-            _brain.RainyDay = () => weather.Today.Kind >= WeatherKind.Drizzle;
+            _brain.RainyDay = () => weather.Today.Rainy;
             _brain.RainingNow = () => weather.Now.Raining;   // Phase 27: bé nhớ 7 ngày qua trời ra sao
             _brain.SunnyNow = () => weather.SunHeatNow >= 0.55f;
             wishes.Leaning = () => _brain.TodayIntent;
@@ -536,6 +545,7 @@ namespace PawAI.App
             if (_tickTimer < 1f) return;
             _tickTimer = 0f;
             _pets.Tick();
+            _seasons?.Update();   // tới ngày máy chủ hẹn thì đổi mùa
             if (SceneFlow.AtGarden) _brain?.Update();   // ở vườn: đến lúc thì nhờ AI ngẫm lại / nghĩ câu nói
         }
 

@@ -120,6 +120,8 @@ Shader "PawAI/Scenery"
                 detail = lerp(detail, fine * 1.4, moss);
                 gloss *= 1.0 - moss;
                 float3 flat3 = N;
+                half snow = PawAISnow(albedo, gloss, i.positionWS, N, 0.92 * (1.0 - glow));
+                detail = lerp(detail, 0.6, snow);
                 N = PawAIBump(N, i.positionWS, detail, _Relief * (1.0 - glow));
                 half3 color = PawAILightWet(albedo, i.positionWS, N, flat3, i.positionCS, 0.3, gloss);
                 // kính cửa sổ / đèn: tối thì sáng ấm lên (Bloom làm tỏa sáng)

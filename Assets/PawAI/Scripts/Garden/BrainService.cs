@@ -87,6 +87,9 @@ namespace PawAI.Garden
         /// <summary>G104: bé tự nghĩ thành chữ / tự cân nhắc bằng bộ não AI tối đa bấy nhiêu lần mỗi ngày (lượt riêng); chạm mây thì tính vào lượt chat.</summary>
         public int ThinksPerDay = 10;
         public int DecidesPerDay = 8;
+
+        /// <summary>G113: số nước cờ ca-rô nhờ bộ não AI chọn mỗi ngày (lượt riêng). Hết lượt thì bé tự chọn bằng não như thường.</summary>
+        public int BoardAsksPerDay = 14;
     }
 
     /// <summary>
@@ -732,6 +735,57 @@ namespace PawAI.Garden
             _thinkDone = r => done(r != null && r.Choice >= 0 && r.Choice < req.Options.Count ? r.Choice : -1, r?.Reason);
             Send(req, MindKind.Decide);
             return true;
+        }
+
+        /// <summary>
+        /// G113 · Bé đang chơi cờ ca-rô, phân vân giữa 2–3 ô não thấy hay như nhau: AI chọn ô thứ mấy + bé nghĩ gì. `done` gọi đúng 1 lần
+        /// (-1 = không chọn được). false = AI đang bận / hết lượt hôm nay: bé tự chọn bằng não.
+        /// </summary>
+        public bool AskBoard(List<string> options, string facts, Action<int, string> done)
+        {
+            BrainData b = Data;
+            if (b == null || done == null || options == null || options.Count < 2 || !CanThink) return false;
+            BoardRules.Fix(b);
+            BoardRules.NewDay(b.Board, Today);
+            if (b.Board.AsksToday >= _cfg.BoardAsksPerDay) return false;
+            MindPet pet = Sketch();
+            if (pet == null) return false;
+            var req = new MindRequest { Kind = (int)MindKind.Decide, Board = true, Pet = pet, DayFacts = BrainRules.Clean(facts, MindPrompts.ThinkFactsChars) };
+            foreach (string o in options)
+                if (req.Options.Count < MindRules.MaxDecideOptions) req.Options.Add(BrainRules.Clean(o, MindRules.MaxDecideChars - 1));
+            if (!MindRules.Valid(req, out _)) return false;
+            b.Board.AsksToday++;
+            _thinkDone = r => done(r != null && r.Choice >= 0 && r.Choice < req.Options.Count ? r.Choice : -1, r?.Reason);
+            Send(req, MindKind.Decide);
+            return true;
+        }
+
+        /// <summary>G113 · Xong 1 ván cờ ca-rô: bé nhớ thắng thua, rút bài học vào não (có trần mỗi ngày).</summary>
+        /// <param name="side">Bé mình chơi bên nào (0 / 1).</param>
+        public void KeepBoard(BoardGame g, float wit, int side = 0)
+        {
+            BrainData b = Data;
+            if (b == null || g == null) return;
+            BoardRules.Keep(b, g, side, wit, Today);
+            _pets.Save();
+        }
+
+        /// <summary>G113 · Hết buổi chơi: nhớ thành 1 chuyện để lúc trò chuyện kể lại.</summary>
+        public void RememberBoard(string foe, int won, int lost, int drawn)
+        {
+            BrainData b = Data;
+            if (b == null || won + lost + drawn <= 0) return;
+            BrainRules.Remember(b, BoardRules.MemoryLine(foe, won, lost, drawn), Today, 2);
+            _pets.Save();
+        }
+
+        /// <summary>G113 · "Bài học còn in trong đầu" đã dùng được: thôi nhắc.</summary>
+        public void UsedLesson()
+        {
+            BrainData b = Data;
+            if (b?.Board == null || b.Board.LastLesson < 0) return;
+            b.Board.LastLesson = -1;
+            _pets.Save();
         }
 
         private void CountThought(BrainData b, MindKind kind)

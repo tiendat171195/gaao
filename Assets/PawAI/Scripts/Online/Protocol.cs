@@ -176,6 +176,12 @@ namespace PawAI.Online
         public List<PawAI.Core.Notice> Items;
     }
 
+    /// <summary>GET /v1/season: lịch mùa của trời đất trong game, cũ trước. Trống = mùa xuân.</summary>
+    public sealed class SeasonReply
+    {
+        public List<PawAI.Core.SeasonStep> Steps;
+    }
+
     /// <summary>GET /v1/me: hồ sơ + giờ máy chủ + rank (đã tính sang mùa) + bản lưu game mới nhất trên máy chủ.</summary>
     public sealed class MeReply
     {
@@ -363,6 +369,12 @@ namespace PawAI.Online
         /// <summary>G96: các chiêu mang vào trận (bit theo SkillId, tối đa 6). 0 = chưa chọn.</summary>
         public int Moves;
 
+        /// <summary>G111: nét riêng của bé (<see cref="PetWays"/>), chỉ gửi khi ra công viên / cho bạn qua thăm. null = không gửi (tìm trận, bản cũ).</summary>
+        public string Ways;
+
+        /// <summary>G113: bé khôn cỡ nào + đã biết gì về cờ ca-rô (<see cref="BoardMind"/>), chỉ gửi kèm thẻ cho bạn qua thăm. null = bản cũ, máy bạn đoán theo nét riêng.</summary>
+        public string Board;
+
         public static NetTicket From(MatchTicket t) => new NetTicket
         {
             PetName = t.PetName,
@@ -403,6 +415,9 @@ namespace PawAI.Online
 
         /// <summary>G96: các chiêu mang vào trận (bit theo SkillId, tối đa 6). 0 = chưa chọn.</summary>
         public int Moves;
+
+        /// <summary>G114: hàng xóm của game, không phải người thật. Máy chủ bản cũ không gửi = false.</summary>
+        public bool Near;
     }
 
     /// <summary>Ghép được trận. Players[0] / [1] = bên 0 / 1 ở máy chủ; Side = mình là bên nào.</summary>

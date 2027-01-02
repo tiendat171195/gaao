@@ -150,6 +150,19 @@ Shader "PawAI/Terrain"
                         cg *= lerp(half3(0.72, 0.8, 0.7), half3(1.28, 1.18, 1.22), clump);
                     }
                     h.x = g.a;
+                    // mùa xuân: cỏ non + hoa dại li ti rải thành đám (trắng, hồng, vàng), xa quá thì nhạt dần thay vì lấm tấm
+                    half spring = saturate(_PawAISeason.x);
+                    if (spring > 0.01)
+                    {
+                        cg = PawAIFresh(cg);
+                        float2 q = xz * 8.5, c = floor(q), r = PawAIHash2(c + 17.0);
+                        float d = length(q - c - 0.24 - r * 0.52), px = max(length(ddxs), length(ddys)) * 8.5;
+                        half patchy = smoothstep(0.42, 0.72, PawAINoise(xz * 0.33 + 5.0));
+                        half pick = step(0.86 - 0.42 * patchy, PawAIHash2(c + 91.0).y);
+                        half dot3 = pick * smoothstep(0.17 + px, 0.11 - px * 0.5, d) * saturate(1.4 - px * 2.2);
+                        half3 petal = r.x < 0.45 ? half3(0.86, 0.84, 0.78) : r.x < 0.75 ? half3(0.84, 0.42, 0.56) : half3(0.86, 0.66, 0.12);
+                        cg = lerp(cg, lerp(half3(0.8, 0.55, 0.08), petal, smoothstep(0.02, 0.06, d)), dot3 * spring);
+                    }
                 }
                 if (w.y > 0.004)
                 {
@@ -202,7 +215,9 @@ Shader "PawAI/Terrain"
                     albedo *= lerp(1.0, 0.86 + caustic * _Caustics * smoothstep(0.0, 0.06, depth) * (1.0 - smoothstep(0.15, 0.8, depth)), under);
                 }
                 float3 N = normalize(i.normalWS);
-                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.25, max(shore * (1.0 - under), soak * 0.4 * smoothstep(0.33, 0.2, h.y)) * (1.0 - k.x) * 0.6, 0.0);   // đất tưới: chỉ khe trũng loáng nước
+                half wetGloss = max(shore * (1.0 - under), soak * 0.4 * smoothstep(0.33, 0.2, h.y)) * (1.0 - k.x) * 0.6;   // đất tưới: chỉ khe trũng loáng nước
+                PawAISnow(albedo, wetGloss, i.positionWS, N, (1.0 - saturate(depth * 40.0)) * lerp(0.62 - 0.22 * h.y, 1.0, saturate(k.x + k.w * 0.6)) * (1.0 - _Soak * 0.5));
+                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.25, wetGloss, 0.0);
                 color += albedo * _ArenaGlowA.rgb * saturate(-i.mix.w);
                 color += ArenaSpot(i.positionWS, N, albedo) + ArenaWave(i.positionWS, albedo);
                 color = MixFog(color, i.more.z);

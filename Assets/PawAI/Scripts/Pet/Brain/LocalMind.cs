@@ -539,10 +539,10 @@ namespace PawAI.Pet
             if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
             if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(BrainRules.Clean(r.DayFacts, ThinkFactsChars)).Append('\n');
             int n = Math.Max(1, Math.Min(MindRules.MaxDecideOptions, r.Options?.Count ?? 0));
-            sb.Append(r.Ritual ? "\nBé sắp có thêm 1 nết riêng, hễ tới lúc là làm:\n" : "\nBé đang phân vân giữa mấy việc:\n");
+            sb.Append(r.Ritual ? "\nBé sắp có thêm 1 nết riêng, hễ tới lúc là làm:\n" : r.Board ? "\nTới lượt bé, bé đang phân vân giữa mấy ô:\n" : "\nBé đang phân vân giữa mấy việc:\n");
             for (int i = 0; i < n && r.Options != null && i < r.Options.Count; i++) sb.Append(i + 1).Append(". ").Append(r.Options[i]).Append('\n');
-            sb.Append(r.Ritual ? "Chọn 1 nết" : "Chọn 1 việc").Append(" hợp tính nết và chuyện của bé nhất. Rồi viết ").Append(Short(r.Pet, 16)).Append(' ').Append(r.Pet.Name)
-              .Append(r.Ritual ? " kể vì sao mình thích làm vậy" : " nghĩ thầm vì sao chọn việc đó").Append(", xưng \"mình\", gọi \"bạn\", giọng ").Append(Voice(r.Pet.Personality)).Append('.');
+            sb.Append(r.Board ? "Chọn 1 ô bé thấy dễ thắng nhất" : (r.Ritual ? "Chọn 1 nết" : "Chọn 1 việc") + " hợp tính nết và chuyện của bé nhất").Append(". Rồi viết ").Append(Short(r.Pet, 16)).Append(' ').Append(r.Pet.Name)
+              .Append(r.Ritual ? " kể vì sao mình thích làm vậy" : r.Board ? " nghĩ thầm vì sao chọn ô đó" : " nghĩ thầm vì sao chọn việc đó").Append(", xưng \"mình\", gọi \"bạn\", giọng ").Append(Voice(r.Pet.Personality)).Append('.');
             return new LlmCall
             {
                 User = sb.ToString(),

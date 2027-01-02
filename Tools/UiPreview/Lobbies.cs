@@ -84,7 +84,7 @@ namespace UiPreview
                 }
                 ArenaLobby l = ArenaLobby.Open(info, () => { }, () => { }, () => { }, () => { });
                 if (page == "tim") l.ShowSearching("Đang tìm đối thủ...", () => new ArenaSearchState { Seconds = 14f, Line = "Elo 1142 ±100 · lực chiến ±10%", Note = "Đã nới khoảng tìm", SuggestPractice = true }, () => { }, () => { });
-                if (page == "thay") l.ShowFound(new ArenaFoe { PetName = "Mun", Player = "Minh Khang", Tier = "Bạc", Line = "Mèo · Thép · Trưởng thành", Elo = 1155, Power = 1302, Element = BattleElement.Steel }, 60f, () => { });
+                if (page == "thay") l.ShowFound(new ArenaFoe { PetName = "Mun", Player = "Khoai2k9", Near = true, Tier = "Bạc", Line = "Mèo · Thép · Adult", Elo = 1155, Power = 1302, Element = BattleElement.Steel }, 60f, () => { });
                 if (page == "loi") l.ShowMessage("Chưa nối được", "Không gọi được máy chủ. Kiểm tra mạng rồi thử lại, hoặc đấu tập với bot trong lúc chờ.", "Đấu tập với bot", () => { });
                 UiDump.Run(1.6f, 1f / 60f);
                 UiDump.Write(_out, name, "3d/vuon.png");

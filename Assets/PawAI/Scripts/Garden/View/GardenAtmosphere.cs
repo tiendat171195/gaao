@@ -90,8 +90,8 @@ namespace PawAI.Garden.View
             _low = QualitySettings.GetQualityLevel() <= 0 || SystemInfo.systemMemorySize < 2500;
             Shader.SetGlobalTexture("_PawAICloudTex", AtmosphereTex.CloudShadow);
             _fx = GlowFx.Create(transform, 220);
-            _butterflies = GardenButterflies.Create(transform, scenery, () => PetFeet(), _low ? 4 : Atmosphere.MaxButterflies);
-            _leaves = GardenLeaves.Create(transform, scenery, _low ? 10 : 26);
+            _butterflies = GardenButterflies.Create(transform, scenery, () => PetFeet(), _low ? 6 : Atmosphere.SpringButterflies);
+            _leaves = GardenLeaves.Create(transform, scenery, _low ? 18 : 56);
             _swim = GardenSwimFx.Create(transform, scenery, pet);
             _falls = GardenWaterfallFx.Create(transform, scenery, _low);   // thác + suối: bụi nước, bọt, hơi nước (16/12)
             _lotus = GardenLotusBloom.Create(transform, scenery);   // sen nở sáng, khép chiều tối (16/12)
@@ -101,6 +101,9 @@ namespace PawAI.Garden.View
             _birds = GardenBirds.Create(transform, scenery, () => PetFeet(), _low ? 2 : Atmosphere.MaxBirds);   // chim nhỏ đậu rào, nhảy mổ trên cỏ (23/12)
             _ducks = GardenDucks.Create(transform, scenery, () => PetFeet(), _low ? 2 : GardenDucks.MaxChicks);   // vịt mẹ dắt con bơi trên hồ (23/12)
             _wild = GardenWildlife.Create(transform, scenery, () => PetFeet(), _low ? 1 : 2, _low ? 1 : 2);   // thỏ vào gặm cỏ, nai con ngoài rào (23/12)
+            _blooms = SpringBlooms.Create(transform, () => scenery.Plan.SpringSpots(_low ? 30 : 54));   // hoa xuân ven lối, chim én, tuyết (G112)
+            _swallows = SwallowsView.Create(transform, GardenGround.Height, _low ? 2 : Atmosphere.MaxSwallows, 1f);
+            _snowFx = new SnowFx(GlowFx.Create(transform, 820), GardenGround.Height);
             if (!_low) BuildShafts();
             Sample();
             Snap();
@@ -126,7 +129,7 @@ namespace PawAI.Garden.View
                 wet = 0f;
                 night = 0f;
             }
-            _look = Atmosphere.Compute(now, wet, night, pitch, _low ? 4 : Atmosphere.MaxButterflies);
+            _look = Atmosphere.Compute(now, wet, night, pitch, _low ? 4 : Atmosphere.MaxButterflies, Paused ? null : _weather != null ? _weather.SeasonNow : null);
             _lookIn = 0.5f;
         }
 
@@ -150,6 +153,9 @@ namespace PawAI.Garden.View
             _motes = _look.Motes;
             _fog = _look.FogEnd;
             _cloudSpeed = _look.CloudSpeed;
+            _spring = _look.Spring;
+            _snow = _look.SnowCover;
+            _snowing = _look.SnowFall;
         }
 
         private void Update()
@@ -168,6 +174,19 @@ namespace PawAI.Garden.View
             _motes = Mathf.Lerp(_motes, l.Motes, k);
             _fog = Mathf.Lerp(_fog, l.FogEnd, k);
             _cloudSpeed = Mathf.Lerp(_cloudSpeed, l.CloudSpeed, k);
+            if (Paused != _fight)   // vào màn đấu thì bỏ màu mùa ngay, về vườn thì có lại ngay, không chuyển dần trước mắt
+            {
+                _fight = Paused;
+                Sample();
+                l = _look;
+                _spring = l.Spring;
+                _snow = l.SnowCover;
+                _snowing = l.SnowFall;
+            }
+            _spring = Mathf.MoveTowards(_spring, l.Spring, dt / 4f);
+            _snow = Mathf.MoveTowards(_snow, l.SnowCover, dt / 12f);
+            _snowing = Mathf.MoveTowards(_snowing, l.SnowFall, dt / 4f);
+            SeasonSky.Push(_spring, _snow);
 
             // đợt gió lùa qua vườn (16/12): cây ngả hẳn, lá rơi ào, lá xào xạc to lên
             bool paused0 = Paused;
@@ -203,6 +222,7 @@ namespace PawAI.Garden.View
             }
             _butterflies.Step(dt, paused ? 0 : l.Butterflies);
             _leaves.Step(dt, paused ? 0f : l.LeafFall * (_low ? 0.5f : 1f) * (1f + 2.5f * swell), windNow, gustNow);
+            SeasonStep(dt, paused);
             _swim.Step(dt);
             _falls.Step(dt, paused, _dayNight != null ? _dayNight.Night : 0f);
             if (_lotus != null) _lotus.Step(_dayNight != null ? _dayNight.Hour : 12f, _rain);
@@ -215,6 +235,31 @@ namespace PawAI.Garden.View
             if (!_low) UpdateShafts(dt, paused);
             if (!paused) EmitMotes(dt);
         }
+
+        private SpringBlooms _blooms;
+        private SwallowsView _swallows;
+        private SnowFx _snowFx;
+        private float _spring, _snow, _snowing;
+        private bool _fight;
+
+        /// <summary>Hoa xuân, cánh hoa bay, chim én, tuyết rơi + dấu chân bé (G112).</summary>
+        private void SeasonStep(float dt, bool paused)
+        {
+            _blooms.Show(_spring > 0.5f && !paused);
+            _leaves.Spring = _look.Spring > 0f;
+            _leaves.Drift(dt, paused ? 0f : _look.Petals * (_low ? 0.5f : 1f));
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            Vector3 f = cam.transform.forward, focus = cam.transform.position + f * (f.y < -0.1f ? Mathf.Min(14f, cam.transform.position.y / -f.y * 0.8f) : 9f);
+            _swallows.Step(dt, paused ? 0 : _look.Swallows, focus);
+            if (paused) return;
+            float night = _dayNight != null ? _dayNight.Night : 0f;
+            _snowFx.Fall(cam, _scenery.WindDirection * _wind, _snowing, night, dt, _low ? 0.5f : 1f);
+            if (PetFeet() is Vector3 feet) _snowFx.Steps(feet, _snow, night);
+        }
+
+        /// <summary>Tuyết phủ vườn đang hiện 0..1.</summary>
+        public float Snow => _snow;
 
         /// <summary>Lá rơi trong vườn (bụi cây bật lá khi bé chui vào).</summary>
         public GardenLeaves Leaves => _leaves;
@@ -256,6 +301,7 @@ namespace PawAI.Garden.View
         {
             Sfx.Loop(LoopId.Leaves, false);
             Shader.SetGlobalVector("_PawAIWeather", Vector4.zero);
+            SeasonSky.Push(0f, 0f);
             Shader.SetGlobalVector("_PawAICloudShadow", Vector4.zero);
         }
 
@@ -384,6 +430,7 @@ namespace PawAI.Garden.View
             m.SetFloat("_WindScale", 0f);
             m.SetFloat("_Flutter", 0f);
             m.SetFloat("_See", 0f);   // bướm, lá rơi bay trước mặt bé vẫn hiện
+            m.SetFloat("_Blossom", 0f);
             m.SetFloat("_Thin", 0f);   // cánh chuồn chuồn, lá rơi vốn mảnh: nghiêng vẫn vẽ
             m.SetFloat("_Translucency", 0.55f);
             m.SetFloat("_Wrap", 0.6f);

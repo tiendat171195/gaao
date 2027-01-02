@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
+using PawAI.Pet;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -17,6 +18,9 @@ namespace PawAI.Garden.View
 
             /// <summary>Hình mặt ô (Resources/UI/Tiles, đã bo góc sẵn) thay cho icon; null = dùng icon.</summary>
             public string Picture;
+
+            /// <summary>Icon nằm trong tủ nhung viền vàng (đá chọn hệ). Các ô ngang hàng trong 1 thẻ thì bật cho cả thẻ.</summary>
+            public bool Case;
 
             /// <summary>Món bán ở quầy: chữ trên viên giá có đồng Coin ("40"); null = không phải món bán.</summary>
             public string Price;
@@ -39,14 +43,15 @@ namespace PawAI.Garden.View
         /// Luật chung của mọi thẻ chọn: các lựa chọn ngang hàng thì CÙNG 1 màu giấy; màu khác chỉ để nói trạng thái (đang chọn, đang bật, khóa) hoặc
         /// cho 1 nút đồng ý duy nhất; cần nhắc gì thì gắn nhãn nhỏ, không tô cả ô. Bấm X: chosen(-1).
         /// </summary>
-        public static void ShowGrid(string title, string body, IList<GridTile> tiles, GridKind kind, Action<int> chosen, UiIcon? icon = null)
+        public static void ShowGrid(string title, string body, IList<GridTile> tiles, GridKind kind, Action<int> chosen, UiIcon? icon = null, AdultForm hero = AdultForm.None)
         {
             const float W = 960f, Pad = 44f, Gap = 22f, MaxGrid = 1064f;
             int n = tiles.Count, lines = (n + 1) / 2;
-            float tileH = kind == GridKind.Picture ? 520f : kind == GridKind.Icon ? 330f : 318f;
+            float tileH = kind == GridKind.Picture ? 520f : kind == GridKind.Icon ? n > 0 && tiles[0].Case ? 338f : 330f : 318f;
             float bodyW = W - Pad * 2f, tileW = (bodyW - Gap) * 0.5f;
             float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 32, bodyW) * 32f * 1.36f + 10f, 44f, 300f);
-            float head = HeadH + (bodyH > 0f ? bodyH + 18f : 0f), gridH = lines * tileH + (lines - 1) * Gap, shown = Mathf.Min(gridH, MaxGrid);
+            float stage = hero != AdultForm.None ? StageH + 16f : 0f;
+            float head = HeadH + stage + (bodyH > 0f ? bodyH + 18f : 0f), gridH = lines * tileH + (lines - 1) * Gap, shown = Mathf.Min(gridH, MaxGrid);
             float h = head + shown + Pad, top = h * 0.5f;
             RectTransform area = Bubble("Grid");
             if (area == null) return;
@@ -57,11 +62,12 @@ namespace PawAI.Garden.View
                 chosen?.Invoke(i);
             }
             Head(card, title, () => Pick(-1), icon);
+            if (stage > 0f) JewelStage(card, hero, new Vector2(0f, top - HeadH - StageH * 0.5f), bodyW);
             if (bodyH > 0f)
             {
                 Text b = Ui.Label(card, body, 32, UiTheme.InkSoft, TextAnchor.UpperLeft);
                 b.lineSpacing = 1f;
-                Box(b, new Vector2(0f, top - HeadH - bodyH * 0.5f), new Vector2(bodyW, bodyH));
+                Box(b, new Vector2(0f, top - HeadH - stage - bodyH * 0.5f), new Vector2(bodyW, bodyH));
             }
             bool scroll = gridH > MaxGrid;
             Transform list = scroll ? ScrollBox(card, new Vector2(0f, top - head - shown * 0.5f), new Vector2(bodyW + 16f, shown), gridH) : (Transform)card;
@@ -104,8 +110,18 @@ namespace PawAI.Garden.View
                 }
                 else
                 {
-                    picH = 158f;
-                    Ui.Disc(f, d.Icon, 124f, new Vector2(0.5f, 1f), new Vector2(0f, -12f - picH * 0.5f), false, on);
+                    picH = d.Case ? 168f : 158f;
+                    var at = new Vector2(0f, -12f - picH * 0.5f);
+                    if (d.Case)
+                    {
+                        RectTransform box = JewelCase(f, new Vector2(0.5f, 1f), at, new Vector2(w - 24f, picH));
+                        Jewel(box, d.Icon, IsStone(d.Icon, out _) ? 120f : 104f, new Vector2(0.5f, 0.5f), Vector2.zero, true, on);
+                    }
+                    else
+                    {
+                        ItemShelf(f, new Vector2(0.5f, 1f), at, new Vector2(w - 24f, picH));
+                        Jewel(f, d.Icon, IsStone(d.Icon, out _) ? 112f : 122f, new Vector2(0.5f, 1f), at, false, on);
+                    }
                 }
                 Text name = Ui.Fit(Ui.Label(f, d.Name, kind == GridKind.Picture ? 48 : 40, ink, TextAnchor.MiddleCenter, true), 24);
                 Ui.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -picH - 12f - 36f), new Vector2(w - 36f, 62f));
@@ -129,7 +145,8 @@ namespace PawAI.Garden.View
         private static void Goods(RectTransform f, GridTile d, bool on, Color ink, Color soft, float w)
         {
             const float Left = 156f;
-            Ui.Disc(f, d.Icon, 100f, new Vector2(0f, 1f), new Vector2(82f, -78f), false, on);
+            ItemShelf(f, new Vector2(0f, 1f), new Vector2(80f, -78f), new Vector2(134f, 134f));
+            Jewel(f, d.Icon, 98f, new Vector2(0f, 1f), new Vector2(80f, -78f), false, on);
             Text name = Ui.Fit(Ui.Label(f, d.Name, 40, ink, TextAnchor.LowerLeft, true), 22);
             Ui.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(Left + (w - Left - 16f) * 0.5f, -48f), new Vector2(w - Left - 16f, 60f));
             string pack = d.Sub ?? "", note = "";

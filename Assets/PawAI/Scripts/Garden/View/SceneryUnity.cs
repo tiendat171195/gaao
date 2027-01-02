@@ -129,6 +129,7 @@ namespace PawAI.Garden.View
                 case SceneryMat.Wild:
                     m = new Material(Shader.Find("PawAI/Foliage")) { name = "Garden_" + kind };
                     m.SetTexture("_LeafTex", kind == SceneryMat.Wild ? WildLeaf : Leaf);
+                    m.SetFloat("_Blossom", kind == SceneryMat.Wild ? -1f : 1f);   // mùa xuân: bảng lá vườn trổ hoa, bảng lá rừng thì phong ra lá non
                     break;
                 case SceneryMat.Grass:
                     m = new Material(Shader.Find("PawAI/Grass")) { name = "Garden_Grass" };

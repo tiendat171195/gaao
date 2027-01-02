@@ -12,6 +12,7 @@ Shader "PawAI/Foliage"
         _WindScale ("Wind scale", Range(0, 2)) = 1
         _Flutter ("Leaf flutter", Range(0, 1)) = 0.5
         _See ("Clear around the pet when the canopy hides it", Range(0, 1)) = 1
+        _Blossom ("Spring: 1 blossoms (garden atlas), -1 young maple (wild atlas)", Range(-1, 1)) = 1
         _Thin ("Fade cards seen edge-on", Range(0, 1)) = 1
     }
 
@@ -31,6 +32,7 @@ Shader "PawAI/Foliage"
             half _Flutter;
             half _See;
             half _Thin;
+            half _Blossom;
         CBUFFER_END
 
         TEXTURE2D(_LeafTex);
@@ -61,7 +63,8 @@ Shader "PawAI/Foliage"
             // hoa, lá chỉ rẽ nhẹ trước ống kính (25/12): đẩy mạnh như cỏ thì từng đỉnh của 1 bông lệch khác nhau, cánh hoa bị kéo dài thành vệt.
             // Khóm nào che đúng bé thì đã có PawAISeeThrough làm mờ
             return PawAIWindEx(positionWS, weight, _WindScale, 0.0, _Flutter) + PawAIBend(positionWS, height, _WindScale * 0.35, 0.0) * weight +
-                   PawAIPetPush(positionWS, weight) + 0.25 * PawAINearPush(positionWS, weight) + PawAIBushShake(positionWS, weight);
+                   PawAIPetPush(positionWS, weight) + 0.25 * PawAINearPush(positionWS, weight) + PawAIBushShake(positionWS, weight) +
+                   PawAIBoardPress(positionWS);
         }
         ENDHLSL
 
@@ -125,6 +128,28 @@ Shader "PawAI/Foliage"
                 float3 N = normalize(i.normalWS);
                 // bóng lá chỉ lóe trên phần lá sáng của ảnh (22/12): cả tán bóng đều thì phủ 1 lớp sương trắng đục
                 half gloss = 0.07 * saturate(tex.g * 7.0 - 1.0);
+                // mùa xuân: chùm lá trái xoan nhỏ (táo, bụi, giàn leo) + vài chùm sồi trổ hoa trắng hồng thành từng mảng trên tán; lá còn lại xanh non
+                if (_Blossom < 0.0 && i.uv.x > 0.25 && i.uv.x < 0.5 && i.uv.y < 0.25)   // phong mùa xuân: lá non xanh mạ, không còn đỏ cam
+                    albedo = lerp(albedo, dot(albedo, half3(0.6, 0.55, 0.1)) * half3(0.78, 1.25, 0.34), 0.9 * saturate(_PawAISeason.x));
+                half spring = saturate(_PawAISeason.x) * max(_Blossom, 0.0);
+                if (spring > 0.01)
+                {
+                    albedo = PawAIFresh(albedo);
+                    half small = step(0.25, i.uv.x) * step(i.uv.x, 0.5) * step(i.uv.y, 0.25);
+                    if (small > 0.5)
+                    {
+                        float n = PawAINoise(i.positionWS.xz * 2.3 + i.positionWS.y * 1.9) * 0.4 + PawAINoise(i.positionWS.xz * 9.0 + i.positionWS.y * 7.0) * 0.6;
+                        half k = spring * smoothstep(0.42, 0.62, n) * 0.92;
+                        albedo = lerp(albedo, lerp(half3(0.72, 0.34, 0.44), half3(0.92, 0.8, 0.82), saturate(tex.g * 5.0)), k);
+                    }
+                }
+                if (_PawAISeason.w > 0.01)   // tuyết đậu lốm đốm theo cỡ lá: kẽ lá và cánh hoa vẫn ló màu
+                {
+                    half3 bare = albedo;
+                    float fleck = PawAINoise(i.positionWS.xz * 13.0 + i.positionWS.y * 8.0);
+                    PawAISnow(albedo, gloss, i.positionWS, N, 0.9);
+                    albedo = lerp(bare, albedo * (0.72 + 0.28 * saturate(tex.g * 4.0)), 0.25 + 0.65 * smoothstep(0.4, 0.62, fleck));
+                }
                 half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, _Wrap, gloss, _Translucency);
                 color = MixFog(color, i.fogSee.x);
                 return half4(color, cover);

@@ -37,6 +37,16 @@ namespace PawAI.Garden.Scenery
         /// <summary>Chỗ tay ấn: dọc lưng (z), góc quanh thân (rad, 0 = đỉnh lưng), khăn xoay theo tay (rad).</summary>
         public float HandZ, HandAngle, Twist;
 
+        /// <summary>Tay nắm khăn lệch khỏi giữa khăn bấy nhiêu mét theo chiều dọc lưng (khăn trùm: tay chà chỗ nào thì ấn chỗ đó, cả tấm khăn chỉ xê dịch ít).</summary>
+        public float GripZ;
+        private float _gripAt;
+
+        /// <summary>Khăn trùm: hàng giữa (dọc sống lưng) luôn được giữ nhẹ từ mông tới gáy, không tuột xuống lúc bé ngồi dốc lưng.</summary>
+        public float Spine;
+        /// <summary>Khăn trùm: 2 góc trước kéo ra trước bấy nhiêu mét, ôm vòng qua vai xuống ngực như choàng khăn (giữa mép trước vẫn dừng ở gáy).</summary>
+        public float Shawl;
+        private readonly float[] _rowZ = new float[Nv];   // từng hàng khăn nằm ở lát nào của thân
+
         /// <summary>1 = tay ấn khăn lên người bé, 0 = buông.</summary>
         public float Press = 1f;
 
@@ -109,11 +119,17 @@ namespace PawAI.Garden.Scenery
                 float loose = 1f + 0.045f * Smooth(0.75f, 1f, rim);
                 _links[e].Rest = (float)Math.Sqrt(di * di * du * du + dk * dk * dv * dv) * loose;
             }
-            float g = 0.2f * width;
+            Grip();
+        }
+
+        private void Grip()
+        {
+            _gripAt = GripZ;
+            float width = Width, length = Length, g = 0.2f * width;
             for (int i = 0; i < Nu; i++)
             for (int k = 0; k < Nv; k++)
             {
-                float x = (i / (Nu - 1f) - 0.5f) * width, z = (k / (Nv - 1f) - 0.5f) * length;
+                float x = (i / (Nu - 1f) - 0.5f) * width, z = (k / (Nv - 1f) - 0.5f) * length - GripZ;
                 _grip[At(i, k)] = 1f - Smooth(0.45f, 1f, (float)Math.Sqrt(x * x + z * z * 1.4f) / g);
             }
         }
@@ -128,7 +144,7 @@ namespace PawAI.Garden.Scenery
                 float u = i / (Nu - 1f) - 0.5f, v = k / (Nv - 1f) - 0.5f;
                 // khăn đang cầm giữa: 2 đầu rủ xuống sẵn, mặt gợn
                 float y = -0.9f * Width * u * u + 0.012f * Width * (float)Math.Sin(v * 11f + u * 4f);
-                Pos[At(i, k)] = c + new Vector3(u * Width * 0.9f, y, v * Length);
+                Pos[At(i, k)] = c + new Vector3(u * Width * 0.9f, y, v * Length - GripZ);
             }
             Rest();
         }
@@ -155,6 +171,13 @@ namespace PawAI.Garden.Scenery
         /// <summary>`held` = thân để tay ấn khăn lên, `solid` = bề mặt vải thật sự nằm trên (bé đắp chăn: mặt chăn).</summary>
         public void Update(float dt, BodyShell held, IClothBody solid)
         {
+            if (Math.Abs(GripZ - _gripAt) > 1e-4f) Grip();
+            if (held != null)
+                for (int k = 0; k < Nv; k++)
+                {
+                    float z = (k / (Nv - 1f) - 0.5f) * Length - GripZ;
+                    _rowZ[k] = Spine > 0f ? held.Along(HandZ, z) - HandZ : z;
+                }
             _time = Math.Min(_time + Math.Max(0f, dt), Step * MaxSteps);
             while (_time >= Step)
             {
@@ -275,9 +298,11 @@ namespace PawAI.Garden.Scenery
             for (int k = 0; k < Nv; k++)
             {
                 int a = At(i, k);
-                float w = Math.Max(_grip[a], open) * hold;
+                float side = Math.Abs(i / (Nu - 1f) - 0.5f) * 2f;   // 0 = sống lưng .. 1 = mép khăn
+                float front = Shawl > 0f ? Smooth(0.45f, 1f, k / (Nv - 1f)) * Smooth(0.1f, 0.45f, side) : 0f, wrap = front * (1f - Smooth(0.6f, 0.85f, side));
+                float w = Math.Max(Math.Max(_grip[a], open), Math.Max(Spine * (1f - Smooth(0.12f, 0.4f, side)), 0.35f * wrap)) * hold;
                 if (w <= 0f) continue;
-                float x = (i / (Nu - 1f) - 0.5f) * Width, z = (k / (Nv - 1f) - 0.5f) * Length;
+                float x = (i / (Nu - 1f) - 0.5f) * Width, z = _rowZ[k] + Shawl * front;
                 float x2 = x * c + z * s, z2 = z * c - x * s;
                 Vector3 to = body.Point(HandZ + z2, HandAngle + x2 / r, Offset);
                 if (Carry < 1f) to = air + Vector3.Lerp(to - land, new Vector3(x2 * 0.94f, -x2 * x2 * 0.9f / Width, z2), flat);

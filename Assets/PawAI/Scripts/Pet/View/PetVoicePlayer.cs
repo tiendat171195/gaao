@@ -34,7 +34,7 @@ namespace PawAI.Pet.View
         public static void Echo(float volume, float pan) => Sfx.Again(PetVoices.Sound(Species, _said), volume, _saidPitch, pan);
 
         /// <summary>Bé khác kêu (đối thủ trong trận): giọng theo tuổi của bé đó, lệch về phía bé đó.</summary>
-        public static void PlayFor(EvolutionStage stage, VoiceMood mood, float volume, float pan) =>
-            Sfx.Play(PetVoices.Sound(Species, mood), volume, PetVoices.Pitch(stage) * UnityEngine.Random.Range(0.93f, 0.99f), pan);
+        public static void PlayFor(EvolutionStage stage, VoiceMood mood, float volume, float pan, float tone = 1f) =>
+            Sfx.Play(PetVoices.Sound(Species, mood), volume, PetVoices.Pitch(stage) * UnityEngine.Random.Range(0.93f, 0.99f) * tone, pan);
     }
 }

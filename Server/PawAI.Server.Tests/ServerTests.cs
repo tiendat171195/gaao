@@ -441,7 +441,7 @@ namespace PawAI.Server.Tests
         }
 
         [Test]
-        public void Pvp_Alone_GetsServerGhost_ThatLooksHuman()
+        public void Pvp_Alone_GetsServerGhost_MarkedAsNeighbour()
         {
             using (var server = new LiveServer(o =>
             {
@@ -456,8 +456,9 @@ namespace PawAI.Server.Tests
                 a.Net.FindMatch(a.Ticket());
                 PumpUntil(() => a.Match != null, 15, a.Pump);
                 OpponentInfo o = a.Match.Opponent;
-                StringAssert.IsMatch("^p[0-9a-f]{12}$", o.PlayerId, "mã người chơi ảo trông như người thật");
-                Assert.IsFalse(o.IsGhost, "máy không biết đối thủ là ảo");
+                StringAssert.IsMatch("^p[0-9a-f]{12}$", o.PlayerId, "mã người chơi ảo cùng khuôn với người thật");
+                Assert.IsFalse(o.IsGhost, "trận vẫn chạy qua máy chủ như với người thật");
+                Assert.IsTrue(o.Near, "nhưng hồ sơ ghi là hàng xóm (G114)");
                 Assert.IsFalse(string.IsNullOrEmpty(o.Name));
                 Assert.AreEqual(EvolutionStage.Child, o.Stage, "cùng giai đoạn với thú mình");
                 Assert.IsNotNull(o.Dna);

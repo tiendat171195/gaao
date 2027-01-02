@@ -255,9 +255,11 @@ namespace PawAI.Garden.View
             TickProp(_fly, dt, true);
             TickProp(_leaf, dt, false);
             TickLotus(pc, dt);
+            TickShow(pc, dt);
             if (pc == null) return;
             TickOrders(pc, dt);
             HabitPlan plan = pc.Habit;
+            if (plan != null && plan.Kind == HabitKind.Company) plan = null;   // G116: chơi với khách, nơi khác diễn
             if (plan != _plan)
             {
                 if (_plan != null) Finish(pc, false);
@@ -442,6 +444,8 @@ namespace PawAI.Garden.View
                 pc.HabitPerch = null;
                 pc.HabitBend = 0f;
                 pc.HabitBelly = 0f;
+                pc.HabitSit = false;
+                pc.HabitLook = null;
             }
             if (_fly != null) _fly.Flying = false;   // bay đi
             if (_fly != null) _fly.Life = 2.5f;

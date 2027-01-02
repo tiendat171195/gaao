@@ -138,136 +138,24 @@ namespace PawAI.Garden
         // ------------------------------------------------------------------ đường đi
 
         /// <summary>Chừa vật cản bấy nhiêu cho thân bé.</summary>
-        public const float Pad = 0.26f;
-        private const float Cell = 0.4f;
-        private const int Half = 44, Side = Half * 2 + 1;
-        private static bool[] _free;
+        public const float Pad = WalkGrid.Pad;
 
-        public static bool Blocked(Vector2 p, float pad = Pad)
+        /// <summary>Lưới tìm đường của công viên.</summary>
+        public static readonly WalkGrid Grid = new WalkGrid(Blocked, p => ParkPlan.Clamp(p.X, p.Y), Vector2.Zero, 44, 44);
+
+        public static bool Blocked(Vector2 p) => Blocked(p, Pad);
+
+        public static bool Blocked(Vector2 p, float pad)
         {
             foreach (Vector3 b in Blockers)
                 if (Vector2.DistanceSquared(p, new Vector2(b.X, b.Y)) < (b.Z + pad) * (b.Z + pad)) return true;
             return p.LengthSquared() > (ParkPlan.Radius + 0.05f) * (ParkPlan.Radius + 0.05f);
         }
 
-        private static Vector2 At(int cell) => new Vector2((cell % Side - Half) * Cell, (cell / Side - Half) * Cell);
-
-        private static bool[] Free
-        {
-            get
-            {
-                if (_free != null) return _free;
-                var f = new bool[Side * Side];
-                for (int i = 0; i < f.Length; i++) f[i] = !Blocked(At(i));
-                return _free = f;
-            }
-        }
-
-        private static int CellOf(Vector2 p)
-        {
-            int x = (int)Math.Round(p.X / Cell) + Half, z = (int)Math.Round(p.Y / Cell) + Half;
-            return Math.Max(0, Math.Min(Side - 1, z)) * Side + Math.Max(0, Math.Min(Side - 1, x));
-        }
-
-        private static int NearestFree(Vector2 p)
-        {
-            int c = CellOf(p), cx = c % Side, cz = c / Side, best = -1;
-            float near = float.MaxValue;
-            for (int r = 0; r < Half && (best < 0 || r * Cell < near + Cell); r++)
-                for (int z = cz - r; z <= cz + r; z++)
-                    for (int x = cx - r; x <= cx + r; x++)
-                    {
-                        if (Math.Max(Math.Abs(x - cx), Math.Abs(z - cz)) != r || x < 0 || z < 0 || x >= Side || z >= Side || !Free[z * Side + x]) continue;
-                        float d = Vector2.Distance(p, At(z * Side + x));
-                        if (d >= near) continue;
-                        near = d;
-                        best = z * Side + x;
-                    }
-            return best;
-        }
-
         /// <summary>Chỗ đứng được gần `p` nhất.</summary>
-        public static Vector2 Stand(Vector2 p)
-        {
-            p = ParkPlan.Clamp(p.X, p.Y);
-            return Blocked(p) ? At(NearestFree(p)) : p;
-        }
+        public static Vector2 Stand(Vector2 p) => Grid.Stand(p);
 
-        private static bool Clear(Vector2 a, Vector2 b)
-        {
-            float d = Vector2.Distance(a, b);
-            int n = Math.Max(1, (int)Math.Ceiling(d / 0.12f));
-            for (int i = 0; i <= n; i++)
-                if (Blocked(Vector2.Lerp(a, b, i / (float)n), Pad - 0.03f)) return false;
-            return true;
-        }
-
-        /// <summary>
-        /// Các điểm phải đi qua từ `from` tới `to` (không kể `from`), vòng qua vật cản. `to` nằm trong vật cản thì tới chỗ gần nhất đứng được.
-        /// </summary>
-        public static List<Vector2> Route(Vector2 from, Vector2 to)
-        {
-            to = Stand(to);
-            var path = new List<Vector2>();
-            if (Clear(from, to))
-            {
-                path.Add(to);
-                return path;
-            }
-            bool[] free = Free;
-            int start = NearestFree(from), goal = NearestFree(to);
-            var cost = new float[Side * Side];
-            var prev = new int[Side * Side];
-            for (int i = 0; i < cost.Length; i++) cost[i] = float.MaxValue;
-            var open = new SortedSet<(float, int)>();
-            cost[start] = 0f;
-            prev[start] = -1;
-            Vector2 end = At(goal);
-            open.Add((0f, start));
-            while (open.Count > 0)
-            {
-                (float, int) top = open.Min;
-                open.Remove(top);
-                int c = top.Item2;
-                if (c == goal) break;
-                int cx = c % Side, cz = c / Side;
-                for (int dz = -1; dz <= 1; dz++)
-                    for (int dx = -1; dx <= 1; dx++)
-                    {
-                        int x = cx + dx, z = cz + dz, k = z * Side + x;
-                        if ((dx == 0 && dz == 0) || x < 0 || z < 0 || x >= Side || z >= Side || !free[k]) continue;
-                        if (dx != 0 && dz != 0 && (!free[cz * Side + x] || !free[z * Side + cx])) continue;   // không cắt góc
-                        float g = cost[c] + (dx != 0 && dz != 0 ? 1.4142f : 1f) * Cell;
-                        if (g >= cost[k] - 1e-4f) continue;
-                        if (cost[k] < float.MaxValue) open.Remove((cost[k] + Vector2.Distance(At(k), end), k));
-                        cost[k] = g;
-                        prev[k] = c;
-                        open.Add((g + Vector2.Distance(At(k), end), k));
-                    }
-            }
-            if (cost[goal] >= float.MaxValue)
-            {
-                path.Add(to);
-                return path;
-            }
-            var raw = new List<Vector2> { to };
-            for (int c = goal; c >= 0; c = prev[c]) raw.Add(At(c));
-            raw.Reverse();
-            Vector2 at = from;
-            for (int i = 0; i < raw.Count;)   // kéo căng dây: nhìn thẳng được tới đâu thì đi thẳng tới đó
-            {
-                int far = i;
-                for (int j = raw.Count - 1; j > i; j--)
-                    if (Clear(at, raw[j]))
-                    {
-                        far = j;
-                        break;
-                    }
-                at = raw[far];
-                path.Add(at);
-                i = far + 1;
-            }
-            return path;
-        }
+        /// <summary>Các điểm phải đi qua từ `from` tới `to`, vòng qua vật cản.</summary>
+        public static List<Vector2> Route(Vector2 from, Vector2 to) => Grid.Route(from, to);
     }
 }

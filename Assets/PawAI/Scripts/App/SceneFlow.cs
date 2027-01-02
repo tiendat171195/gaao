@@ -659,6 +659,7 @@ namespace PawAI.App
                 PetName = o.PetName,
                 Player = o.Name,
                 Tier = TierName(o.Elo),
+                Near = o.Near,
                 Elo = o.Elo,
                 Power = Mathf.RoundToInt(o.Power),
                 Element = kit.Element,
@@ -736,7 +737,7 @@ namespace PawAI.App
                 Local = local,
                 FoeName = o.PetName,
                 FoePlayer = practice && friend == null ? "Bot tập" : o.Name,
-                FoeTitle = friend != null ? friend.Title : practice ? null : TierName(o.Elo) + " · Elo " + o.Elo,
+                FoeTitle = friend != null ? friend.Title : practice ? null : TierName(o.Elo) + " · Elo " + o.Elo + (o.Near ? " · " + Town.Tag : ""),
                 FoeDna = o.Dna ?? DnaCodec.Decode(o.DnaCode),
                 FoeLook = BotPlayers.LookFor(o.Stage, o.Form, cfg.Evolution),
                 FoeAccessory = o.Accessory,
@@ -745,7 +746,11 @@ namespace PawAI.App
                 Reward = s =>
                 {
                     if (practice) TowerArena.PrepareCourt();   // trận tập kế dựng sẵn trong lúc xem kết quả
-                    if (friend != null) return FriendReward(feed);
+                    if (friend != null)
+                    {
+                        NearDueled(friend.Id, s.MyOutcome);
+                        return FriendReward(feed);
+                    }
                     return practice ? PracticeReward() : feed != null ? ServerReward(feed) : Reward(_services.Get<RankService>().ApplyMatch(o.Elo, s.MyOutcome));
                 },
                 AgainLabel = friend != null ? "Rủ đấu lại" : null,

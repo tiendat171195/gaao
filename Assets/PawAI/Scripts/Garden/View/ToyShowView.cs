@@ -24,7 +24,7 @@ namespace PawAI.Garden.View
             public Vector3 From, Burst;
             public readonly List<ShellStar> Stars = new List<ShellStar>();
             public bool Launched, Exploded;
-            public float Trail, Wobble;
+            public float Trail, Wobble, Yaw;
             public int Popped;
         }
 
@@ -61,12 +61,14 @@ namespace PawAI.Garden.View
         public Vector3 LookAt { get; private set; }
 
         /// <summary>Đặt hộp pháo / đèn trời ở `at` rồi diễn. rockets = số quả bắn lên (đèn trời: 1); wish = điều ước ghi trên đèn (rỗng = đèn trơn).</summary>
-        public static ToyShowView Play(Transform parent, ShopGood good, Vector3 at, int rockets, string wish = "")
+        /// waitForPet = hộp đặt sẵn đó, chờ <see cref="Light"/> rồi mới châm ngòi (bé chạy vào chỗ đã); quá WaitLimit giây thì tự châm.
+        public static ToyShowView Play(Transform parent, ShopGood good, Vector3 at, int rockets, string wish = "", bool waitForPet = false)
         {
             var go = new GameObject("ToyShow_" + good);
             go.transform.SetParent(parent, false);
             go.transform.position = at;
             ToyShowView v = go.AddComponent<ToyShowView>();
+            v._waiting = waitForPet;
             v.Setup(good, at, Mathf.Max(1, rockets), wish);
             return v;
         }
@@ -101,7 +103,23 @@ namespace PawAI.Garden.View
             Seconds = FireworkShow.SecondsOf(plan);
             _glow.range = 34f;
             BuildBox();
-            Sfx.Play(SoundId.Fuse, 0.55f);   // quẹt diêm châm ngòi
+            if (!_waiting) Sfx.Play(SoundId.Fuse, 0.55f);   // quẹt diêm châm ngòi
+        }
+
+        private const float WaitLimit = 7f;
+
+        private bool _waiting;
+        private float _waited;
+
+        /// <summary>Màn diễn đang ở giây nào (0 = vừa châm ngòi).</summary>
+        public float T => _t;
+
+        /// <summary>Châm ngòi / thắp đèn (bé đã vào chỗ). Gọi nhiều lần không sao.</summary>
+        public void Light()
+        {
+            if (!_waiting) return;
+            _waiting = false;
+            if (!_lanternShow) Sfx.Play(SoundId.Fuse, 0.55f);
         }
 
         /// <summary>Tọa độ sân khấu (sang phải, lên cao, ra xa) → thế giới.</summary>
@@ -143,7 +161,8 @@ namespace PawAI.Garden.View
         private void Update()
         {
             float dt = Time.deltaTime;
-            _t += dt;
+            if (_waiting && (_waited += dt) > WaitLimit) Light();
+            if (!_waiting) _t += dt;
             if (_lanternShow) TickLantern(dt);
             else TickFireworks(dt);
             TickGlow(dt);
@@ -171,7 +190,8 @@ namespace PawAI.Garden.View
                     DrawStars(s, _t - s.Plan.BurstAt);
                 }
             }
-            if (more && Rate(ref _fuseAcc, _t < FireworkShow.Fuse ? 34f : 12f, dt) is int n && n > 0)   // ngòi xèo xèo tóe lửa
+            DropEmbers(dt);
+            if (more && !_waiting && Rate(ref _fuseAcc, _t < FireworkShow.Fuse ? 34f : 12f, dt) is int n && n > 0)   // ngòi xèo xèo tóe lửa
             {
                 _fx.Burst(mouth, new Color(3f, 2f, 0.7f), n * 2, 1.3f, 0.035f, 0.32f, new Color(1.2f, 0.4f, 0.1f), 2.2f, 1f, true);
                 _fx.Flash(mouth, new Color(2.6f, 1.5f, 0.5f) * Random.Range(0.4f, 0.9f), 0.32f, 0.08f);
@@ -179,6 +199,21 @@ namespace PawAI.Garden.View
             }
             if (_box != null && Finished) _box.localScale = Vector3.one * Mathf.Clamp01(1f - (_t - Seconds) / 1.2f);   // bắn xong: hộp rỗng thu nhỏ dần
             else if (_box != null && !more && Rate(ref _smokeAcc, 3f, dt) > 0) Smoke(mouth, 0.16f, 0.5f, 1.6f, new Vector3(0f, 0.5f, 0f), new Color(0.3f, 0.3f, 0.34f), 0.35f);
+        }
+
+        private float _emberFall = 9f, _emberDrop;
+        private Vector3 _emberAt;
+
+        /// <summary>Sau mỗi tiếng nổ, một nhúm tàn lửa rơi lả tả xuống cỏ gần hộp pháo: chỗ bé lao tới vồ (ShowPlaces.Ember).</summary>
+        private void DropEmbers(float dt)
+        {
+            if ((_emberFall += dt) > 1.5f) return;
+            for (int n = Rate(ref _emberDrop, 16f, dt); n > 0; n--)
+                _fx.Emit(new Glow
+                {
+                    Pos = _emberAt + new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(1.6f, 2.6f), Random.Range(-0.5f, 0.5f)), Vel = new Vector3(Random.Range(-0.15f, 0.15f), -0.9f, Random.Range(-0.15f, 0.15f)),
+                    Color = new Color(3f, 1.7f, 0.5f), EndColor = new Color(1.3f, 0.35f, 0.08f), Size = 0.07f, EndSize = 0.03f, Life = Random.Range(1.3f, 1.9f), Drag = 0.3f, Gravity = 0.25f, Shape = GlowShape.Dot,
+                });
         }
 
         private void Launch(Shell s, Vector3 mouth)
@@ -221,6 +256,7 @@ namespace PawAI.Garden.View
             ShellPlan p = s.Plan;
             Camera cam = Camera.main;
             Vector3 r = cam != null ? cam.transform.right : _right, up = cam != null ? cam.transform.up : Vector3.up;
+            s.Yaw = ViewYaw();
             FireworkShow.Stars(p, new NVec3(r.x, r.y, r.z), new NVec3(up.x, up.y, up.z), _rng, s.Stars);
             Color c = C(p.Main);
             LookAt = s.Burst;
@@ -232,7 +268,17 @@ namespace PawAI.Garden.View
             Shine(s.Burst - Vector3.up * 2f - _away * 3f, Color.Lerp(c, new Color(3f, 3f, 3f), 0.22f), _big ? 50f : 42f);
             LastBang = _big ? 1f : 0.7f;
             Bangs++;
+            _emberFall = 0f;
+            _emberAt = ShowPlaces.Ember(Bangs).ToGarden();
             Sfx.Play(SoundId.Firework, _big ? 0.6f : 0.45f, Random.Range(0.88f, 1.12f));
+        }
+
+        private static float ViewYaw()
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return SkyStage.Yaw;
+            Vector3 r = cam.transform.right;
+            return Mathf.Atan2(-r.z, r.x) * Mathf.Rad2Deg;
         }
 
         /// <summary>Vẽ mọi tia của quả đang nở (vị trí tính thẳng từ công thức, không phải mô phỏng từng hạt).</summary>
@@ -241,6 +287,7 @@ namespace PawAI.Garden.View
             ShellPlan p = s.Plan;
             if (age > FireworkShow.LifeOf(p.Kind)) return;
             bool shape = p.Kind == ShellKind.Heart || p.Kind == ShellKind.Paw;
+            Quaternion turn = shape ? Quaternion.Euler(0f, ViewYaw() - s.Yaw, 0f) : Quaternion.identity;   // tim, dấu chân luôn quay mặt về máy: máy đổi góc giữa chừng vẫn đọc ra hình
             int step = _low && !shape ? 2 : 1, flick = (int)(_t * 16f), popped = 0;
             for (int i = 0; i < s.Stars.Count; i += step)
             {
@@ -248,12 +295,12 @@ namespace PawAI.Garden.View
                 float k = age / q.Life, g = FireworkShow.Glow(k);
                 if (g > 0.01f)
                 {
-                    Vector3 head = s.Burst + V(FireworkShow.At(q, p.Radius, age));
+                    Vector3 head = s.Burst + turn * V(FireworkShow.At(q, p.Radius, age));
                     Color c = C(FireworkShow.Tint(q, k)), cold = c * 0.45f;
                     c.a = g;
                     cold.a = g * 0.8f;
                     float tail = Mathf.Min(age, q.Tail);
-                    Vector3 mid = s.Burst + V(FireworkShow.At(q, p.Radius, age - tail * 0.45f)), end = s.Burst + V(FireworkShow.At(q, p.Radius, age - tail));
+                    Vector3 mid = s.Burst + turn * V(FireworkShow.At(q, p.Radius, age - tail * 0.45f)), end = s.Burst + turn * V(FireworkShow.At(q, p.Radius, age - tail));
                     _fx.DrawComet(head, mid, end, q.Width, c, cold);
                     _fx.Draw(new Glow { Pos = head, Size = q.Head, Color = c, Shape = GlowShape.Dot });
                     if (q.Glitter && k > 0.18f && Hash(i, flick) > 0.72f)   // lấp lánh dọc đuôi
@@ -266,7 +313,7 @@ namespace PawAI.Garden.View
                 popped++;
                 float since = age - q.Pop;
                 if (since > 0.16f) continue;   // lách tách: chớp sao trắng tại chỗ tia vừa tắt
-                Vector3 pop = s.Burst + V(FireworkShow.At(q, p.Radius, q.Pop));
+                Vector3 pop = s.Burst + turn * V(FireworkShow.At(q, p.Radius, q.Pop));
                 _fx.Draw(new Glow { Pos = pop, Size = 0.75f * (1f - since * 3f), Color = new Color(3.2f, 3f, 2.6f), Shape = GlowShape.Star, Angle = Hash(i, 5) * 90f });
             }
             if (popped / 14 > s.Popped)

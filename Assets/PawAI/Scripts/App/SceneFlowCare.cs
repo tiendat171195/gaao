@@ -287,7 +287,7 @@ namespace PawAI.App
                 if (day != null) rows.Add(BookRow.Line(day));
             }
             if (_services.TryGet(out WeatherService weather))   // thời tiết (Phase 13.3)
-                rows.Add(BookRow.Line("Thời tiết hôm nay: " + weather.Forecast + " · mưa tự tưới vườn rau, tạnh mưa ban ngày có cầu vồng."));
+                rows.Add(BookRow.Line((weather.SeasonNow.HasValue ? SeasonCalendar.Name(weather.SeasonNow.Value) + " · " : "") + "Thời tiết hôm nay: " + weather.Forecast + " · mưa tự tưới vườn rau, tạnh mưa ban ngày có cầu vồng."));
             if (bond.GiftReady)
                 rows.Add(new BookRow
                 {

@@ -12,7 +12,7 @@ Máy chủ viết bằng **.NET 8 (ASP.NET Core) + SQLite**. Nó dùng lại đ�
 | Sao lưu | Game tải file lên máy chủ mỗi 2 phút (chỉ khi có thay đổi) và mỗi lần ẩn app. |
 | Kiểm dữ liệu chơi | Mỗi lần nhận file game, máy chủ tính lại Coin, Ngọc, túi đồ, battle pass, giờ lớn, sao của bé. Chơi không mạng vẫn được, có mạng thì kiểm sau. Sai chỗ nào chỉ sửa chỗ đó (mục 8). |
 | Rank | Elo / bậc / mùa do **máy chủ** tính, bằng đúng `RankRules` của game. |
-| PvP | Máy chủ ghép **người thật với nhau trước**. Chờ 6 giây chưa có ai thì **người chơi ảo** bắt đầu tới, ghép theo đúng luật ±100 Elo / ±10% lực chiến, nới khoảng sau 30 giây. Người chơi ảo đánh ngay trên máy chủ, và máy người chơi không phân biệt được là ảo. **Máy chủ chạy trận và quyết định kết quả.** 2 điện thoại chỉ chạy lại các nét vuốt máy chủ đã chốt, nên hai bên khớp nhau tới từng bit. Thoát app / mất mạng giữa trận tính là bỏ cuộc (thua). |
+| PvP | Máy chủ ghép **người thật với nhau trước**. Chờ 6 giây chưa có ai thì **người chơi ảo** bắt đầu tới, ghép theo đúng luật ±100 Elo / ±10% lực chiến, nới khoảng sau 30 giây. Người chơi ảo đánh ngay trên máy chủ, trên màn tìm thấy có ghi nhỏ "(hàng xóm)". **Máy chủ chạy trận và quyết định kết quả.** 2 điện thoại chỉ chạy lại các nét vuốt máy chủ đã chốt, nên hai bên khớp nhau tới từng bit. Thoát app / mất mạng giữa trận tính là bỏ cuộc (thua). |
 
 ## 1. Chạy thử trên máy Mac (không cần thuê gì)
 
@@ -137,7 +137,7 @@ Cấu hình đặt ở `appsettings.json`, mục `PawAI`, hoặc bằng biến m
 | `GuestPerHourPerIp` | `30` | Mỗi IP tạo tối đa bấy nhiêu tài khoản khách mỗi giờ. |
 | `RedeemPerHourPerIp` | `30` | Mỗi IP nhập mã chuyển máy tối đa bấy nhiêu lần mỗi giờ. |
 | `ReadyTimeoutSeconds` | `15` | Một bên chưa vào màn đấu sau bấy nhiêu giây thì trận vẫn bắt đầu. |
-| `ParkNeighbours` | `3` | Công viên vắng hơn bấy nhiêu bé thì bé hàng xóm của game ra chơi cùng, có ghi rõ (0 = tắt). |
+| `ParkNeighbours` | `6` | Giờ đông nhất, công viên vắng hơn bấy nhiêu bé thì hàng xóm của game dắt bé ra chơi cùng, có ghi rõ; khuya thì ít hơn, khoảng 2/3 (0 = tắt). Máy chủ đang đặt số riêng thì giữ số đó. |
 | `FrameEveryTicks` | `1` | Cứ bấy nhiêu bước gửi nhịp trận 1 lần (1 = 30 tin / giây). |
 | `Verify` | `Enforce` | Kiểm dữ liệu chơi: `Enforce`, `Observe` hoặc `Off` (mục 8). Trong `.env`: `PAWAI_VERIFY`. |
 | `AllowDev` | `false` | Bản Dev giữ nguyên số chỉnh bằng bảng DEV. Chỉ bật ở máy chủ thử. `PAWAI_ALLOW_DEV`. |
@@ -152,6 +152,7 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 |---|---|
 | `GET /` | Kiểm tra máy chủ còn sống. |
 | `GET /v1/time` | Giờ máy chủ. |
+| `GET /v1/season` | Lịch mùa của game (không cần đăng nhập). |
 | `GET /v1/notices` | Thư gửi mọi người chơi (không cần đăng nhập). |
 | `POST /v1/auth/guest` | Tạo tài khoản khách. |
 | `POST /v1/auth/redeem` | Nhập mã chuyển máy. |
@@ -167,8 +168,10 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 | `DELETE /v1/friends/{id}` (`?block=1` = chặn) | Từ chối / hủy bạn / chặn. |
 | `GET /v1/friends/{id}/chat` · `POST /v1/friends/{id}/chat` | Đọc (đánh dấu đã đọc) · gửi tin nhắn. |
 | `POST /v1/friends/{id}/visit` | 2 bé vừa chơi với nhau: cộng điểm thân. |
+| `PUT /v1/me/gate` | Đóng / mở cổng vườn (GDD G116). Đóng thì khách đang ở trong chơi nốt rồi về. |
+| `POST /v1/friends/{id}/knock` · `DELETE ...` · `POST .../knock/answer` | Xin qua chơi lúc cổng đóng (hiệu lực 15 phút) · rút lời xin · chủ nhà trả lời. |
 | `PUT /v1/me/pet` | Gửi bé của mình lên cho bạn bè qua thăm / đấu lúc mình vắng. |
-| `GET /v1/pvp` | WebSocket tìm trận + PvP + khiêu chiến bạn + báo tin nhắn / lời mời mới + công viên chung (tin `park.*`). |
+| `GET /v1/pvp` | WebSocket tìm trận + PvP + khiêu chiến bạn + báo tin nhắn / lời mời mới + công viên chung và vườn có khách (tin `park.*`). |
 
 Đường dẫn nào cần đăng nhập thì gửi header `Authorization: Bearer <mã đăng nhập>`. Tin nhắn có dạng như trong `Assets/PawAI/Scripts/Online/Protocol.cs`. Khi đổi luật trận hoặc tin nhắn thì tăng `NetProto.Version`: bản game cũ sẽ được báo "hãy cập nhật".
 
@@ -279,9 +282,41 @@ Cần cả 2 thứ: **máy chủ bản này** và địa chỉ máy chủ trong 
 
 **Máy chủ cũ với game mới:** mục Bạn bè báo máy chủ cần cập nhật, công viên chuyển sang chơi với bé hàng xóm sau vài giây. **Máy chủ mới với game cũ:** chạy như trước.
 
+**Nét riêng của bé (GDD G111):** máy chủ cần bản từ 02/01/2027 mới chuyển nét riêng cho máy khác. Bản cũ hơn vẫn chạy, chỉ là bé người khác đi dáng chung. Không có bước riêng, không đổi dữ liệu.
+
+**Cờ ca-rô (GDD G113):** cũng cần bản mới thì bé của bạn mới chơi đúng sức của nó và trò này mới được tính điểm thân. Không có bước riêng, không đổi dữ liệu.
+
+**Xóm người chơi ảo (GDD G114):** máy chủ cần bản mới thì công viên mới đông hơn, biết tên từng hàng xóm để kết bạn tại chỗ, và 1vs1 mới ghi "(hàng xóm)". Bản cũ vẫn chạy như trước. Không có bước riêng, không đổi dữ liệu, không tốn thêm chỗ lưu.
+
+**Cổng vườn, nhiều khách (GDD G116):** cần bản mới thì đóng cổng mới chặn được bạn thật, lời xin qua chơi mới tới hòm thư, và nhiều người mới gặp nhau trong 1 vườn. Máy chủ tự thêm bảng `gates` và `visit_asks`, không có bước riêng. Ai chưa đụng tới cổng thì coi như đang mở. Bản cũ: game mới vẫn qua nhà bạn được như trước (2 bé), thẻ cổng báo rõ là chưa chặn được bạn thật. Máy bạn bè còn dùng game cũ thì vẫn mở được cảnh thăm dựng trong máy họ, nhưng không vào vườn thật của bạn và không được điểm thân khi cổng đóng.
+
 **Lùi về máy chủ cũ:** bảng và cột mới nằm yên, lên lại bản mới thì bạn bè và tin nhắn còn nguyên.
 
-## 10. Giới hạn của giai đoạn thử nghiệm
+## 10. Đổi mùa trong game (GDD G112)
+
+Mùa áp cho mọi người chơi, cả vườn lẫn đi dạo. Máy người chơi nhận ở lần mở app sau, hoặc trong 10 phút nếu đang chơi. Không phải khởi động lại máy chủ.
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll season spring
+```
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll season summer 2027-05-01
+```
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll season list
+```
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll season remove 2027-05-01
+```
+
+- 4 mùa: `spring`, `summer`, `autumn`, `winter`. Không ghi ngày là đổi ngay; có ngày thì đổi lúc 0 giờ sáng giờ Việt Nam ngày đó.
+- Hiện chỉ **mùa xuân** có cảnh riêng. Mùa khác chỉ đổi tỉ lệ nắng mưa tuyết (mùa đông nhiều tuyết).
+- Chưa đặt lần nào thì game là mùa xuân. Lịch nằm ở `/data/seasons.json`.
+
+## 11. Giới hạn của giai đoạn thử nghiệm
 
 - **File sao lưu có cả chữ.** File game tải lên gồm tên chủ, nhật ký, sổ kỷ niệm và 12 câu chat gần nhất với bé (đã vậy từ khi có sao lưu, để chuyển máy không mất trí nhớ của bé). Tin nhắn bạn bè nằm ở bảng `messages` (200 tin gần nhất mỗi cặp, hủy bạn là xóa). Phần kiểm chỉ đọc số, bảng `audits` và `ledgers` không có chữ nào của người chơi.
 - **Tài khoản khách mất nếu xóa app mà chưa lấy mã chuyển máy.** Đăng nhập Google / Apple làm sau. Trên iOS, có đăng nhập Google thì bắt buộc có thêm "Sign in with Apple".

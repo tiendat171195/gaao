@@ -167,7 +167,7 @@ namespace PawAI.Garden.View
         /// rộng hết thẻ: icon tròn, tên đậm, dòng phụ mờ (phần sau dấu " · "), mũi tên › bên phải. Các hàng cùng 1 màu giấy
         /// (Dat 25/12: tô màu lệch gây khó hiểu), chỉ hàng khóa mới xám. Đúng 2 lựa chọn (đồng ý / thôi): 2 nút nằm ngang, nút đồng ý màu lá.
         /// </summary>
-        public static void ShowChoice(string title, string body, string[] options, Action<int> chosen, bool[] enabled = null, UiIcon[] icons = null)
+        public static void ShowChoice(string title, string body, string[] options, Action<int> chosen, bool[] enabled = null, UiIcon[] icons = null, AdultForm hero = AdultForm.None)
         {
             int n = options.Length;
             if (n == 1 && chosen == null)   // 1 nút "Được rồi" không làm gì: chỉ là thông báo → bong bóng tự tắt
@@ -184,7 +184,8 @@ namespace PawAI.Garden.View
             float rowH = many ? 104f : 120f, gap = 14f, step = rowH + gap;
             float bodyW = W - Pad * 2f;
             float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 32, bodyW) * 32f * 1.36f + 10f, 44f, 360f);
-            float head = HeadH + (bodyH > 0f ? bodyH + 18f : 0f);
+            float stage = hero != AdultForm.None ? StageH + 16f : 0f;
+            float head = HeadH + stage + (bodyH > 0f ? bodyH + 18f : 0f);
             float listH = pair ? 124f : rows * step - gap;
             float maxList = Mathf.Max(2.5f * step, 820f - bodyH);   // bong bóng thấp: chừa chỗ thấy bé ở trên
             bool scroll = !pair && listH > maxList;
@@ -202,11 +203,12 @@ namespace PawAI.Garden.View
             }
 
             Head(card, title, cancel >= 0 ? () => Pick(cancel) : (Action)null);
+            if (stage > 0f) JewelStage(card, hero, new Vector2(0f, top - HeadH - StageH * 0.5f), bodyW);
             if (bodyH > 0f)
             {
                 Text b = Ui.Label(card, body, 32, UiTheme.InkSoft, TextAnchor.UpperLeft);
                 b.lineSpacing = 1f;
-                Box(b, new Vector2(0f, top - HeadH - bodyH * 0.5f), new Vector2(bodyW, bodyH));
+                Box(b, new Vector2(0f, top - HeadH - stage - bodyH * 0.5f), new Vector2(bodyW, bodyH));
             }
 
             float listTop = top - head;
@@ -308,7 +310,10 @@ namespace PawAI.Garden.View
                 Image face = Ui.Rounded(root, UiTheme.Card, 34f, "Face");
                 face.sprite = UiSprites.Bevel();
                 Ui.Stretch(face.rectTransform, 4f, 9f, 4f, 4f);
-                Ui.Disc(face.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, tall ? 84f : 100f, new Vector2(tall ? 0.5f : 0f, 1f), new Vector2(tall ? 0f : 26f + 56f, tall ? -62f : -22f - 52f));
+                var iconAt = new Vector2(tall ? 0f : 26f + 56f, tall ? -62f : -22f - 52f);
+                var iconEdge = new Vector2(tall ? 0.5f : 0f, 1f);
+                ItemShelf(face.rectTransform, iconEdge, iconAt, tall ? new Vector2(tileW - 28f, 108f) : new Vector2(126f, 126f));
+                Jewel(face.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, tall ? 84f : 100f, iconEdge, iconAt, false);
                 Text name = Ui.Fit(Ui.Label(face.rectTransform, names[i], tall ? 36 : 42, UiTheme.Ink, tall ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft, true), 22);
                 bool tagged = hot && !string.IsNullOrEmpty(highlightTag);
                 if (tall) Ui.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -142f), new Vector2(tileW - 28f, 46f));

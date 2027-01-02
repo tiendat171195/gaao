@@ -310,20 +310,11 @@ namespace PawAI.App
         {
             if (Garden == null || Garden.Habits == null) return;
             GardenUi.Close();
-            Garden.PlaySkyShow(e.Good, e.Rockets, HabitOf(e.Reaction), _wish);
-            string name = PetName;
-            string text;
-            switch (e.Reaction)
-            {
-                case ShowReaction.Admire:
-                    text = e.Good == ShopGood.SkyLantern ? name + " ngước nhìn đèn trời bay lên, mắt long lanh" : name + " ngồi ngắm pháo hoa, mê tít!";
-                    break;
-                case ShowReaction.PeekTree: text = name + " hơi sợ, núp sau gốc cây ló đầu ra xem"; break;
-                case ShowReaction.HideBush: text = name + " sợ tiếng nổ, chui tọt vào bụi cây!"; break;
-                default: text = name + " sợ quá, chạy vào góc trốn mất rồi..."; break;
-            }
+            ShowScript script = Garden.PlaySkyShow(e.Good, e.Rockets, HabitOf(e.Reaction), _wish);
+            if (script == null) return;
+            string text = string.Format(script.Line, PetName);
             string mood = e.MoodDelta > 0f ? " (+" + Mathf.RoundToInt(e.MoodDelta) + " vui)" : e.MoodDelta < 0f ? " (" + Mathf.RoundToInt(e.MoodDelta) + " vui)" : "";
-            GardenUi.Toast(text + mood, 3.5f);
+            GardenUi.Toast(text + mood + " · chạm để đổi góc nhìn", 4f);
         }
 
         private static HabitKind HabitOf(ShowReaction r)

@@ -35,6 +35,11 @@ namespace PawAI.Garden.Scenery
                 case WalkWonder.Umbrellas: Umbrella(m, variant); break;
                 case WalkWonder.Jellies: Jelly(m, variant); break;
                 case WalkWonder.Whale: Whale(m); break;
+                case WalkWonder.PetalDance: PetalRing(m, variant); break;
+                case WalkWonder.Carps: Carp(m, variant); break;
+                case WalkWonder.GlowBlooms: NightBloom(m, variant); break;
+                case WalkWonder.RainNotes: Drop(m, variant); break;
+                case WalkWonder.Crystals: Crystal(m, variant); break;
                 default: return null;
             }
             return Sleek(m);
@@ -203,6 +208,105 @@ namespace PawAI.Garden.Scenery
             Fin(m, V(0f, 1.25f, -2.6f), V(0f, 0.75f, -0.8f), 0.45f, back, back);
         }
 
+        /// <summary>Lốc hoa cao 2,2 m: cánh hoa xếp xoắn ốc, dưới hẹp trên xoè.</summary>
+        private static void PetalRing(MeshData m, int v)
+        {
+            Vector4 a = Pal.Hex("#FFA9C6"), b = Pal.Hex("#FFE3EC"), c = Pal.Hex("#F0749E");
+            var rnd = new SceneryRng(70 + v);
+            for (int i = 0; i < 130; i++)
+            {
+                float t = (i + 0.5f) / 130f, ang = i * 0.62f + (i % 2) * 2.6f, r = Lerp(0.14f, 0.85f, t) * rnd.Range(0.8f, 1.15f);
+                Vector3 at = V(r * (float)Math.Cos(ang), 2.2f * t - 1.1f, r * (float)Math.Sin(ang));
+                Vector3 d = Vector3.Normalize(rnd.InSphere() + V(-(float)Math.Sin(ang), 0.2f, (float)Math.Cos(ang))), u = Vector3.Normalize(Vector3.Cross(d, V(0.3f, 1f, 0.2f)));
+                float s = rnd.Range(0.07f, 0.12f);
+                Vector4 k = Pal.Lerp(a, i % 5 == 0 ? c : b, rnd.Next());
+                Both(m, at - d * s, at + u * s * 0.7f, at + d * s, k, k, b);
+                Both(m, at - d * s, at + d * s, at - u * s * 0.7f, k, b, k);
+            }
+        }
+
+        /// <summary>Cờ cá chép dài 1,9 m, miệng tròn về +Z, thân là ống vải thon dần, 2 mắt to, vảy sẫm.</summary>
+        private static void Carp(MeshData m, int v)
+        {
+            Vector4 a = Tone(v), belly = Cream;
+            var path = new List<Vector3>();
+            var rad = new List<float>();
+            for (int i = 0; i <= 14; i++)
+            {
+                float t = i / 14f;
+                path.Add(V(0.1f * (float)Math.Sin(t * 5f) * t, 0.05f * (float)Math.Sin(t * 4f), 0.75f - 1.7f * t));
+                rad.Add(Lerp(0.2f, 0.245f, Smooth(0f, 0.25f, t)) * (1f - 0.62f * Smooth(0.25f, 1f, t)));
+            }
+            Shapes.Tube(m, SceneryMat.Solid, path, rad, 16, (p, n) =>
+            {
+                float scale = Math.Abs((float)Math.Sin(p.Z * 17f + ((int)Math.Floor(Math.Atan2(p.X, p.Y) * 2.6f + 20f) % 2) * 1.57f));
+                Vector4 c = n.Y < -0.35f ? belly : p.Z > 0.5f ? Pal.Lerp(a, belly, 0.55f) : Pal.Mul(a, 0.72f + 0.5f * scale);
+                return Pal.WithA(c, 0f);
+            }, extra: new Vector4(0.2f, 0.18f, 0f, 0f));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(s * 0.2f, 0.07f, 0.56f), V(0.03f, 0.07f, 0.07f), 2, null, Shapes.Flat(Pal.WithA(Vector4.One, 0f)));
+                Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(s * 0.222f, 0.07f, 0.57f), V(0.018f, 0.04f, 0.04f), 2, null, Shapes.Flat(Pal.WithA(Ink, 0f)));
+                Both(m, V(s * 0.19f, -0.06f, 0.3f), V(s * 0.46f, -0.16f, 0.02f), V(s * 0.17f, -0.08f, 0.02f), a, belly, a);
+                Vector3 tail = path[path.Count - 1];
+                Both(m, tail + V(0f, 0.07f * s, 0.05f), tail + V(0.05f, 0.3f * s, -0.34f), tail + V(0.02f, 0f, -0.14f), a, belly, a);
+            }
+            Both(m, V(0f, 0.22f, 0.25f), V(0f, 0.4f, -0.1f), V(0f, 0.17f, -0.2f), a, belly, a);
+        }
+
+        /// <summary>Hoa quỳnh phát sáng: 2 lớp cánh nhọn cong lên như bát, nhuỵ vàng.</summary>
+        private static void NightBloom(MeshData m, int v)
+        {
+            Vector4 a = Pal.Hex(v % 3 == 0 ? "#BFD9FF" : v % 3 == 1 ? "#E6C8FF" : "#FFD3E4"), b = Pal.Hex("#FFFFFF");
+            for (int ring = 0; ring < 2; ring++)
+                for (int i = 0; i < 8; i++)
+                {
+                    float ang = (i + ring * 0.5f) * Pi / 4f, tilt = ring == 0 ? 0.5f : 1f;
+                    var xf = Matrix4x4.CreateTranslation(0f, 0f, 0.15f) * Matrix4x4.CreateRotationX(-tilt) * Matrix4x4.CreateRotationY(ang);
+                    Shapes.Ico(m, SceneryMat.Solid, xf, V(0.055f, 0.012f, 0.16f), 2, null, (p, n) => Pal.WithA(Pal.Lerp(b, a, Clamp01(p.Z * 3f + 0.4f)), 0f), extra: Light(0.85f));
+                }
+            for (int i = 0; i < 6; i++)
+            {
+                float ang = i * Pi / 3f;
+                Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(0.035f * (float)Math.Cos(ang), 0.07f, 0.035f * (float)Math.Sin(ang)), V(0.012f, 0.03f, 0.012f), 1, null, Shapes.Flat(Pal.WithA(Pal.Hex("#FFD86B"), 0f)), extra: Light(0.95f));
+            }
+        }
+
+        /// <summary>Giọt nước to, đỉnh nhọn, trong người có 1 đốm màu.</summary>
+        private static void Drop(MeshData m, int v)
+        {
+            Vector4 low = Pal.Lerp(Tone(v), Pal.Hex("#DDF2FF"), 0.45f), high = Pal.Hex("#E9F8FF");
+            var prof = new List<Vector2>();
+            for (int i = 0; i <= 14; i++)
+            {
+                float t = i / 14f;
+                prof.Add(new Vector2(Math.Max(0.001f, 0.3f * (float)Math.Sin(Pi * Math.Pow(t, 0.72)) * (1f - 0.55f * t)), -0.26f + 0.72f * t));
+            }
+            Shapes.Lathe(m, SceneryMat.Solid, Matrix4x4.Identity, prof, 20, (p, n) => Pal.WithA(Pal.Lerp(low, high, Clamp01(p.Y * 2f + 0.5f)), 0f), new Vector4(0.95f, 0.3f, 0f, 0f));
+            Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(-0.08f, 0.02f, 0.155f), V(0.028f, 0.05f, 0.02f), 1, null, Shapes.Flat(Pal.WithA(Vector4.One, 0f)), extra: Light(0.9f));
+        }
+
+        /// <summary>Bông tuyết 6 cánh rộng 1 m, nhìn được 2 mặt, mỗi kiểu chia nhánh 1 khác.</summary>
+        private static void Crystal(MeshData m, int v)
+        {
+            Vector4 a = Pal.Hex("#CFE8FF"), b = Pal.Hex("#FFFFFF");
+            int twigs = 2 + v % 3;
+            for (int i = 0; i < 6; i++)
+            {
+                float ang = i * Pi / 3f;
+                Vector3 d = V((float)Math.Cos(ang), (float)Math.Sin(ang), 0f), u = V(-d.Y, d.X, 0f);
+                Shapes.Tube(m, SceneryMat.Solid, new[] { Vector3.Zero, d * 0.5f }, new[] { 0.026f, 0.012f }, 4, (p, n) => Pal.WithA(Pal.Lerp(a, b, p.Length() * 2f), 0f), extra: Light(0.5f));
+                for (int k = 0; k < twigs; k++)
+                {
+                    float at = 0.18f + 0.26f * k / twigs, len = 0.2f * (1f - 0.5f * k / twigs);
+                    for (int s = -1; s <= 1; s += 2)
+                        Shapes.Tube(m, SceneryMat.Solid, new[] { d * at, d * (at + len * 0.5f) + u * (s * len * 0.866f) }, new[] { 0.017f, 0.007f }, 4, Shapes.Flat(Pal.WithA(b, 0f)), extra: Light(0.5f));
+                }
+                if (v % 2 == 0) Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(d * 0.51f), V(0.032f, 0.032f, 0.02f), 1, null, Shapes.Flat(Pal.WithA(b, 0f)), extra: Light(0.6f));
+            }
+            Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.Identity, V(0.07f, 0.07f, 0.03f), 1, null, Shapes.Flat(Pal.WithA(b, 0f)), extra: Light(0.6f));
+        }
+
         /// <summary>Vây đuôi cá voi, gốc ở khớp đuôi (0, 0, 0), xoè ra −Z.</summary>
         public static MeshData WhaleTail()
         {
@@ -246,6 +350,10 @@ namespace PawAI.Garden.Scenery
                 case WalkPeek.Ember: body = Pal.Hex("#FFC46B"); hat = Pal.Hex("#FF8F3C"); glow = 0.8f; break;
                 case WalkPeek.Moon: body = Pal.Hex("#FFF0B8"); hat = Pal.Hex("#FFE07A"); glow = 0.75f; break;
                 case WalkPeek.Star: body = Pal.Hex("#FFD84F"); hat = Pal.Hex("#FFF0A0"); glow = 0.85f; break;
+                case WalkPeek.Bud: body = Pal.Hex("#FFD3DF"); hat = Pal.Hex("#F486AC"); break;
+                case WalkPeek.Frog: body = Pal.Hex("#9AD66B"); hat = Pal.Hex("#4F9C4A"); break;
+                case WalkPeek.Snowman: body = Pal.Hex("#FBFDFF"); hat = Pal.Hex("#D9483F"); glow = 0.08f; break;
+                case WalkPeek.Moonflower: body = Pal.Hex("#E3E8FF"); hat = Pal.Hex("#FFFFFF"); glow = 0.6f; break;
                 default: body = Pal.Hex("#A8D67A"); hat = Pal.Hex("#5FA544"); break;
             }
             Vector4 ex = new Vector4(0.15f, glow, 0f, 0f);
@@ -353,6 +461,35 @@ namespace PawAI.Garden.Scenery
                     }
                     break;
                 }
+                case WalkPeek.Bud:
+                    for (int i = 0; i < 5; i++)   // bông đào 5 cánh úp trên đầu như mũ
+                    {
+                        var xf = Matrix4x4.CreateTranslation(0f, 0f, 0.07f) * Matrix4x4.CreateRotationX(0.5f) * Matrix4x4.CreateRotationY(i * 2f * Pi / 5f) * Matrix4x4.CreateTranslation(0f, 0.25f, 0f);
+                        Shapes.Ico(m, SceneryMat.Solid, xf, V(0.058f, 0.013f, 0.07f), 2, null, (p, n) => Pal.WithA(Pal.Lerp(hat, body, Clamp01(p.Z * 8f + 0.5f)), 0f), extra: ex);
+                    }
+                    Ball(V(0f, 0.258f, 0f), V(0.02f, 0.016f, 0.02f), Pal.Hex("#FFD34A"), 1);
+                    break;
+                case WalkPeek.Frog:
+                    for (int s = -1; s <= 1; s += 2) Ball(V(s * 0.05f, 0.215f, 0.045f), V(0.033f, 0.033f, 0.03f), body);   // 2 mắt lồi
+                    Shapes.Lathe(m, SceneryMat.Solid, Matrix4x4.CreateRotationX(-0.25f) * Matrix4x4.CreateTranslation(0f, 0.25f, -0.03f), new[] { new Vector2(0.15f, -0.02f), new Vector2(0.14f, 0.004f), new Vector2(0.07f, 0.03f), new Vector2(0.001f, 0.036f) }, 14,
+                                 (p, n) => Pal.WithA(Pal.Mul(hat, 0.9f + 0.3f * (float)Math.Abs(Math.Sin(Math.Atan2(p.Z, p.X) * 4f))), 0f));
+                    Shapes.Lathe(m, SceneryMat.Solid, Matrix4x4.CreateRotationX(-0.25f) * Matrix4x4.CreateTranslation(0f, 0.25f, -0.03f), new[] { new Vector2(0.001f, 0.03f), new Vector2(0.15f, -0.021f) }, 14, Shapes.Flat(Pal.WithA(Pal.Mul(hat, 0.7f), 0f)));
+                    break;
+                case WalkPeek.Snowman:
+                    Ball(V(0f, 0.255f, 0f), V(0.05f, 0.05f, 0.05f), body);   // thêm viên tuyết nhỏ + mũ len đỏ có chỏm
+                    Shapes.Lathe(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(0f, 0.265f, 0f), new[] { new Vector2(0.054f, 0f), new Vector2(0.056f, 0.016f), new Vector2(0.045f, 0.045f), new Vector2(0.001f, 0.072f) }, 14, (p, n) => Pal.WithA(p.Y < 0.016f ? Cream : hat, 0f));
+                    Ball(V(0f, 0.345f, 0f), V(0.018f, 0.018f, 0.018f), Cream);
+                    Shapes.Tube(m, SceneryMat.Solid, new[] { V(0f, 0.132f, 0.1f), V(0f, 0.127f, 0.148f) }, new[] { 0.012f, 0.002f }, 6, Shapes.Flat(Pal.WithA(Pal.Hex("#F08A2C"), 0f)));
+                    break;
+                case WalkPeek.Moonflower:
+                    for (int ring = 0; ring < 2; ring++)
+                        for (int i = 0; i < 7; i++)
+                        {
+                            var xf = Matrix4x4.CreateTranslation(0f, 0f, 0.06f) * Matrix4x4.CreateRotationX(ring == 0 ? -0.25f : -0.9f) * Matrix4x4.CreateRotationY((i + ring * 0.5f) * 2f * Pi / 7f) * Matrix4x4.CreateTranslation(0f, 0.235f, 0f);
+                            Shapes.Ico(m, SceneryMat.Solid, xf, V(0.022f, 0.007f, 0.068f), 1, null, Shapes.Flat(Pal.WithA(hat, 0f)), extra: ex);
+                        }
+                    Ball(V(0f, 0.255f, 0f), V(0.02f, 0.025f, 0.02f), Pal.Hex("#FFE27A"), 1);
+                    break;
                 default:
                     Sprig(m, V(0f, 0.225f, 0f), 0.13f, hat);
                     break;
@@ -385,10 +522,18 @@ namespace PawAI.Garden.Scenery
             return m;
         }
 
+        /// <summary>Cầu tuyết ném cho bé đuổi (trời có tuyết thì thay que).</summary>
+        public static MeshData Snowball()
+        {
+            var m = new MeshData("Snowball");
+            Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.Identity, V(0.085f, 0.082f, 0.085f), 3, d => 1f + 0.16f * (Fbm(d.X * 5f + 3f, d.Z * 5f + d.Y * 3f, 2, 8) - 0.5f), Shapes.Flat(Pal.Hex("#F4F8FF")));
+            return Sleek(m);
+        }
+
         // ------------------------------------------------------------------ nhỏ
 
         /// <summary>Độ bóng ≥ 0,75 thì shader bỏ vân sần.</summary>
-        private static MeshData Sleek(MeshData m)
+        internal static MeshData Sleek(MeshData m)
         {
             for (int i = 0; i < m.Extra.Count; i++) m.Extra[i] = new Vector4(Math.Max(0.76f, m.Extra[i].X), m.Extra[i].Y, 0f, 0f);
             return m;

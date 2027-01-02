@@ -113,6 +113,37 @@ namespace UiPreview.Tests
             }
         }
 
+        /// <summary>Dat 2/1: vật phẩm khác cùng kiểu với đá nhưng kém 1 bậc. Món nào ở quầy cũng có ảnh xoay và hình riêng; đá không bao giờ rơi về kiểu vật phẩm thường.</summary>
+        [Test]
+        public void Every_good_has_its_own_turning_picture()
+        {
+            Resources.Loader = UiDump.LoadImage;   // các test khác chạy không có ảnh
+            var seen = new HashSet<UiIcon>();
+            foreach (PawAI.Core.ShopGoodDef d in PawAI.Core.ShopCatalog.All)
+            {
+                UiIcon icon = GardenUi.GoodIcon(d.Good);
+                Assert.That(seen.Add(icon), d.Name + " trùng hình món khác");
+                Assert.That(!(UiDump.LoadImage("UI/Icons/" + UiArt.FileName(icon), typeof(Texture2D)) is null), d.Name + " thiếu icon");
+                Assert.That(ItemSpin.Has(icon), Is.EqualTo(d.Shelf != PawAI.Core.ShopShelf.Stone), d.Name);
+            }
+            foreach (UiIcon i in new[] { UiIcon.Coin, UiIcon.Bag, UiIcon.Chest, UiIcon.Gift, UiIcon.Strawberry, UiIcon.Carrot, UiIcon.Blueberry, UiIcon.Pumpkin }) Assert.That(ItemSpin.Has(i), i.ToString());
+            Screen.Set(1080, 1920, 0, 0);
+            GardenUi.ShowGrid("Kệ", "Bạn có 20 Coin", new[]
+            {
+                new GardenUi.GridTile { Name = "Hạt", Sub = "5 bát\nno lâu", Icon = UiIcon.Kibble, Price = "50", Locked = "Thiếu 30 Coin" },
+                new GardenUi.GridTile { Name = "Táo", Sub = "4 quả\nnhẹ bụng", Icon = UiIcon.Apple, Price = "12" },
+            }, GardenUi.GridKind.Goods, i => { });
+            UiDump.Run(0.6f);
+            Assert.That(UnityEngine.Object.FindObjectsByType<ItemSpin>(FindObjectsSortMode.None).Length, Is.EqualTo(2));
+            Assert.That(Gems(), Is.Zero);
+            Assert.That(Faces().Distinct().Count(), Is.EqualTo(1));
+            GardenUi.Close();
+            UiDump.Run(0.3f);
+        }
+
+        /// <summary>Số khối đá xoay đang hiện (GDD G89).</summary>
+        private static int Gems() => UnityEngine.Object.FindObjectsByType<GemSpin>(FindObjectsSortMode.None).Length;
+
         private static List<Color> Faces() =>
             UnityEngine.Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(g => g.name == "Face" && g.transform.parent.name == "Tile").Select(g => g.color).ToList();
 
@@ -133,6 +164,7 @@ namespace UiPreview.Tests
                 foreach (AdultForm f in EvolutionRules.Forms) Assert.That(UiTap.Mentions(StoneCards.ElementName(f)), "ô đá kể đủ 5 hệ: " + f);
                 Assert.That(Faces().Count, Is.EqualTo(2));
                 Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "2 lựa chọn ngang hàng cùng màu");
+                Assert.That(Gems(), Is.EqualTo(1), "bộ đá xoay vòng trên ô đá");
                 Assert.That(UiTap.TapText(text), text);
                 Assert.That(got, Is.EqualTo(want));
                 UiDump.Run(0.3f);
@@ -144,6 +176,7 @@ namespace UiPreview.Tests
                 UiDump.Run(0.6f);
                 Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "Coin và Ngọc ngang hàng, không mời bên nào hơn");
                 Assert.That(UiTap.Mentions("₫"), Is.False, "món trong game không có giá tiền thật (Dat 26/12)");
+                Assert.That(Gems(), Is.EqualTo(2), "viên đang mua xoay trên sân khấu + khối Ngọc ở ô Bằng Ngọc");
                 Assert.That(UiTap.TapText(text), text);
                 Assert.That(got, Is.EqualTo(want));
                 UiDump.Run(0.3f);
@@ -179,6 +212,7 @@ namespace UiPreview.Tests
                     UiDump.Run(0.6f);
                     Assert.That(Faces().Count, Is.EqualTo(5));
                     Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "5 viên cùng màu ô");
+                    Assert.That(Gems(), Is.EqualTo(5), "viên nào cũng xoay");
                     if (shop == 0) Assert.That(UiTap.Mentions("Coin"), Is.False, "chọn đá chưa ghi giá, vào thẻ mua mới có (Dat 26/12)");
                     Assert.That(UiTap.TapText(StoneCards.StoneName(f)), f.ToString());
                     Assert.That(got, Is.EqualTo(f));
