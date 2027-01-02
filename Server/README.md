@@ -142,6 +142,8 @@ Cấu hình đặt ở `appsettings.json`, mục `PawAI`, hoặc bằng biến m
 | `Verify` | `Enforce` | Kiểm dữ liệu chơi: `Enforce`, `Observe` hoặc `Off` (mục 8). Trong `.env`: `PAWAI_VERIFY`. |
 | `AllowDev` | `false` | Bản Dev giữ nguyên số chỉnh bằng bảng DEV. Chỉ bật ở máy chủ thử. `PAWAI_ALLOW_DEV`. |
 | `AllowOldBuilds` | `true` | Còn nhận bản game chưa có phần kiểm. `PAWAI_ALLOW_OLD_BUILDS`. |
+| `FcmKeyFile`, `FcmAppFile` | trống | Thông báo đẩy Android (mục 12). Trong `.env`: `PAWAI_FCM_KEY`, `PAWAI_FCM_APP`. |
+| `ApnsKeyFile`, `ApnsKeyId`, `ApnsTeamId` | trống | Thông báo đẩy iPhone (mục 12). `PAWAI_APNS_KEY`, `PAWAI_APNS_KEY_ID`, `PAWAI_APNS_TEAM_ID`. |
 | `TransferCodeDays` | `7` | Số ngày mã chuyển máy còn hạn. |
 
 Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` hoặc biến `ASPNETCORE_URLS`.
@@ -169,6 +171,7 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 | `POST /v1/friends/{id}/visit` | 2 bé vừa chơi với nhau: cộng điểm thân. |
 | `PUT /v1/me/gate` | Đóng / mở cổng vườn (GDD G116). Đóng thì khách đang ở trong chơi nốt rồi về. |
 | `POST /v1/friends/{id}/knock` · `DELETE ...` · `POST .../knock/answer` | Xin qua chơi lúc cổng đóng (hiệu lực 15 phút) · rút lời xin · chủ nhà trả lời. |
+| `GET /v1/push` · `PUT /v1/me/push` · `DELETE /v1/me/push` | Máy chủ gửi được thông báo đẩy tới loại máy nào · địa chỉ nhận của máy này · tắt (GDD G117). |
 | `PUT /v1/me/pet` | Gửi bé của mình lên cho bạn bè qua thăm / đấu lúc mình vắng. |
 | `GET /v1/pvp` | WebSocket tìm trận + PvP + khiêu chiến bạn + báo tin nhắn / lời mời mới + công viên chung và vườn có khách (tin `park.*`). |
 
@@ -299,3 +302,36 @@ Cần cả 2 thứ: **máy chủ bản này** và địa chỉ máy chủ trong 
   - chuyển sang PostgreSQL;
   - tách phần PvP ra nhiều máy hoặc sang Photon. Giao diện `INetworkManager` giữ nguyên, nên không phải sửa màn tìm trận / màn đấu.
 - **Giờ máy chủ chỉ có tác dụng khi có mạng.** Chỉnh giờ lúc tắt app thì lần mở đầu tiên vẫn lợi được vài giây cho tới khi đồng bộ xong. Giờ bị chỉnh lùi về thì không bị trừ ngược.
+
+## 12. Thông báo đẩy khi có người xin qua chơi (GDD G117)
+
+Cổng vườn đóng, chủ vườn không mở game mà có bạn xin qua thì máy chủ báo về điện thoại. Game đang tắt thì chỉ Google (Android) hoặc Apple (iPhone) gọi được máy dậy, nên cần khóa của 2 bên. **Chưa cài gì ở mục này thì máy chủ và game vẫn chạy như trước**, lời xin vẫn vào hòm thư, Cài đặt của game giấu công tắc. Cài 1 bên cũng được.
+
+Nhật ký lúc mở máy chủ có dòng `Thông báo đẩy: Android tắt, iPhone bật`.
+
+**iPhone** (cần tài khoản Apple Developer trả phí):
+
+1. Trang developer.apple.com ▸ Certificates, Identifiers & Profiles ▸ **Keys** ▸ dấu **+** ▸ tick **Apple Push Notifications service (APNs)** ▸ chọn cả Sandbox và Production ▸ tải file `.p8`. Apple chỉ cho tải 1 lần, cất 1 bản ở chỗ an toàn.
+2. Ghi lại **Key ID** (cạnh tên khóa) và **Team ID** (mục Membership).
+3. Chép file vào `Server/secrets/apns.p8`. Mở 3 dòng `PAWAI_APNS_...` trong `.env`, điền 2 mã trên, rồi `docker compose up -d --build`.
+4. Trong Unity bật menu **PawAI ▸ Thông báo đẩy iPhone** (có dấu tick), rồi build iOS lại. Chi tiết: `Docs/BUILD.md` mục 48.
+
+**Android** (cần 1 dự án Firebase, gói miễn phí là đủ; game cũng phải có thư viện `firebase-messaging`, **hiện chưa có**, xem `Docs/BUILD.md` mục 48):
+
+1. console.firebase.google.com ▸ tạo dự án ▸ thêm app Android với tên gói `com.tiedee.pawai` ▸ tải `google-services.json`. Không cần bật Analytics.
+2. Project settings ▸ **Service accounts** ▸ **Generate new private key** ▸ tải file JSON.
+3. Chép 2 file vào `Server/secrets/` với tên `google-services.json` và `firebase.json`, mở 2 dòng `PAWAI_FCM_...` trong `.env`, rồi `docker compose up -d --build`.
+
+`google-services.json` để ở máy chủ chứ không nằm trong game: máy chủ đưa các mã công khai trong đó cho máy người chơi, nên đổi dự án Firebase không phải build lại game.
+
+**Khóa lộ thì sao:** thu hồi ở đúng trang đã tạo (Keys của Apple, Service accounts của Google), tạo khóa mới, chép đè. Đừng gửi file khóa qua chat hay đưa lên git.
+
+**Máy chủ gửi thế nào:**
+
+- Đợi 10 giây sau lời xin. Chủ vườn đang ở trong game (máy vẫn nhắn đều), lời xin đã rút hoặc đã trả lời thì không gửi.
+- Cùng 1 người bạn: 1 lần mỗi giờ. Cả vườn: 4 lần mỗi giờ, 10 lần mỗi ngày. Đêm 22:00 tới 08:00 theo giờ trên máy chủ vườn thì không gửi. Số ở `PushRules` (`Online/Push.cs`) và `NotificationConfig`.
+- Thông báo mang hạn của lời xin: điện thoại tắt nguồn hay mất mạng quá giờ thì Google, Apple tự bỏ. Lời xin sau thay thông báo trước, không xếp chồng.
+- Tên bạn là chữ của người khác: lọc còn chữ và số, luôn nằm trong ngoặc kép, không lên tiêu đề.
+- Bảng `push_targets` giữ địa chỉ nhận của từng máy (tắt công tắc, chuyển máy, gỡ game là xóa), `push_log` giữ 2 ngày để đếm số lần. Nhật ký không ghi tên hay địa chỉ máy.
+- VPS phải ra được cổng 443 tới `fcm.googleapis.com`, `oauth2.googleapis.com`, `api.push.apple.com`, `api.sandbox.push.apple.com`.
+- Dùng HttpClient và phần ký có sẵn của .NET, không thêm gói NuGet nào.

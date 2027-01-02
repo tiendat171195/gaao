@@ -1034,6 +1034,7 @@ namespace PawAI.App
             if (!S.TryGet(out NotificationService notify)) return;
             Section("Thông báo");
             string state = !notify.Supported ? "máy này không hẹn được (Editor)" : notify.Setting == null ? "chưa hỏi" : notify.Enabled ? "bật" : "tắt";
+            if (S.TryGet(out PawAI.Online.VisitPush push)) GUILayout.Label("Bạn xin qua chơi (máy chủ gửi): " + push.Status, _small);
             GUILayout.Label(state + " · nếu ẩn app bây giờ sẽ hẹn:", _small);
             TimeSpan offset = DateTime.Now - DateTime.UtcNow;
             if (_planCache == null || Time.unscaledTime >= _planAt)   // mô phỏng 8 ngày tới: tính lại mỗi giây là đủ

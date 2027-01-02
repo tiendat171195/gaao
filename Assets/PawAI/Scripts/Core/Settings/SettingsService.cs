@@ -18,6 +18,9 @@ namespace PawAI.Core
         /// <summary>Thông báo nhắc chăm thú khi tắt app: null = chưa hỏi người chơi, true = bật, false = tắt.</summary>
         public bool? NotificationsOn;
 
+        /// <summary>Báo về máy khi có bạn xin qua chơi (GDD G117). null = theo NotificationsOn.</summary>
+        public bool? VisitPushOn;
+
         /// <summary>Góc camera vườn bạn đã chỉnh (Phase 9.1): xoay / nghiêng (độ), khoảng cách (m). null = góc mặc định.</summary>
         public float? CameraYaw;
         public float? CameraPitch;
@@ -173,10 +176,21 @@ namespace PawAI.Core
             _bus.Publish(new SettingsChanged(_data));
         }
 
+        /// <summary>Báo về máy khi có bạn xin qua chơi: chưa chỉnh riêng thì theo công tắc nhắc chăm bé (đã cho phép thông báo rồi).</summary>
+        public bool VisitPushOn => _data.VisitPushOn ?? _data.NotificationsOn == true;
+
+        public void SetVisitPush(bool on)
+        {
+            if (_data.VisitPushOn == on) return;
+            _data.VisitPushOn = on;
+            _save.Save(SaveKey, _data);
+            _bus.Publish(new SettingsChanged(_data));
+        }
+
         /// <summary>Bảng DEV: coi như chưa hỏi bật thông báo.</summary>
         public void ResetNotificationsForDebug()
         {
-            _data.NotificationsOn = null;
+            _data.NotificationsOn = _data.VisitPushOn = null;
             _save.Save(SaveKey, _data);
         }
 

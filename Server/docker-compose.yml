@@ -15,6 +15,12 @@ services:
       - PawAI__GoogleKeyFile=${PAWAI_GOOGLE_KEY:-}
       - PawAI__AppleRootCert=${PAWAI_APPLE_ROOT:-}
       - PawAI__AllowSandbox=${PAWAI_ALLOW_SANDBOX:-false}
+      # thông báo đẩy khi có người xin qua chơi (Server/README.md mục 12): để trống = tắt
+      - PawAI__FcmKeyFile=${PAWAI_FCM_KEY:-}
+      - PawAI__FcmAppFile=${PAWAI_FCM_APP:-}
+      - PawAI__ApnsKeyFile=${PAWAI_APNS_KEY:-}
+      - PawAI__ApnsKeyId=${PAWAI_APNS_KEY_ID:-}
+      - PawAI__ApnsTeamId=${PAWAI_APNS_TEAM_ID:-}
       # kiểm dữ liệu chơi (Server/README.md mục 8): Enforce = kiểm và sửa, Observe = chỉ ghi lại, Off = chỉ cất
       - PawAI__Verify=${PAWAI_VERIFY:-Enforce}
       - PawAI__AllowDev=${PAWAI_ALLOW_DEV:-false}

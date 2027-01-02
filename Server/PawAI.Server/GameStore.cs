@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS refunds (
                     Exec(db, Schema);
                     Exec(db, FriendSchema);
                     Exec(db, GateSchema);
+                    Exec(db, PushSchema);
                     if (Scalar(db, null, "SELECT COUNT(*) FROM pragma_table_info('matches') WHERE name = 'friendly'") == 0)   // file dữ liệu có từ trước phần bạn bè
                         Exec(db, "ALTER TABLE matches ADD COLUMN friendly INTEGER NOT NULL DEFAULT 0;");
                     OpenAudit(db);
@@ -375,6 +376,7 @@ CREATE TABLE IF NOT EXISTS refunds (
                     }
                     Exec(db, tx, "DELETE FROM transfer_codes WHERE code = $c", ("$c", code));
                     Exec(db, tx, "DELETE FROM tokens WHERE player_id = $id", ("$id", id));
+                    Exec(db, tx, "DELETE FROM push_targets WHERE player_id = $id", ("$id", id));   // máy cũ thôi nhận thông báo
                     token = NewToken(db, tx, id, ms);
                     string name = null;
                     using (SqliteCommand cmd = Cmd(db, tx, "SELECT name FROM players WHERE id = $id", ("$id", id)))

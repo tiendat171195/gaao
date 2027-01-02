@@ -17,7 +17,33 @@ namespace PawAI.EditorTools
         public const string SmallIconPath = "Assets/PawAI/Art/Icon/PawAI_NotifySmall.png";
         public const string SmallIconId = "pawai_small";   // trùng MobileNotificationScheduler.SmallIconId
 
-        public static void Apply()
+        private const string IosPushMenu = "PawAI/Thông báo đẩy iPhone", IosPushPref = "PawAI.IosPush";
+
+        /// <summary>
+        /// Thêm quyền Push Notifications vào project Xcode (GDD G117: báo khi có bạn xin qua chơi). Mặc định tắt: Apple ID miễn phí không ký được app có quyền này,
+        /// bật lên là Xcode báo lỗi. Có tài khoản Apple Developer trả phí thì bật rồi build lại (Docs/BUILD.md mục 48).
+        /// </summary>
+        public static bool IosPush
+        {
+            get => EditorPrefs.GetBool(IosPushPref, false);
+            set => EditorPrefs.SetBool(IosPushPref, value);
+        }
+
+        [MenuItem(IosPushMenu)]
+        private static void ToggleIosPush()
+        {
+            IosPush = !IosPush;
+            Debug.Log("[PawAI] Thông báo đẩy iPhone: " + (IosPush ? "bật, build iOS lại để có hiệu lực (cần tài khoản Apple Developer trả phí)" : "tắt"));
+        }
+
+        [MenuItem(IosPushMenu, true)]
+        private static bool ShowIosPush()
+        {
+            Menu.SetChecked(IosPushMenu, IosPush);
+            return true;
+        }
+
+        public static void Apply(bool release = false)
         {
 #if PAWAI_NOTIFICATIONS
             var importer = AssetImporter.GetAtPath(SmallIconPath) as TextureImporter;
@@ -34,6 +60,8 @@ namespace PawAI.EditorTools
             else Debug.LogWarning("[PawAI] Không thấy icon thông báo " + SmallIconPath + " (Android sẽ dùng icon app)");
             NotificationSettings.AndroidSettings.RescheduleOnDeviceRestart = true;
             NotificationSettings.iOSSettings.RequestAuthorizationOnAppLaunch = false;
+            NotificationSettings.iOSSettings.AddRemoteNotificationCapability = IosPush;
+            NotificationSettings.iOSSettings.UseAPSReleaseEnvironment = IosPush && release;
 #else
             Debug.LogWarning("[PawAI] Chưa có package com.unity.mobile.notifications 2.5.0 (Window ▸ Package Manager): game chạy được nhưng không có thông báo");
 #endif

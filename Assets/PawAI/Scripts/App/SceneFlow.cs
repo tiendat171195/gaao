@@ -997,6 +997,20 @@ namespace PawAI.App
                         else EnableNotifications(notify);
                     },
                 });
+            if (notify != null && notify.Supported && VisitPushReady)   // G117: máy chủ gửi, nên chỉ hiện khi máy chủ gửi được tới máy này
+                rows.Add(new GardenUi.Setting
+                {
+                    Label = "Bạn xin qua chơi", Icon = UiIcon.Mail, Sub = () => "Báo lúc cổng đóng, game đang tắt", On = () => notify.VisitsOn,
+                    Act = () =>
+                    {
+                        if (notify.VisitsOn) notify.DisableVisits();
+                        else notify.EnableVisits(ok =>
+                        {
+                            if (ok) _services.Get<VisitPush>().RetryNow();
+                            else NotificationsBlocked(notify);
+                        });
+                    },
+                });
             if (_services.TryGet(out BrainService calls) && calls.Data != null)   // G106
                 rows.Add(new GardenUi.Setting
                 {
@@ -1176,7 +1190,7 @@ namespace PawAI.App
             var pets = _services.Get<PetService>();
             string pet = pets.HasPet ? pets.Current.Name : "bé";
             GardenUi.ShowChoice("Bật thông báo?",
-                                "PawAI sẽ báo khi " + pet + " đói, buồn ngủ, lấm lem hay bị ốm lúc bạn không mở game.\n" +
+                                "PawAI sẽ báo khi " + pet + " đói, buồn ngủ, lấm lem hay bị ốm" + (VisitPushReady ? ", và khi có bạn xin qua chơi," : "") + " lúc bạn không mở game.\n" +
                                 "Đêm 22:00–08:00 không báo. Tắt lúc nào cũng được ở Cài đặt.",
                                 new[] { "Bật thông báo", "Để sau" }, i =>
                                 {
@@ -1198,10 +1212,15 @@ namespace PawAI.App
                     GardenUi.Toast("Đã bật thông báo nhắc chăm bé");
                     return;
                 }
-                GardenUi.ShowChoice("Máy đang chặn thông báo", "Mở Cài đặt của máy để cho PawAI gửi thông báo?",
-                                    new[] { "Mở Cài đặt", "Thôi" }, i => { if (i == 0) notify.OpenSystemSettings(); });
+                NotificationsBlocked(notify);
             });
         }
+
+        private static void NotificationsBlocked(NotificationService notify) =>
+            GardenUi.ShowChoice("Máy đang chặn thông báo", "Mở Cài đặt của máy để cho PawAI gửi thông báo?",
+                                new[] { "Mở Cài đặt", "Thôi" }, i => { if (i == 0) notify.OpenSystemSettings(); });
+
+        private static bool VisitPushReady => _services.TryGet(out VisitPush push) && push.Available;
 
         /// <summary>G106: lúc rảnh trong vườn (sau hướng dẫn, sau điểm danh) hỏi 1 lần bé gọi người chơi là gì. Đóng thẻ thì bé gọi "ba mẹ".</summary>
         private static void TickCall()

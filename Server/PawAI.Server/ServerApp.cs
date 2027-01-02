@@ -66,6 +66,24 @@ namespace PawAI.Server
         /// <summary>Mỗi IP gửi tối đa bấy nhiêu biên lai mỗi giờ.</summary>
         public int PurchasesPerHourPerIp = 240;
 
+        // ---- thông báo đẩy khi có người xin qua chơi (Push.cs, README mục 12). Trống = bên đó tắt, game giấu công tắc
+
+        /// <summary>Firebase: file khóa JSON của tài khoản dịch vụ (BÍ MẬT) + file google-services.json của app Android.</summary>
+        public string FcmKeyFile = "";
+        public string FcmAppFile = "";
+
+        /// <summary>Apple: file khóa APNs .p8 (BÍ MẬT), Key ID của nó và Team ID. Bundle dùng chung AppleBundle.</summary>
+        public string ApnsKeyFile = "";
+        public string ApnsKeyId = "";
+        public string ApnsTeamId = "";
+
+        /// <summary>Đợi bấy nhiêu giây trước khi gửi; gửi trượt thì thử lại sau từng này giây. Test đặt ngắn.</summary>
+        public double PushHoldSeconds = PushRules.HoldSeconds;
+        public double[] PushRetrySeconds = { 5, 30 };
+
+        /// <summary>Test: đường mạng giả tới Google / Apple.</summary>
+        public System.Net.Http.HttpMessageHandler PushHttp;
+
         /// <summary>
         /// Kiểm file game (GDD G105, README mục 8): Enforce = kiểm và sửa phần sai; Observe = kiểm, chỉ ghi lại, không sửa gì của người chơi (nút lùi khi nghi
         /// phạt oan); Off = chỉ cất như trước.
@@ -131,6 +149,9 @@ namespace PawAI.Server
 
             builder.Services.AddSingleton<RefundWatcher>();
             builder.Services.AddHostedService(s => s.GetRequiredService<RefundWatcher>());
+            builder.Services.AddSingleton<PushSender>();
+            builder.Services.AddSingleton<PushService>();
+            builder.Services.AddHostedService(s => s.GetRequiredService<PushService>());
 
             WebApplication app = builder.Build();
             if (opt.BehindProxy)
@@ -166,6 +187,11 @@ namespace PawAI.Server
             if (!string.IsNullOrWhiteSpace(s["GooglePackage"])) o.GooglePackage = s["GooglePackage"];
             if (!string.IsNullOrWhiteSpace(s["AppleRootCert"])) o.AppleRootCert = s["AppleRootCert"];
             if (!string.IsNullOrWhiteSpace(s["AppleBundle"])) o.AppleBundle = s["AppleBundle"];
+            if (!string.IsNullOrWhiteSpace(s["FcmKeyFile"])) o.FcmKeyFile = s["FcmKeyFile"];
+            if (!string.IsNullOrWhiteSpace(s["FcmAppFile"])) o.FcmAppFile = s["FcmAppFile"];
+            if (!string.IsNullOrWhiteSpace(s["ApnsKeyFile"])) o.ApnsKeyFile = s["ApnsKeyFile"];
+            if (!string.IsNullOrWhiteSpace(s["ApnsKeyId"])) o.ApnsKeyId = s["ApnsKeyId"];
+            if (!string.IsNullOrWhiteSpace(s["ApnsTeamId"])) o.ApnsTeamId = s["ApnsTeamId"];
             if (bool.TryParse(s["AllowSandbox"], out bool sandbox)) o.AllowSandbox = sandbox;
             if (Enum.TryParse(s["Verify"], true, out VerifyMode verify)) o.Verify = verify;
             if (bool.TryParse(s["AllowDev"], out bool dev)) o.AllowDev = dev;

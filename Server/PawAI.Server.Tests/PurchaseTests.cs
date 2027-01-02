@@ -293,9 +293,9 @@ namespace PawAI.Server.Tests
             public string Sign(JObject payload)
             {
                 string C(X509Certificate2 c) => Convert.ToBase64String(c.RawData);
-                string head = ReceiptVerifier.Base64Url(Encoding.UTF8.GetBytes(new JObject { ["alg"] = "ES256", ["x5c"] = new JArray(C(_leaf), C(_mid), C(Root)) }.ToString()));
-                string body = ReceiptVerifier.Base64Url(Encoding.UTF8.GetBytes(payload.ToString()));
-                return head + "." + body + "." + ReceiptVerifier.Base64Url(_leafKey.SignData(Encoding.ASCII.GetBytes(head + "." + body), HashAlgorithmName.SHA256));
+                string head = Jwt.Base64Url(Encoding.UTF8.GetBytes(new JObject { ["alg"] = "ES256", ["x5c"] = new JArray(C(_leaf), C(_mid), C(Root)) }.ToString()));
+                string body = Jwt.Base64Url(Encoding.UTF8.GetBytes(payload.ToString()));
+                return head + "." + body + "." + Jwt.Base64Url(_leafKey.SignData(Encoding.ASCII.GetBytes(head + "." + body), HashAlgorithmName.SHA256));
             }
         }
 
@@ -359,7 +359,7 @@ namespace PawAI.Server.Tests
 
                 // sửa nội dung nhưng giữ chữ ký; chuỗi do người khác tự ký; chữ bậy
                 string[] p = good.Split('.');
-                string forged = p[0] + "." + ReceiptVerifier.Base64Url(Encoding.UTF8.GetBytes(Sale("2000002").ToString())) + "." + p[2];
+                string forged = p[0] + "." + Jwt.Base64Url(Encoding.UTF8.GetBytes(Sale("2000002").ToString())) + "." + p[2];
                 foreach (string bad in new[] { forged, stranger.Sign(Sale("6")), "a.b.c", "chữ bậy", p[0] + "." + p[1] + "." })
                     Expect(Check(api, PurchaseKeys.Apple, bad), PurchaseStates.Invalid, "signature");
                 Assert.AreEqual(1, Wait<PurchasesReply>(api, api.Purchases).Items.Count);

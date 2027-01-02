@@ -98,6 +98,11 @@ namespace PawAI.Online
         public void CancelKnock(string id, Action<ApiResult<FriendsReply>> done) => Call("DELETE", "/v1/friends/" + Uri.EscapeDataString(id) + "/knock", null, done);
         public void AnswerKnock(string id, bool yes, Action<ApiResult<FriendsReply>> done) => Call("POST", "/v1/friends/" + Uri.EscapeDataString(id) + "/knock/answer", new KnockAnswer { Yes = yes }, done);
 
+        /// <summary>G117: máy chủ gửi được thông báo đẩy tới loại máy nào (máy chủ cũ trả 404); đăng ký / tắt máy này.</summary>
+        public void Push(Action<ApiResult<PushInfo>> done) => Call("GET", "/v1/push", null, done);
+        public void PutPush(PushTarget body, Action<ApiResult<PushInfo>> done) => Call("PUT", "/v1/me/push", body, done);
+        public void DeletePush(Action<ApiResult<PushInfo>> done) => Call("DELETE", "/v1/me/push", null, done);
+
         public void AddFriend(string code, Action<ApiResult<FriendsReply>> done) => Call("POST", "/v1/friends/add", new AddFriendRequest { Code = code }, done);
 
         public void AcceptFriend(string id, Action<ApiResult<FriendsReply>> done) => Call("POST", "/v1/friends/" + Uri.EscapeDataString(id) + "/accept", null, done);

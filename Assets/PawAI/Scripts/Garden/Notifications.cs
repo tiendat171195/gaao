@@ -410,6 +410,17 @@ namespace PawAI.Garden
             });
         }
 
+        /// <summary>Báo khi có bạn xin qua chơi (GDD G117, máy chủ gửi): dùng chung quyền thông báo của máy, công tắc riêng.</summary>
+        public bool VisitsOn => _settings.VisitPushOn;
+
+        public void EnableVisits(Action<bool> done) => _os.RequestPermission(ok =>
+        {
+            _settings.SetVisitPush(ok);
+            done?.Invoke(ok);
+        });
+
+        public void DisableVisits() => _settings.SetVisitPush(false);
+
         /// <summary>Người chơi chọn "Để sau" / tắt ở hòm thư.</summary>
         public void Disable()
         {
