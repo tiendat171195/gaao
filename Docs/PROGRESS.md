@@ -1330,7 +1330,7 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
-- **02/01/2027 — Vật phẩm thường cũng thành khối 3D, kém đá 1 bậc** (Dat: "Làm tương tự nhưng ko cần premium giống đá"; GDD G89, ảnh `Docs/art/83_vat_pham_xoay.jpg`)
+- **02/01/2027 — Vật phẩm thường cũng thành khối 3D, kém đá 1 bậc** (Dat: "Làm tương tự nhưng ko cần premium giống đá"; GDD G89, ảnh `Docs/art/84_vat_pham_xoay.jpg`)
   - `ItemSpin` + 22 ảnh xoay ở `Resources/UI/Items` chụp từ model của game; Ngọc Mắt Mèo dùng `GemCut.CatEye`. Thêm món mới: thêm dòng trong `Tools/Icons/render_models.py`, chụp với `SPIN=23,30,204`, ghép bằng `item_sheets.py`; chưa có ảnh thì tự lùi về icon dán.
   - Xem phim: cảnh `phim_da_quay`, `phim_da_an`, `phim_da_phao` của UiPreview. Chưa chạy trong Unity thật (BUILD mục 24).
 - **02/01/2027 — Đá chọn hệ xoay vòng, lấp lánh, nằm trong tủ nhung viền vàng** (Dat: "Làm hiệu ứng đá xoay vòng và lấp lánh. Tạo cảm giác luxury và premium"; GDD G89, ảnh `Docs/art/82_da_xoay_lap_lanh.jpg`)

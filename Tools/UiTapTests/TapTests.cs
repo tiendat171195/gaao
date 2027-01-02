@@ -176,7 +176,7 @@ namespace UiPreview.Tests
                 UiDump.Run(0.6f);
                 Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "Coin và Ngọc ngang hàng, không mời bên nào hơn");
                 Assert.That(UiTap.Mentions("₫"), Is.False, "món trong game không có giá tiền thật (Dat 26/12)");
-                Assert.That(Gems(), Is.EqualTo(1), "viên đang mua xoay trên sân khấu");
+                Assert.That(Gems(), Is.EqualTo(2), "viên đang mua xoay trên sân khấu + khối Ngọc ở ô Bằng Ngọc");
                 Assert.That(UiTap.TapText(text), text);
                 Assert.That(got, Is.EqualTo(want));
                 UiDump.Run(0.3f);
