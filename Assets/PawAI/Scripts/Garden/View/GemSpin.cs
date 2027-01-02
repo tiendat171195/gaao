@@ -15,7 +15,8 @@ namespace PawAI.Garden.View
     {
         private static readonly AdultForm[] RingOrder = { AdultForm.Light, AdultForm.Water, AdultForm.Shadow, AdultForm.Steel, AdultForm.Fire };
 
-        private AdultForm _one;
+        private GemCut _one;
+        private bool _sway;
         private float _size, _ring, _born, _dim = 1f, _seed;
         private bool _dark, _drawn;
         private VertexHelper _vh;
@@ -30,8 +31,18 @@ namespace PawAI.Garden.View
         public static GemSpin Single(Transform parent, AdultForm f, float size, Vector2 anchor, Vector2 pos, bool dark, bool on = true)
         {
             GemSpin g = Create(parent, size, anchor, pos, dark, on);
-            g._one = f;
+            g._one = GemCut.Of(f);
             g._seed = (int)f * 1.26f;   // mỗi hệ 1 nhịp: không viên nào quay cạnh cùng lúc
+            return g;
+        }
+
+        /// <summary>Ngọc Mắt Mèo: mài mặt như đá nhưng chỉ nghiêng qua nghiêng lại (con ngươi mèo luôn nhìn ra), không quầng, ít tia. Dưới đá 1 bậc, trên vật phẩm thường 1 bậc.</summary>
+        public static GemSpin CatEye(Transform parent, float size, Vector2 anchor, Vector2 pos, bool on = true)
+        {
+            GemSpin g = Create(parent, size, anchor, pos, false, on);
+            g._one = GemCut.CatEye;
+            g._sway = true;
+            g._seed = (pos.y + parent.parent.localPosition.x) * 0.004f;   // 3 gói Ngọc cạnh nhau không nghiêng y hệt nhau
             return g;
         }
 
@@ -84,7 +95,7 @@ namespace PawAI.Garden.View
                     int i = _sort[k];
                     float a = Angle(i, t), near = _depth[k] * 0.5f + 0.5f;
                     var at = new Vector2(Mathf.Sin(a) * _ring * grow, (0.5f - near) * _size * 0.62f + Mathf.Sin(t * 1.5f + i * 1.3f) * _size * 0.03f);
-                    Stone(RingOrder[i], at, _size * (0.62f + 0.38f * near) * grow, t, i * 1.26f, 0.72f + 0.28f * near);
+                    Stone(GemCut.Of(RingOrder[i]), at, _size * (0.62f + 0.38f * near) * grow, t, i * 1.26f, 0.72f + 0.28f * near);
                 }
             }
             _vh = null;
@@ -97,16 +108,15 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>1 viên: quầng → bóng → thân đá → tia sáng.</summary>
-        private void Stone(AdultForm f, Vector2 at, float r, float t, float seed, float light)
+        private void Stone(GemCut cut, Vector2 at, float r, float t, float seed, float light)
         {
             if (r < 1f) return;
-            GemCut cut = GemCut.Of(f);
             Color tone = Tone(cut, 0.66f);
             float breath = 0.5f + 0.5f * Mathf.Sin(t * 1.3f + seed);
             if (_dark) Dab(at, r * (3.5f + 0.25f * breath), r * (3.5f + 0.25f * breath), 0f, new Color(tone.r, tone.g, tone.b, (0.42f + 0.14f * breath) * light * _dim), Cell.Glow);
             else Dab(at + new Vector2(0f, -r * 1.12f), r * 1.7f, r * 0.42f, 0f, new Color(0.35f, 0.2f, 0.08f, 0.34f * _dim), Cell.Glow);
 
-            cut.Build(GemMotion.Yaw(t, seed * 0.5f), GemMotion.Tilt(t, seed), 1.7f / r);
+            cut.Build(_sway ? GemMotion.Sway(t, seed) : GemMotion.Yaw(t, seed * 0.5f), GemMotion.Tilt(t, seed), 1.7f / r);
             int b = _vh.currentVertCount;
             Uv(Cell.Solid, out float u0, out float u1, out float v0, out float v1);
             var uv = new Vector2((u0 + u1) * 0.5f, (v0 + v1) * 0.5f);
@@ -124,7 +134,7 @@ namespace PawAI.Garden.View
             int best = -1;
             for (int i = 0; i < hot.Count; i++) if (best < 0 || hot[i].Power > hot[best].Power) best = i;
             if (best >= 0) Twinkle(at + new Vector2(hot[best].X, hot[best].Y) * r, r * (0.5f + 0.75f * hot[best].Power), hot[best].Power * light, t * 24f);
-            for (int k = 0; k < 4; k++)   // bụi lấp lánh: mỗi chấm sống 1 nhịp rồi nhảy sang chỗ khác quanh viên đá
+            for (int k = 0; k < (_sway ? 1 : 4); k++)   // bụi lấp lánh: mỗi chấm sống 1 nhịp rồi nhảy sang chỗ khác quanh viên đá
             {
                 float life = 1.5f + k * 0.37f, x = t / life + k * 0.29f + seed, n = Mathf.Floor(x), on = (x - n) * 2.1f;
                 if (on >= 1f) continue;

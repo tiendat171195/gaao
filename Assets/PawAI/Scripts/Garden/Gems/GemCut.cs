@@ -54,6 +54,23 @@ namespace PawAI.Garden
             return Cuts[f] = Cut(f);
         }
 
+        private static GemCut _cat;
+
+        /// <summary>Ngọc Mắt Mèo: đầu mèo mài mặt, con ngươi khắc trên mặt bàn ở cả 2 phía.</summary>
+        public static GemCut CatEye
+        {
+            get
+            {
+                if (_cat != null) return _cat;
+                _cat = Brilliant(new[] { -.80f, 1f, -.30f, .66f, .30f, .66f, .80f, 1f, .94f, .10f, .76f, -.46f, .34f, -.86f, -.34f, -.86f, -.76f, -.46f, -.94f, .10f },
+                                 0.62f, new Vector2(0f, -.08f), 0.40f, "065242", "0C9A70", "1FCF90", "8CF7B4", "F4FFD8");
+                _cat._eye = new Vector3(0f, -.10f, 0.404f);
+                return _cat;
+            }
+        }
+
+        private Vector3 _eye;   // tâm con ngươi; z = 0 là viên đá không có
+
         private static GemCut Cut(AdultForm f)
         {
             switch (f)
@@ -313,6 +330,32 @@ namespace PawAI.Garden
                     if (front != (pass == 1)) continue;
                     Facet(f, front);
                 }
+            if (_eye.Z > 0f)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var at = new Vector3(_eye.X, _eye.Y, _eye.Z * s);
+                    if (Vector3.Dot(Turn(new Vector3(0f, 0f, s)), new Vector3(0f, 0f, Eye) - Turn(at)) <= 0f) continue;
+                    Vector2 Lens(float side, float k, float wide, float high) =>   // hạt thon: k = -1 đáy, 1 đỉnh
+                        Flat(Turn(at + new Vector3(side * wide * (1f - MathF.Pow(Math.Abs(k), 1.7f)), k * high, 0f)));
+                    void Slit(float wide, float high, float edge, Vector3 c, float alpha)
+                    {
+                        const int N = 12;
+                        int v = Verts.Count;
+                        for (int i = 0; i <= N; i++)
+                        {
+                            float k = i * 2f / N - 1f;
+                            Put(Lens(-1f, k, wide + edge, high + edge), c, 0f);
+                            Put(Lens(-1f, k, wide, high), c, alpha);
+                            Put(Lens(1f, k, wide, high), c, alpha);
+                            Put(Lens(1f, k, wide + edge, high + edge), c, 0f);
+                            if (i == 0) continue;
+                            int q = v + i * 4;
+                            for (int j = 0; j < 3; j++) Quad(q - 4 + j, q - 3 + j, q + 1 + j, q + j);
+                        }
+                    }
+                    Slit(.17f, .56f, .13f, new Vector3(.95f, 1f, .75f), 0.9f);
+                    Slit(.16f, .54f, soft, new Vector3(.03f, .15f, .13f), 1f);
+                }
             for (int e = 0; e < _ea.Length; e++)
             {
                 bool a = Faces(_e0[e]), b = _e1[e] >= 0 && Faces(_e1[e]);
@@ -440,6 +483,9 @@ namespace PawAI.Garden
             float spin = 1f - Math.Clamp(t / Entrance, 0f, 1f);
             return a - 0.44f * MathF.Sin(2f * a) - spin * spin * spin * MathF.PI * 2f;
         }
+
+        /// <summary>Nghiêng qua nghiêng lại quanh mặt trước, radian (Ngọc Mắt Mèo).</summary>
+        public static float Sway(float t, float offset = 0f) => 0.62f * MathF.Sin(t / 5.6f * MathF.PI * 2f + offset);
 
         public static float Tilt(float t, float offset = 0f) => 0.13f + 0.07f * MathF.Sin(t * 0.9f + offset * 1.7f);
 

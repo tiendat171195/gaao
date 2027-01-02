@@ -117,7 +117,11 @@ namespace PawAI.Garden.View
                         RectTransform box = JewelCase(f, new Vector2(0.5f, 1f), at, new Vector2(w - 24f, picH));
                         Jewel(box, d.Icon, IsStone(d.Icon, out _) ? 120f : 104f, new Vector2(0.5f, 0.5f), Vector2.zero, true, on);
                     }
-                    else Jewel(f, d.Icon, IsStone(d.Icon, out _) ? 112f : 124f, new Vector2(0.5f, 1f), at, false, on);
+                    else
+                    {
+                        ItemShelf(f, new Vector2(0.5f, 1f), at, new Vector2(w - 24f, picH));
+                        Jewel(f, d.Icon, IsStone(d.Icon, out _) ? 112f : 122f, new Vector2(0.5f, 1f), at, false, on);
+                    }
                 }
                 Text name = Ui.Fit(Ui.Label(f, d.Name, kind == GridKind.Picture ? 48 : 40, ink, TextAnchor.MiddleCenter, true), 24);
                 Ui.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -picH - 12f - 36f), new Vector2(w - 36f, 62f));
@@ -141,7 +145,8 @@ namespace PawAI.Garden.View
         private static void Goods(RectTransform f, GridTile d, bool on, Color ink, Color soft, float w)
         {
             const float Left = 156f;
-            Jewel(f, d.Icon, 100f, new Vector2(0f, 1f), new Vector2(82f, -78f), false, on);
+            ItemShelf(f, new Vector2(0f, 1f), new Vector2(80f, -78f), new Vector2(134f, 134f));
+            Jewel(f, d.Icon, 98f, new Vector2(0f, 1f), new Vector2(80f, -78f), false, on);
             Text name = Ui.Fit(Ui.Label(f, d.Name, 40, ink, TextAnchor.LowerLeft, true), 22);
             Ui.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(Left + (w - Left - 16f) * 0.5f, -48f), new Vector2(w - Left - 16f, 60f));
             string pack = d.Sub ?? "", note = "";

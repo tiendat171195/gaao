@@ -26,11 +26,11 @@ namespace PawAI.Garden.View
                 case ShopGood.Milk: return UiIcon.Milk;
                 case ShopGood.Pate: return UiIcon.Pate;
                 case ShopGood.Porridge: return UiIcon.Porridge;
-                case ShopGood.FireworksSmall:
+                case ShopGood.FireworksSmall: return UiIcon.FireworkSmall;
                 case ShopGood.FireworksBig: return UiIcon.Firework;
                 case ShopGood.SkyLantern: return UiIcon.Lantern;
-                case ShopGood.Medicine:
-                case ShopGood.StrongMedicine: return UiIcon.Medicine;
+                case ShopGood.Medicine: return UiIcon.Medicine;
+                case ShopGood.StrongMedicine: return UiIcon.StrongMedicine;
                 case ShopGood.Vitamin: return UiIcon.Vitamin;
                 case ShopGood.EnergyDrink: return UiIcon.Energy;
                 case ShopGood.StoneAny: return UiIcon.Stone;
@@ -372,7 +372,7 @@ namespace PawAI.Garden.View
                 ink = claimed ? Prim.Hex("#8C7454") : UiTheme.Ink;
                 soft = claimed ? Prim.Hex("#8C7454") : UiTheme.InkSoft;
             }
-            Jewel(root, r.IsCoin ? UiIcon.Coin : GoodIcon(r.Good), 72f, new Vector2(0f, 0.5f), new Vector2(64f, 1f), vip, !claimed);
+            Jewel(root, r.IsCoin ? UiIcon.Coin : GoodIcon(r.Good), 72f, new Vector2(0f, 0.5f), new Vector2(64f, 1f), vip, !claimed, can);   // danh sách dài: chỉ món nhận được mới động
             float tw = size.x - 122f - (claimed || locked ? 70f : 16f);   // nhận được: nhãn "Nhận" nằm dưới, tên dùng hết bề ngang
             string name = r.IsCoin ? "Coin" : ShopCatalog.Of(r.Good).Name, count = r.IsCoin ? r.Coins.ToString() : r.Count + " " + ShopCatalog.Of(r.Good).Unit;
             Text a = Ui.Fit(Ui.Label(root, name, 31, ink, TextAnchor.LowerLeft, true), 18);
@@ -631,8 +631,10 @@ namespace PawAI.Garden.View
                 Color ink = later ? new Color(UiTheme.Ink.r, UiTheme.Ink.g, UiTheme.Ink.b, velvet ? 0.6f : 0.42f) : UiTheme.Ink;
                 Text d = Ui.Label(cell, hot ? "Hôm nay" : "Ngày " + day, 28, hot ? UiTheme.InkAccent : got ? UiTheme.LeafDeep : ink, TextAnchor.MiddleCenter, true);
                 Ui.Place(d.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(cw - 16f, 38f));
-                Image pic = Ui.Disc(cell, wide ? UiIcon.Chest : UiIcon.Coin, (wide ? 80f : 66f) * big * (hot ? 1.1f : 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, 2f));
-                pic.color = new Color(1f, 1f, 1f, dim);
+                UiIcon gift = wide ? UiIcon.Chest : UiIcon.Coin;
+                float pic = (wide ? 80f : 66f) * big * (hot ? 1.1f : 1f);
+                if (!hot || ItemSpin.Show(cell, gift, pic, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f)) == null)   // chỉ quà hôm nay động
+                    Ui.Disc(cell, gift, pic, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f)).color = new Color(1f, 1f, 1f, dim);
                 Text c = Ui.Label(cell, "+" + coins[i], velvet ? 42 : 36, ink, TextAnchor.MiddleCenter, true);
                 Ui.Place(c.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, velvet ? 42f : 36f), new Vector2(cw - 16f, 52f));
                 if (!got) continue;

@@ -5,7 +5,10 @@ using UnityEngine.UI;
 
 namespace PawAI.Garden.View
 {
-    /// <summary>Chỗ bày đá chọn hệ: ô cửa kính lót nhung viền vàng như tủ trang sức, đá xoay lấp lánh ở trong (GDD G89).</summary>
+    /// <summary>
+    /// Chỗ bày đồ (GDD G89), 3 bậc nhìn là biết: đá chọn hệ trong tủ nhung viền vàng, xoay trọn vòng, lấp lánh · Ngọc Mắt Mèo mài mặt, xoay qua lại · vật phẩm thường trên kệ giấy mật ong,
+    /// xoay qua lại, lâu lâu lóe 1 tia.
+    /// </summary>
     public static partial class GardenUi
     {
         /// <summary>Nhung của mọi tủ đá, cùng 1 màu cho cả 5 hệ (lựa chọn ngang hàng thì không tô khác nhau).</summary>
@@ -26,12 +29,28 @@ namespace PawAI.Garden.View
             }
         }
 
-        /// <summary>Như Ui.Disc, riêng đá chọn hệ thì là đá xoay thật: 1 viên, hoặc cả 5 viên chạy vòng khi chưa nói viên nào.</summary>
-        private static void Jewel(Transform parent, UiIcon icon, float size, Vector2 anchor, Vector2 pos, bool dark, bool on = true)
+        /// <summary>Như Ui.Disc nhưng món nào có khối thật thì hiện khối: đá xoay (1 viên, hoặc cả 5 viên chạy vòng khi chưa nói viên nào), Ngọc, vật phẩm thường. Còn lại là icon.</summary>
+        /// <param name="lively">false = vật phẩm thường đứng yên (danh sách dài).</param>
+        private static void Jewel(Transform parent, UiIcon icon, float size, Vector2 anchor, Vector2 pos, bool dark, bool on = true, bool lively = true)
         {
-            if (!IsStone(icon, out AdultForm f)) Ui.Disc(parent, icon, size, anchor, pos, false, on);
+            if (!IsStone(icon, out AdultForm f))
+            {
+                if (icon == UiIcon.Gem) GemSpin.CatEye(parent, size * 0.9f, anchor, pos, on);
+                else if (ItemSpin.Show(parent, icon, size, anchor, pos, on, lively) == null) Ui.Disc(parent, icon, size, anchor, pos, false, on);
+            }
             else if (f != AdultForm.None) GemSpin.Single(parent, f, size, anchor, pos, dark, on);
             else GemSpin.Ring(parent, size * 0.72f, size * (size > 90f ? 0.80f : 0.46f), anchor, pos, dark, on);
+        }
+
+        /// <summary>Kệ bày vật phẩm thường: hốc giấy mật ong viền gỗ mảnh, mọi ô cùng 1 màu. Cố ý mộc hơn tủ nhung của đá.</summary>
+        private static void ItemShelf(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size)
+        {
+            Image rim = Ui.Rounded(parent, Prim.Hex("#D9B27C"), 26f, "Shelf");
+            Ui.Place(rim.rectTransform, anchor, pos, size);
+            Image back = Ui.Rounded(rim.rectTransform, Prim.Hex("#F3DDB2"), 23.5f, "ShelfBack");
+            Ui.Stretch(back.rectTransform, 2.5f, 2.5f, 2.5f, 4f);
+            Image lamp = Ui.Img(back.rectTransform, UiSprites.SoftGlow(), new Color(1f, 0.98f, 0.90f, 0.85f), "Lamp");
+            Ui.Place(lamp.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, size.y * 0.06f), new Vector2(Mathf.Min(size.x, size.y * 2.1f) * 0.98f, size.y * 0.92f));
         }
 
         /// <summary>Tủ nhung viền vàng. Trả về lòng tủ: đá, quầng sáng đặt trong đó thì không tràn ra giấy.</summary>

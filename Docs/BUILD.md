@@ -479,6 +479,7 @@ Xem nhanh: bảng DEV ▸ **Màn chọn 4 mèo (thay bé này)**. Bé đang nuô
 
 - [ ] Mở thẻ chọn đá: 5 viên xoay mượt, lóe sáng khi mặt cắt bắt đèn, không viên nào răng cưa hay tràn sáng ra ngoài viền vàng. Để thẻ mở 1 phút trên máy yếu: fps không tụt so với lúc đóng thẻ.
 - [ ] Battle pass: 5 viên đá chạy vòng trong nguyệt quế, cuộn danh sách quà không giật.
+- [ ] Quầy hàng, kệ thức ăn, túi, khay đồ ăn: món nghiêng qua lại mượt, không nhòe 2 hình, mép không có viền tối. Mở lần đầu không khựng (lúc nạp ảnh xoay).
 
 ### Thử với cửa hàng thật
 

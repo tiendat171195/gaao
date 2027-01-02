@@ -44,6 +44,28 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void Cat_eye_gem_is_closed_and_the_eye_always_looks_out()
+        {
+            GemCut c = GemCut.CatEye;
+            Assert.That(c.Closed, Is.True);
+            Assert.That(c.Volume, Is.GreaterThan(0.2f));
+            for (int i = 0; i < 120; i++)
+            {
+                float yaw = GemMotion.Sway(i * 0.1f);
+                Assert.That(Math.Abs(yaw), Is.LessThan(0.8f), "chỉ nghiêng, không quay lưng");
+                c.Build(yaw, GemMotion.Tilt(i * 0.1f), 0.02f);
+                int dark = 0;
+                foreach (GemVert v in c.Verts)
+                {
+                    Assert.That(Math.Abs(v.X) + Math.Abs(v.Y), Is.LessThan(2.2f));
+                    if (v.A > 0.99f && v.R < 0.04f && v.G < 0.16f && v.B < 0.14f) dark++;
+                }
+                Assert.That(dark, Is.EqualTo(26), "con ngươi vẽ đúng 1 lần, ở phía nhìn ra");
+                foreach (int k in c.Tris) Assert.That(k, Is.InRange(0, c.Verts.Count - 1));
+            }
+        }
+
+        [Test]
         public void Spin_never_goes_back_and_lingers_on_the_face()
         {
             float last = GemMotion.Yaw(0f);

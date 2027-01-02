@@ -310,7 +310,10 @@ namespace PawAI.Garden.View
                 Image face = Ui.Rounded(root, UiTheme.Card, 34f, "Face");
                 face.sprite = UiSprites.Bevel();
                 Ui.Stretch(face.rectTransform, 4f, 9f, 4f, 4f);
-                Ui.Disc(face.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, tall ? 84f : 100f, new Vector2(tall ? 0.5f : 0f, 1f), new Vector2(tall ? 0f : 26f + 56f, tall ? -62f : -22f - 52f));
+                var iconAt = new Vector2(tall ? 0f : 26f + 56f, tall ? -62f : -22f - 52f);
+                var iconEdge = new Vector2(tall ? 0.5f : 0f, 1f);
+                ItemShelf(face.rectTransform, iconEdge, iconAt, tall ? new Vector2(tileW - 28f, 108f) : new Vector2(126f, 126f));
+                Jewel(face.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, tall ? 84f : 100f, iconEdge, iconAt, false);
                 Text name = Ui.Fit(Ui.Label(face.rectTransform, names[i], tall ? 36 : 42, UiTheme.Ink, tall ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft, true), 22);
                 bool tagged = hot && !string.IsNullOrEmpty(highlightTag);
                 if (tall) Ui.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -142f), new Vector2(tileW - 28f, 46f));

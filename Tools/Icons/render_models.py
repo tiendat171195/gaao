@@ -2,11 +2,14 @@
 Chụp icon màu từ chính model đồ vật của game (Blender nền, nền trong), cộng 3 hình nặn bằng khối cơ bản (bong bóng chat, Coin, dấu chân).
     blender -b --python Tools/Icons/render_models.py -- <thư mục ra> <phần> <số phần> [tên icon ...]     (vd "ra 0 1" = chụp hết 1 lượt)
 Sau đó chạy Tools/Icons/sticker.py để viền giấy.
+Chụp vật phẩm xoay (GDD G89): thêm biến SPIN=<số khung>,<độ lệch mỗi bên>,<cỡ ảnh>: mỗi món ra <tên>_00.png ... đèn đứng yên theo mắt nhìn, món quay, mặt ngoài phủ bóng
+nên vệt sáng trượt theo. Ghép thành 1 tấm bằng Tools/Icons/item_sheets.py.
 """
 import bpy,sys,math
 from mathutils import Vector,Matrix
 import os
 P=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../Assets/PawAI/Resources/Garden/Props/')
+SPIN=[int(v) for v in os.environ['SPIN'].split(',')] if 'SPIN' in os.environ else None
 ARG=sys.argv[sys.argv.index('--')+1:]; OUT=ARG[0]; ONLY=set(ARG[3:])   # tên icon, bỏ trống = tất cả
 part,parts=int(ARG[1]),int(ARG[2])
 J=[('feed','Prop_FoodBowl+Prop_Kibble',25,32),('ball','Toy_Ball',25,20),('out','Walk_Signpost',20,10,.42),('train','Dummy_0',20,8,.3),('diary','NotebookStump',12,52,.45),('mail','Mailbox',38,14,.45),
@@ -14,7 +17,8 @@ J=[('feed','Prop_FoodBowl+Prop_Kibble',25,32),('ball','Toy_Ball',25,20),('out','
 ('fire','Shop_FireworksBig',25,15),('lantern','Shop_SkyLantern',25,8),('med','Shop_Medicine',25,12),('vita','Shop_Vitamin',25,12),('energy','Shop_EnergyDrink',25,12),('bag','Prop_FruitBasket',25,25),('chest','Prop_TreasureChest',30,20),
 ('chat',None,-14,6),('coin',None,24,8),('paw',None,-12,14),('gift','GiftBox',30,20),
 ('strawberry','Prop_Strawberry',25,12),('carrot','Prop_Carrot',25,12),('blueberry','Prop_Blueberry',25,22),('pumpkin','Prop_Pumpkin',25,24),
-('bubbletoy','Toy_BubbleMachine',35,12),('bath',None,0,8),('feather',None,-12,6)]
+('fireworksmall','Shop_FireworksSmall',25,15),('strongmedicine','Shop_StrongMedicine',25,12),('bubbletoy','Toy_BubbleMachine',35,12),('bath',None,0,8),('feather',None,-12,6)]
+FACE={'med':8,'strongmedicine':8,'energy':10,'vita':15,'apple':8,'coin':0,'pate':15}   # xoay: mặt nhãn nằm giữa quãng xoay
 def mat(c,rough=.5):
     m=bpy.data.materials.new('m'); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*[((int(c[i:i+2],16)/255)**2.2) for i in (1,3,5)],1); b.inputs['Roughness'].default_value=rough; return m
 def blob(loc,sc,m,seg=48):
@@ -65,6 +69,9 @@ for k,row in enumerate(J):
                 if o.name.startswith('Bite'): o.scale=[o.scale[0]*1.55,o.scale[1]*1.55,o.scale[2]*1.3]; o.location.z+=.035
             ob=[]; print('##',[(o.name,[round(v,2) for v in o.dimensions],[round(v,2) for v in o.location]) for o in ob])
     else: build(name)
+    for im in bpy.data.images:   # model mới để ảnh ở ModelTextures, không kèm trong FBX
+        q=os.path.join(P,'../../ModelTextures',os.path.basename(im.filepath.replace('\\','/')))
+        if im.source=='FILE' and not im.packed_file and not os.path.exists(bpy.path.abspath(im.filepath)) and os.path.exists(q): im.filepath=os.path.abspath(q); im.reload()
     bpy.context.view_layer.update()
     pts=[]
     if cut:
@@ -94,19 +101,38 @@ for k,row in enumerate(J):
                 b.inputs['Roughness'].default_value=.55
                 a=b.inputs['Base Color'].links
                 if a:
-                    s=a[0].from_socket; h=m.node_tree.nodes.new('ShaderNodeHueSaturation'); h.inputs['Saturation'].default_value=1.2; h.inputs['Value'].default_value=1.25
+                    s=a[0].from_socket; h=m.node_tree.nodes.new('ShaderNodeHueSaturation'); h.inputs['Saturation'].default_value=1.2; h.inputs['Value'].default_value=1.05 if SPIN else 1.25
                     m.node_tree.links.new(s,h.inputs['Color']); m.node_tree.links.new(h.outputs['Color'],b.inputs['Base Color'])
-    y,p=math.radians(yaw),math.radians(pitch)
-    d=Vector((math.sin(y)*math.cos(p),-math.cos(y)*math.cos(p),math.sin(p)))
-    q=(-d).to_track_quat('-Z','Y') if False else d.to_track_quat('Z','Y'); R=q.to_matrix(); inv=R.transposed()
-    L=[inv@v for v in pts]; lo=[min(v[i] for v in L) for i in range(3)]; hi=[max(v[i] for v in L) for i in range(3)]
-    c=R@Vector([(a+b)/2 for a,b in zip(lo,hi)]); size=max(hi[0]-lo[0],hi[1]-lo[1])
-    cam=bpy.data.cameras.new('c'); cam.type='ORTHO'; cam.ortho_scale=size*1.06; co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co)
-    co.matrix_world=Matrix.Translation(c+d*size*4)@R.to_4x4(); cam.clip_end=size*20; cam.clip_start=size*.01; sc.camera=co
     def sun(v,e,col=(1,1,1)):
         l=bpy.data.lights.new('l','SUN'); l.energy=e; l.angle=.5; l.color=col; o=bpy.data.objects.new('l',l); sc.collection.objects.link(o); o.rotation_euler=(R@Vector(v)).to_track_quat('Z','Y').to_euler()
-    sun((-.6,.9,.8),2.6,(1,.96,.88)); sun((.9,.1,.5),.7,(1,.9,.8))
     w=bpy.data.worlds.new('w'); w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(1,.97,.92,1); w.node_tree.nodes['Background'].inputs[1].default_value=.75; sc.world=w
-    sc.render.engine='CYCLES'; sc.cycles.samples=40; sc.cycles.use_denoising=False; sc.render.film_transparent=True; sc.view_settings.view_transform='Standard'
-    sc.render.resolution_x=sc.render.resolution_y=320; sc.render.threads_mode='FIXED'; sc.render.threads=1
-    sc.render.filepath=os.path.join(OUT,name+'.png'); sc.render.image_settings.color_mode='RGBA'; bpy.ops.render.render(write_still=True)
+    sc.render.engine='CYCLES'; sc.cycles.samples=56 if SPIN else 40; sc.cycles.max_bounces=3 if SPIN else 12; sc.cycles.use_adaptive_sampling=True; sc.cycles.adaptive_threshold=.03 if SPIN else .01; sc.cycles.use_denoising=False; sc.render.film_transparent=True; sc.view_settings.view_transform='Standard'; sc.render.use_persistent_data=bool(SPIN)
+    sc.render.resolution_x=sc.render.resolution_y=SPIN[2] if SPIN else 320; sc.render.threads_mode='FIXED'; sc.render.threads=1; sc.render.image_settings.color_mode='RGBA'
+    def view(yaw):
+        y,p=math.radians(yaw),math.radians(pitch)
+        d=Vector((math.sin(y)*math.cos(p),-math.cos(y)*math.cos(p),math.sin(p))); return d,d.to_track_quat('Z','Y').to_matrix()
+    def box(R):
+        L=[R.transposed()@v for v in pts]; return [min(v[i] for v in L) for i in range(3)],[max(v[i] for v in L) for i in range(3)]
+    def shoot(d,R,c,size,file):
+        for o in list(bpy.data.objects):
+            if o.type in('LIGHT','CAMERA'): bpy.data.objects.remove(o)
+        cam=bpy.data.cameras.new('c'); cam.type='ORTHO'; cam.ortho_scale=size*1.06; co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co)
+        co.matrix_world=Matrix.Translation(c+d*size*4)@R.to_4x4(); cam.clip_end=size*20; cam.clip_start=size*.01; sc.camera=co
+        sun((-.6,.9,.8),2.2 if SPIN else 2.6,(1,.96,.88)); sun((.9,.1,.5),.7,(1,.9,.8))
+        if SPIN:   # dải đèn studio hẹp, đứng yên theo mắt nhìn: chỉ thấy trong lớp phủ bóng
+            l=bpy.data.lights.new('l','AREA'); l.shape='RECTANGLE'; l.size=size*.35; l.size_y=size*3.2; l.energy=size*size*150; o=bpy.data.objects.new('l',l); sc.collection.objects.link(o); o.visible_diffuse=False
+            at=Vector((-.75,.35,1)).normalized()*size*2.2; o.matrix_world=Matrix.Translation(c+R@at)@(R@at.to_track_quat('Z','Y').to_matrix()@Matrix.Rotation(math.radians(-18),3,'Z')).to_4x4()
+        sc.render.filepath=os.path.join(OUT,file+'.png'); bpy.ops.render.render(write_still=True)
+    if not SPIN:
+        d,R=view(yaw); lo,hi=box(R)
+        shoot(d,R,R@Vector([(a+b)/2 for a,b in zip(lo,hi)]),max(hi[0]-lo[0],hi[1]-lo[1]),name); continue
+    for m in bpy.data.materials:
+        b=[n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'] if m.use_nodes else []
+        if b: b[0].inputs['Coat Weight'].default_value=.55; b[0].inputs['Coat Roughness'].default_value=.16; b[0].inputs['Roughness'].default_value=min(.5,b[0].inputs['Roughness'].default_value)
+    yaw=FACE.get(name,yaw)
+    n,wide,_=SPIN; views=[view(yaw-wide+2*wide*k/(n-1)) for k in range(n)]
+    axis=Vector([(min(v[i] for v in pts)+max(v[i] for v in pts))/2 for i in range(3)])   # trục xoay giữa món, mọi khung cùng cỡ
+    half=0
+    for d,R in views:
+        lo,hi=box(R); q=R.transposed()@axis; half=max(half,hi[0]-q.x,q.x-lo[0],hi[1]-q.y,q.y-lo[1])
+    for k,(d,R) in enumerate(views): shoot(d,R,axis,half*2,'%s_%02d'%(name,k))

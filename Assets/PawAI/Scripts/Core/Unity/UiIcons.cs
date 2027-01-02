@@ -19,6 +19,7 @@ namespace PawAI.Core.Unity
         Feather, Bath, BubbleToy,   // 28/12: bóng suy nghĩ của bé: cần lông vũ, bọt tắm, máy thổi bong bóng (chỉ có hình màu)
         Hand, Heartbreak, Rain, Snooze, Comb,   // 2/1: mây suy nghĩ (G104): bàn tay bạn, tim vỡ (không thích), mây mưa, Zzz, lược chải lông
         Grid,   // 2/1: bàn cờ ca-rô (G113)
+        FireworkSmall, StrongMedicine,   // 2/1: hộp pháo nhỏ, thuốc đặc trị có hình riêng (trước dùng chung hình với hộp lớn, thuốc cảm)
     }
 
     /// <summary>
@@ -28,6 +29,9 @@ namespace PawAI.Core.Unity
     public static class UiArt
     {
         private static readonly Dictionary<UiIcon, Sprite> Cache = new Dictionary<UiIcon, Sprite>();
+
+        /// <summary>Tên file hình của icon (không đuôi), dùng chung cho UI/Icons và ảnh xoay UI/Items; null = chỉ có nét 1 màu.</summary>
+        public static string FileName(UiIcon i) => File(i);
 
         private static string File(UiIcon i)
         {

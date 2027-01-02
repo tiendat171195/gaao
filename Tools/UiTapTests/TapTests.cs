@@ -113,6 +113,34 @@ namespace UiPreview.Tests
             }
         }
 
+        /// <summary>Dat 2/1: vật phẩm khác cùng kiểu với đá nhưng kém 1 bậc. Món nào ở quầy cũng có ảnh xoay và hình riêng; đá không bao giờ rơi về kiểu vật phẩm thường.</summary>
+        [Test]
+        public void Every_good_has_its_own_turning_picture()
+        {
+            Resources.Loader = UiDump.LoadImage;   // các test khác chạy không có ảnh
+            var seen = new HashSet<UiIcon>();
+            foreach (PawAI.Core.ShopGoodDef d in PawAI.Core.ShopCatalog.All)
+            {
+                UiIcon icon = GardenUi.GoodIcon(d.Good);
+                Assert.That(seen.Add(icon), d.Name + " trùng hình món khác");
+                Assert.That(!(UiDump.LoadImage("UI/Icons/" + UiArt.FileName(icon), typeof(Texture2D)) is null), d.Name + " thiếu icon");
+                Assert.That(ItemSpin.Has(icon), Is.EqualTo(d.Shelf != PawAI.Core.ShopShelf.Stone), d.Name);
+            }
+            foreach (UiIcon i in new[] { UiIcon.Coin, UiIcon.Bag, UiIcon.Chest, UiIcon.Gift, UiIcon.Strawberry, UiIcon.Carrot, UiIcon.Blueberry, UiIcon.Pumpkin }) Assert.That(ItemSpin.Has(i), i.ToString());
+            Screen.Set(1080, 1920, 0, 0);
+            GardenUi.ShowGrid("Kệ", "Bạn có 20 Coin", new[]
+            {
+                new GardenUi.GridTile { Name = "Hạt", Sub = "5 bát\nno lâu", Icon = UiIcon.Kibble, Price = "50", Locked = "Thiếu 30 Coin" },
+                new GardenUi.GridTile { Name = "Táo", Sub = "4 quả\nnhẹ bụng", Icon = UiIcon.Apple, Price = "12" },
+            }, GardenUi.GridKind.Goods, i => { });
+            UiDump.Run(0.6f);
+            Assert.That(UnityEngine.Object.FindObjectsByType<ItemSpin>(FindObjectsSortMode.None).Length, Is.EqualTo(2));
+            Assert.That(Gems(), Is.Zero);
+            Assert.That(Faces().Distinct().Count(), Is.EqualTo(1));
+            GardenUi.Close();
+            UiDump.Run(0.3f);
+        }
+
         /// <summary>Số khối đá xoay đang hiện (GDD G89).</summary>
         private static int Gems() => UnityEngine.Object.FindObjectsByType<GemSpin>(FindObjectsSortMode.None).Length;
 
