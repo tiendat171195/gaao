@@ -341,7 +341,7 @@ Nhật ký lúc mở máy chủ có dòng `Thông báo đẩy: Android tắt, iP
 3. Chép file vào `Server/secrets/apns.p8`. Mở 3 dòng `PAWAI_APNS_...` trong `.env`, điền 2 mã trên, rồi `docker compose up -d --build`.
 4. Trong Unity bật menu **PawAI ▸ Thông báo đẩy iPhone** (có dấu tick), rồi build iOS lại. Chi tiết: `Docs/BUILD.md` mục 48.
 
-**Android** (cần 1 dự án Firebase, gói miễn phí là đủ; game cũng phải có thư viện `firebase-messaging`, **hiện chưa có**, xem `Docs/BUILD.md` mục 48):
+**Android** (cần 1 dự án Firebase, gói miễn phí là đủ; bản game từ 02/01/2027 đã có thư viện nhận, xem `Docs/BUILD.md` mục 48):
 
 1. console.firebase.google.com ▸ tạo dự án ▸ thêm app Android với tên gói `com.tiedee.pawai` ▸ tải `google-services.json`. Không cần bật Analytics.
 2. Project settings ▸ **Service accounts** ▸ **Generate new private key** ▸ tải file JSON.

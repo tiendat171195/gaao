@@ -43,6 +43,32 @@ namespace PawAI.EditorTools
             return true;
         }
 
+        private const string AndroidPushMenu = "PawAI/Thông báo đẩy Android", AndroidPushPref = "PawAI.AndroidPush";
+
+        /// <summary>
+        /// Thêm thư viện firebase-messaging vào bản Android (<see cref="PushGradle"/>). Mặc định bật. Bỏ tick khi Gradle không tải được thư viện của Google
+        /// (mạng chặn) hoặc muốn bản build gọn: game vẫn chạy, chỉ không báo về máy khi có bạn xin qua chơi.
+        /// </summary>
+        public static bool AndroidPush
+        {
+            get => EditorPrefs.GetBool(AndroidPushPref, true);
+            set => EditorPrefs.SetBool(AndroidPushPref, value);
+        }
+
+        [MenuItem(AndroidPushMenu)]
+        private static void ToggleAndroidPush()
+        {
+            AndroidPush = !AndroidPush;
+            Debug.Log("[PawAI] Thông báo đẩy Android: " + (AndroidPush ? "bật" : "tắt") + ", build Android lại để có hiệu lực");
+        }
+
+        [MenuItem(AndroidPushMenu, true)]
+        private static bool ShowAndroidPush()
+        {
+            Menu.SetChecked(AndroidPushMenu, AndroidPush);
+            return true;
+        }
+
         public static void Apply(bool release = false)
         {
 #if PAWAI_NOTIFICATIONS

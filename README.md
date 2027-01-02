@@ -304,7 +304,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 - Tắt / ẩn game thì máy hẹn thông báo đúng lúc bé **đói, buồn ngủ, lấm lem, mệt, bị ốm, ốm nặng**, lúc "còn 1 ngày để cứu bé", hoặc lúc **trứng nở được**. Mở game lại thì xóa hết.
 - Tính bằng đúng luật nhu cầu + sức khỏe của game. Đêm 22:00–08:00 không báo, chuyện gần nhau gộp 1 thông báo.
 - Chơi khoảng 90 giây thì game hỏi có bật không, đồng ý mới hiện hộp thoại xin quyền của máy. Bật / tắt lại ở **hòm thư**.
-- **Bạn xin qua chơi lúc cổng đóng** (GDD G117): loại này do máy chủ gửi, có công tắc riêng trong Cài đặt. Cần khóa của Apple / Google (`Server/README.md` mục 12), chưa cài thì công tắc ẩn đi. Android còn chờ thêm thư viện `firebase-messaging`.
+- **Bạn xin qua chơi lúc cổng đóng** (GDD G117): loại này do máy chủ gửi, có công tắc riêng trong Cài đặt. Cần khóa của Apple / Google (`Server/README.md` mục 12), chưa cài thì công tắc ẩn đi. Android dùng thư viện `firebase-messaging` của Google, tự thêm lúc build.
 - Bảng **DEV ▸ Thông báo**: xem lịch sẽ hẹn nếu ẩn app ngay bây giờ, nút **Thử sau 10 giây**.
 
 ## PvP + rank (Phase 4)

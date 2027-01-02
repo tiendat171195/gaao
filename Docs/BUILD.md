@@ -815,9 +815,30 @@ Chưa cài gì thì game build và chạy như trước, chỉ là không có lo
 | Ghi "chưa xin được địa chỉ" | Máy đang chặn thông báo, hoặc bản build chưa bật menu ở bước 2 |
 | Đã đăng ký mà không tới | Xem nhật ký máy chủ, dòng `Apple từ chối thông báo`. Đang từ 22:00 tới 08:00 thì game cố ý im |
 
-**Android:** máy chủ gửi được rồi, nhưng game chưa nhận được vì thiếu thư viện `com.google.firebase:firebase-messaging` của Google (Android không có cách nào khác để đánh thức 1 app đang tắt trong vài phút). Đây là gói ngoài nên chưa tự thêm. Thêm xong thì làm tiếp 3 bước Android ở `Server/README.md` mục 12. Máy Android không có Google Play, hoặc đang ở mạng chặn Google (Trung Quốc), sẽ không nhận được.
+**Android:**
 
-**Khai với cửa hàng:** bật loại thông báo này thì phần quyền riêng tư của Play Console và App Store phải khai thêm "mã thiết bị" (địa chỉ nhận thông báo), dùng cho chức năng của app, không dùng để quảng cáo.
+Lúc build, `Editor/PushGradle.cs` tự thêm thư viện `com.google.firebase:firebase-messaging` 26.0.3, phần code nhận (`Editor/Android~/PawPush.java`) và khai báo trong manifest. Không phải cài gì trong Unity. **Lần build đầu cần mạng để Gradle tải thư viện của Google.**
+
+1. Làm 3 bước Android ở `Server/README.md` mục 12 (dự án Firebase, 2 file), đưa máy chủ bản mới lên.
+2. Build Android như thường, bản Dev hay Release đều được. Không cần chép `google-services.json` vào project Unity.
+3. Mở game, cho phép thông báo, đợi vài giây. Bảng DEV ▸ **Thông báo** phải ghi "Bạn xin qua chơi (máy chủ gửi): đã đăng ký".
+4. Máy A đóng cổng rồi vuốt tắt hẳn game. Máy B bấm **Xin qua chơi**. Khoảng 10 giây sau máy A có thông báo hình dấu chân. Chạm vào thì vào game, cờ hòm thư đang dựng.
+5. Để yên thông báo, không chạm: tới giờ ghi trong đó thì nó tự biến mất.
+6. Máy A mở game sẵn, B xin qua: không được có thông báo của máy.
+7. Cài đặt của máy ▸ Ứng dụng ▸ PawAI ▸ Thông báo: có kênh **Bạn bè** riêng với **Nhắc chăm thú**.
+8. Thử cả **Buộc dừng** (Force stop): máy sẽ không nhận gì cho tới lần mở game sau, đó là luật của Android. Máy Xiaomi, Oppo, Vivo có thể cần bật "Tự khởi chạy" cho PawAI.
+
+| Thấy gì | Cách xử lý |
+|---|---|
+| Gradle: *Could not resolve com.google.firebase:firebase-messaging* | Máy build không tới được kho của Google. Đổi mạng, hoặc bỏ tick menu **PawAI ▸ Thông báo đẩy Android** rồi build: game chạy đủ, chỉ thiếu loại thông báo này |
+| Gradle: *minSdkVersion ... cannot be smaller than version 24* | Player ▸ Other Settings ▸ **Minimum API Level** đang đặt thấp, để từ 25 trở lên (mức thấp nhất của Unity 6.3) |
+| Bảng DEV ghi "máy chủ chưa cài cho máy này" | Nhật ký máy chủ có `Android tắt`: thiếu 1 trong 2 file, hoặc 2 file khác dự án. Cũng hiện khi máy không có Google Play, hoặc bản build đã bỏ tick menu |
+| Ghi "chưa xin được địa chỉ" | Máy không tới được Google (Trung Quốc chặn), hoặc API key trong dự án Firebase bị giới hạn sai tên gói |
+| Đã đăng ký mà không tới | Xem nhật ký máy chủ, dòng `Firebase từ chối thông báo`. Đang từ 22:00 tới 08:00 thì game cố ý im |
+
+Kiểm phần code nhận không cần điện thoại: `sh Tools/JavaCheck/check.sh` (chạy đúng `PawPush.java` trên 1 điện thoại giả).
+
+**Khai với cửa hàng:** bật loại thông báo này thì phần quyền riêng tư của Play Console và App Store phải khai thêm "mã thiết bị" (địa chỉ nhận thông báo; trên Android có thêm mã cài đặt của Firebase), dùng cho chức năng của app, không dùng để quảng cáo.
 
 ## 49. Vật phẩm theo mùa (GDD G118)
 
