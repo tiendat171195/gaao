@@ -1870,14 +1870,15 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Mọi máy thấy cùng 1 cảnh:** cùng hạt ngẫu nhiên thì diễn ra y như nhau (như công viên, G108), nước cờ gửi qua máy chủ. Vào xem giữa ván cũng thấy đúng bàn cờ.
   - **Hàng xóm của game** cũng theo cổng: có nhà đóng cổng vài giờ, trả lời lời xin trong vài giây nếu đang chơi. Cổng mình mở: họ tự ghé, nhiều nhất 2 bé cùng lúc và 8 lượt mỗi ngày, mỗi lượt 2,5 đến 5 phút, nhường chỗ khi bạn thật qua. Cổng đóng: cả ngày chỉ xin 2 lần.
   - **Không mở thêm đường cày:** tiếp khách không có Coin, giờ lớn, Elo. Bé vui lên chung trần mỗi ngày với công viên và tốn sức như thường. Điểm thân giữ trần mỗi ngày của G103.
-- **G117 — Báo về điện thoại khi có bạn xin qua chơi** (02/01/2027, `Online/{Push,VisitPush}.cs`, `App/MobilePushTokens.cs`, máy chủ `Push.cs`, `GameStore.Push.cs`, `GoogleAccount.cs`; test `VisitPushTests`, `PushTests`; Dat: "Làm thông báo", trả lời câu hỏi làm thêm thông báo trên điện thoại vì không mở game thì lời xin dễ hết hạn)
+- **G117 — Báo về điện thoại khi có bạn xin qua chơi** (02/01/2027, `Online/{Push,VisitPush}.cs`, `App/MobilePushTokens.cs`, `Editor/PushGradle.cs`, `Editor/Android~/PawPush.java`, máy chủ `Push.cs`, `GameStore.Push.cs`, `GoogleAccount.cs`; test `VisitPushTests`, `PushTests`; Dat: "Làm thông báo", trả lời câu hỏi làm thêm thông báo trên điện thoại vì không mở game thì lời xin dễ hết hạn)
   - **Khi nào báo:** cổng đóng, bạn thật gửi lời xin, chủ vườn không ở trong game. Máy chủ đợi 10 giây rồi mới gửi, để người đang chơi không bị báo thừa và người xin đổi ý thì thôi. Hàng xóm của game không bao giờ báo về máy.
   - **Chữ:** tiêu đề luôn là "Có bạn xin qua chơi". Nội dung: "“Na” và 1 bạn nữa xin dắt bé qua vườn. Trả lời trước 14:35 nhé." Giờ theo máy của chủ vườn. Chạm vào thì mở game, cờ hòm thư đang dựng sẵn.
   - **Không báo muộn:** thông báo mang đúng hạn 15 phút của lời xin. Máy tắt nguồn hay mất mạng quá giờ thì Google, Apple bỏ luôn. Lời xin còn dưới 1 phút cũng không gửi. Mở game là mọi thông báo đang hiện tự xóa.
   - **Không làm phiền:** cùng 1 bạn nhiều nhất 1 lần mỗi giờ dù xin bao nhiêu lần; cả vườn 4 lần mỗi giờ, 10 lần mỗi ngày; lời xin sau thay thông báo trước; đêm 22:00 tới 08:00 im (như G14). Lời xin vẫn vào hòm thư như thường.
   - **Quyền và công tắc:** dùng chung lần xin quyền của G14, không hỏi thêm. Cài đặt có hàng riêng **Bạn xin qua chơi**, ban đầu theo công tắc **Nhắc chăm bé**; tắt cái này không ảnh hưởng cái kia. Máy chủ chưa gửi được tới máy này thì hàng đó ẩn đi.
   - **Tên do người khác đặt** được lọc còn chữ, số, hình cảm xúc, luôn nằm trong ngoặc kép, để không giả làm lời của game hay chèn địa chỉ web.
-  - **Cần cài thêm:** khóa của Apple (iPhone) và Firebase (Android), xem `Server/README.md` mục 12. Android còn cần thư viện `firebase-messaging`, chưa thêm vì là gói ngoài, chờ Dat quyết.
+  - **Cần cài thêm:** khóa của Apple (iPhone) và Firebase (Android), xem `Server/README.md` mục 12. Android dùng thư viện `firebase-messaging` của Google (Dat 2/1: "Thêm thư viện").
+  - **Android tự dựng thông báo** (máy chủ chỉ gửi dữ liệu): hết hạn lời xin thì thông báo tự biến mất, tới trễ thì không hiện, đang mở game thì im. Kênh riêng tên "Bạn bè", tắt được trong Cài đặt của máy mà không tắt phần nhắc chăm bé. iPhone do Apple hiện nên thông báo đã hiện thì nằm đó tới khi mở game, trong chữ có ghi giờ hết hạn. Máy không có Google Play thì không có loại thông báo này.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

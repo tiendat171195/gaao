@@ -566,6 +566,7 @@ namespace PawAI.App
                 _left = true;
                 _online?.OnPause();   // tải file game lên máy chủ (có thể bị tắt hẳn sau đó)
                 _notifications?.OnBackground();   // hẹn thông báo nhắc chăm thú
+                _pushTokens?.SetPlaying(false);
                 _brain?.Interrupt();   // AI đang nghĩ dở: thôi, quay lại thì nghĩ lại
                 _mindHost?.OnPause();   // giải phóng model cho nhẹ máy
             }
@@ -582,6 +583,7 @@ namespace PawAI.App
                 }
                 _payments?.RetryNow();
                 _notifications?.OnForeground();   // đang ở trong game: xóa lịch + thông báo đang hiện
+                _pushTokens?.SetPlaying(true);
             }
         }
 
@@ -590,6 +592,7 @@ namespace PawAI.App
             if (_pets == null) return;
             if (!_left) Left();   // đã ẩn app từ trước thì mốc rời đi là lúc đó
             _notifications?.OnBackground();
+            _pushTokens?.SetPlaying(false);
         }
 
         private bool _left;

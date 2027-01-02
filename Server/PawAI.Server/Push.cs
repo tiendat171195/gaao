@@ -127,7 +127,7 @@ namespace PawAI.Server
             // Chỉ có data: app tự dựng thông báo, nhờ vậy lời xin hết hạn là thông báo tự tắt, tới trễ thì không hiện. ttl: máy tắt nguồn quá giờ thì Google bỏ luôn.
             var message = new JObject
             {
-                ["fid"] = p.Token,
+                ["token"] = p.Token,   // Google đang chuyển sang "fid"; trường này nhận cả 2 loại địa chỉ trong lúc chuyển
                 ["data"] = new JObject { ["t"] = Collapse, ["title"] = PushRules.Title, ["body"] = body, ["until"] = p.EndsMs.ToString(System.Globalization.CultureInfo.InvariantCulture) },
                 ["android"] = new JObject { ["priority"] = "HIGH", ["ttl"] = Left(p) + "s", ["collapse_key"] = Collapse },
             };
