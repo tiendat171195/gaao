@@ -255,6 +255,7 @@ namespace PawAI.Garden.View
             TickProp(_fly, dt, true);
             TickProp(_leaf, dt, false);
             TickLotus(pc, dt);
+            TickShow(pc, dt);
             if (pc == null) return;
             TickOrders(pc, dt);
             HabitPlan plan = pc.Habit;
@@ -442,6 +443,8 @@ namespace PawAI.Garden.View
                 pc.HabitPerch = null;
                 pc.HabitBend = 0f;
                 pc.HabitBelly = 0f;
+                pc.HabitSit = false;
+                pc.HabitLook = null;
             }
             if (_fly != null) _fly.Flying = false;   // bay đi
             if (_fly != null) _fly.Life = 2.5f;

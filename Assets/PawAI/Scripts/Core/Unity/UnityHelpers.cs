@@ -9,6 +9,7 @@ namespace PawAI.Core.Unity
     {
         public static Vector3 ToWorld(this NVec2 p, float y = 0f) => new Vector3(p.X, y, p.Y);
         public static NVec2 ToGround(this Vector3 v) => new NVec2(v.x, v.z);
+        public static System.Numerics.Vector3 ToNumerics(this Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
         public static NVec2 ToNumerics(this Vector2 v) => new NVec2(v.x, v.y);
         public static Vector2 ToUnity(this NVec2 v) => new Vector2(v.X, v.Y);
     }

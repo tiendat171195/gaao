@@ -33,6 +33,7 @@ namespace PawAI.App
         private static readonly string[] TabNames = { "Bé", "Lớn", "Vườn", "Săn", "Máy" };
 
         private bool _open;
+        private int _script;
         private int _tab;
         private float _scale = 1f;
         private Rect _toggleRect, _panelRect;
@@ -865,6 +866,19 @@ namespace PawAI.App
                         shop.DebugGive(ShopGood.FireworksBig, 1);
                         UseRefusal r = shop.Use(ShopGood.FireworksBig);
                         if (r != UseRefusal.None) GardenUi.Toast("Chưa bắn được: " + r);
+                    }
+                    GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();   // xem lần lượt từng kịch bản pháo hoa / đèn trời
+                    ShowScript pick = ShowScripts.All[_script % ShowScripts.All.Count];
+                    GUILayout.Label("Kịch bản " + (_script % ShowScripts.All.Count + 1) + "/" + ShowScripts.All.Count + ": " + pick.Name, _small);
+                    if (GUILayout.Button("Kế", _button)) _script++;
+                    if (GUILayout.Button("Diễn", _button))
+                    {
+                        GardenHabits.ForceScript = pick.Id;
+                        shop.DebugGive(pick.Goods[0], 1);
+                        UseRefusal r = shop.Use(pick.Goods[0]);
+                        GardenHabits.ForceScript = null;
+                        if (r != UseRefusal.None) GardenUi.Toast("Chưa diễn được: " + r);
                     }
                     GUILayout.EndHorizontal();
                 }

@@ -91,6 +91,11 @@ namespace PetPreview
                 Warp.Measure(name, a, shots);
                 return;
             }
+            if (f["clip"] != null)   // chỉ ghi lưới từng khung (gốc ở chân bé) cho GardenShot -show đặt vào vườn
+            {
+                Clip(Path.Combine(outDir, name + ".clip"), a, shots);
+                return;
+            }
             if ((bool?)f["pops"] ?? false)   // chỉ đo, không xuất cảnh
             {
                 Pops(name, a, shots);
@@ -98,6 +103,18 @@ namespace PetPreview
             }
             if (fps > 0f || (bool?)f["movie"] == true) Movie(outDir, name, scene, a, shots);
             else Strip(outDir, name, scene, a, shots);
+        }
+
+        private static void Clip(string file, Actor a, List<Shot> shots)
+        {
+            using var w = new BinaryWriter(File.Create(file));
+            w.Write(a.M.Pos.Length);
+            w.Write(a.M.Tris.Length);
+            w.Write(shots.Count);
+            foreach (Vector2 uv in a.M.Uv) Write(w, uv.X, uv.Y);
+            foreach (int i in a.M.Tris) w.Write(i);
+            foreach (Shot s in shots)
+                for (int i = 0; i < s.P.Length; i++) Write(w, s.P[i].X, s.P[i].Y, s.P[i].Z, s.N[i].X, s.N[i].Y, s.N[i].Z);
         }
 
         private static HeadWear WearOf(Actor a, out Vector3 center, out float r)

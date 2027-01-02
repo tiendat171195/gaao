@@ -46,7 +46,7 @@ namespace PawAI.Economy
 
     /// <summary>
     /// Luật xem pháo hoa (C# thuần, test được). Nỗi sợ 0..1 = gốc theo loại pháo + tính Can đảm của bộ não + tính cách DNA − đã quen
-    /// (mỗi lần xem bớt sợ, tối đa 5 lần) ± ngẫu nhiên. Dưới 0,4 ngắm say mê; 0,4–0,62 núp sau cây ló đầu ngó; trên đó trốn hẳn
+    /// (mỗi lần xem bớt sợ một chút, tối đa 2 lần: bé quen dần chứ không hết sợ hẳn, 2/1) ± tâm trạng hôm đó. Dưới 0,4 ngắm say mê; 0,4–0,62 núp sau cây ló đầu ngó; trên đó trốn hẳn
     /// (bụi cây hoặc góc chòi; rất sợ thì vào góc chòi). Đèn trời không nổ: bé nào cũng ngắm.
     /// </summary>
     public static class ShowRules
@@ -81,8 +81,8 @@ namespace PawAI.Economy
             float f = 0.36f + (g == ShopGood.FireworksBig ? 0.14f : 0f)
                       + (0.5f - Clamp01(brave)) * 0.6f
                       + PersonalityFear(p)
-                      - 0.07f * Math.Min(Math.Max(0, seen), 5)
-                      + ((float)noise - 0.5f) * 0.16f;
+                      - 0.05f * Math.Min(Math.Max(0, seen), 2)
+                      + ((float)noise - 0.5f) * 0.5f;
             return Clamp01(f);
         }
 

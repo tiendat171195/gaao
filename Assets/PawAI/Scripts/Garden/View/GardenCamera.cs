@@ -109,9 +109,11 @@ namespace PawAI.Garden.View
         /// Lướt sang góc ngắm trời: `pose(t)` = khung hình ở giây thứ t, giữ `seconds` giây rồi lướt về chỗ đang theo. Kéo / chụm / lăn chuột
         /// giữa chừng thì trả máy quay ngay cho bạn.
         /// </summary>
-        public void PlayShot(Func<float, SkyPose> pose, float seconds)
+        /// held = cảnh tự chạy tới hết (màn pháo hoa có kịch bản): kéo / chụm / lăn chuột không trả máy quay, chỉ <see cref="FinishShot"/> mới trả.
+        public void PlayShot(Func<float, SkyPose> pose, float seconds, bool held = false)
         {
             if (_cam == null || pose == null) return;
+            _shotHeld = held;
             HurryIntro();
             _shot = pose;
             _shotT = 0f;
@@ -119,16 +121,32 @@ namespace PawAI.Garden.View
             _shotOut = ShotBack;
         }
 
-        /// <summary>Thôi ngắm trời, lướt nhanh về góc quen.</summary>
-        public void EndShot()
+        private bool _shotHeld;
+
+        /// <summary>Cảnh có kịch bản đã chạy xong: cắt thẳng về góc quen rồi lùi nhẹ ra (lướt từ sát mặt đất lên thì máy quét qua ngọn cây, mái nhà).</summary>
+        public void FinishShot()
         {
             if (_shot == null) return;
+            _shot = null;
+            _shotHeld = false;
+            _shotK = 0f;
+            _settle = 1f;
+        }
+
+        private float _settle;
+
+        /// <summary>Thôi ngắm trời, lướt nhanh về góc quen. force = dừng cả cảnh đang giữ (vào trận, lễ tiến hóa).</summary>
+        public void EndShot(bool force = false)
+        {
+            if (_shot == null || (_shotHeld && !force)) return;
+            _shotHeld = false;
             _shotSeconds = Mathf.Min(_shotSeconds, _shotT);
             _shotOut = ShotHurry;
         }
 
         private void UpdateShot()
         {
+            _settle = Mathf.MoveTowards(_settle, 0f, Time.deltaTime / 1.1f);
             if (_shot == null) return;
             _shotT += Time.deltaTime;
             bool leaving = _shotT >= _shotSeconds;
@@ -182,7 +200,7 @@ namespace PawAI.Garden.View
         /// <summary>Gọi mỗi khung trong lễ: khung hình ngang vừa đủ thấy `half` mét mỗi bên quanh bé, nhìn vào điểm cao `up` mét trên chân bé.</summary>
         public void Cine(float half, float up)
         {
-            EndShot();   // đang ngắm trời thì thôi, lễ tiến hóa quan trọng hơn
+            EndShot(true);   // đang ngắm trời thì thôi, lễ tiến hóa quan trọng hơn
             _cineOn = true;
             _cineHalf = half;
             _cineUp = up;
@@ -355,18 +373,30 @@ namespace PawAI.Garden.View
             _distance = _orbit.Distance;
         }
 
+        /// <summary>Lướt giữa 2 chỗ đứng theo đường vòng quanh bé (lướt thẳng thì có lúc máy xuyên qua người bé hoặc nhìn đi đâu).</summary>
+        private static Vector3 AroundPet(Vector3 a, Vector3 b, Vector3 around, float k)
+        {
+            if (k <= 0f) return a;
+            if (k >= 1f) return b;
+            Vector3 p = a - around, q = b - around;
+            float turn = Mathf.DeltaAngle(Mathf.Atan2(p.x, p.z) * Mathf.Rad2Deg, Mathf.Atan2(q.x, q.z) * Mathf.Rad2Deg) * k;
+            float flat = Mathf.Lerp(Mathf.Sqrt(p.x * p.x + p.z * p.z), Mathf.Sqrt(q.x * q.x + q.z * q.z), k);
+            float yaw = Mathf.Atan2(p.x, p.z) + turn * Mathf.Deg2Rad;
+            return around + new Vector3(Mathf.Sin(yaw) * flat, Mathf.Lerp(p.y, q.y, k), Mathf.Cos(yaw) * flat);
+        }
+
         private void Apply()
         {
             float cine = _cine * _cine * (3f - 2f * _cine);
             Quaternion rot = Quaternion.Euler(Mathf.Lerp(_pitch, Mathf.Min(_pitch, 21f), cine), _yaw, 0f);
-            Vector3 eye = _focus + Vector3.up * Mathf.Lerp(0.5f, _cineUp, cine) + rot * new Vector3(0f, 0f, -Mathf.Lerp(_distance, _cineDistance, cine));
+            Vector3 eye = _focus + Vector3.up * Mathf.Lerp(0.5f, _cineUp, cine) + rot * new Vector3(0f, 0f, -Mathf.Lerp(_distance, _cineDistance, cine) * (1f - 0.24f * _settle * _settle));
             if (cine > 0f) eye.y = Mathf.Max(eye.y, GardenGround.Height(eye.x, eye.z) + 0.5f);   // hạ thấp thì đừng chui vào đồi
             float fov = _baseFov;
             if (_shot != null && _shotK > 0f)
             {
                 SkyPose p = _shot(_shotT);
                 float k = CameraIntro.Ease(_shotK);
-                eye = Vector3.Lerp(eye, new Vector3(p.Eye.X, p.Eye.Y, p.Eye.Z), k);
+                eye = AroundPet(eye, new Vector3(p.Eye.X, p.Eye.Y, p.Eye.Z), _focus, k);
                 rot = Quaternion.Slerp(rot, Quaternion.Euler(p.Pitch, p.Yaw, 0f), k);
                 fov = Mathf.Lerp(fov, p.Fov, k);
             }
@@ -381,6 +411,7 @@ namespace PawAI.Garden.View
             if (_shot != null)   // vào trận / đi dạo giữa lúc ngắm trời: trả ống kính + góc quen ngay (màn sau nhớ lại góc này)
             {
                 _shot = null;
+                _shotHeld = false;
                 _shotK = 0f;
                 if (_cam != null) Apply();
             }

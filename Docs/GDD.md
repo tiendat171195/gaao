@@ -1030,7 +1030,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Thức ăn** (1 phần = 1 bữa ở khay): Hạt 5 bát / 40 · Táo 4 / 24 · Sữa 4 / 28 · Cá 3 / 33 · **Pate** 3 hộp / 42 (món mới: no 40, vui 14, chén nông, bé liếm) · Cháo 3 / 27 (bé ốm chỉ ăn cháo). Khay chòi ăn lấy từ túi, thẻ chọn món ghi "còn N" / "hết"; hết thì "Ra quầy mua".
   - **Lưới đỡ**: túi mở đầu 6 hạt + 2 sữa + 2 táo + 1 vitamin; **bát cứu đói** khi túi hết món ăn được + ví không đủ mua gói rẻ nhất + bé đói (no < 35), tối đa 2 bát / ngày; lần ốm đầu thuốc là quà.
   - **Thuốc & vitamin**: Thuốc cảm 50 (chữa Ốm, không chữa Nguy kịch), Thuốc đặc trị 120 (chữa cả Nguy kịch), Vitamin 3 viên / 36 (+15 năng lượng +10 vui, 1 viên / ngày có tác dụng), Nước tăng lực 25 (+35 năng lượng). Không cho dùng khi không cần (đang khỏe, đầy sức ≥ 92, đã uống thuốc đợt này).
-  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Màn bắn pháo và thả đèn làm lại ngày 26/12: xem G83.
+  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Màn bắn pháo và thả đèn làm lại ngày 26/12: xem G83; bé diễn theo 21 kịch bản: xem G115.
   - **Bé phản ứng theo tính cách** (`ShowRules.Fear` = nhát (1 − gan dạ) + tính cách (Nhút nhát, Thất thường sợ hơn; Tò mò, Nóng nảy, Kiêu hãnh ít sợ) + pháo lớn ồn hơn − quen dần sau mỗi lần xem + chút ngẫu nhiên): sợ < 0,4 **ngồi ngắm** (mỗi tiếng nổ nhún lên reo, +22 vui); < 0,62 **núp sau gốc cây** ló đầu nhìn, nổ to thì rụt lại (+10 vui); cao hơn: **chui bụi** nằm im, bụi run theo tiếng nổ, hoặc (≥ 0,82 / không có bụi gần) **trốn vào góc ổ ngủ** quay lưng co rúm (−4 vui). Hết pháo thì chui ra liếm lông / vẫy đuôi. Đèn trời: luôn ngồi ngắm. Bé ngủ / ốm thì không đốt được.
   - **Thu nhập giảm, đồ lâu dài ×1,5** (bảng đủ ở `Docs/ECONOMY.md`): quà chuỗi ngày 10…60, nhiệm vụ 6–12 + xong cả 3 là 15, kho báu 5–10, quà tình thân 4–8, điều ước 4, quảng cáo 10, hình nộm 2 / 4 / 6, PvP 20, Thám hiểm 6 + 2 × màn (22/12: 4 + màn); phụ kiện 120–380, trang trí 180–450, đồ chơi vườn 90–200, gói hạt 25–60.
   - **Mô phỏng 30 ngày, tính lại 22/12** (`EconomyForecast`, `Tools/EconomyBalance`): bản 18/12 bỏ sót Coin của Leo tháp, sổ quái, 1vs1 và sinh nhật. Tính đủ, quầy không còn đồ lâu dài, thưởng tháp / thám hiểm / sổ quái đã giảm: ví ngày 30 là 897 (chơi ít) / 1.335 (thường) / 1.761 (cày), ví thấp nhất > 270. Coin sẽ dư dần sau tháng đầu nếu không có chỗ tiêu lâu dài mới. Bảng đủ ở `Docs/ECONOMY.md`.
@@ -1291,7 +1291,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Sửa kèm:** menu chân mèo bỏ nút Cho ăn xanh; danh sách ít dòng bỏ dòng đầu xanh; trang 1vs1 hai nút vào trận cùng màu, bỏ nút Leo tháp lặp lại; nút X của tấm ảnh đi dạo về cùng màu các nút X khác.
 - **G83 — Pháo hoa làm lại, đèn trời ghi điều ước** (26/12/2026, `Garden/{FireworkShow,SkyStage,WishRules}.cs`, `Garden/View/ToyShowView*.cs`, `GardenCamera.PlayShot`, `DayNightView.Dusk`; Dat: "làm lại hiệu ứng pháo hoa luôn nhé. Thả đèn trời thì cho ghi điều ước"). Ảnh `Docs/art/42_phao_hoa_den_troi.jpg`.
   - **Vì sao pháo cũ dở:** máy quay của vườn cúi 50 độ nên không bao giờ thấy trời. Pháo nổ ở độ cao ~6,5 m, lọt ra ngoài mép trên màn hình, chỉ còn vài tia rơi trên nền cỏ.
-  - **Sân khấu:** hộp pháo / đèn luôn đặt ở vòng lát đá giữa vườn. Máy hạ xuống sau lưng bé rồi ngước lên trời, hết màn thì tự về góc cũ; kéo, chụm hoặc lăn là về ngay. Ban ngày trời tạm sẩm như 20:30 rồi sáng lại, giờ trong vườn không đổi.
+  - **Sân khấu:** hộp pháo / đèn luôn đặt ở vòng lát đá giữa vườn. Máy hạ xuống sau lưng bé rồi ngước lên trời, hết màn thì tự về góc cũ. *(Từ 02/01/2027: có 21 kịch bản với nhiều góc máy, chạm là đổi góc, kéo không tắt cảnh nữa, xem G115.)* Ban ngày trời tạm sẩm như 20:30 rồi sáng lại, giờ trong vườn không đổi.
   - **8 kiểu quả:** mẫu đơn, hoa cúc, liễu, cọ, sao Thổ, lách tách, trái tim, dấu chân mèo. Hộp nhỏ 3 quả (~9 giây), hộp lớn 8 quả (~14 giây); quả chốt luôn là dấu chân mèo. Tia có đuôi, đổi màu, rơi theo trọng lực, để lại khói; mỗi quả nổ hắt màu lên vườn.
   - **Đèn trời:** chạm Ghi điều ước → thẻ ở nửa trên màn hình (bàn phím che nửa dưới), tối đa **50 chữ**, để trống vẫn thả được, đóng thẻ thì đèn còn trong túi. Chữ viết bằng Grandstander lên mặt đèn, tự chia tối đa 5 dòng, luôn quay về người xem. Đèn lơ lửng ~3 giây cho đọc rồi bay lên, sau 17 giây hóa thành ngôi sao.
   - **Điều ước không lưu, không gửi máy chủ, không đưa cho LLM.** Emoji bị bỏ vì font không có.
@@ -1834,6 +1834,22 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - ai nhắn chuyện tự làm đau mình thì họ chỉ tới người giúp được (115, 111).
   - **Không mở đường cày:** không Coin, giờ lớn, Elo. Điểm thân với cả xóm cộng lại tối đa 60 / ngày (mỗi nhà 20).
   - **Bản cũ:** hàng xóm đã kết bạn giữ nguyên tên và bé. Máy chủ cũ với game mới: công viên vẫn chỉ 3 bé không tên chủ, 1vs1 không có chữ "hàng xóm". Bản mạng giữ 10.
+
+- **G115 — 21 kịch bản xem pháo hoa, thả đèn; chạm là đổi góc nhìn** (02/01/2027, `Garden/{ShowScripts,ShowRunner,ShowPlaces,ShowDirector}.cs`, `Garden/View/GardenHabits.Show.cs`, `GardenCamera.PlayShot(held)`, `GardenInputRouter.ShowTouch`, test `ShowScriptsTests` + `GardenTapTests/ShowTapTests`; Dat: "Mấy phần bé sợ này nọ rồi, giờ chỉ còn 1 kịch bản chung. Làm nhiều kịch bản khác nhau và tap ko dismiss mà chỉ thay đổi góc nhìn. Auto chạy cảnh theo kịch bản từng món"). Ảnh `Docs/art/83_kich_ban_phao_hoa.jpg`.
+  - **Vì sao chỉ còn 1 kịch bản:** từ G83 máy quay đứng yên nhìn lên trời nên bé sợ chạy đi là ra khỏi hình; bé lại quen tiếng nổ quá nhanh, xem vài lần là bé nào cũng chỉ ngồi ngắm; chạm đất hay kéo màn hình thì cảnh tắt.
+  - **Mỗi món một bộ riêng:**
+
+    | Món | Kịch bản |
+    |---|---|
+    | Pháo nhỏ (7) | **thích:** Đuổi tàn lửa, Ngồi ngắm, Giật mình rồi mê · **hơi sợ:** Núp sau vòm hoa, Bạo dần · **sợ:** Chui bụi · **rất sợ:** Nép vào bạn |
+    | Pháo lớn (9) | **thích:** Nhảy múa dưới pháo, Ngắm từ thềm nhà, Chạy vòng quanh pháo · **hơi sợ:** Từ vòm hoa ra ghế gỗ, Núp sau gốc cây, Lấy hết can đảm · **sợ:** Trong bụi thò đầu · **rất sợ:** Chạy loạn rồi trốn chòi, Nấp sau quầy hàng |
+    | Đèn trời (5) | **thích:** Tiễn đèn, Chạy theo đèn, Nằm ngửa ngắm sao, Sợ đèn rồi quen, Vẫy chào |
+
+  - **Chọn kịch bản nào:** nỗi sợ hôm đó (`ShowRules`) chọn nhóm, tính cách hợp thì dễ gặp gấp 3, 9 kịch bản vừa xem nhường lượt nên không lặp lại ngay. Xem nhiều thì bớt sợ tối đa 0,1 (trước 0,35), tâm trạng mỗi hôm lệch ±0,25 (trước ±0,08): bé nhát vẫn có lúc sợ, bé gan vẫn có lúc giật mình.
+  - **Tự chạy từ đầu tới cuối:** hộp pháo chờ bé vào chỗ rồi mới châm ngòi (tối đa 7 giây). Từng nhịp bám theo tiếng nổ thật. Cả cảnh dài khoảng 15 đến 23 giây, có đoạn kết rồi tự về góc quen, không có nút bỏ qua. Bé bị gọi đi giữa chừng thì cảnh vẫn chạy tới hết.
+  - **Chạm = đổi góc:** Mặt bé → Sau lưng bé → Bầu trời → Từ trên cao → Tự động (kịch bản tự cắt góc). Góc trùng với hình đang xem, hoặc từ sau lưng bé không thấy trời, thì bỏ qua. Kéo = xoay nhìn quanh, thả 1,6 giây thì máy tự trả về. Trong lúc đó không lệnh nào tới bé.
+  - **Máy quay tự né** cây, bụi, nhà, chòi, quầy, ghế, chân vòm hoa; bé chạy làm vật che mất thì cắt sang chỗ khác, không sớm hơn 1,3 giây một lần. Tim và dấu chân mèo luôn quay mặt về máy.
+  - **Không câu thoại nào của bé viết sẵn:** dòng báo mở màn là lời của game.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

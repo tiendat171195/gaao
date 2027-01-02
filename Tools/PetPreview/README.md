@@ -76,3 +76,5 @@ Sửa `Scripts/Pet/Motion` xong nên đo lại `log` và `pops` trên cả 12 mo
 | `cao_1` … `cao_3`, `nhay_*` | 3 đường cào, 2 kiểu nhảy | `26_cao_nhay.jpg` |
 
 Đo dáng đi: `{ "name": "Teen", "gait": [1.06, 2.24], "film": { "model": "Cat_Teen" } }` in độ xoay của hông, eo, ngực, chân theo từng nhịp bước.
+
+Thêm `"clip": "đường/dẫn.clip"` vào 1 cảnh thì ghi luôn lưới đã tạo dáng của từng khung hình, để `GardenShot -show -play -clips=thư mục` đặt bé vào vườn (màn pháo hoa). Các cảnh có `clip` chạy chung 1 lệnh, đứng ở gốc repo.

@@ -757,3 +757,15 @@ Thử nhanh, không cần máy chủ: bảng DEV ▸ mục **Hàng xóm** ghi ba
 5. Công viên buổi tối: vào là có bé đang chơi sẵn, tổng khoảng 6 bé. Nói "Chào bạn", rủ 1 bé chơi, bấm **Kết bạn** trên thẻ. Đứng 5 phút: có bé về, có bé tới. **Xem fps và máy nóng so với mục 40**, vì nay đông hơn (trước 4 bé).
 6. 1vs1 ▸ Tìm trận: màn tìm thấy ghi "(hàng xóm)" sau tên người chơi ảo.
 7. Cần **máy chủ bản mới** cho bước 5 và 6 lúc có mạng. Mục Bạn bè thì không cần: bạn thật ở trên, hàng xóm ở dưới. Tắt mạng rồi mở Bạn bè: bạn thật còn trong danh sách, hàng xóm vẫn nhắn được.
+
+## 45. Kịch bản pháo hoa, đèn trời (GDD G115)
+
+Thử nhanh: bảng DEV ▸ mục Coin có dòng **Kịch bản i/21**, bấm **Kế** để chọn, **Diễn** để xem ngay, không tốn pháo.
+
+1. Xem lần lượt vài kịch bản mỗi món: bé có chạy tới đúng chỗ nấp không, có kẹt vào vòm hoa, ghế, bụi không, động tác có khớp tiếng nổ không.
+2. Chạm liên tục trong lúc cảnh chạy: mỗi lần đổi 1 góc và hiện dòng "Góc nhìn: ...", cảnh không tắt, bé không bỏ đi. Chạm trúng bé cũng vậy.
+3. Kéo ngang dọc: máy xoay nhìn quanh rồi tự trả về. Chụm 2 ngón: không có gì xảy ra.
+4. Để yên tới hết: máy tự về góc quen, lúc đó chạm vườn lại như cũ.
+5. Máy quay có chui vào cây, nhà, hay bị che mất bé không. Thử cả bé Baby lẫn bé Ultimate.
+6. **fps ở góc Từ trên cao** lúc quả chốt của pháo lớn nổ: góc này hạt sáng bay sát ống kính nên nặng nhất.
+7. Mua pháo thật vài lần liền: không lần nào trùng kịch bản lần trước.
