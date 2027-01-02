@@ -89,6 +89,7 @@ internal static class WalkPreview
                         : ph == WalkPhase.Sniff || (ph == WalkPhase.Linger && r.CurrentSpot != null) ? WalkShot.Spot : WalkShot.Follow;
                     if (ph == WalkPhase.AtNook && r.Nook != null) rig.Nook = WalkNookProps.Frame(r.Nook.Act);
                     rig.PetSpeed = r.Speed;
+                    rig.Scenic = WalkScenic.Yaw(map, r.Edge, r.S, r.Pos, r.Facing);
                     rig.Tick(pet, new Vector2(r.Facing.X, r.Facing.Y), shot, Foot(r.LookAt), dt);
                     if (i < 5) { was = rig.Position; rel0 = rig.Position - pet; continue; }
                     Vector3 rel = rig.Position - pet, v = (rel - rel0) / dt;
@@ -123,6 +124,53 @@ internal static class WalkPreview
             if (inside > frames / 200 || low < 0.1f) bad++;
         }
         return bad;
+    }
+
+    /// <summary>-seek: bé đi bình thường qua từng chỗ nấp (góc mặc định), đo mỗi bạn tí hon thò ra trong khung hình, không bị thân cây / đá khác che, được bao nhiêu giây.</summary>
+    private static int Seek(WalkScene scene)
+    {
+        WalkMap map = scene.Map;
+        const float dt = 1f / 30f;
+        const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+        var got = new List<(float T, float Far, string Where)>();
+        for (int seed = 1; seed <= 5; seed++)
+        {
+            UnityEngine.Random.InitState(seed);
+            WalkExtrasPlan plan = WalkExtras.Plan(map, scene.Blockers, WalkConditions.Plain(10f), null, new System.Random(seed));
+            foreach (WalkHider h in plan.Hiders)
+            {
+                WalkEdge e = map.Edges[h.Edge];
+                var view = WalkPeekView.Create(new GameObject("s").transform, map, null, null, new[] { h });
+                object hid = ((System.Collections.IList)typeof(WalkPeekView).GetField("_hidden", Any).GetValue(view))[0];
+                System.Reflection.FieldInfo body = hid.GetType().GetField("T", Any), outs = hid.GetType().GetField("Out", Any);
+                var rig = new WalkCamera((x, z) => map.Height(x, z), q => scene.Blocked(new NVec2(q.x, q.y), 0.12f)) { PetSpeed = 1.2f };
+                float seen = 0f, best = 0f, wide = 0f, blocked = 0f, from = Mathf.Max(0f, h.S - 22f);
+                for (float s = from; s < Mathf.Min(h.S + 2f, e.Length); s += 1.2f * dt)
+                {
+                    NVec2 q = e.Point(s, out NVec2 way);
+                    var pet = new Vector3(q.X, map.FootY(q.X, q.Y), q.Y);
+                    if (s == from) rig.Snap(pet, new Vector2(way.X, way.Y));
+                    view.Step(dt, h.Edge, s, pet, 1.2f);
+                    rig.ScenicTime = 2.6f;
+                    if (view.Near is Vector3 n) view.Lean(rig, n, q, way);
+                    else rig.Scenic = WalkScenic.Yaw(map, h.Edge, s, q, way);
+                    rig.Tick(pet, new Vector2(way.X, way.Y), WalkShot.Follow, pet, dt);
+                    if (!(body.GetValue(hid) is Transform b) || b == null || (float)outs.GetValue(hid) < 0.6f) continue;
+                    Vector3 to = b.localPosition + Vector3.up * 0.3f - rig.Position, look = rig.LookPoint - rig.Position;
+                    if (Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg)) > 12.5f) { wide += dt; continue; }
+                    bool hide = false;
+                    for (float k = 0.05f; k < 0.99f && !hide; k += 0.02f) hide = scene.Blocked(new NVec2(rig.Position.x + to.x * k, rig.Position.z + to.z * k), 0f);
+                    if (hide) { blocked += dt; continue; }
+                    seen += dt;
+                    best = best == 0f ? to.magnitude : Mathf.Min(best, to.magnitude);
+                }
+                got.Add((seen, best, "đoạn " + h.Edge + " mét " + h.S.ToString("0") + " cách đường " + (NVec2.Distance(e.Point(h.S), new NVec2(h.Cover.X, h.Cover.Y)) - h.Cover.Z).ToString("0.0") + " r=" + h.Cover.Z.ToString("0.00") + $" · ngoài khung {wide:0.0}s, bị che {blocked:0.0}s"));
+            }
+        }
+        int poor = got.Count(g => g.T < 1.5f);
+        Console.WriteLine($"{got.Count} chỗ nấp · thấy TB {got.Average(g => g.T):0.0}s · dưới 1,5s: {poor} · lúc gần nhất TB {got.Where(g => g.T > 0f).Average(g => g.Far):0.0} m");
+        foreach (var g in got.OrderBy(g => g.T).Take(8)) Console.WriteLine($"   {g.T:0.0}s {g.Where}");
+        return poor > got.Count / 5 ? 1 : 0;
     }
 
     /// <summary>
@@ -196,6 +244,7 @@ internal static class WalkPreview
         WalkMap map = prep.Scene.Map;
         if (args.Contains("-grass")) return Grass(prep.Scene, stage.transform);
         if (args.Contains("-camera")) return Cameras(prep.Scene);
+        if (args.Contains("-seek")) return Seek(prep.Scene);
         if (args.Contains("-swing")) return Swings(prep.Scene);
         float seconds = Opt(args, "-sec=", 5f);
         int visits = (int)Opt(args, "-visits=", 3f);
@@ -288,6 +337,7 @@ internal static class WalkPreview
             rig.PetSpeed = shot == WalkShot.Follow ? 1.2f : 0f;
             string pick = args.FirstOrDefault(v => v.StartsWith("-view="));   // góc máy sẵn: behind, side, front, high, low, close
             if (pick != null) rig.Orbit.Pick((WalkView)Enum.Parse(typeof(WalkView), pick.Substring(6), true));
+            if (what == 'w' || what == 'd') rig.Scenic = WalkScenic.Yaw(map, int.Parse(es[0]), float.Parse(es[1], CultureInfo.InvariantCulture), at, dir);
             rig.Snap(feet, new Vector2(dir.X, dir.Y));
             if (drag != 0f || tilt != 0f) rig.Drag(drag / WalkOrbit.YawPerPx, -tilt / WalkOrbit.PitchPerPx);
             if (drag != 0f || tilt != 0f || shot != WalkShot.Follow || pick != null)
@@ -314,8 +364,44 @@ internal static class WalkPreview
             string poke = args.FirstOrDefault(v => v.StartsWith("-poke="));
             float flock = Opt(args, "-flock=", -1f);
             if (flock > 0f) typeof(WalkLife).GetMethod("Settle", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(life, new object[] { edge, along + flock });
+            // -wonder=Balloons: điều lạ trên trời; -peeks=3: có 3 bạn tí hon đi theo + bạn đang nấp phía trước; -parade: bày đủ 12 bạn tí hon trước ống kính
+            foreach (WalkWonderView v in stage.GetComponentsInChildren<WalkWonderView>(true)) v.gameObject.SetActive(false);
+            foreach (WalkPeekView v in stage.GetComponentsInChildren<WalkPeekView>(true)) v.gameObject.SetActive(false);
+            WalkWonderView wonders = null;
+            WalkPeekView peeks = null;
+            string wonder = args.FirstOrDefault(v => v.StartsWith("-wonder="));
+            if (wonder != null)
+            {
+                wonders = WalkWonderView.Create(stage.transform, map, cam, glow, sky);
+                wonders.Begin((WalkWonder)Enum.Parse(typeof(WalkWonder), wonder.Substring(8), true), 999f);
+            }
+            int follow = (int)Opt(args, "-peeks=", -1f);
+            if (follow >= 0)
+            {
+                WalkExtrasPlan plan = WalkExtras.Plan(map, prep.Scene.Blockers, WalkConditions.Plain(cycle.Hour), null, new System.Random(7));
+                foreach (WalkHider h in plan.Hiders) Console.WriteLine("nấp: " + WalkExtras.PeekName(h.Kind) + " đoạn " + h.Edge + " mét " + h.S.ToString("0") + " sau vật r=" + h.Cover.Z.ToString("0.00"));
+                peeks = WalkPeekView.Create(stage.transform, map, cam, glow, plan.Hiders);
+                for (int i = 0; i < follow; i++) typeof(WalkPeekView).GetMethod("Join", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(peeks, new object[] { i * 3, feet });
+            }
+            if (args.Contains("-parade"))
+                for (int i = 0; i < WalkExtras.PeekCount; i++)
+                {
+                    Transform one = SceneryUnity.Spawn(WalkWonderGen.Peek((WalkPeek)i), stage.transform, "Parade" + i).transform;
+                    Vector3 p0 = rig.Position, f0 = (rig.LookPoint - rig.Position).normalized, r0 = Vector3.Cross(Vector3.up, f0).normalized;
+                    one.localPosition = p0 + f0 * 1.9f + r0 * ((i % 4 - 1.5f) * 0.3f) + Vector3.up * (0.42f - i / 4 * 0.46f);
+                    one.localRotation = Quaternion.LookRotation(-f0) * Quaternion.Euler(0f, 14f, 0f);
+                }
             for (int i = 0; i < frames; i++)
             {
+                wonders?.Step(1f / 30f, Vector3.zero);
+                peeks?.Step(1f / 30f, edge, along - came + came * (i + 1f) / frames, cat.transform.localPosition, 1.2f);
+                if (peeks?.Near is Vector3 hid) peeks.Lean(rig, hid, at, dir);
+                if (peeks != null)
+                {
+                    rig.Snap(feet, new Vector2(dir.X, dir.Y));
+                    cam.transform.position = stage.transform.TransformPoint(rig.Position);
+                    cam.transform.rotation = Quaternion.LookRotation(stage.transform.TransformPoint(rig.LookPoint) - cam.transform.position);
+                }
                 Time.deltaTime = 1f / 30f;
                 Time.time += Time.deltaTime;
                 Vector3 stand = feet;

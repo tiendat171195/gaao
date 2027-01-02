@@ -87,6 +87,8 @@
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkLeaves.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkRipples.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkLife.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkWonderView.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkPeekView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkTouch.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkScent.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkRainLeaf.cs" />

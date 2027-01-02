@@ -66,6 +66,12 @@ namespace PawAI.Garden
         /// <summary>Chốn nhỏ trong ảnh lên bưu thiếp (-1 = ảnh chỗ khác, để sổ tự chọn).</summary>
         public int BestNook = -1;
 
+        /// <summary>Bạn tí hon đã tìm ra (WalkPeek, có thể trùng) / điều lạ đã thấy (WalkWonder) / điều muốn ngắm của chuyến (WalkWish) + có làm đủ không.</summary>
+        public readonly List<int> Peeks = new List<int>();
+        public readonly List<int> Wonders = new List<int>();
+        public readonly List<int> Wishes = new List<int>();
+        public bool WishesDone;
+
         /// <summary>Bé giật mình (bạn thú làm bé hết hồn) / dạn dĩ đứng nhìn được mấy lần trong chuyến.</summary>
         public int Startles;
         public int Braved;
@@ -106,6 +112,11 @@ namespace PawAI.Garden
         public readonly List<int> NewNooks = new List<int>();
         public readonly List<int> Nooks = new List<int>();
         public bool NewKeepsake;
+
+        /// <summary>Bạn tí hon lần đầu tìm ra / điều lạ lần đầu thấy / chuyến này được tem.</summary>
+        public readonly List<int> NewPeeks = new List<int>();
+        public readonly List<int> NewWonders = new List<int>();
+        public bool Stamp;
         public WalkPostcard Postcard;
 
         /// <summary>Khoảnh khắc + bạn thú của chuyến (không trùng), bé có ngồi nghỉ không: để bé viết câu trên bưu thiếp.</summary>
@@ -338,12 +349,15 @@ namespace PawAI.Garden
                 Bump(w.Nooks, k);
             }
 
+            Extras(w, trip, r);
+
             // Brain: góc nhỏ bé thích, lối hay đi, quen dần tiếng động, giờ hay đi dạo
             int favBefore = WalkMind.Favourite(w, Mind);
             bool newFav = WalkMind.Learn(w, trip, trip.Hour >= 0 ? trip.Hour : local.Hour, Mind);
             BrainData brain = _pets.Brain;
             if (brain != null)
             {
+                if (r.NewWonders.Count > 0) BrainRules.Remember(brain, "Đi dạo với bạn, mình thấy " + WalkExtras.WonderName(r.NewWonders[0]).ToLowerInvariant(), today, 2);
                 foreach (int k in r.NewNooks) BrainRules.Remember(brain, "Mình với bạn tìm ra " + NookBook.Scene((NookAct)k), today, 2);
                 foreach (int c in metThisTrip)
                     if (Count(w.Critters, c) == Mind.FriendAt)
@@ -404,6 +418,41 @@ namespace PawAI.Garden
                                       metThisTrip.ToArray(), trip.Startles, trip.Braved, trip.Favourite, nooksThisTrip.ToArray()));
             return r;
         }
+
+        /// <summary>Sổ bạn tí hon, điều lạ, tem.</summary>
+        private static void Extras(WalkData w, WalkTrip trip, WalkResult r)
+        {
+            w.Peeks = w.Peeks ?? new List<int>();
+            w.Wonders = w.Wonders ?? new List<int>();
+            w.LastWonders = w.LastWonders ?? new List<int>();
+            foreach (int k in trip.Peeks)
+            {
+                if (!WalkExtras.IsPeek(k)) continue;
+                if (Count(w.Peeks, k) == 0) r.NewPeeks.Add(k);
+                Bump(w.Peeks, k);
+            }
+            foreach (int k in trip.Wonders)
+            {
+                if (!WalkExtras.IsWonder(k)) continue;
+                if (Count(w.Wonders, k) == 0) r.NewWonders.Add(k);
+                Bump(w.Wonders, k);
+                w.LastWonders.Remove(k);
+                w.LastWonders.Add(k);
+            }
+            while (w.LastWonders.Count > WalkExtras.Remember) w.LastWonders.RemoveAt(0);
+            if (trip.Wishes.Count > 0) w.LastWishes = new List<int>(trip.Wishes);
+            if (!trip.WishesDone) return;
+            r.Stamp = true;
+            w.Stamps++;
+        }
+
+        /// <summary>Điều lạ, bạn tí hon, điều muốn ngắm cho chuyến sắp đi. `covers` = gốc cây, tảng đá nấp được (x, z, bán kính).</summary>
+        public WalkExtrasPlan PlanExtras(WalkMap map, IReadOnlyList<System.Numerics.Vector3> covers, Random rng) =>
+            WalkExtras.Plan(map, covers, Conditions(), Data, rng);
+
+        /// <summary>Tìm ra bạn tí hon này / thấy điều lạ này mấy lần rồi.</summary>
+        public int Peeked(int k) => Count(Data?.Peeks, k);
+        public int Wondered(int k) => Count(Data?.Wonders, k);
 
         // ------------------------------------------------------------------ bưu thiếp (mốc 6)
 

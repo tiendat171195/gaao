@@ -113,6 +113,32 @@ namespace PawAI.Tests
             StringAssert.Contains("ngủ", why);
         }
 
+        // ---------------------------------------------------------------- mỗi chuyến 1 khác (G110)
+
+        [Test]
+        public void Extras_FriendsWondersAndStamp_GoIntoTheBook()
+        {
+            WalkTrip t = Trip(5f);
+            t.Peeks.AddRange(new[] { 0, 0, 3, 99 });
+            t.Wonders.AddRange(new[] { 1, 99 });
+            t.Wishes.AddRange(new[] { 0, 2, 4 });
+            t.WishesDone = true;
+            WalkResult r = _walks.Finish(t);
+            Assert.AreEqual(new[] { 0, 3 }, r.NewPeeks, "trùng chỉ tính mới 1 lần, số lạ bỏ qua");
+            Assert.AreEqual(new[] { 1 }, r.NewWonders);
+            Assert.IsTrue(r.Stamp);
+            Assert.AreEqual(2, _walks.Peeked(0));
+            Assert.AreEqual(1, _walks.Data.Stamps);
+            Assert.AreEqual(new[] { 0, 2, 4 }, _walks.Data.LastWishes);
+
+            WalkTrip again = Trip(5f);
+            again.Peeks.Add(0);
+            r = _walks.Finish(again);
+            Assert.IsEmpty(r.NewPeeks);
+            Assert.IsFalse(r.Stamp);
+            Assert.AreEqual(1, _walks.Data.Stamps, "chuyến không làm đủ thì không mất, không thêm tem");
+        }
+
         // ---------------------------------------------------------------- về nhà
 
         [Test]

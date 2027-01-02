@@ -1330,6 +1330,12 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Đi dạo để ngắm cảnh, mỗi chuyến một khác** (Dat: "làm phần đi dạo hay hơn đi. Làm lại góc camera nữa, điều chỉnh các nút xuống góc dưới nhiều hơn để người dùng ngắm cảnh..."; GDD **G110**, ảnh `Docs/art/76_di_dao_moi_chuyen.jpg`)
+  - **Góc máy:** 6 góc sẵn lùi xa, hạ thấp; góc mặc định tự nghiêng về phía cảnh đẹp (`WalkScenic`) và về phía bạn tí hon đang nấp. `GardenShot -walk -camera`: máy trong thân cây nhiều nhất 0,50% (góc Bên hông).
+  - **Nút:** dồn xuống sát đáy, để yên 6 giây thì mờ.
+  - **Mới:** 10 điều lạ trên trời, 12 bạn tí hon, ném que, 3 điều muốn ngắm + tem, trang sổ tay.
+  - `GardenShot -walk -seek` đo bạn tí hon có lọt khung hình không: 119 chỗ nấp, thấy trung bình 6,9 giây, 2 chỗ dưới 1,5 giây (trước khi chỉnh máy và chọn lại chỗ nấp: 39 chỗ). Chưa tính bụi cỏ, dương xỉ che. Xem trước: `-wonder=Whale`, `-peeks=3`, `-parade`.
+  - Chưa chạy trong Unity thật: cần thử trên máy nhịp máy quay nghiêng, chỗ ngậm que ở từng dáng bé, và fps lúc có đèn trời / bong bóng.
 - **02/01/2027 — Não quyết cả dáng điệu, mỗi giai đoạn thêm 1 nết riêng AI chọn** (GDD **G109**, BUILD mục 41, ảnh `Docs/art/75_hai_be_dang_dieu.jpg`; Dat: "Tôi cần ảnh hưởng nhiều lên bé hơn để tăng tính cá nhân hóa theo từng bé")
   - `MannerRules` (C# thuần) tính dáng điệu từ não; `PetController.Manner.cs` diễn; `PetBrain.Manner` đổi nhịp nghỉ, tầm đi, hay chạy; `SpeciesAvatar.IdleTaste` chọn dáng lúc rảnh; `PetVoicePlayer.Tone` giọng riêng.
   - `RitualRules` + `RitualService`: 8 lúc × 12 cử chỉ, AI chọn 1 trong 3 (`MindKind.Decide` với `Ritual = true`, không tính lượt phân vân). Lưu ở `BrainData.Rituals`, mất theo bé.

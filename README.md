@@ -187,6 +187,8 @@ Cho người thích chăm sóc bé hơn đánh nhau. Số liệu đầy đủ: `
 - **Đi dạo** (biển gỗ ▸ Đi dạo cùng bé, hoặc sổ tay ▸ Đi dạo): bé tự đi theo đường mòn qua đồi cỏ, rừng, suối; **không có quái**, không thua. Bạn chọn lối ở ngã rẽ, theo bé vào các chốn nhỏ.
   - **Nhịp đi theo ý bé:** hứng lên thì chạy, tò mò thì rảo bước, buồn ngủ hay mỏi chân thì đi chậm. Muốn nhanh hơn thì bấm **Giục bé** (bé mệt thì bé chịu).
   - **Góc máy:** kéo 1 ngón để xoay, chụm / xoè 2 ngón để xa gần, hoặc bấm **Góc máy** chọn 1 trong 6 góc sẵn.
+  - **Mỗi chuyến một khác:** trên trời có lúc có khinh khí cầu, đèn trời, sứa ánh sáng..., chạm vào là có đáp lại. Dọc đường có **bạn tí hon** nấp sau gốc cây, thấy thò đầu ra thì chạm để bạn ấy đi cùng. Bấm **Ném que** cho bé chạy đi nhặt.
+  - **3 điều muốn ngắm:** chạm 3 ngôi sao ở góc trên để xem. Làm đủ 3 thì được 1 con tem trong sổ, nhiều tem mở ra điều lạ hiếm.
   - **Chụp ảnh:** ảnh vào **Album** trong game, đồng thời lưu ra thư viện ảnh của máy (album **PawAI**). Không muốn lưu ra máy: nút chân mèo ▸ **Cài đặt** ▸ tắt **Lưu ảnh đi dạo ra máy**.
   - Về nhà có tấm ảnh chuyến đi: bấm **X**, vuốt sang bên hoặc chạm ra ngoài để đóng; chạm vào tấm để mở album.
 - **Album ảnh** (nút chân mèo ▸ **Album**): chụp màn hình lúc đang chơi, bấm nút chụp lúc đi dạo, ảnh các mốc lớn lên và bưu thiếp đều nằm ở đây, kèm ngày giờ + tuổi bé. Chạm 1 tấm để xem to, thêm ghi chú hoặc xóa (có 10 giây để Hoàn tác). Android 13 trở xuống: game hiện dải nhỏ hỏi trước khi cất ảnh chụp màn hình. Bé mất thì album vẫn còn.

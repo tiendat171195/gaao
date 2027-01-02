@@ -54,6 +54,17 @@ namespace PawAI.Core
 
         /// <summary>Số lần đã ghé từng "chốn nhỏ" (chỉ số = Id trong WalkMap.Nooks). 0 = chưa tìm ra.</summary>
         public List<int> Nooks = new List<int>();
+
+        /// <summary>Số lần tìm ra từng bạn tí hon / thấy từng điều lạ (chỉ số = WalkPeek / WalkWonder).</summary>
+        public List<int> Peeks = new List<int>();
+        public List<int> Wonders = new List<int>();
+
+        /// <summary>Điều lạ của các chuyến gần đây (cũ trước) + điều muốn ngắm của chuyến gần nhất: chuyến sau chọn thứ khác.</summary>
+        public List<int> LastWonders = new List<int>();
+        public List<int> LastWishes = new List<int>();
+
+        /// <summary>Số tem đi dạo (làm đủ 3 điều muốn ngắm trong 1 chuyến). Không đổi ra gì, chỉ mở thêm điều lạ.</summary>
+        public int Stamps;
     }
 
     /// <summary>1 tấm bưu thiếp cuối chuyến: khoảnh khắc đẹp nhất, câu bé viết, kỷ vật, giờ + trời lúc đi.</summary>

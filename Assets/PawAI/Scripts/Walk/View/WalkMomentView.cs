@@ -310,6 +310,12 @@ namespace PawAI.Walk.View
             }
         }
 
+        /// <summary>Giấu / hiện kỷ vật đang ngậm (bé ngậm que lúc chơi ném que).</summary>
+        public void ShowCarry(bool on)
+        {
+            if (_carry != null) _carry.gameObject.SetActive(on);
+        }
+
         /// <summary>Đúng lúc vừa qua mốc `time` (giây kể từ đầu khoảnh khắc).</summary>
         private bool At(float time) => _prev < time && _t >= time;
 

@@ -27,6 +27,7 @@ namespace PawAI.Walk.View
     /// (trước đây buông tay 3 giây là tự về sau lưng, bé lại nhỏ xíu ở xa). 1 ngón kéo = xoay, ngước; 2 ngón chụm / xoè = xa gần; 6 góc sẵn.
     /// Để mặc định thì máy tự lia khi bé ngắm góc nhỏ, ngồi nghỉ. Ngã rẽ, lối cỏ, chốn nhỏ: máy luôn tự lùi cho thấy cảnh rồi trả lại góc của bạn
     /// (lúc đó kéo tay chỉ nhìn quanh tạm). Bé nhỏ thì máy lại gần, bé chạy thì máy nhả ra một chút.
+    /// 2/1 (G110): góc mặc định lùi xa, hạ thấp, bé ở 1/3 dưới màn; máy trôi chậm về phía có cảnh đẹp (<see cref="Scenic"/>).
     /// Vướng thân cây, đá: máy vòng sang bên gần nhất còn thoáng, hết chỗ mới nhích lại gần. Không chui xuống đất.
     /// </summary>
     public sealed class WalkCamera
@@ -42,14 +43,14 @@ namespace PawAI.Walk.View
         private const float Lag = 0.62f;         // giây "trễ" theo hướng bé (càng lớn càng êm)
         private const float DodgeEvery = 0.2f;   // bao lâu dò chỗ vướng 1 lần
         private const float Grip = 11f;          // tâm quay bám bé chặt cỡ nào (1 / giây)
-        private const float SwingDist = 2.75f;   // đứng cách bấy nhiêu mét thì nhìn ngang hông thấy trọn mèo Teen trên màn 9:19,5
+        private const float SwingDist = 3.5f;   // đứng cách bấy nhiêu mét thì nhìn ngang hông thấy trọn mèo Teen trên màn 9:19,5
 
         private readonly Func<float, float, float> _ground;
         private readonly Func<Vector2, bool> _blocked;
         private float _heading, _yaw, _dist = 2.4f, _height = 1.2f, _ahead = 0.4f, _lookUp = 0.6f, _size = 1f, _run;
         private float _lookYaw, _lookPitch, _lookZoom = 1f;   // kéo tay lúc máy đang tự lia: chỉ nhìn quanh tạm
         private float _dodge, _dodgeWant, _dodgeIn, _room = 99f, _quick, _lift, _settle, _clearFor;
-        private float _vHeading, _vYaw, _vDist, _vHeight, _vUp, _vAhead, _vDodge, _swing, _vSwing;
+        private float _drift, _vDrift, _vHeading, _vYaw, _vDist, _vHeight, _vUp, _vAhead, _vDodge, _swing, _vSwing;
         private bool _story;
         private Vector3 _pivot, _rel, _pos, _look;
         private Vector2 _late;
@@ -59,6 +60,12 @@ namespace PawAI.Walk.View
 
         /// <summary>Góc máy của chốn nhỏ bé đang ngồi (kiểu <see cref="WalkShot.Nook"/>).</summary>
         public NookFrame Nook { get; set; } = new NookFrame(3.1f, 0.9f, 16f, 0.55f, 0.9f);
+
+        /// <summary>Cảnh đẹp nằm lệch hướng đi bao nhiêu độ (<see cref="WalkScenic.Yaw"/>): để góc mặc định thì máy nghiêng dần về phía đó. null = giữ góc sẵn.</summary>
+        public float? Scenic { get; set; }
+
+        /// <summary>Nghiêng về phía <see cref="Scenic"/> trong bao lâu (giây): ngắm cảnh thì trôi chậm, có bạn đang thò đầu ra thì nhanh hơn kẻo đi qua mất.</summary>
+        public float ScenicTime { get; set; } = 2.6f;
 
         /// <summary>Bé cao bao nhiêu (m): bé nhỏ thì máy lại gần hơn.</summary>
         public float PetHeight { get; set; } = RefHeight;
@@ -215,11 +222,11 @@ namespace PawAI.Walk.View
                 up = 0.7f;
                 switch (shot)
                 {
-                    case WalkShot.Fork: dist = 4.4f; height = 2.2f; yaw = 0f; ahead = 4f; break;
-                    case WalkShot.Rest: dist = 2.4f; height = 1.1f; yaw = 14f; ahead = 5f; break;
+                    case WalkShot.Fork: dist = 4.9f; height = 2.1f; yaw = 0f; ahead = 4f; break;
+                    case WalkShot.Rest: dist = 3.2f; height = 1.25f; yaw = 16f; ahead = 5f; break;
                     case WalkShot.Trail: dist = 2.2f; height = 0.95f; yaw = 0f; ahead = 1.6f; break;
                     case WalkShot.Nook: dist = Nook.Dist; height = Nook.Height; yaw = Nook.Side; ahead = 1f; break;
-                    default: dist = 2.3f; height = 0.95f; yaw = 34f; ahead = 0.5f; break;
+                    default: dist = 3f; height = 1.15f; yaw = 34f; ahead = 0.5f; break;
                 }
                 dist *= _lookZoom * (shot == WalkShot.Nook || shot == WalkShot.Fork ? 1f : Mathf.Lerp(1f, _size, 0.6f));
                 height += dist * Mathf.Tan(_lookPitch * Mathf.Deg2Rad);
@@ -232,7 +239,8 @@ namespace PawAI.Walk.View
                 dist = away * Mathf.Cos(p);
                 up = f.Up * _size;
                 height = up + away * Mathf.Sin(p);
-                yaw = f.Yaw;
+                _drift = Scenic.HasValue ? Spring(_drift, Scenic.Value, ref _vDrift, ScenicTime, dt) : f.Yaw;   // trôi chậm: mắt kịp ngắm, không thấy máy đang quay
+                yaw = Orbit.Auto ? _drift : f.Yaw;
                 ahead = f.Lead * _size;
             }
 
@@ -279,7 +287,7 @@ namespace PawAI.Walk.View
             // "đón trước" đẩy bé lệch ngang trên màn: chỉ cho lệch cỡ 20 cm, đúng ngang hông thì không đón chút nào
             float lead = story ? _ahead : Mathf.Min(_ahead, 0.2f * _size * (1f - flank * flank * flank * flank) / Mathf.Max(0.05f, flank));
             Vector3 rel = Vector3.up * _lookUp + new Vector3(Mathf.Sin(h), 0f, Mathf.Cos(h)) * lead;
-            if (story && shot == WalkShot.Spot) rel = Vector3.Lerp(Vector3.up * 0.45f, focus + Vector3.up * 0.3f - _pivot, 0.34f);
+            if (story && shot == WalkShot.Spot) rel = Vector3.Lerp(Vector3.up * 0.8f, focus + Vector3.up * 0.6f - _pivot, 0.34f);
             else if (shot == WalkShot.Nook) rel = Vector3.Lerp(Vector3.up * 0.6f, focus + Vector3.up * Nook.Up - _pivot, Nook.Blend);
             _rel = Vector3.Lerp(_rel, rel, K(_quick > 0f || (!story && _settle <= 0f && turn > 6f) ? 14f : 5f));
             _pos = at;

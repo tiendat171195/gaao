@@ -1753,6 +1753,15 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - Không có màn liệt kê nết (giữ quyết định "không có màn đã học"): bạn tự nhận ra, hoặc hỏi lúc trò chuyện vì hồ sơ gửi AI có 2 nết mới nhất.
   - **Không cộng** sức đánh, Coin, giờ lớn. Tính nết đổi nhanh hơn lúc nhỏ nên phần "ý muốn" trong thang hệ (25%) và cách bé tự đánh cũng nghiêng theo nhanh hơn. Bộ kiểm của máy chủ (G105) không đổi.
   - **Chỗ chưa có:** đi dạo dùng nhịp riêng đã có (G51), công viên / thăm nhà (G103, G108) bé vẫn đi dáng chung, loài khác mèo giữ bộ dáng lúc rảnh của loài.
+- **G110 — Đi dạo để ngắm cảnh, mỗi chuyến 1 khác** (02/01/2027, `WalkScenic`, `WalkWonders` (luật), `WalkWonderGen` (hình), `WalkWonderView`, `WalkPeekView`, `WalkStage.Extras`, `WalkHud`, test `WalkExtrasTests`, ảnh `Docs/art/76_di_dao_moi_chuyen.jpg`; Dat: "làm lại góc camera nữa, điều chỉnh các nút xuống góc dưới nhiều hơn để người dùng ngắm cảnh... nhiều tương tác hơn... tránh đi 1 lần là chán"):
+  - **Góc máy:** lùi xa, hạ thấp, bé ở 1/3 dưới màn, 2/3 trên là cây, đồi, trời. Để góc mặc định thì máy tự nghiêng chậm về phía có cảnh đẹp; kéo tay hay chọn góc khác thì máy nghe theo bạn. 6 góc sẵn đều chỉnh lại. Góc nhớ từ bản cũ bỏ 1 lần cho ai cũng thấy góc mới.
+  - **Nút:** 5 nút tròn nhỏ sát đáy: trái là Về nhà, Giục bé, Ném que; phải là Góc máy, Chụp ảnh. Không chạm 6 giây thì cả hàng mờ đi, chạm bất kỳ đâu là rõ lại. Tên cảnh chỉ hiện vài giây lúc tới vùng mới.
+  - **Điều lạ trên trời** (10 loại, mỗi chuyến tối đa 2, tránh loại vừa gặp): khinh khí cầu, diều, bong bóng, đèn trời, hạt bồ công anh, máy bay giấy, mưa sao băng, ô bay lúc mưa, sứa ánh sáng (từ 1 tem), cá voi mây (từ 3 tem). Chọn theo giờ và trời. Chạm vào thì mỗi loại đáp 1 kiểu.
+  - **Bạn tí hon** (12 bạn): nấp sau gốc cây, tảng đá, mỗi chuyến chỗ khác, thò ra thụt vào. Chạm trúng thì nhảy ra rồi nối đuôi theo bé tới hết chuyến (nhiều nhất 5). Chọn theo vùng, giờ, trời; 2 bạn hiếm cần 2 và 4 tem. Máy tự nghiêng về phía bạn đang nấp.
+  - **Ném que:** que bay ra chỗ trống phía trước, bé phóng ra nhặt, ngậm về. Có lúc làm đàn chim giật mình bay lên.
+  - **3 điều muốn ngắm:** mỗi chuyến 3 việc nhẹ nhàng trong 9 loại, 2 chuyến liền không trùng (trừ việc đầu). Đủ 3 thì được 1 con tem. Không đủ thì thôi, không mất gì, không đếm giờ, không Coin.
+  - **Sổ tay ▸ Đi dạo:** số tem, bạn tí hon (chưa gặp thì có gợi ý), điều lạ đã thấy.
+  - **Lưu:** thêm vào `WalkData`, file cũ vẫn đọc được.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

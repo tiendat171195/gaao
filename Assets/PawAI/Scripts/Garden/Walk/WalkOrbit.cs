@@ -23,6 +23,7 @@ namespace PawAI.Garden
     /// <summary>
     /// 1 góc máy cho mèo Teen, đỉnh đầu cao 0,84 m (bé nhỏ / to hơn thì camera co giãn khoảng cách theo): xoay quanh bé bao nhiêu độ so với hướng đi
     /// (0 = sau lưng, 90 = bên trái bé, 180 = trước mặt), ngước lên bao nhiêu độ, xa bao nhiêu mét, nhìn vào chỗ cao bao nhiêu, đón trước bao nhiêu.
+    /// 2/1 (Dat: "làm lại góc camera để ngắm cảnh"): máy lùi ra, hạ thấp, nhìn vào khoảng không TRÊN đầu bé → bé đứng ở 1/3 dưới màn, 2/3 trên là cây, đồi, trời.
     /// </summary>
     public readonly struct WalkFrame
     {
@@ -51,11 +52,11 @@ namespace PawAI.Garden
 
         private static readonly WalkFrame[] Frames =
         {
-            new WalkFrame(26f, 16f, 2.5f, 0.6f, 0.4f),
-            new WalkFrame(82f, 12f, 2.75f, 0.42f, 0.02f),
-            new WalkFrame(154f, 9f, 2.1f, 0.42f, 0.12f),
-            new WalkFrame(18f, 50f, 3.3f, 0.35f, 0.5f),
-            new WalkFrame(42f, 2f, 2.3f, 0.46f, 0.05f),
+            new WalkFrame(24f, 6f, 3.5f, 1.02f, 0.55f),
+            new WalkFrame(66f, 7f, 2.9f, 0.72f, 0.02f),
+            new WalkFrame(154f, 4f, 2.8f, 0.8f, 0.12f),
+            new WalkFrame(18f, 40f, 5f, 0.75f, 0.9f),
+            new WalkFrame(42f, 0f, 3f, 0.68f, 0.05f),
             new WalkFrame(150f, 5f, 1.75f, 0.6f, 0.34f),
         };
 
