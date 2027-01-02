@@ -60,8 +60,8 @@ namespace PawAI.Garden.View
         {
             GardenUi.ShowGrid(pet + " sắp có hệ", pet + " đủ lớn rồi! Hệ sẽ theo bé mãi, không đổi lại được. Chưa quyết thì đóng thẻ, bé vẫn chờ bạn.", new[]
             {
-                new GardenUi.GridTile { Name = "Để bé tự chọn", Sub = "Hệ gì là bí mật,\nlớn lên mới biết", Icon = UiIcon.Heart },
-                new GardenUi.GridTile { Name = "Dùng đá chọn hệ", Sub = "Lửa, Nước, Ánh sáng,\nThép, Bóng tối", Icon = UiIcon.Stone },
+                new GardenUi.GridTile { Name = "Để bé tự chọn", Sub = "Hệ gì là bí mật,\nlớn lên mới biết", Icon = UiIcon.Heart, Case = true },
+                new GardenUi.GridTile { Name = "Dùng đá chọn hệ", Sub = "Lửa, Nước, Ánh sáng,\nThép, Bóng tối", Icon = UiIcon.Stone, Case = true },
             }, GardenUi.GridKind.Icon, chosen, UiIcon.Sparkle);
         }
 
@@ -73,7 +73,7 @@ namespace PawAI.Garden.View
         {
             var tiles = new List<GardenUi.GridTile>();
             foreach (AdultForm f in EvolutionRules.Forms)
-                tiles.Add(new GardenUi.GridTile { Name = StoneName(f), Sub = "Thành " + formName(f) + "\n" + (have(f) > 0 ? "Đang có " + have(f) + " viên" : gift > 0 ? "Dùng viên tự chọn hệ" : "Chưa có, chạm để mua"), Icon = StoneIcon(f) });
+                tiles.Add(new GardenUi.GridTile { Name = StoneName(f), Sub = "Thành " + formName(f) + "\n" + (have(f) > 0 ? "Đang có " + have(f) + " viên" : gift > 0 ? "Dùng viên tự chọn hệ" : "Chưa có, chạm để mua"), Icon = StoneIcon(f), Case = true });
             GardenUi.ShowGrid("Chọn đá cho " + pet, "Mỗi viên cho đúng 1 hệ, dùng 1 lần là hết. Chưa có viên nào thì chạm viên đó để mua.", tiles, GardenUi.GridKind.Icon,
                               i => chosen(i < 0 ? AdultForm.None : EvolutionRules.Forms[i]), UiIcon.Stone);
         }
@@ -85,7 +85,7 @@ namespace PawAI.Garden.View
         {
             var tiles = new List<GardenUi.GridTile>();
             foreach (AdultForm f in EvolutionRules.Forms)
-                tiles.Add(new GardenUi.GridTile { Name = StoneName(f), Sub = Strong(f) + "\n" + (have(f) > 0 ? "Đang có " + have(f) + " viên" : "Chưa có"), Icon = StoneIcon(f) });
+                tiles.Add(new GardenUi.GridTile { Name = StoneName(f), Sub = Strong(f) + "\n" + (have(f) > 0 ? "Đang có " + have(f) + " viên" : "Chưa có"), Icon = StoneIcon(f), Case = true });
             GardenUi.ShowGrid("Đá chọn hệ", "Bạn có " + coins + " Coin" + (gems >= 0 ? " · " + gems + " Ngọc" : "") + "\nViên nào cũng " + price + ". Mỗi viên cho bé 1 hệ, dùng 1 lần " +
                               (settled ? "lúc bé lên Adult. Bé đã có hệ nên đá để dành cho bé sau." : "lúc bé lên Adult. Để trong túi được mãi, bé mất vẫn còn."),
                               tiles, GardenUi.GridKind.Icon, i => chosen(i < 0 ? AdultForm.None : EvolutionRules.Forms[i]), UiIcon.Stone);
@@ -97,18 +97,18 @@ namespace PawAI.Garden.View
         {
             var tiles = new List<GardenUi.GridTile>();
             foreach (AdultForm f in EvolutionRules.Forms)
-                tiles.Add(new GardenUi.GridTile { Name = StoneName(f), Sub = Strong(f) + (have(f) > 0 ? "\nĐang có " + have(f) + " viên" : ""), Icon = StoneIcon(f) });
+                tiles.Add(new GardenUi.GridTile { Name = StoneName(f), Sub = Strong(f) + (have(f) > 0 ? "\nĐang có " + have(f) + " viên" : ""), Icon = StoneIcon(f), Case = true });
             GardenUi.ShowGrid("Chọn 1 viên đá", "Bạn được tặng 1 viên đá chọn hệ. Lấy viên nào thì bé thành hệ đó, dùng 1 lần lúc bé lên Adult. Chưa quyết thì đóng thẻ, viên đá nằm trong túi.",
                               tiles, GardenUi.GridKind.Icon, i => chosen(i < 0 ? AdultForm.None : EvolutionRules.Forms[i]), UiIcon.Stone);
         }
 
         public static void ConfirmGift(AdultForm f, string formName, Action<bool> done) =>
             GardenUi.ShowChoice("Lấy " + StoneName(f), "Viên này cho bé thành " + formName + ". Lấy rồi không đổi sang viên khác được.",
-                                new[] { "Lấy viên này", "Chọn lại" }, i => done(i == 0), null, new[] { UiIcon.Check, UiIcon.Back });
+                                new[] { "Lấy viên này", "Chọn lại" }, i => done(i == 0), null, new[] { UiIcon.Check, UiIcon.Back }, f);
 
         public static void Confirm(string pet, AdultForm f, string formName, Action<bool> done) =>
             GardenUi.ShowChoice("Dùng " + StoneName(f), pet + " sẽ thành " + formName + ". Viên đá dùng 1 lần là hết, hệ chọn rồi không đổi lại được.",
-                                new[] { "Dùng đá", "Chọn lại" }, i => done(i == 0), null, new[] { UiIcon.Check, UiIcon.Back });
+                                new[] { "Dùng đá", "Chọn lại" }, i => done(i == 0), null, new[] { UiIcon.Check, UiIcon.Back }, f);
 
         /// <param name="noCoins">Lý do chưa mua được bằng Coin; null = mua được.</param>
         /// <param name="gems">Số Ngọc đang có; âm = bản này không có Ngọc (ẩn ô).</param>
@@ -130,7 +130,7 @@ namespace PawAI.Garden.View
             string body = "Bạn có " + coins + " Coin" + (gems >= 0 ? " · " + gems + " Ngọc" : "") + (have > 0 ? " · " + have + " " + StoneName(f) : "") + "\n" +
                           "Cho bé thành " + formName + ". Dùng 1 lần lúc bé lên Adult rồi hết. " +
                           (settled ? "Bé đã có hệ nên đá để dành cho bé sau." : "Bé mất thì đá chưa dùng vẫn còn.");
-            GardenUi.ShowGrid(StoneName(f), body, tiles, GardenUi.GridKind.Goods, chosen, StoneIcon(f));
+            GardenUi.ShowGrid(StoneName(f), body, tiles, GardenUi.GridKind.Goods, chosen, StoneIcon(f), f);
         }
     }
 

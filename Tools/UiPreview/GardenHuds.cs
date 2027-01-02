@@ -115,6 +115,29 @@ namespace UiPreview
             Garden("vuon_da_qua", h => StoneCards.Gift(two, f => { }));
             Garden("vuon_da_ke", h => StoneCards.Shelf(1250, 60, two, stonePrice, false, f => { }));
             Garden("vuon_da_xacnhan", h => { ready(h); StoneCards.Confirm("Mochi", AdultForm.Fire, form(AdultForm.Fire), ok => { }); });
+            // phim đá xoay (GDD G89): DA_FPS hình / giây, DA_SEC giây, mỗi thẻ 1 phim
+            void Film(string name, Action<GardenHud> act) => Garden(name, h =>
+            {
+                int fps = int.Parse(Environment.GetEnvironmentVariable("DA_FPS") ?? "15"), n = (int)(fps * float.Parse(Environment.GetEnvironmentVariable("DA_SEC") ?? "4", System.Globalization.CultureInfo.InvariantCulture));
+                act(h);
+                for (int i = 0; i < n; i++)
+                {
+                    UiDump.Run(1f / fps, 1f / fps);
+                    UiDump.Write(_out, name + "_f" + i.ToString("000"), GardenBack);
+                }
+            });
+            if (_only.Any(o => o.StartsWith("phim_da")))
+            {
+                Film("phim_da_hoi", h => { ready(h); StoneCards.Ask("Mochi", i => { }); });
+                Film("phim_da_chon", h => { ready(h); StoneCards.Pick("Mochi", two, 0, form, f => { }); });
+                Film("phim_da_mua", h => { ready(h); StoneCards.Buy(AdultForm.Water, form(AdultForm.Water), 1650, 60, 0, 1500, 50, null, null, false, i => { }); });
+                Film("phim_da_soi", h =>   // soi 5 viên cỡ lớn
+                {
+                    Transform c = GardenUi.GemBench();
+                    for (int i = 0; i < 5; i++) GemSpin.Single(c, EvolutionRules.Forms[i], 250f, new Vector2(0.5f, 0.5f), new Vector2(i % 2 == 0 ? -250f : 250f, 640f - i / 2 * 420f), true);
+                    GemSpin.Ring(c, 170f, 200f, new Vector2(0.5f, 0.5f), new Vector2(250f, -200f), true);
+                });
+            }
             Garden("vuon_uoctrong", h => GardenUi.AskWish(t => { }));
             Garden("vuon_bao", h =>
             {
@@ -272,6 +295,12 @@ namespace UiPreview
 
 namespace PawAI.Garden.View
 {
+    public static partial class GardenUi
+    {
+        /// <summary>Bàn soi đá: 1 tấm nhung gần kín màn.</summary>
+        public static Transform GemBench() => JewelCase(Bubble("Bench"), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1040f, 1800f));
+    }
+
     /// <summary>Bản giả đủ cho TutorialView: không có vườn thật, chỉ xem thẻ lời dẫn.</summary>
     public sealed class GardenScene : MonoBehaviour
     {

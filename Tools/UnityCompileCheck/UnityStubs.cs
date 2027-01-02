@@ -38,6 +38,7 @@ namespace UnityEngine
     }
 
     public class Behaviour : Component { public bool enabled { get; set; } }
+    public sealed class CanvasRenderer : Component { public bool cull { get; set; } }
     public class Texture : Object
     {
         public TextureWrapMode wrapMode { get; set; }
@@ -1024,6 +1025,7 @@ namespace UnityEngine.UI
         public bool raycastTarget { get; set; }
         public RectTransform rectTransform => null;
         public virtual Texture mainTexture => null;
+        public UnityEngine.CanvasRenderer canvasRenderer => null;
         public virtual void SetVerticesDirty() { }
         protected virtual void OnPopulateMesh(VertexHelper vh) { }
     }

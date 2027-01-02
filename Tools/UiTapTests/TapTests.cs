@@ -113,6 +113,9 @@ namespace UiPreview.Tests
             }
         }
 
+        /// <summary>Số khối đá xoay đang hiện (GDD G89).</summary>
+        private static int Gems() => UnityEngine.Object.FindObjectsByType<GemSpin>(FindObjectsSortMode.None).Length;
+
         private static List<Color> Faces() =>
             UnityEngine.Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(g => g.name == "Face" && g.transform.parent.name == "Tile").Select(g => g.color).ToList();
 
@@ -133,6 +136,7 @@ namespace UiPreview.Tests
                 foreach (AdultForm f in EvolutionRules.Forms) Assert.That(UiTap.Mentions(StoneCards.ElementName(f)), "ô đá kể đủ 5 hệ: " + f);
                 Assert.That(Faces().Count, Is.EqualTo(2));
                 Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "2 lựa chọn ngang hàng cùng màu");
+                Assert.That(Gems(), Is.EqualTo(1), "bộ đá xoay vòng trên ô đá");
                 Assert.That(UiTap.TapText(text), text);
                 Assert.That(got, Is.EqualTo(want));
                 UiDump.Run(0.3f);
@@ -144,6 +148,7 @@ namespace UiPreview.Tests
                 UiDump.Run(0.6f);
                 Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "Coin và Ngọc ngang hàng, không mời bên nào hơn");
                 Assert.That(UiTap.Mentions("₫"), Is.False, "món trong game không có giá tiền thật (Dat 26/12)");
+                Assert.That(Gems(), Is.EqualTo(1), "viên đang mua xoay trên sân khấu");
                 Assert.That(UiTap.TapText(text), text);
                 Assert.That(got, Is.EqualTo(want));
                 UiDump.Run(0.3f);
@@ -179,6 +184,7 @@ namespace UiPreview.Tests
                     UiDump.Run(0.6f);
                     Assert.That(Faces().Count, Is.EqualTo(5));
                     Assert.That(Faces().Distinct().Count(), Is.EqualTo(1), "5 viên cùng màu ô");
+                    Assert.That(Gems(), Is.EqualTo(5), "viên nào cũng xoay");
                     if (shop == 0) Assert.That(UiTap.Mentions("Coin"), Is.False, "chọn đá chưa ghi giá, vào thẻ mua mới có (Dat 26/12)");
                     Assert.That(UiTap.TapText(StoneCards.StoneName(f)), f.ToString());
                     Assert.That(got, Is.EqualTo(f));

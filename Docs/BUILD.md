@@ -476,6 +476,9 @@ Xem nhanh: bảng DEV ▸ **Màn chọn 4 mèo (thay bé này)**. Bé đang nuô
 - [ ] Trả tiền (giả) xong tắt app ngay: mở lại Ngọc tự vào ví, đúng số của gói, không nhân đôi.
 - [ ] Bản **không** tick Development: không có cửa hàng giả, chưa có máy chủ thì không bán Ngọc hoặc các gói xám.
 
+- [ ] Mở thẻ chọn đá: 5 viên xoay mượt, lóe sáng khi mặt cắt bắt đèn, không viên nào răng cưa hay tràn sáng ra ngoài viền vàng. Để thẻ mở 1 phút trên máy yếu: fps không tụt so với lúc đóng thẻ.
+- [ ] Battle pass: 5 viên đá chạy vòng trong nguyệt quế, cuộn danh sách quà không giật.
+
 ### Thử với cửa hàng thật
 
 Làm xong mục "Việc phải tự làm" bên dưới, đặt `PAWAI_ALLOW_SANDBOX=true` ở máy chủ, đổi bảng DEV sang **Dùng cửa hàng thật, đơn thử** (chỉ bản Development mới cần), rồi cài bản tải từ **thử nghiệm nội bộ** (Android) hoặc **TestFlight** (iOS). Cài thẳng APK thì Google có thể không trả giá.

@@ -126,8 +126,6 @@ namespace PawAI.Garden.View
             else CheckInDays(v.Body, v.Daily, top - 26f, PassW - 40f, true, () => PassDraw(v));
         }
 
-        private static readonly UiIcon[] PrizeStones = { UiIcon.StoneFire, UiIcon.StoneSteel, UiIcon.StoneLight, UiIcon.StoneShadow, UiIcon.StoneWater };
-
         /// <summary>Quà lớn của mùa giữa vòng nguyệt quế, tên chủ đề bên trái, số Ngọc bên phải. Chạm quà lớn thì cuộn tới mốc cuối.</summary>
         private static void PassHero(PassView v, float y)
         {
@@ -141,9 +139,7 @@ namespace PawAI.Garden.View
             rays.gameObject.AddComponent<UiSpin>().Speed = -7f;
             Image laurel = Ui.Img(hero, Luxe("laurel", 0f, UiSprites.SoftGlow), Color.white, "Laurel");
             Ui.Place(laurel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 18f), new Vector2(448f, 180f));
-            float[] px = { -98f, 98f, -52f, 52f, 0f }, py = { -4f, -4f, 12f, 12f, 22f }, ps = { 66f, 66f, 78f, 78f, 96f };
-            UiIcon[] back = { PrizeStones[0], PrizeStones[4], PrizeStones[1], PrizeStones[3], PrizeStones[2] };
-            for (int i = 0; i < 5; i++) Ui.Disc(hero, back[i], ps[i], new Vector2(0.5f, 0.5f), new Vector2(px[i], py[i] + 6f));
+            GemSpin.Ring(hero, 92f, 112f, new Vector2(0.5f, 0.5f), new Vector2(0f, 18f), true);
             Text cap = Ui.Shadowed(Ui.Fit(Ui.Label(hero, "Quà lớn mốc 30 VIP: chọn 1 viên đá", 29, OnVelvetGold, TextAnchor.MiddleCenter, true), 18), new Color(0.08f, 0.02f, 0.05f, 0.9f), -2.5f);
             Box(cap, new Vector2(0f, -88f), new Vector2(620f, 40f));
 
@@ -376,7 +372,7 @@ namespace PawAI.Garden.View
                 ink = claimed ? Prim.Hex("#8C7454") : UiTheme.Ink;
                 soft = claimed ? Prim.Hex("#8C7454") : UiTheme.InkSoft;
             }
-            Image pic = Ui.Disc(root, r.IsCoin ? UiIcon.Coin : GoodIcon(r.Good), 72f, new Vector2(0f, 0.5f), new Vector2(64f, 1f), false, !claimed);
+            Jewel(root, r.IsCoin ? UiIcon.Coin : GoodIcon(r.Good), 72f, new Vector2(0f, 0.5f), new Vector2(64f, 1f), vip, !claimed);
             float tw = size.x - 122f - (claimed || locked ? 70f : 16f);   // nhận được: nhãn "Nhận" nằm dưới, tên dùng hết bề ngang
             string name = r.IsCoin ? "Coin" : ShopCatalog.Of(r.Good).Name, count = r.IsCoin ? r.Coins.ToString() : r.Count + " " + ShopCatalog.Of(r.Good).Unit;
             Text a = Ui.Fit(Ui.Label(root, name, 31, ink, TextAnchor.LowerLeft, true), 18);
@@ -485,7 +481,7 @@ namespace PawAI.Garden.View
                 float y = top - HeadH - (i + 0.5f) * RowH - 6f;
                 Image back = Ui.Rounded(card, new Color(0.08f, 0.02f, 0.05f, 0.4f), 30f, "Row");
                 Ui.Place(back.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(W - 104f, RowH - 12f));
-                Ui.Disc(card, rows[i].icon, 62f, new Vector2(0.5f, 0.5f), new Vector2(-370f, y));
+                Jewel(card, rows[i].icon, 62f, new Vector2(0.5f, 0.5f), new Vector2(-370f, y), true);
                 Text a = Ui.Fit(Ui.Label(card, rows[i].head, 35, OnVelvetGold, TextAnchor.MiddleLeft, true), 22);
                 Box(a, new Vector2(56f, y + 21f), new Vector2(720f, 48f));
                 Text b = Ui.Fit(Ui.Label(card, rows[i].text, 28, OnVelvet, TextAnchor.MiddleLeft), 19);
