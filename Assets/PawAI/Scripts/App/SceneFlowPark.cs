@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using PawAI.Battle;
 using PawAI.Core;
@@ -42,13 +43,17 @@ namespace PawAI.App
             Garden.SetPaused(true);
             AtPark = true;
             var evo = _services.Get<EvolutionService>();
-            IParkSource Local() => new LocalPark(new SeededRandom((ulong)DateTime.Now.Ticks), _services.Get<GameConfig>(), () => _services.Get<RankService>().Elo);
+            LocalFriends near = Social?.Near;
+            var time = _services.Get<ITimeProvider>();
+            IParkSource Local() => new LocalPark(new SeededRandom((ulong)DateTime.Now.Ticks), _services.Get<GameConfig>(), () => time.UtcNow, near == null ? (Func<IEnumerable<int>>)null : near.Ids);
             _park = ParkStage.Enter(_services, new ParkPlanIn
             {
                 Mine = new VisitGuest { Name = me.Name, Dna = me.Dna, Look = evo.Look, Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None, Stage = evo.Stage, Ways = MyWays() },
                 Source = _services.Get<INetworkManager>() as ServerNetworkManager ?? Local(),
                 Offline = Local,
                 Ticket = MyOutingTicket,
+                Knows = near == null ? (Func<int, bool>)null : near.Knows,
+                Invite = near == null ? (Func<int, string>)null : near.Invite,
             }, ParkClosed);
         }
 

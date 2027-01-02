@@ -135,6 +135,7 @@ namespace PawAI.App
                 default:   // Máy: xóa hết, máy chủ, thông báo, model, khung hình
                     DrawReset();
                     DrawServer();
+                    DrawTown();
                     DrawNotifications();
                     DrawModels();
                     DrawAvatar();
@@ -983,6 +984,28 @@ namespace PawAI.App
             GUILayout.EndHorizontal();
             if (online != null && online.State != OnlineState.Online && GUILayout.Button("Nối lại máy chủ", _button)) online.OnResume();
         }
+
+        /// <summary>Hàng xóm của game (GDD G114): bao nhiêu người đang chơi lúc này, gọi sẵn vài chuyện khỏi chờ.</summary>
+        private void DrawTown()
+        {
+            if (!S.TryGet(out SocialService social) || social.Near == null) return;
+            Section("Hàng xóm");
+            if (_townCount == null || Time.unscaledTime >= _townAt)   // quét cả xóm: 10 giây một lần
+            {
+                DateTime now = S.Get<ITimeProvider>().UtcNow;
+                _townCount = $"{Town.Size} nhà · đang chơi {Town.Playing(now).Count}, ở công viên {Town.Playing(now, TownDoing.Park).Count} · ở Việt Nam là {Town.HourOf(now):0.0} giờ";
+                _townAt = Time.unscaledTime + 10f;
+            }
+            GUILayout.Label(_townCount, _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Thêm lời mời", _button)) social.Near.DevArrive();
+            if (GUILayout.Button("Nhắn trước", _button) && !social.Near.DevTalk()) GardenUi.Toast("Chưa có hàng xóm nào là bạn");
+            if (GUILayout.Button("Rủ đấu", _button) && !social.Near.DevDuel()) GardenUi.Toast("Cần 1 hàng xóm có bé từ Teen, và bạn đang ở vườn");
+            GUILayout.EndHorizontal();
+        }
+
+        private string _townCount;
+        private float _townAt;
 
         /// <summary>Thông báo nhắc chăm thú: trạng thái + lịch sẽ hẹn nếu ẩn app ngay bây giờ + gửi thử.</summary>
         private void DrawNotifications()

@@ -211,7 +211,7 @@ namespace PawAI.Online
                     if (m.Pet == null) break;
                     _pets[m.Pet.N] = m.Pet;
                     Came?.Invoke(m.Pet);
-                    Note?.Invoke(m.Pet.Bot ? "Bé " + m.Pet.PetName + " nhà hàng xóm ra công viên chơi" : m.Pet.Name + " dắt bé " + m.Pet.PetName + " tới công viên");
+                    Note?.Invoke(m.Pet.Name + " dắt bé " + m.Pet.PetName + " tới công viên");
                     break;
                 case ParkMsg.Out:
                     if (n == Me)
@@ -329,13 +329,14 @@ namespace PawAI.Online
         private readonly Queue<ParkMsg> _in = new Queue<ParkMsg>();
         private double _now;
 
-        public LocalPark(IRandom rng, GameConfig cfg, Func<int> elo)
+        /// <summary>Lúc vắng / lúc đông công viên có chừng bấy nhiêu bé, kể cả bé mình. Máy chủ cũng theo số này (ServerOptions.ParkNeighbours).</summary>
+        public const int Quiet = 4, Busy = 6;
+
+        public LocalPark(IRandom rng, GameConfig cfg, Func<DateTime> utc, Func<IEnumerable<int>> friends = null)
         {
-            _hall = new ParkHall(rng, null, i => ParkCards.Neighbour(i + (int)(rng.NextUInt() % 4000u), elo(), _stage, cfg), 4);
+            _hall = new ParkHall(rng, null, new TownCrowd(utc, rng, cfg, Quiet, Busy, friends));
             _card = t => ParkCards.Of(t, "Bạn");
         }
-
-        private int _stage = (int)EvolutionStage.Child;
 
         public bool Live => false;
         public bool Ready => true;
@@ -348,9 +349,7 @@ namespace PawAI.Online
                 _hall.On(Mine, m, _now);
                 return;
             }
-            ParkPet me = _card(m.Ticket);
-            _stage = me.Stage;
-            _hall.Join(Mine, me, _in.Enqueue, _now);
+            _hall.Join(Mine, _card(m.Ticket), _in.Enqueue, _now);
         }
 
         public void Update(float dt)
@@ -369,6 +368,17 @@ namespace PawAI.Online
             Name = owner, PetName = NetProto.CleanName(t?.PetName) ?? "Bé", Dna = t?.DnaCode, Stage = t?.Stage ?? 0, Form = t?.Form ?? 0, Acc = t?.Accessory ?? 0,
             Ways = PetWays.Clean(t?.Ways),
         };
+
+        /// <summary>Người này trong xóm dắt bé ra, bé đúng giai đoạn lúc này.</summary>
+        public static ParkPet OfTown(int who, DateTime utc, GameConfig cfg)
+        {
+            TownPerson p = Town.Of(who);
+            EvolutionStage stage = Town.StageAt(p.Life, utc);
+            return new ParkPet
+            {
+                Name = p.Name, PetName = p.PetName, Dna = p.DnaCode, Stage = (int)stage, Form = (int)(stage >= EvolutionStage.Child ? p.Lean : AdultForm.None), Acc = (int)p.Accessory, Bot = true, Who = who,
+            };
+        }
 
         public static ParkPet Neighbour(int seed, int elo, int stage, GameConfig cfg)
         {

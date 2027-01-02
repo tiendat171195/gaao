@@ -406,6 +406,9 @@ namespace PawAI.Online
 
         /// <summary>G96: các chiêu mang vào trận (bit theo SkillId, tối đa 6). 0 = chưa chọn.</summary>
         public int Moves;
+
+        /// <summary>G114: hàng xóm của game, không phải người thật. Máy chủ bản cũ không gửi = false.</summary>
+        public bool Near;
     }
 
     /// <summary>Ghép được trận. Players[0] / [1] = bên 0 / 1 ở máy chủ; Side = mình là bên nào.</summary>

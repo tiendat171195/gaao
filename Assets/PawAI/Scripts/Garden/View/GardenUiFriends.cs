@@ -28,6 +28,9 @@ namespace PawAI.Garden.View
         public int Version;
         public List<FriendRow> Asking = new List<FriendRow>(), Friends = new List<FriendRow>(), Sent = new List<FriendRow>();
 
+        /// <summary>Hàng xóm của game (G114): đã là bạn / đang chơi quanh đây mà chưa quen. Nhóm riêng, không lẫn với bạn thật.</summary>
+        public List<FriendRow> Near = new List<FriendRow>(), Around = new List<FriendRow>();
+
         /// <summary>Mã của mình, có gạch ("ABCD-EFGH"); null = chưa có (không mạng).</summary>
         public string Code;
 
@@ -100,7 +103,7 @@ namespace PawAI.Garden.View
                 top -= h + 14f;
             }
             float bottom = -FriendH * 0.5f + 36f;
-            int count = p.Asking.Count + p.Friends.Count + p.Sent.Count;
+            int count = p.Asking.Count + p.Friends.Count + p.Near.Count + p.Sent.Count + p.Around.Count;
             if (count == 0)
             {
                 float mid = (top + bottom) * 0.5f;
@@ -112,7 +115,8 @@ namespace PawAI.Garden.View
                 return;
             }
             const float RowH = 142f, TitleH = 58f;
-            int titles = (p.Asking.Count > 0 ? 1 : 0) + (p.Friends.Count > 0 && count > p.Friends.Count ? 1 : 0) + (p.Sent.Count > 0 ? 1 : 0);
+            bool alone = count == p.Friends.Count;
+            int titles = (p.Asking.Count > 0 ? 1 : 0) + (p.Friends.Count > 0 && !alone ? 1 : 0) + (p.Near.Count > 0 ? 1 : 0) + (p.Sent.Count > 0 ? 1 : 0) + (p.Around.Count > 0 ? 1 : 0);
             RectTransform list = ScrollBox(body, new Vector2(0f, (top + bottom) * 0.5f), new Vector2(FriendW - 48f, top - bottom), count * RowH + titles * TitleH);
             float y = 0f;
             void Title(string t)
@@ -131,10 +135,14 @@ namespace PawAI.Garden.View
             }
             if (p.Asking.Count > 0) Title("Muốn kết bạn với bạn");
             Rows(p.Asking);
-            if (p.Friends.Count > 0 && count > p.Friends.Count) Title("Bạn của bạn");
+            if (p.Friends.Count > 0 && !alone) Title("Bạn của bạn");
             Rows(p.Friends);
+            if (p.Near.Count > 0) Title("Hàng xóm của game");
+            Rows(p.Near);
             if (p.Sent.Count > 0) Title("Đã mời, chờ trả lời");
             Rows(p.Sent);
+            if (p.Around.Count > 0) Title("Hàng xóm đang chơi quanh đây");
+            Rows(p.Around);
         }
 
         private static void FriendRowView(RectTransform list, FriendRow r, FriendsActs acts, float y, float h)

@@ -26,6 +26,10 @@ namespace PawAI.Walk.View
         /// <summary>Máy chủ không mở được công viên thì chơi với hàng xóm trong máy.</summary>
         public Func<IParkSource> Offline;
         public Func<NetTicket> Ticket;
+
+        /// <summary>G114: hàng xóm của game này đã là bạn chưa / mời kết bạn (trả 1 câu báo). null = mục Bạn bè đang tắt.</summary>
+        public Func<int, bool> Knows;
+        public Func<int, string> Invite;
     }
 
     /// <summary>Kết quả 1 lần ra công viên (null = không vào được).</summary>
@@ -209,7 +213,12 @@ namespace PawAI.Walk.View
                 if (p == null) return;
                 _session.Ask(_picked, (int)act);
             };
-            _hud.Befriend += () => _session.Befriend(_picked);
+            _hud.Befriend += () =>
+            {
+                ParkPet p = _session.Find(_picked);
+                if (p != null && p.Bot && p.Who != null) _hud.Note(_plan.Invite(p.Who.Value));   // hàng xóm: kết bạn ngay trên máy
+                else _session.Befriend(_picked);
+            };
             _hud.Stop += () =>
             {
                 Guest me = Me;
@@ -381,9 +390,11 @@ namespace PawAI.Walk.View
             if (p.Spot >= 0) g.Body.BeAtSpot(p.Spot, p.Seat, 1f + p.N);
             else if (Math.Abs(p.X - p.Gx) + Math.Abs(p.Z - p.Gz) > 0.1f) g.Body.WalkTo(new NVec2(p.Gx, p.Gz), p.Run);
             g.Was = g.Body.Pos;
-            _hud.AddPet(p.N, mine ? null : p.Bot ? p.PetName + " · hàng xóm" : p.PetName + " · " + p.Name, p.Friend);
+            _hud.AddPet(p.N, mine ? null : p.PetName + " · " + p.Name, p.Friend || Knows(p));   // là hàng xóm của game thì thẻ của bé ghi rõ
             Show(g, 0f);
         }
+
+        private bool Knows(ParkPet p) => p.Bot && p.Who != null && _plan.Knows != null && _plan.Knows(p.Who.Value);
 
         private void Remove(int n)
         {
@@ -891,8 +902,9 @@ namespace PawAI.Walk.View
             _hud.ShowCard(new ParkCard
             {
                 Title = "Rủ bé " + p.PetName + " chơi gì?",
-                Sub = p.Bot ? "Bé hàng xóm của game" : p.Friend ? "Bé của " + p.Name + " · đã là bạn" : "Bé của " + p.Name,
-                Friend = !p.Bot && !p.Friend && _session.Live ? "Kết bạn với " + p.Name : null,
+                Sub = p.Bot ? "Bé của " + p.Name + " · hàng xóm của game" + (Knows(p) ? ", đã là bạn" : "") : p.Friend ? "Bé của " + p.Name + " · đã là bạn" : "Bé của " + p.Name,
+                Friend = p.Bot ? p.Who != null && _plan.Invite != null && !Knows(p) ? "Kết bạn với " + p.Name : null
+                       : !p.Friend && _session.Live ? "Kết bạn với " + p.Name : null,
             });
         }
 

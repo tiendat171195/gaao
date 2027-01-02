@@ -48,8 +48,12 @@ namespace PawAI.Online
         public SocialService(IFriendSource source)
         {
             _src = source ?? throw new ArgumentNullException(nameof(source));
+            Near = source as LocalFriends ?? (source as MixedFriends)?.Near;
             _src.News += OnNews;
         }
+
+        /// <summary>Phần hàng xóm của game trong danh sách (null = không có).</summary>
+        public LocalFriends Near { get; }
 
         public bool Live => _src.Live;
         public bool Ready => _src.Ready;
@@ -216,14 +220,15 @@ namespace PawAI.Online
             var fresh = new List<FriendInfo>();
             foreach (FriendInfo q in r.Requests)
                 if (!_all.Requests.Exists(x => x.Id == q.Id)) fresh.Add(q);
-            bool first = !Loaded;
+            bool first = !Loaded, late = _all.Partial;   // lời mời từ người thật có sẵn từ trước, giờ mới tải được: không phải tin mới
             _all = r;
             Loaded = true;
             FriendInfo open = OpenId != null ? Find(OpenId) : null;
             if (open != null) open.Unread = 0;
             Changed?.Invoke();
             if (!first)
-                foreach (FriendInfo q in fresh) NewRequest?.Invoke(q);
+                foreach (FriendInfo q in fresh)
+                    if (!late || q.IsNear()) NewRequest?.Invoke(q);
         }
 
         private void OnNews(FriendMsg m)
@@ -295,6 +300,7 @@ namespace PawAI.Online
             o.Style = (BotStyle)rng.Next(4);
             o.Skill = Math.Max(0.1f, Math.Min(1f, (f.Elo - 850f) / 900f));
             o.IsGhost = true;
+            o.Near = f.IsNear();
             return o;
         }
 

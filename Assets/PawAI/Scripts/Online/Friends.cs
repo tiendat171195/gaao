@@ -151,6 +151,12 @@ namespace PawAI.Online
 
         public int Unread;
         public FriendLine Last;
+
+        /// <summary>G114, chỉ hàng xóm của game: đang làm gì (TownDoing). null = người thật.</summary>
+        public int? Doing;
+
+        /// <summary>Hàng xóm của game, không phải người thật.</summary>
+        public bool IsNear() => LocalFriends.IsNear(Id);
     }
 
     public sealed class FriendsReply
@@ -165,6 +171,9 @@ namespace PawAI.Online
 
         /// <summary>Điểm thân vừa được cộng (chỉ có ở trả lời của "qua thăm").</summary>
         public int Gained;
+
+        /// <summary>Mới có hàng xóm, chưa tải được bạn thật (không gửi qua mạng).</summary>
+        internal bool Partial;
     }
 
     public enum FriendLineKind { Text = 0, Visit = 1, Duel = 2 }

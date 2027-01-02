@@ -398,9 +398,9 @@ namespace PawAI.Server
             {
                 players[other] = new NetPlayer
                 {
-                    PlayerId = Disguise(ghost.PlayerId), Name = ghost.Name, PetName = ghost.PetName, DnaCode = ghost.DnaCode, Elo = ghost.Elo,
+                    PlayerId = IdOf(ghost.PlayerId), Name = ghost.Name, PetName = ghost.PetName, DnaCode = ghost.DnaCode, Elo = ghost.Elo,
                     Power = ghost.Power, Stage = (int)ghost.Stage, Form = (int)ghost.Form, Accessory = (int)ghost.Accessory,
-                    Stats = NetStats.From(ghost.Stats), LearnedMask = ghost.LearnedMask, Moves = ghost.Moves,
+                    Stats = NetStats.From(ghost.Stats), LearnedMask = ghost.LearnedMask, Moves = ghost.Moves, Near = true,
                 };
                 stats[other] = FeedSides.Hunter(ghost.Stats);
                 kits[other] = BattleKit.For(players[other].Stage, players[other].Form, players[other].DnaCode, players[other].Moves);
@@ -534,7 +534,7 @@ namespace PawAI.Server
             foreach (Seat s in room.Seats) s?.Conn.Send(json);
         }
 
-        /// <summary>Mã người chơi ảo trông như mã người thật ("p" + 12 chữ hex), cố định theo từng người chơi ảo.</summary>
-        private static string Disguise(string botId) => "p" + NetProto.Hash("pawai-bot:" + botId).Substring(0, 12);
+        /// <summary>Mã người chơi ảo cùng khuôn với mã người thật ("p" + 12 chữ hex), cố định theo từng người. Là hàng xóm hay không thì xem NetPlayer.Near.</summary>
+        private static string IdOf(string botId) => "p" + NetProto.Hash("pawai-bot:" + botId).Substring(0, 12);
     }
 }

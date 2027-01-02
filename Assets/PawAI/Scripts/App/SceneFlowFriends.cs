@@ -84,7 +84,8 @@ namespace PawAI.App
             if (social == null || _friendsHooked) return;
             _friendsHooked = true;
             social.NewLine += (f, l) => FriendToast(f.Name + ": " + Short(l.Text, 60));
-            social.NewRequest += f => FriendToast(f.Name + " muốn kết bạn với bạn. Mở chân mèo, chọn Bạn bè để xem nhé");
+            if (social.Near != null) social.Near.WantsDuel = NearWantsDuel;
+            social.NewRequest += f => FriendToast((f.IsNear() ? "Hàng xóm " : "") + f.Name + " muốn kết bạn với bạn. Mở chân mèo, chọn Bạn bè để xem nhé");
             if (!(_services.Get<INetworkManager>() is ServerNetworkManager net)) return;
             net.Challenged += OnChallenged;
             net.ChallengeEnded += OnChallengeEnded;
@@ -140,21 +141,25 @@ namespace PawAI.App
                 Note = social.Live ? social.Error ?? (social.Loaded ? null : "Đang nối máy chủ...")
                                    : "Bạn đang chơi không mạng, nên bạn bè ở đây là hàng xóm của game. Có máy chủ thì kết bạn được với người thật.",
             };
+            if (social.Live && page.Note == null && social.Friends.Count > 0 && social.Near != null && !HasPeople(social)) page.Note = "Gửi mã cho bạn bè để gặp nhau trong game. Trong lúc chờ thì có hàng xóm của game chơi cùng.";
             foreach (FriendInfo f in social.Requests)
-                page.Asking.Add(new FriendRow { Id = f.Id, Name = f.Name, Asking = true, Sub = PetLineOf(f) });
+                page.Asking.Add(new FriendRow { Id = f.Id, Name = f.Name, Asking = true, Sub = PetLineOf(f) + (f.IsNear() ? " · " + Town.Tag : "") });
             foreach (FriendInfo f in social.Friends)
-                page.Friends.Add(new FriendRow
+                (f.IsNear() ? page.Near : page.Friends).Add(new FriendRow
                 {
                     Id = f.Id, Name = f.Name, Online = f.Online, Unread = f.Unread,
-                    Sub = f.Unread > 0 && f.Last != null ? Short(f.Last.Text, 48) : PetLineOf(f) + " · " + FriendRules.NameOf(FriendRules.Level(f.Bond)),
+                    Sub = f.Unread > 0 && f.Last != null ? Short(f.Last.Text, 48) : PetLineOf(f) + " · " + (f.IsNear() && f.Online ? DoingOf(f) : FriendRules.NameOf(FriendRules.Level(f.Bond))),
                 });
+            page.Near.Sort((a, b) => Rank(b) - Rank(a));
+            if (social.Near != null)
+                foreach (FriendInfo f in social.Near.Around(3)) page.Around.Add(new FriendRow { Id = f.Id, Name = f.Name, Online = true, Sub = PetLineOf(f) + " · " + DoingOf(f) });
             foreach (FriendInfo f in social.Sent)
                 page.Sent.Add(new FriendRow { Id = f.Id, Name = f.Name, Sub = "Chạm để rút lời mời" });
             int v = 17;
             void Mix(string s) => v = unchecked(v * 31 + (s ?? "").GetHashCode());
             Mix(page.Code);
             Mix(page.Note);
-            foreach (List<FriendRow> rows in new[] { page.Asking, page.Friends, page.Sent })
+            foreach (List<FriendRow> rows in new[] { page.Asking, page.Friends, page.Near, page.Sent, page.Around })
             {
                 Mix("|");
                 foreach (FriendRow r in rows) Mix(r.Id + r.Name + r.Sub + r.Online + r.Unread);
@@ -162,6 +167,18 @@ namespace PawAI.App
             page.Version = v;
             return page;
         }
+
+        private static int Rank(FriendRow r) => r.Unread > 0 ? 2 : r.Online ? 1 : 0;   // có tin chưa đọc, rồi đang chơi, lên trước
+
+        private static bool HasPeople(SocialService social)
+        {
+            foreach (FriendInfo f in social.Friends)
+                if (!f.IsNear()) return true;
+            return false;
+        }
+
+        /// <summary>Hàng xóm đang làm gì: "đang săn quái".</summary>
+        private static string DoingOf(FriendInfo f) => Town.Describe((TownDoing)(f.Doing ?? 0));
 
         private static string PetNameOf(FriendInfo f) => f.Pet?.Ticket != null ? f.Pet.Ticket.PetName : null;
 
@@ -182,7 +199,11 @@ namespace PawAI.App
                 FriendInfo sent = null;
                 foreach (FriendInfo s in social.Sent)
                     if (s.Id == id) sent = s;
-                if (sent == null) return;
+                if (sent == null)
+                {
+                    OpenAround(id);
+                    return;
+                }
                 GardenUi.ShowChoice(sent.Name, sent.Name + " chưa trả lời lời mời kết bạn của bạn.", new[] { "Rút lời mời", "Để sau" }, i =>
                 {
                     if (i == 0) social.Remove(id, false, err => Said(err, "Đã rút lời mời"));
@@ -194,7 +215,7 @@ namespace PawAI.App
             int next = FriendRules.ToNext(f.Bond);
             string mine = _services.Get<PetService>().Current?.Name ?? "Bé nhà bạn", pet = PetNameOf(f);
             string body = (pet == null ? f.Name + " chưa có bé." : mine + " và " + pet + ": " + FriendRules.NameOf(bond) + (next > 0 ? " (thêm " + next + " điểm thân nữa là lên bậc)" : "") + ".")
-                          + "\n" + (!social.Live ? "Hàng xóm của game" : f.Online ? "Đang chơi" : Seen(f.SeenMs)) + " · Elo " + f.Elo;
+                          + "\n" + (f.IsNear() ? "Hàng xóm của game · " + (f.Online ? DoingOf(f) : Seen(f.SeenMs).ToLowerInvariant()) : f.Online ? "Đang chơi" : Seen(f.SeenMs)) + " · Elo " + f.Elo;
             GardenUi.ShowChoice(f.Name, body, new[]
             {
                 "Qua nhà chơi · 2 bé gặp nhau ở vườn nhà " + f.Name,
@@ -215,10 +236,29 @@ namespace PawAI.App
             }, new[] { pet != null, true, pet != null, true, true }, new[] { UiIcon.Home, UiIcon.Chat, UiIcon.Sword, UiIcon.Close, UiIcon.Back });
         }
 
+        /// <summary>1 hàng xóm đang chơi quanh đây, chưa quen: xem bé rồi kết bạn.</summary>
+        private static void OpenAround(string id)
+        {
+            SocialService social = Social;
+            FriendInfo f = null;
+            foreach (FriendInfo a in social.Near?.Around(3) ?? new List<FriendInfo>())
+                if (a.Id == id) f = a;
+            if (f == null)   // vừa đổi lượt
+            {
+                OpenFriends();
+                return;
+            }
+            GardenUi.ShowChoice(f.Name, PetLineOf(f) + ".\nHàng xóm của game · " + DoingOf(f) + " · Elo " + f.Elo, new[] { "Kết bạn", "Quay lại" }, i =>
+            {
+                if (i == 0) GardenUi.Toast(social.Near.Invite(int.Parse(f.Id.Substring(f.Id.IndexOf('-') + 1), CultureInfo.InvariantCulture)), 3f);
+                OpenFriends();
+            }, new[] { true, true }, new[] { UiIcon.Heart, UiIcon.Back });
+        }
+
         private static string Seen(long ms)
         {
             if (ms <= 0) return "Đang vắng";
-            double min = (DateTime.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime).TotalMinutes;
+            double min = (_services.Get<ITimeProvider>().UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime).TotalMinutes;
             return min < 2 ? "Vừa mới chơi" : min < 60 ? "Chơi " + (int)min + " phút trước" : min < 60 * 24 ? "Chơi " + (int)(min / 60) + " giờ trước" : "Chơi " + (int)(min / 60 / 24) + " ngày trước";
         }
 
@@ -231,7 +271,7 @@ namespace PawAI.App
                 OpenFriends();
             });
             const string Lost = "Tin nhắn và điểm thân của 2 bé sẽ mất.";
-            if (social.Live)
+            if (!f.IsNear())
                 GardenUi.ShowChoice("Hủy kết bạn với " + f.Name + "?", Lost, new[] { "Hủy kết bạn", "Hủy và chặn · không gửi lời mời cho bạn được nữa", "Thôi" }, i =>
                 {
                     if (i < 2) Cut(i == 1);
@@ -253,7 +293,7 @@ namespace PawAI.App
             FriendInfo f = social.Find(id);
             if (f == null) return;
             social.OpenChat(id);
-            GardenUi.ShowFriendTalk(f.Name, social.Live ? null : "Hàng xóm của game, trả lời bằng câu có sẵn", () => social.ChatVersion, TalkLines,
+            GardenUi.ShowFriendTalk(f.Name, f.IsNear() ? "Hàng xóm của game · " + (f.Online ? DoingOf(f) : Seen(f.SeenMs).ToLowerInvariant()) : null, () => social.ChatVersion, TalkLines,
                 text => social.Say(text, err => GardenUi.Toast("Chưa gửi được: " + err, 3f)), FriendRules.TextMax, () =>
                 {
                     social.CloseChat();
@@ -288,6 +328,7 @@ namespace PawAI.App
         private static void TickFriends()
         {
             if (!GardenUi.FriendTalkOpen) Social?.CloseChat();
+            TickNearDuel();
         }
 
         // ------------------------------------------------------------------ khiêu chiến
@@ -303,6 +344,11 @@ namespace PawAI.App
             if (!RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out string reason))
             {
                 GardenUi.Toast("Chưa đấu được: bé " + reason, 3f);
+                return;
+            }
+            if (f.IsNear())
+            {
+                ChallengeNear(f);
                 return;
             }
             if (Social.Live && f.Online && _services.Get<INetworkManager>() is ServerNetworkManager net)
@@ -351,6 +397,62 @@ namespace PawAI.App
                     OpponentInfo o = SocialService.Opponent(f, _services.Get<GameConfig>());
                     StartDuel(o, (ulong)DateTime.UtcNow.Ticks, null, true, new FriendDuel { Id = f.Id, Title = "Máy điều khiển" });
                 });
+        }
+
+        // ---- hàng xóm của game (G114): họ trả lời như người đang chơi, trận chạy trên máy, vẫn là giao hữu ----
+
+        private static string _askedNear;
+        private static float _nearAnswerAt;
+        private static DuelAnswer _nearAnswer;
+
+        private static void ChallengeNear(FriendInfo f)
+        {
+            if (f.Pet.Ticket.Stage < (int)EvolutionStage.Teen)
+            {
+                GardenUi.Toast("Bé " + PetNameOf(f) + " còn nhỏ, chờ lên Teen rồi đấu nhé", 3f);
+                return;
+            }
+            if (!f.Online)
+            {
+                OfferPuppet(f, f.Name + " đang vắng.");
+                return;
+            }
+            _askedNear = f.Id;
+            _nearAnswer = Social.Near.AskDuel(f.Id);
+            _nearAnswerAt = Time.unscaledTime + _nearAnswer.Seconds;
+            GardenUi.ShowDuelAsk("Khiêu chiến " + f.Name, "Đã gửi lời mời, chờ " + f.Name + " trả lời...", (float)FriendRules.ChallengeSeconds, null, null, "Thôi", () => _askedNear = null);
+        }
+
+        private static void TickNearDuel()
+        {
+            if (_askedNear == null || Time.unscaledTime < _nearAnswerAt) return;
+            FriendInfo f = Social?.Find(_askedNear);
+            _askedNear = null;
+            if (!GardenUi.DuelAskOpen) return;   // đã sang việc khác
+            GardenUi.Close();
+            if (f == null) return;
+            if (_nearAnswer.Yes) StartNearDuel(f);
+            else GardenUi.Toast(f.Name + " " + _nearAnswer.Why, 2.8f);
+        }
+
+        private static void StartNearDuel(FriendInfo f)
+        {
+            if (Garden == null || InFight || !CanEnterDuel(null)) return;
+            StartDuel(SocialService.Opponent(f, _services.Get<GameConfig>()), (ulong)DateTime.UtcNow.Ticks, null, true, new FriendDuel { Id = f.Id, Title = "Hàng xóm · Elo " + f.Elo });
+        }
+
+        /// <summary>Hàng xóm rủ đấu (mỗi ngày nhiều nhất 1 lần, chỉ lúc đang ngắm vườn).</summary>
+        private static bool NearWantsDuel(FriendInfo f)
+        {
+            if (!AtGarden || Guiding || _inCeremony || GardenUi.CapturesInput || GardenUi.IsOpen || !RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out _)) return false;
+            GardenUi.ShowDuelAsk(f.Name + " khiêu chiến!", "Hàng xóm " + f.Name + " và bé " + PetNameOf(f) + " (Elo " + f.Elo + ") rủ bạn đấu giao hữu, không tính Elo.", (float)FriendRules.ChallengeSeconds,
+                "Nhận lời", () => StartNearDuel(f), "Từ chối", () => { });
+            return true;
+        }
+
+        private static void NearDueled(string id, BattleOutcome mine)
+        {
+            if (LocalFriends.IsNear(id)) Social?.Near?.Dueled(id, mine == BattleOutcome.Draw ? 0.5 : mine == BattleOutcome.Win0 ? 1.0 : 0.0);
         }
 
         private static void OnChallenged(DuelAskMsg m)

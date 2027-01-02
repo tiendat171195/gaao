@@ -46,6 +46,9 @@ namespace PawAI.Online
         /// Trận qua máy chủ luôn là false (người chơi ảo chạy trên máy chủ, máy không biết đối thủ là ai).
         /// </summary>
         public bool IsGhost;
+
+        /// <summary>Hàng xóm của game, không phải người thật (<see cref="Town"/>): màn tìm trận ghi rõ. Trận qua máy chủ cũng có (máy chủ cũ không gửi: false).</summary>
+        public bool Near;
     }
 
     /// <summary>1 trận vừa ghép được.</summary>

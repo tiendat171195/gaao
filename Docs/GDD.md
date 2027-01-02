@@ -184,7 +184,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - "Người chơi giả" vào hàng chờ cách nhau 2–9 giây, Elo ±250, lực chiến ±30% quanh mình.
     - Ghép trúng người giả thì máy tự điều khiển đối thủ bằng Bot.
 - **G10c · Người chơi ảo cho PvP (bạn chốt: "tạo nhiều bot như người chơi thật" để không thiếu người tìm trận):**
-  - 600 người chơi ảo cố định theo số hiệu. Mỗi người luôn có cùng biệt danh, cùng thú (DNA + tên), cùng lối đánh, 35% có đeo phụ kiện.
+  - 600 người chơi ảo cố định theo số hiệu (từ G114: 1.200, có giờ giấc và bé lớn dần). Mỗi người luôn có cùng biệt danh, cùng thú (DNA + tên), cùng lối đánh, 35% có đeo phụ kiện.
   - Khi ghép trận:
     - Elo của họ đặt quanh Elo của bạn (±180), lực chiến ±20%.
     - Thú cùng giai đoạn tiến hóa với thú bạn. Dạng Adult hợp lối đánh: Hăng → Lửa / Bóng Tối, Thủ → Thép, Kỹ thuật → Nước, Cân bằng → Ánh Sáng.
@@ -1646,7 +1646,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Điểm thân của 2 bé:** mỗi trò 2 điểm, tối đa 20 / ngày / cặp. Mới quen 0, Quen thân 10, Bạn thân 60, Tri kỷ 160. Về nhà bé vui thêm theo điểm thân vừa nhận (tối đa 24, hết điểm trong ngày thì thôi), chạy nhảy thì tốn sức (tối đa 12). Ốm, ngủ, kiệt sức thì không đi được.
   - **Chạy chung với phần kiểm của máy chủ (G105):** mời và nhận lời khiêu chiến thì game gửi bé lúc này lên trước, máy chủ chỉ nhận bé đúng giai đoạn đã kiểm và kẹp chỉ số như đấu hạng. Trận thắng giao hữu không được tính là trận thắng 1vs1 khi kiểm Coin. Đi thăm và giao hữu không đụng tới số nào máy chủ sửa.
   - **Ẩn app lúc đang ở nhà bạn:** bé đi cùng bạn nên việc vườn chờ, như lúc đi săn, đi dạo (G107).
-  - **Chưa có máy chủ:** bạn là "hàng xóm" của game, giao diện ghi rõ. Ngày đầu 2 nhà sang làm quen, mỗi ngày thêm 1, tối đa 8. Trả lời tin nhắn bằng câu có sẵn; bé nhà họ cùng tuổi, lực chiến xấp xỉ bé mình.
+  - **Chưa có máy chủ:** bạn là "hàng xóm" của game, giao diện ghi rõ. Từ 02/01/2027 họ có đời sống riêng, và có máy chủ thì vẫn còn: xem G114.
 - **G104 — Mây suy nghĩ: thấy bé đang nghĩ gì, vì sao** (02/01/2027, `ThoughtMind.cs`, `ThoughtService`, `ThoughtCloud`, test `ThoughtTests`, `ThoughtTapTests`, ảnh `Docs/art/72_may_suy_nghi.jpg`; Dat: "làm nét lại Brain của bé, tôi cần thể hiện việc bé suy nghĩ trong game hay hơn, cá nhân hóa hơn trong suốt quá trình nuôi và phát triển của bé. Cần thể hiện được Model AI là key feature của game")
   - **Vì sao cần:** não đã học thật (nếp quen, thích / ghét, giờ của chủ, chỗ ruột) nhưng ngoài vườn bé tự đi làm việc mà không cho thấy lý do, AI chạy cũng không có dấu hiệu gì, và Baby nói câu dài như Ultimate.
   - **Mây hình "vì sao → muốn gì":** bé tự chọn việc thì mây hiện chuỗi hình lấy thẳng từ não của chính bé (`ThoughtRules.Explain`): nếp quen, giờ chờ chủ, đói / mệt, cảm giác đã học, chỗ ruột, trời, nét bẩm sinh. Cùng 1 việc, 2 bé nuôi khác nhau thì lý do khác nhau. Không nhắc tới hệ (thẻ chọn hệ vẫn giấu bé nghiêng hệ nào).
@@ -1729,7 +1729,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Kết bạn:** nút ngay trên thẻ của bé kia, gửi lời mời như nhập mã.
   - **Không có chữ tự gõ:** chỉ 8 câu có sẵn, vì ở đây toàn người lạ.
   - **Thưởng:** mỗi lượt chơi vui +5, mỗi chỗ khác nhau +3, cả ngày tối đa 24. Mất 2 / 1 năng lượng, tối đa 14 mỗi buổi. Không có Coin, không có giờ lớn.
-  - **Vắng người:** bé hàng xóm của game ra cho đủ 3 bé, ghi rõ "hàng xóm", nhường chỗ khi có người thật. Đang chơi với nhau mà bạn rủ thì bỏ ra chơi với bạn.
+  - **Vắng người:** hàng xóm của game dắt bé ra cho đủ 4 tới 6 bé (G114), thẻ của bé ghi rõ "hàng xóm", nhường chỗ khi có người thật. Đang chơi với nhau mà bạn rủ thì bỏ ra chơi với bạn.
   - **Chạy chung với G105, G107:** vui và năng lượng không thuộc phần máy chủ kiểm nên không bị kéo về. Ẩn app lúc ở công viên thì việc vườn chờ bé về. Giai đoạn và dáng bé người khác thấy là do máy họ khai, chỉ để nhìn, không có lợi gì.
   - **Chưa có máy chủ hoặc mất mạng:** chỉ gặp bé hàng xóm, màn hình ghi "Chơi một mình".
 - **G109 — Não quyết cả dáng điệu, không chỉ việc bé làm** (02/01/2027, `Manner.cs`, `Ritual.cs`, `RitualService`, `PetController.Manner.cs`, test `MannerTests`, ảnh `Docs/art/75_hai_be_dang_dieu.jpg`; Dat: "Brain hiện đang ảnh hưởng những phần nào? Tôi cần ảnh hưởng nhiều lên bé hơn để tăng tính cá nhân hóa theo từng bé")
@@ -1775,6 +1775,39 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Bé hàng xóm** của game: nét cố định theo mã DNA, máy tự tính nên không cần máy chủ mới. Tự rủ trò mình thích, bé lười đứng nghỉ lâu.
   - **Bản cũ:** máy chủ cũ bỏ qua mã, game cũ không gửi mã: bé đó đi dáng chung như trước, không lỗi. Bản mạng giữ 10.
   - Không đổi điểm thân, vui, năng lượng, Coin, sức đánh.
+
+- **G114 · Xóm người chơi ảo: nhiều người hơn, sống như người chơi** (Dat 02/01/2027: "Làm thêm nhiều người chơi ảo như người thật để game có nhiều người chơi"; ảnh `Docs/art/79_hang_xom.jpg`, `80_hang_xom_trong_game.jpg`)
+  - **1.200 người cùng lúc** (`Town`), trước là 600 cái tên không có đời sống. Mọi thứ tính ra từ số hiệu + giờ thật, không lưu gì, nên bạn bè, công viên, 1vs1 và máy chủ đều thấy đúng cùng 1 người đang làm đúng việc đó.
+
+    | Mỗi người có | Chi tiết |
+    |---|---|
+    | Bé riêng | DNA, tên, phụ kiện, hệ, nét riêng (G111). Bé lớn theo ngày thật: khoảng Baby 4%, Child 9%, Teen 17%, Adult 30%, Ultimate 40% |
+    | Giờ giấc | 5 nếp: dậy sớm, văn phòng, đi học, cú đêm, bận con nhỏ. Có ngày bận, giờ ngủ, cuối tuần chơi nhiều hơn. 21 giờ đông nhất (khoảng 10% cả xóm), 3 tới 5 giờ sáng gần như không ai |
+    | Việc đang làm | ở vườn, công viên, đi dạo, săn quái, 1vs1, leo tháp; vài phút đổi 1 việc. Bé chưa Teen thì không đấu, không leo tháp |
+    | Sức đấu | Elo, lực chiến theo tuổi bé, độ chăm, tay nghề; lên xuống từng ngày |
+    | Giọng nhắn tin | ấm áp, sôi nổi, nhắn cụt, hay đùa, dịu dàng |
+
+  - Người cũ nghỉ chơi, người mới vào: 40% ở 1 tới 4 tuần, còn lại 1 tới 5 tháng. Nhờ vậy lúc nào cũng có bé còn nhỏ.
+  - **Gặp họ ở đâu**
+
+    | Chỗ | Chưa có máy chủ | Có máy chủ |
+    |---|---|---|
+    | Bạn bè | tối đa 20 hàng xóm; ngày đầu 3 nhà sang làm quen, sau đó 1 hoặc 2 nhà mỗi ngày | bạn thật đứng trước, hàng xóm ở nhóm riêng, tối đa 10 và bớt dần theo số bạn thật |
+    | Quanh đây | mục mới: 3 người đang chơi lúc này, chạm để kết bạn. 5 phút đổi lượt | như bên |
+    | Nhắn tin | đang chơi thì trả lời sau vài giây, vắng thì vài phút, đang ngủ thì sáng dậy | như bên |
+    | Khiêu chiến | đang chơi thì nhận lời hoặc bận; vắng thì hỏi có đấu với bé do máy điều khiển không | như bên |
+    | Công viên | 4 bé lúc khuya tới 6 bé lúc đông, kể cả bé bạn; vào là có người sẵn, hết giờ chơi thì chào rồi về, người khác tới | như bên, người thật vào thì họ nhường chỗ |
+    | 1vs1 | ưu tiên người cùng giai đoạn, gần Elo, đang chơi; dùng đúng Elo và lực chiến của họ nếu vừa tầm | như bên |
+
+  - **Nhắn tin:** bắt ý câu bạn gõ (có dấu hay không dấu) rồi trả lời theo việc họ đang làm, tuổi bé, giờ trong ngày, không lặp câu vừa nói. Họ tự nhắn trước tối đa 4 lần / ngày cho cả xóm, cách nhau ít nhất 9 phút: bé lên giai đoạn, rủ ra công viên, kể chuyện, lâu không gặp. Rủ đấu tối đa 1 lần / ngày. Câu do mình soạn sẵn, **không dùng model AI**: model nhỏ dễ nói mình là người thật, và sức máy để dành cho não của bé. Đây là lời chủ nhà, không phải lời bé, nên không phạm luật "bé chỉ nói bằng AI".
+  - **Ở công viên** họ xử sự như người chơi: chào lại khi được chào, ra chỗ bạn rủ, nhận lời hay bận tùy người, chơi xong thì cười, không rủ dồn.
+  - **Thật thà với người chơi** (game có bán Ngọc và VIP):
+    - hồ sơ, khung nhắn tin, thẻ ở công viên, màn tìm thấy đối thủ đều ghi nhỏ "hàng xóm"; hỏi có phải người thật không thì họ nói không;
+    - không câu nào nhắc nạp, mua, VIP; không xin và không cho số điện thoại, địa chỉ; không tán tỉnh;
+    - số người thật ở công viên đếm riêng, không cộng hàng xóm;
+    - ai nhắn chuyện tự làm đau mình thì họ chỉ tới người giúp được (115, 111).
+  - **Không mở đường cày:** không Coin, giờ lớn, Elo. Điểm thân với cả xóm cộng lại tối đa 60 / ngày (mỗi nhà 20).
+  - **Bản cũ:** hàng xóm đã kết bạn giữ nguyên tên và bé. Máy chủ cũ với game mới: công viên vẫn chỉ 3 bé không tên chủ, 1vs1 không có chữ "hàng xóm". Bản mạng giữ 10.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

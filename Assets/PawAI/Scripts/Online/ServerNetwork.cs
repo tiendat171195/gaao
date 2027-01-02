@@ -416,6 +416,7 @@ namespace PawAI.Online
                 LearnedMask = p.LearnedMask & FeedSides.LearnedBits,
                 Moves = p.Moves,
                 IsGhost = false,
+                Near = p.Near,
             };
         }
 

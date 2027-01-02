@@ -1330,6 +1330,14 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Xóm 1.200 người chơi ảo, sống như người chơi** (Dat: "Làm thêm nhiều người chơi ảo như người thật để game có nhiều người chơi"; GDD **G114**, BUILD mục 44, ảnh `Docs/art/79_hang_xom.jpg`, `80_hang_xom_trong_game.jpg`)
+  - `Town` (ai, giờ nào chơi, đang làm gì, bé lớn tới đâu, Elo), `TownCrowd` (ra vào công viên), `NeighbourTalk` (nhắn tin), `LocalFriends` viết lại, `MixedFriends` (có máy chủ: bạn thật trước, hàng xóm sau). `ParkBot` xử sự như người chơi.
+  - Trước đó: hàng xóm ai cũng cùng tuổi bé mình, lúc nào cũng "đang vắng", trả lời vài câu chung; có máy chủ thì mục Bạn bè trống trơn.
+  - Dấu "hàng xóm" ở hồ sơ, chat, công viên, và nay cả 1vs1 (`OpponentInfo.Near`, `NetPlayer.Near`; trước máy chủ giấu việc đối thủ là ảo).
+  - Còn có thể làm: hàng xóm qua thăm vườn mình, để lại quà không có giá trị Coin; bảng xếp hạng (hiện game chưa có bảng nào).
+  - Công cụ: `UiPreview <thư mục> townscenes 2027-01-02T20:30 9` ra file cảnh vài bé hàng xóm đang chơi giờ đó; `UiPreview` nay gộp cả `Online`.
+  - Test: 2.204 logic (35 mới), 97 UiTap (4 mới), 20 GardenTap, 71 server, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Editor, Android, iOS) đều qua.
+  - Chưa chạy trong Unity thật, máy chủ thật, điện thoại thật. Cần đo: 6 bé ở công viên nặng bao nhiêu so với 4.
 - **02/01/2027 — Bé mang nét riêng ra công viên và nhà bạn** (Dat: "Làm tiếp"; GDD **G111**, ảnh `Docs/art/77_gap_nhau_khac_tinh.jpg`)
   - `PetWays` (9 mức tính nết + nết riêng, mã ≤ 20 ký tự) đi kèm `NetTicket.Ways` → `ParkPet.Ways` và thẻ bạn bè. `MannerRules.From` tính dáng điệu từ 9 mức đó, vườn và máy bạn dùng chung.
   - `PlayDate`: chào, chọn trò, thắng / thua, liếm, hát, khoe nết riêng theo từng bé; không biết nét thì chạy y như trước. `PlayActor` diễn 7 kiểu đáp + 12 cử chỉ riêng. Hàng xóm có nét theo DNA.

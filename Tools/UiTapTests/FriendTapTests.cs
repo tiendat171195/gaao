@@ -55,6 +55,27 @@ namespace UiPreview.Tests
         }
 
         [TestCaseSource(nameof(Sizes))]
+        public void Neighbours_have_their_own_group_and_open(int w, int h, int top, int bottom)
+        {
+            Screen.Set(w, h, top, bottom);
+            var log = new List<string>();
+            FriendsPage page = Program.SampleFriends(false);
+            GardenUi.ShowFriends(() => page, new FriendsActs { Open = id => log.Add(id) });
+            UiDump.Run(0.6f);
+            Assert.That(UiTap.Faults(), Is.Empty);
+            Assert.That(UiTap.Sees("Hàng xóm của game"));
+            Assert.That(UiTap.Sees("Bạn của bạn"), Is.False, "không có bạn thật thì không để nhóm trống");
+            Assert.That(UiTap.TapText("Khoai2k9"));
+            Assert.That(log, Is.EqualTo(new[] { "home-7" }));
+
+            page = Program.SampleFriends(true);
+            page.Version = 1;
+            UiDump.Run(0.2f);
+            Assert.That(UiTap.Sees("Bạn của bạn"), "có máy chủ: bạn thật đứng trước, hàng xóm nhóm riêng");
+            Assert.That(UiTap.Sees("Hàng xóm của game"));
+        }
+
+        [TestCaseSource(nameof(Sizes))]
         public void Talk_sends_and_shows_the_new_line(int w, int h, int top, int bottom)
         {
             Screen.Set(w, h, top, bottom);

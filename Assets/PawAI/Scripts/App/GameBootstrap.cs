@@ -259,7 +259,9 @@ namespace PawAI.App
                 if (Features.Friends)
                 {
                     serverNet.KeepOnline = true;   // bạn bè thấy mình đang chơi, tin nhắn + lời khiêu chiến tới ngay
-                    _social = new SocialService(new ServerFriends(api, serverNet, () => _online.State == OnlineState.Online));
+                    // bạn thật đứng trước, hàng xóm của game theo sau cho đỡ vắng (GDD G114)
+                    _social = new SocialService(new MixedFriends(new ServerFriends(api, serverNet, () => _online.State == OnlineState.Online),
+                                                                 new LocalFriends(save, time, new SeededRandom(rng.NextUInt()), cfg, SceneFlow.MyFriendPet)));
                 }
                 _online.Start();
                 Debug.Log("[PawAI] Máy chủ: " + url);
@@ -267,7 +269,7 @@ namespace PawAI.App
             else
             {
                 _net = new LocalNetworkManager(time, new SeededRandom(rng.NextUInt()), cfg);
-                if (Features.Friends) _social = new SocialService(new LocalFriends(save, time, new SeededRandom(rng.NextUInt()), cfg, SceneFlow.MyFriendPet, () => rank.Elo));
+                if (Features.Friends) _social = new SocialService(new LocalFriends(save, time, new SeededRandom(rng.NextUInt()), cfg, SceneFlow.MyFriendPet));
                 Debug.Log("[PawAI] Chưa cấu hình máy chủ: chơi offline, PvP với người chơi ảo trên máy");
             }
             Services.Register(_net);
