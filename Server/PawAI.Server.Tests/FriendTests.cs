@@ -91,17 +91,23 @@ namespace PawAI.Server.Tests
                 MakeFriends(a, b);
                 Assert.IsNull(List(a).Friends[0].Pet);
                 var card = new FriendPet { Ticket = NetTicket.From(b.Ticket()), Decor = 6 };
-                card.Ticket.Ways = PawAI.Pet.PetWays.Neighbour("bơ", 3).Write();
+                card.Ticket.Ways = PetWays.Neighbour("bơ", 3).Write();
+                card.Ticket.Board = BoardMind.Make(0.9f, null).Write();
                 Assert.IsTrue(Ask<FriendChat>(b, d => b.Api.PutPet(card, d)).Ok);
                 FriendPet seen = List(a).Friends[0].Pet;
                 Assert.AreEqual(card.Ticket.Ways, seen.Ticket.Ways, "G111: qua thăm thấy đúng nét của bé bạn");
+                Assert.AreEqual(card.Ticket.Board, seen.Ticket.Board, "G113: bé bạn khôn cỡ nào đi theo thẻ");
+                Assert.AreEqual(0.9f, BoardMind.Read(seen.Ticket.Board, null).Wit, 0.03f);
+                card.Ticket.Board = "<size=99>";
+                Assert.IsTrue(Ask<FriendChat>(b, d => b.Api.PutPet(card, d)).Ok);
+                Assert.IsNull(List(a).Friends[0].Pet.Ticket.Board, "sai khuôn thì bỏ, máy bạn tự đoán");
                 Assert.AreEqual("Bơ", seen.Ticket.PetName);
                 Assert.AreEqual(6, seen.Decor);
                 Assert.AreEqual(b.Pets.DnaCode, seen.Ticket.DnaCode);
                 card.Ticket.Stats.Atk = NetProto.Bits(99999f);
                 Assert.AreEqual(400, Ask<FriendChat>(b, d => b.Api.PutPet(card, d)).Status, "chỉ số ăn gian bị từ chối");
 
-                FriendsReply r = Ask<FriendsReply>(a, d => a.Api.Visited(b.Id, new VisitReport { Chase = 2, Lick = 1 }, d)).Value;
+                FriendsReply r = Ask<FriendsReply>(a, d => a.Api.Visited(b.Id, new VisitReport { Chase = 1, Lick = 1, Board = 1 }, d)).Value;
                 Assert.AreEqual(6, r.Gained);
                 Assert.AreEqual(6, r.Friends[0].Bond);
                 Assert.AreEqual(FriendRules.PointsPerDay - 6, Ask<FriendsReply>(a, d => a.Api.Visited(b.Id, new VisitReport { Spar = 900 }, d)).Value.Gained, "mỗi ngày có mức tối đa");
@@ -109,7 +115,7 @@ namespace PawAI.Server.Tests
                 FriendInfo atB = List(b).Friends[0];
                 Assert.AreEqual(FriendRules.PointsPerDay, atB.Bond);
                 Assert.AreEqual(2, atB.Unread);
-                StringAssert.Contains("rượt đuổi, liếm lông", Ask<FriendChat>(b, d => b.Api.Chat(a.Id, d)).Value.Lines[0].Text);
+                StringAssert.Contains("rượt đuổi, liếm lông cho nhau, chơi cờ ca-rô", Ask<FriendChat>(b, d => b.Api.Chat(a.Id, d)).Value.Lines[0].Text);
                 Assert.IsTrue(Ask<FriendChat>(b, d => b.Api.PutPet(new FriendPet(), d)).Ok);
                 Assert.IsNull(List(a).Friends[0].Pet, "bé mất thì thẻ bé cũng đi");
             }

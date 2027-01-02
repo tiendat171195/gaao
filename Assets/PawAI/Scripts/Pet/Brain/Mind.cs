@@ -69,6 +69,9 @@ namespace PawAI.Pet
         /// <summary>G109, Decide: các lựa chọn là nết riêng bé sắp có (không phải việc làm ngay).</summary>
         public bool Ritual;
 
+        /// <summary>G113, Decide: các lựa chọn là ô cờ ca-rô bé sắp vạch.</summary>
+        public bool Board;
+
         /// <summary>Reflect: ngày được ngẫm (yyyy-MM-dd), tên ngày ("Thứ năm 26/11"), trời hôm đó, trang nhật ký luật viết (sự kiện trong ngày).</summary>
         public string Day;
         public string DayTitle;

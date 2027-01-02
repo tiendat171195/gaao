@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using PawAI.Core.Unity;
 using PawAI.Garden.View;
+using PawAI.Pet;
 using PawAI.Walk.View;
 using UnityEngine;
 
@@ -89,6 +91,7 @@ namespace UiPreview
                 VisitHud v = VisitHud.Create("Vườn nhà Minh Khang", "Mochi và Bơ · Bạn thân");
                 v.Say("Mochi rượt Bơ chạy quanh bãi cỏ!");
             });
+            BoardHuds();
             Park("vien_dao", p => p.Note("Chạm bãi cỏ để dắt Mochi đi, chạm bé khác để rủ chơi"));
             Park("vien_noi", p => p.TogglePhrases());
             Park("vien_cho", p => p.TogglePlaces());
@@ -97,6 +100,45 @@ namespace UiPreview
             Park("vien_hangxom", p => p.ShowCard(new ParkCard { Title = "Rủ bé Mít chơi gì?", Sub = "Bé của Mẹ Bống · hàng xóm của game", Friend = "Kết bạn với Mẹ Bống" }));
             Park("vien_choi", p => p.Tell("Mochi rượt Bơ chạy quanh bãi cỏ!", true));
         }
+
+        /// <summary>
+        /// Cờ ca-rô lúc thăm vườn (G113): mây suy nghĩ trên đầu 2 bé. Ảnh nền: 3d/co_*.png = GardenShot -cpu -board=... góc at_-0.2_-5.45_0_50_12.5
+        /// cỡ 1080x1920, nên máy quay ở đây đặt y như vậy để mây rơi đúng đầu bé. Chữ trong mây chỉ là ví dụ (máy này không chạy được LLM).
+        /// </summary>
+        private static void BoardHuds()
+        {
+            ThoughtBoard Cells(string nine, int mark, int look, bool chosen = false) => new ThoughtBoard
+            {
+                Cells = nine.Select(c => c == 'X' ? 1 : c == 'O' ? 2 : 0).ToArray(), Mark = mark, Look = look, Chosen = chosen,
+            };
+            BoardHud("co_khon", 0, new PetThought { Key = "board", Board = Cells("OO..X....", 1, 2, true) }, false, "Mochi thấy Bơ sắp thắng, chạy tới chặn!");
+            BoardHud("co_kho", 0, new PetThought { Key = "board", Pics = { ThoughtPic.Ball } }, false, "Mochi đang nghĩ đâu đâu...");
+            BoardHud("co_ai", 0, new PetThought { Key = "board", Board = Cells("X...O....", 1, 8) }, true, "Mochi nhìn kỹ cả bàn...");
+            BoardHud("co_chu", 0, new PetThought { Key = "board", Board = Cells("X...O....", 1, 8, true), Words = "Góc này kẹp được bạn Bơ nè" }, false, "Mochi chọn một góc.");
+            BoardHud("co_thang", 0, new PetThought { Key = "say", Words = "Con thắng rồi, mẹ thấy chưa" }, false, "Mochi thắng! Mochi 1, Bơ 0.");
+        }
+
+        private static void BoardHud(string name, int who, PetThought t, bool busy, string say) => Garden(name, h =>
+        {
+            UnityEngine.Object.Destroy(h.gameObject);
+            Camera cam = Camera.main;
+            Vector3 was = cam.transform.position;
+            Quaternion turn = cam.transform.rotation;
+            float fov = cam.fieldOfView;
+            cam.fieldOfView = 40f;
+            cam.transform.rotation = Quaternion.Euler(50f, 0f, 0f);
+            cam.transform.position = new Vector3(-0.2f, 0.5f, -5.45f) - cam.transform.forward * 12.5f;
+            VisitHud v = VisitHud.Create("Vườn nhà Minh Khang", "Mochi và Bơ · Bạn thân");
+            v.Nature(who, PawAI.Core.Unity.Prim.Hex(CoatLook.EyeHex[0]), Personality.Curious);
+            v.Say(say);
+            v.Think(who, t, busy);
+            Vector3 head = new Vector3(who == 0 ? -1.43f : 1.03f, 0.68f, -5.45f), p = cam.WorldToScreenPoint(head);
+            head = cam.ScreenPointToRay(new Vector3(p.x - 540f, p.y - 960f, 0f)).GetPoint(p.z);   // giao diện xem thử lấy gốc ở giữa màn
+            for (int i = 0; i < 40; i++) v.TickCloud(who, cam, head, 1f / 20f);
+            cam.transform.position = was;
+            cam.transform.rotation = turn;
+            cam.fieldOfView = fov;
+        }, "3d/" + name + ".png");
 
         /// <summary>Công viên (G108). Bảng tên, câu nói đặt tại chỗ cố định thay cho vị trí trên đầu bé.</summary>
         private static void Park(string name, Action<ParkHud> then) => Garden(name, h =>

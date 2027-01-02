@@ -123,7 +123,7 @@ namespace PawAI.Pet
 
         // ------------------------------------------------------------------ chơi với bé khác
 
-        /// <summary>Bé thích trò này tới đâu (1 = bình thường). `act` = số của MeetAct: 1 rượt đuổi, 2 đánh đùa, 3 liếm lông, 4 nằm cạnh, 5 nhảy nhót, 6 hát đối.</summary>
+        /// <summary>Bé thích trò này tới đâu (1 = bình thường). `act` = số của MeetAct: 1 rượt đuổi, 2 đánh đùa, 3 liếm lông, 4 nằm cạnh, 5 nhảy nhót, 6 hát đối, 8 cờ ca-rô.</summary>
         public static float Like(Manner m, int act)
         {
             if (m == null) return 1f;
@@ -136,6 +136,7 @@ namespace PawAI.Pet
                 case 4: v = 0.65f * m.Lazy + 0.35f * m.Close; break;
                 case 5: v = 0.55f * m.Energy + 0.45f * m.Close; break;
                 case 6: v = (m.Chatty - 0.2f) / 0.8f; break;
+                case 8: v = 0.55f * m.Curious + 0.25f * m.Rival + 0.2f * (1f - m.Energy); break;   // tò mò, hiếu thắng, ngồi yên được
                 default: return 1f;
             }
             return 0.25f + 3f * v * v;

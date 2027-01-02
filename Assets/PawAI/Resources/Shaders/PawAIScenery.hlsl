@@ -10,6 +10,8 @@
 //   _PawAIWeather    x = mưa 0..1, y = bề mặt ướt 0..1 (sẫm màu + bóng), z = mây che 0..1, w = gió giật 0..1 (GardenAtmosphere)
 //   _PawAICloudShadow xy = độ trôi bóng mây (m), z = 1 / cỡ đám mây (m), w = độ đậm bóng 0..1 (0 = tắt)
 //   _PawAICloudTex   ảnh bóng mây lặp liền (R = mật độ mây)
+//   _PawAIBoard      xy = tâm bàn cờ vẽ trên đất (x, z), z = nửa cạnh khoảng đất (m), w = cỏ đã bị cào tróc 0..1 (G113; 0 = không có)
+//   _PawAIBoardY     độ cao mặt đất ở đó
 //   _PawAIBush0/1    xyz = tâm bụi đang rung (bé chui vào / đi xuyên qua), w = độ rung 0..1 (16/12)
 // Mọi biến mới mặc định 0 → không đổi gì (cảnh cũ vẫn y như trước khi chưa có GardenAtmosphere).
 #ifndef PAWAI_SCENERY_INCLUDED
@@ -30,6 +32,8 @@ float4 _PawAICloudShadow;
 float4 _PawAIBush0;
 float4 _PawAIBush1;
 float4 _PawAINear;
+float4 _PawAIBoard;
+float _PawAIBoardY;
 TEXTURE2D(_PawAICloudTex);
 SAMPLER(sampler_PawAICloudTex);
 
@@ -133,6 +137,16 @@ float3 PawAIPetPush(float3 positionWS, float weight)
     k *= k;
     float3 dirH = dist > 1e-3 ? d / dist : float3(0.0, 0.0, 0.0);
     return (dirH * 0.16 + float3(0.0, -0.06, 0.0)) * k * weight;
+}
+
+// Cỏ + hoa dại ở chỗ 2 bé cào ra làm bàn cờ: kéo hẳn xuống dưới mặt đất, ra tới mép thì cao dần lại như cũ. Tán cây trên cao không bị đụng tới.
+float3 PawAIBoardPress(float3 positionWS)
+{
+    if (_PawAIBoard.w <= 0.001) return float3(0.0, 0.0, 0.0);
+    float size = _PawAIBoard.z, r = size * 0.45, up = positionWS.y - _PawAIBoardY;
+    float2 q = abs(positionWS.xz - _PawAIBoard.xy) - (size - r);
+    float outside = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r + 0.05 * sin(positionWS.x * 7.0 + 1.3) * sin(positionWS.z * 8.0);
+    return float3(0.0, -(up + 0.12) * step(up, 0.6) * _PawAIBoard.w * (1.0 - smoothstep(-0.07, 0.07, outside)), 0.0);
 }
 
 // Camera đi dạo thấp ngang tầm bé (23/12): cỏ lau, hoa cao giữa ống kính và bé rẽ sang 2 bên + cúi xuống, như người đi sau lưng bé gạt cỏ.

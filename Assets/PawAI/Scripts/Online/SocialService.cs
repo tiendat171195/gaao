@@ -276,7 +276,7 @@ namespace PawAI.Online
             if (t == null) return "-";
             var sb = new StringBuilder();
             sb.Append(t.PetName).Append('|').Append(t.DnaCode).Append('|').Append(t.Stage).Append('|').Append(t.Form).Append('|').Append(t.Accessory).Append('|')
-              .Append(t.LearnedMask).Append('|').Append(t.Moves).Append('|').Append(p.Decor).Append('|').Append(t.Ways);
+              .Append(t.LearnedMask).Append('|').Append(t.Moves).Append('|').Append(p.Decor).Append('|').Append(t.Ways).Append('|').Append(t.Board);
             if (t.Stats != null)
             {
                 FighterStats s = t.Stats.ToStats();

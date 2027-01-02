@@ -50,7 +50,26 @@ namespace PawAI.App
         {
             NetTicket t = NetTicket.From(MyTicket());
             t.Ways = MyWays()?.Write();
+            t.Board = MyBoardMind()?.Write();
             return t;
+        }
+
+        /// <summary>G113: bé mình khôn cỡ nào lúc chơi cờ, tính từ bộ não.</summary>
+        private static BoardMind MyBoardMind()
+        {
+            var pets = _services.Get<PetService>();
+            return pets.HasPet ? BoardMind.Of(pets.Brain, pets.Current.Hidden?.Seed ?? 1U, (int)(pets.Current.Growth?.Stage ?? EvolutionStage.Baby)) : null;
+        }
+
+        /// <summary>Panel DEV: bé mình chơi cờ cỡ nào (khôn chung, 5 điều đã biết, thành tích, lượt hỏi AI hôm nay).</summary>
+        public static string BoardForDebug()
+        {
+            BoardMind m = MyBoardMind();
+            if (m == null) return "chưa có bé";
+            BoardMemory k = _services.Get<PetService>().Brain?.Board ?? new BoardMemory();
+            string S(BoardSkill s) => Mathf.RoundToInt(m[s] * 100f).ToString();
+            return $"khôn {Mathf.RoundToInt(m.Wit * 100f)} · nhìn ra nước thắng {S(BoardSkill.Finish)}, chặn {S(BoardSkill.Block)}, chọn ô tốt {S(BoardSkill.Place)}, giăng bẫy {S(BoardSkill.Trap)}, tính trước {S(BoardSkill.Foresee)}" +
+                   $" · thắng {k.Wins} thua {k.Losses} / {k.Games} ván · hôm nay hỏi AI {k.AsksToday} nước";
         }
 
         /// <summary>G111: nét của bé mình lúc này, tính từ bộ não.</summary>
@@ -71,10 +90,15 @@ namespace PawAI.App
             GardenUi.Close();
             VisitView v = Garden.BeginVisit(new VisitPlan
             {
-                Mine = new VisitGuest { Name = pets.Current.Name, Dna = pets.Current.Dna, Look = evo.Look, Stage = evo.Stage, Ways = mine },
-                Theirs = new VisitGuest { Name = "Trái Tính", Dna = pets.Current.Dna, Look = evo.Look, Stage = evo.Stage, Ways = PetWays.Opposite(mine) },
+                Mine = new VisitGuest { Name = pets.Current.Name, Dna = pets.Current.Dna, Look = evo.Look, Stage = evo.Stage, Ways = mine, Mind = MyBoardMind() },
+                Theirs = new VisitGuest
+                {
+                    Name = "Trái Tính", Dna = pets.Current.Dna, Look = evo.Look, Stage = evo.Stage, Ways = PetWays.Opposite(mine),
+                    Mind = BoardMind.Make(MyBoardMind().Wit > 0.5f ? 0.12f : 0.9f, PetWays.Opposite(mine).Manner),   // bé mình khôn thì gặp bé khờ, và ngược lại
+                },
                 Title = "DEV: 2 bé trái tính", Sub = MannerRules.Describe(PetWays.Opposite(mine).Manner), Bond = 1,
             }, () => Visiting = false);
+            BoardBrain(v, "Trái Tính");
             return Visiting = v != null;
         }
 
@@ -529,21 +553,45 @@ namespace PawAI.App
             var evo = _services.Get<EvolutionService>();
             OpponentInfo o = SocialService.Opponent(f, _services.Get<GameConfig>());
             FriendBond bond = FriendRules.Level(f.Bond);
+            PetWays theirs = PetWays.Read(f.Pet.Ticket.Ways);
             _visit = new VisitReport();
             GardenUi.Close();
             GardenUi.ClearNotices();
             PawAI.Walk.View.WalkPostcardView.HideNow();
             VisitView v = Garden.BeginVisit(new VisitPlan
             {
-                Mine = new VisitGuest { Name = me.Name, Dna = me.Dna, Look = evo.Look, Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None, Stage = evo.Stage, Ways = MyWays() },
-                Theirs = new VisitGuest { Name = o.PetName, Dna = o.Dna, Look = BotPlayers.LookFor(o.Stage, o.Form, _services.Get<GameConfig>().Evolution), Accessory = o.Accessory, Stage = o.Stage, Ways = PetWays.Read(f.Pet.Ticket.Ways) },
+                Mine = new VisitGuest { Name = me.Name, Dna = me.Dna, Look = evo.Look, Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None, Stage = evo.Stage, Ways = MyWays(), Mind = MyBoardMind() },
+                Theirs = new VisitGuest
+                {
+                    Name = o.PetName, Dna = o.Dna, Look = BotPlayers.LookFor(o.Stage, o.Form, _services.Get<GameConfig>().Evolution), Accessory = o.Accessory, Stage = o.Stage, Ways = theirs,
+                    Mind = BoardMind.Read(f.Pet.Ticket.Board, theirs?.Manner) ?? (f.IsNear() ? BoardMind.Neighbour(o.DnaCode, theirs?.Manner, (int)o.Stage) : BoardMind.Guess(theirs?.Manner, (int)o.Stage)),
+                },
                 Title = "Vườn nhà " + f.Name,
                 Sub = me.Name + " và " + o.PetName + " · " + FriendRules.NameOf(bond),
                 Bond = (int)bond,
                 Decor = f.Pet.Decor,
                 Played = Count,
             }, () => VisitClosed(f.Id, me.Name, o.PetName));
+            BoardBrain(v, o.PetName);
             Visiting = v != null;
+        }
+
+        /// <summary>
+        /// G113 · Nối bộ não của bé mình vào ván cờ ca-rô: AI trên máy chọn giữa mấy ô bé thấy hay như nhau, xong ván thì bé nhớ thắng thua + bài học,
+        /// và AI nói 1 câu về ván vừa rồi. Máy chưa có AI thì bé vẫn nghĩ bằng não, chỉ không có chữ.
+        /// </summary>
+        private static void BoardBrain(VisitView v, string foe)
+        {
+            if (v == null || !_services.TryGet(out BrainService brain)) return;
+            PlayDate date = v.Date;
+            date.AskMind = brain.AskBoard;
+            date.LessonUsed += brain.UsedLesson;
+            date.BoardPlayed += g =>
+            {
+                brain.KeepBoard(g, date.Mine.Mind?.Wit ?? 0.5f);
+                brain.AskWrite(BoardRules.EndFacts(g, 0, foe), words => { if (v != null) v.Speak(words); }, () => v != null);
+            };
+            v.Closing += () => brain.RememberBoard(foe, date.BoardWins(0), date.BoardWins(1), date.BoardDraws);
         }
 
         private static void Count(MeetAct a)
@@ -556,6 +604,7 @@ namespace PawAI.App
                 case MeetAct.Cuddle: _visit.Cuddle++; break;
                 case MeetAct.Romp: _visit.Romp++; break;
                 case MeetAct.Sing: _visit.Sing++; break;
+                case MeetAct.Board: _visit.Board++; break;
             }
         }
 

@@ -366,6 +366,9 @@ namespace PawAI.Online
         /// <summary>G111: nét riêng của bé (<see cref="PetWays"/>), chỉ gửi khi ra công viên / cho bạn qua thăm. null = không gửi (tìm trận, bản cũ).</summary>
         public string Ways;
 
+        /// <summary>G113: bé khôn cỡ nào + đã biết gì về cờ ca-rô (<see cref="BoardMind"/>), chỉ gửi kèm thẻ cho bạn qua thăm. null = bản cũ, máy bạn đoán theo nét riêng.</summary>
+        public string Board;
+
         public static NetTicket From(MatchTicket t) => new NetTicket
         {
             PetName = t.PetName,

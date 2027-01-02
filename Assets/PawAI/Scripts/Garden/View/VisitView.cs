@@ -51,13 +51,22 @@ namespace PawAI.Garden.View
         private VisitHud _hud;
         private Camera _cam;
         private GardenCamera _camCtl;
+        private BoardView _board;
+        private MeetIdea _idea;
+        private PetThought _thought;
+        private string _ideaWords, _speech;
+        private bool _ideaBusy;
+        private float _chosenT;
         private IPointerInput _input;
         private bool _two, _orbit, _down;
         private float _wheelIdle;
         private Vector2 _downAt;
         private double _downTime;
 
-        /// <summary>Điểm camera nhìn theo: giữa 2 bé.</summary>
+        /// <summary>Sắp về nhà (gọi đúng 1 lần, trước khi dọn).</summary>
+        public event Action Closing;
+
+        /// <summary>Điểm camera nhìn theo: giữa 2 bé, lúc chơi cờ thì giữa bàn cờ.</summary>
         public Transform Focus { get; private set; }
 
         public PlayDate Date => _date;
@@ -83,6 +92,9 @@ namespace PawAI.Garden.View
             v._hud = VisitHud.Create(plan.Title, plan.Sub);
             v._hud.Asked += v._date.Ask;
             v._hud.Leave += leave;
+            v._board = BoardView.Create(go.transform);
+            v.Nature(0, plan.Mine);
+            v.Nature(1, plan.Theirs);
             return v;
         }
 
@@ -90,13 +102,32 @@ namespace PawAI.Garden.View
         {
             var a = new Actor
             {
-                Model = new MeetPet { Pos = at, Goal = at, Face = look, Walk = PlayActor.Pace(cfg, g.Stage, false, g.Ways), Run = PlayActor.Pace(cfg, g.Stage, true, g.Ways), Ways = g.Ways },
+                Model = new MeetPet { Pos = at, Goal = at, Face = look, Walk = PlayActor.Pace(cfg, g.Stage, false, g.Ways), Run = PlayActor.Pace(cfg, g.Stage, true, g.Ways), Ways = g.Ways, Mind = g.Mind },
                 View = PlayActor.Create(transform, name, g, _cam, p => StepGrounds.Garden(GardenGround.Terrain, p.ToGround(), false), 0.7f),
             };
             NVec2 d = look - at;
             a.Root.SetPositionAndRotation(at.ToGarden(), Quaternion.LookRotation(new Vector3(d.X, 0f, d.Y)));
             Measure(a, 1f);
             return a;
+        }
+
+        private void Nature(int who, VisitGuest g)
+        {
+            _hud.Nature(who, g.Dna != null ? DnaVisuals.Eye(g.Dna) : UiTheme.InkAccent, ThoughtRules.Leaning(g.Ways?.Manner));
+        }
+
+        /// <summary>Về nhà: báo cho nơi gọi biết buổi chơi đã xong.</summary>
+        public void Close()
+        {
+            Action done = Closing;
+            Closing = null;
+            done?.Invoke();
+        }
+
+        /// <summary>Bé nhà mình nói 1 câu (bộ não AI viết): hiện trong mây trên đầu bé, đợi bé nghĩ xong nước cờ nếu đang dở.</summary>
+        public void Speak(string words)
+        {
+            if (!string.IsNullOrEmpty(words)) _speech = words;
         }
 
         private void OnDestroy()
@@ -110,11 +141,22 @@ namespace PawAI.Garden.View
             float dt = Mathf.Min(0.05f, Time.deltaTime);
             ReadInput();
             _date.Update(dt);
-            while (_date.TryBeat(out MeetBeat b)) _a[b.Who].View.Play(b);
+            while (_date.TryBeat(out MeetBeat b))
+            {
+                _a[b.Who].View.Play(b);
+                if (b.Cue == MeetCue.Dig || b.Cue == MeetCue.Scratch) Scratch(_a[b.Who], b.Cue == MeetCue.Dig, b.Arg);
+            }
             NVec2 apart = _date.Apart() * Mathf.Min(1f, dt * 10f);
-            for (int i = 0; i < 2; i++) Move(_a[i], i == 0 ? apart : -apart, dt);
-            for (int i = 0; i < 2; i++) Pose(_a[i], _a[1 - i], dt);
-            Vector3 mid = (_a[0].Root.position + _a[1].Root.position) * 0.5f;
+            for (int i = 0; i < 2; i++) 
+            {
+                Move(_a[i], i == 0 ? apart : -apart, dt);
+                _a[i].Root.position += Vector3.up * _board.Lift(_a[i].Model.Pos);
+            }
+            bool board = _date.Act == MeetAct.Board && _date.Board != null;
+            for (int i = 0; i < 2; i++) Pose(_a[i], _a[1 - i], board ? Watch(_a[i], _a[1 - i]) : null, dt);
+            _board.Show(_date.Board, dt);
+            Think(dt);
+            Vector3 mid = board ? _date.Board.Center.ToGarden() : (_a[0].Root.position + _a[1].Root.position) * 0.5f;
             Focus.position = Vector3.Lerp(Focus.position, mid, 1f - Mathf.Exp(-3.5f * dt));
             _hud.Say(_date.Say);
         }
@@ -143,7 +185,7 @@ namespace PawAI.Garden.View
             a.View.Avatar.SetMoveSpeed(speed);
         }
 
-        private static void Pose(Actor a, Actor other, float dt)
+        private static void Pose(Actor a, Actor other, Vector3? see, float dt)
         {
             MeetPet m = a.Model;
             float speed = a.Vel.magnitude;
@@ -155,7 +197,7 @@ namespace PawAI.Garden.View
             if (speed > 0.3f) a.View.Hush();
             a.View.Avatar.SetPetted(Mathf.Max(a.Enjoy, a.View.Glad));
             a.View.Avatar.SetLook(a.View.Look(a.Enjoy, lie, speed > 0.06f));
-            a.View.Avatar.LookAt(lie || a.Enjoy > 0.3f || a.View.Turned ? (Vector3?)null : other.View.Avatar.HeadTop);
+            a.View.Avatar.LookAt(lie || a.Enjoy > 0.3f || a.View.Turned ? (Vector3?)null : see ?? other.View.Avatar.HeadTop);
             if (a.View.Full != null)
             {
                 a.View.Full.SetProwl(a.Crouch);
@@ -169,6 +211,73 @@ namespace PawAI.Garden.View
             a.View.Measure(k);
             a.Model.Reach = a.View.Reach;
             a.Model.Half = a.Model.Reach * 0.4f;
+        }
+
+        // ------------------------------------------------------------------ cờ ca-rô (G113)
+
+        /// <summary>Lúc chơi cờ mắt bé nhìn đúng ô đang ngó; lơ đãng thì nhìn lên trời; quay sang bé kia thì nhìn mặt bé kia.</summary>
+        private Vector3? Watch(Actor a, Actor other)
+        {
+            NVec2 f = a.Model.Face;
+            if ((f - other.Model.Pos).Length() < 0.3f) return null;
+            bool away = _date.Idea != null && _date.Idea.Dream != ThoughtPic.None && !_date.Idea.Chosen && (_date.Idea.Who == 0 ? _date.Mine : _date.Theirs) == a.Model;
+            return f.ToGarden(away ? 1.5f : 0.03f);
+        }
+
+        /// <summary>1 nhát cào: đất văng ra ở chân trước, hất về phía bụng bé.</summary>
+        private void Scratch(Actor a, bool dig, int side)
+        {
+            void Throw()
+            {
+                Vector3 f = a.Root.forward, paw = a.Root.position + f * (a.Model.Reach * 0.62f) + a.Root.right * (side == 0 ? -0.05f : 0.05f);
+                _board.Dust(GardenGround.Snap(paw, 0.02f), dig ? -f : -f * 0.6f, dig);
+            }
+            if (a.Model.Moving) Throw();
+            else a.View.Later(dig ? 0.38f : 0.2f, Throw);
+        }
+
+        /// <summary>Mây suy nghĩ của bé đang tới lượt: bàn cờ nhỏ với ô đang ngó (hoặc chuyện đang mơ), 3 chấm + chữ chỉ khi bộ não AI chạy thật.</summary>
+        private void Think(float dt)
+        {
+            MeetIdea now = _date.Idea;
+            if (now != _idea)
+            {
+                if (_idea != null) _hud.Think(_idea.Who, null, false);
+                _idea = now;
+                _chosenT = 0f;
+                _thought = null;
+            }
+            if (now != null)
+            {
+                bool fresh = _thought == null;
+                if (fresh)
+                {
+                    _thought = new PetThought { Key = "board" };
+                    if (now.Dream != ThoughtPic.None) _thought.Pics.Add(now.Dream);
+                    else _thought.Board = new ThoughtBoard { Cells = now.Cells, Mark = now.Who + 1 };
+                }
+                if (_thought.Board != null)
+                {
+                    _thought.Board.Look = now.Looking;
+                    _thought.Board.Chosen = now.Chosen;
+                }
+                if (now.Chosen) _chosenT += dt;
+                if (_chosenT > (now.Words != null ? 3.8f : 1.3f)) _hud.Think(now.Who, null, false);   // quyết rồi thì mây tan, bé đi vạch
+                else if (fresh || _ideaBusy != now.Busy || _ideaWords != now.Words)
+                {
+                    _ideaBusy = now.Busy;
+                    _thought.Words = _ideaWords = now.Words;
+                    _hud.Think(now.Who, _thought, now.Busy);
+                    if (now.Words != null) _a[now.Who].View.Voice(VoiceMood.Talk, 0.28f);
+                }
+            }
+            if (_speech != null && (now == null || now.Who != 0))
+            {
+                _hud.Think(0, new PetThought { Key = "say", Words = _speech }, false);
+                _a[0].View.Voice(VoiceMood.Talk, 0.32f);
+                _speech = null;
+            }
+            for (int i = 0; i < 2; i++) _hud.TickCloud(i, _cam, _a[i].View.Avatar.HeadTop, dt);
         }
 
         // ------------------------------------------------------------------ chạm

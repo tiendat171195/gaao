@@ -1330,6 +1330,13 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Cờ ca-rô vẽ trên đất vườn** (GDD **G113**, BUILD mục 43, ảnh `Docs/art/81_co_ca_ro.jpg`; Dat: "Làm thêm trò tic tac toe khi bé qua vườn nhau ... Bé chơi bằng brain ai của mình, tùy bé thông minh hay ko")
+  - Luật + đầu óc chơi cờ: `BoardMind.cs` (C# thuần). Diễn biến: `PlayDate.Board.cs`. Nền đất: `BoardBed` (lưới ~13.000 đỉnh, tính ở luồng phụ) + `BoardView`; cỏ rạp bằng biến shader `_PawAIBoard` (Grass, Foliage). Mây có bàn cờ nhỏ: `PetThought.Board`. AI chọn ô: `BrainService.AskBoard` (`MindKind.Decide` với `Board = true`). Lưu ở `BrainData.Board`, mất theo bé.
+  - Máy chủ: thêm `NetTicket.Board` (lọc mã) và `VisitReport.Board`, không đổi bảng dữ liệu, số phiên bản mạng vẫn 10. **Phải đưa máy chủ mới lên** thì bé của bạn mới chơi đúng sức và trò này mới được tính điểm thân.
+  - Xem thử: `Tools/GardenShot -board=... -cats=...` (ảnh), `-visit=khôn mình,khôn bạn,mầm[,ai]` (chạy đúng `VisitView` trọn buổi, in câu kể + mây); `UiPreview co_*`.
+  - Chưa chạy trong Unity thật và với model AI thật: chưa biết AI chọn ô và nói câu có hay không.
+  - Test: 2.222 logic (16 mới), 97 UiTap, 20 GardenTap, 71 server, AsmdefCheck, NetStandardCheck, UnityCompileCheck (Editor, Android, iOS) đều qua. Shader mới chỉ kiểm cú pháp phần vừa sửa, chưa chạy `Tools/ShaderPreview`.
+  - Còn có thể làm: cho chơi ở công viên (cần 2 máy thấy cùng nước đi), chủ chơi với bé ngay trong vườn nhà.
 - **02/01/2027 — Xóm 1.200 người chơi ảo, sống như người chơi** (Dat: "Làm thêm nhiều người chơi ảo như người thật để game có nhiều người chơi"; GDD **G114**, BUILD mục 44, ảnh `Docs/art/79_hang_xom.jpg`, `80_hang_xom_trong_game.jpg`)
   - `Town` (ai, giờ nào chơi, đang làm gì, bé lớn tới đâu, Elo), `TownCrowd` (ra vào công viên), `NeighbourTalk` (nhắn tin), `LocalFriends` viết lại, `MixedFriends` (có máy chủ: bạn thật trước, hàng xóm sau). `ParkBot` xử sự như người chơi.
   - Trước đó: hàng xóm ai cũng cùng tuổi bé mình, lúc nào cũng "đang vắng", trả lời vài câu chung; có máy chủ thì mục Bạn bè trống trơn.

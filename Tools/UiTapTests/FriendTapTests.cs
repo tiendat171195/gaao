@@ -149,8 +149,9 @@ namespace UiPreview.Tests
             hud.Say("Mochi và Bơ nhìn nhau dò xét...");
             UiDump.Run(0.5f);
             Assert.That(UiTap.Faults(), Is.Empty);
-            foreach (MeetAct a in VisitHud.Acts) Assert.That(UiTap.TapText(VisitHud.NameOf(a)), a.ToString());
-            Assert.That(log, Is.EqualTo(VisitHud.Acts));
+            foreach (MeetAct a in VisitHud.GardenActs) Assert.That(UiTap.TapText(VisitHud.NameOf(a)), a.ToString());
+            Assert.That(log, Is.EqualTo(VisitHud.GardenActs));
+            Assert.That(VisitHud.GardenActs, Is.EquivalentTo(VisitHud.Acts.Append(MeetAct.Board)), "vườn nhà bạn có đủ trò của công viên + cờ ca-rô");
             Assert.That(Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(g => g.name == "Face" && g.transform.parent.name.StartsWith("Act")).Select(g => g.color).Distinct().Count(), Is.EqualTo(1));
             Assert.That(UiTap.TapText("Về nhà"));
             Assert.That(left);

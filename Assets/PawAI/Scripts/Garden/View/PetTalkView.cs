@@ -262,15 +262,18 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Đầu bé nằm ở đâu trên màn hình (đơn vị giao diện, tính từ tâm vùng an toàn); false = sau lưng camera.</summary>
-        private bool OnScreen(Vector3 world, out Vector2 at, out float zoom)
+        private bool OnScreen(Vector3 world, out Vector2 at, out float zoom) => OnScreen(_cam, _area, world, out at, out zoom);
+
+        /// <summary>Điểm trong cảnh → chỗ trên giao diện + mức phóng theo độ xa (dùng chung với mây của 2 bé lúc thăm vườn, G113).</summary>
+        public static bool OnScreen(Camera cam, RectTransform area, Vector3 world, out Vector2 at, out float zoom)
         {
             at = Vector2.zero;
             zoom = 1f;
-            if (_cam == null || _area == null) return false;
-            Vector3 p = _cam.WorldToScreenPoint(world);
+            if (cam == null || area == null) return false;
+            Vector3 p = cam.WorldToScreenPoint(world);
             if (p.z <= 0.1f) return false;
             zoom = Mathf.Clamp(RefDistance / p.z, 0.8f, 1.3f);
-            Vector3 l = _area.InverseTransformPoint(new Vector3(p.x, p.y, 0f));   // canvas phủ màn hình: toạ độ thế giới của giao diện = điểm ảnh
+            Vector3 l = area.InverseTransformPoint(new Vector3(p.x, p.y, 0f));   // canvas phủ màn hình: toạ độ thế giới của giao diện = điểm ảnh
             at = new Vector2(l.x, l.y);
             return true;
         }

@@ -53,6 +53,7 @@ namespace PawAI.Garden.View
         public void EndVisit()
         {
             if (Visit == null) return;
+            Visit.Close();
             Destroy(Visit.gameObject);
             Visit = null;
             if (_guestDecor != null) Destroy(_guestDecor.gameObject);

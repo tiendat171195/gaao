@@ -687,7 +687,7 @@ Thử nhanh: bảng DEV ▸ tab Bé ▸ **Lúc bạn vắng**: 30 giây, 2 phút
 Chưa có máy chủ thì thử được bước 1 và 2 với "hàng xóm" của game. Từ bước 3 cần 2 điện thoại và máy chủ bản mới (`Server/README.md` mục 9).
 
 1. Chân mèo ▸ **Bạn bè**: danh sách, 1 người bạn, khung nhắn tin không bị cắt chữ, bàn phím không che ô gõ.
-2. **Qua nhà chơi**: 2 bé chạm mũi chào rồi tự chơi, bấm đủ 6 nút. **Về nhà**: vườn, rau, đồ trang trí, bé của mình trở lại y như cũ.
+2. **Qua nhà chơi**: 2 bé chạm mũi chào rồi tự chơi, bấm đủ 7 nút (cờ ca-rô: mục 43). **Về nhà**: vườn, rau, đồ trang trí, bé của mình trở lại y như cũ.
 3. 2 máy: máy A chép mã, máy B dán vào **Thêm bạn**, máy A nhận. Nhắn qua lại: tin tới ngay, có chấm đỏ khi chưa đọc.
 4. **Khiêu chiến** (bé 2 bên từ Teen): máy kia hiện thẻ mời, nhận lời thì vào trận, hết trận ghi "không tính Elo", Coin không đổi. Vừa chăm bé xong mời ngay có thể thấy "Đang gửi dữ liệu bé" 1 thoáng.
 5. Tắt app máy B rồi khiêu chiến từ máy A: game hỏi có đấu với bé do máy điều khiển không.
@@ -728,6 +728,20 @@ Thử nhanh, không cần máy chủ: bảng DEV ▸ tab Vườn ▸ **Bộ não
 5. Cần **máy chủ bản mới** + 2 điện thoại: nuôi 2 bé bằng 2 nút **Nuôi thử** khác nhau rồi cùng vào công viên. Máy này thấy bé máy kia đúng nét, 2 máy diễn giống nhau.
 6. Qua thăm bạn: bé của bạn cư xử đúng như lúc ở nhà bạn. Thẻ bé gửi lên trong vòng 20 giây sau khi đổi tính nết.
 7. Đủ 8 bé ở công viên: fps không tụt so với mục 40.
+
+## 43. Cờ ca-rô trên đất vườn (GDD G113)
+
+Thử nhanh, không cần máy chủ: bảng DEV ▸ tab Vườn ▸ **Bộ não AI** ▸ **Gặp bé trái tính** ▸ **Cờ ca-rô**. Bé của bạn khôn thì gặp bé khờ, và ngược lại. Dòng **Cờ ca-rô** ở tab đó cho biết bé đang khôn cỡ nào, đã biết gì, thắng thua bao nhiêu.
+
+1. Cỏ tróc ra từng mảng, mép đất lẫn vào cỏ, không có viền thẳng, không nhấp nháy. Không còn cọng cỏ, bông hoa nào đâm xuyên lên trong bàn cờ. Lòng rãnh màu đất, không lòi màu cỏ.
+2. Chân bé kéo tới đâu nét hiện tới đó, đất văng ngay chân trước. Bé đứng trên mặt đất, không chìm chân.
+3. Mây trên đầu mỗi bé: ô sáng trong bàn cờ nhỏ khớp với ô bé vạch sau đó. Mây không che nút, không ra ngoài màn hình.
+4. Có bộ não AI: mây có 3 chấm rồi hiện câu bé nghĩ, bé vạch đúng ô sáng. Xem câu có hợp nước cờ không, chờ có lâu quá không (tối đa 7 giây).
+5. Xem 4, 5 ván: bé khờ có lúc quên chặn, mơ tới chuyện khác; bé khôn chặn và giăng bẫy. Thua vì quên chặn thì ván sau có lúc "nhớ ván trước".
+6. Đang chơi dở bấm trò khác: cỏ mọc lại nhanh, 2 bé sang trò mới, không kẹt. Bấm lại **Cờ ca-rô** lúc đất chưa liền cỏ: lùa đất xóa dấu, chơi tiếp.
+7. Ban đêm, trời mưa, bóng cây: bàn cờ vẫn đọc được. fps lúc 2 bé đang cào đất không tụt.
+8. Về nhà: bãi cỏ vườn mình nguyên vẹn. Hỏi bé trong chat "hôm nay chơi gì với bạn".
+9. Cần **máy chủ bản mới** + 2 điện thoại: qua thăm bạn thấy bé bạn chơi đúng sức của nó; bên bạn có dòng "chơi cờ ca-rô".
 
 ## 44. Xóm người chơi ảo (GDD G114)
 

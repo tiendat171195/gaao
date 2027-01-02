@@ -7,8 +7,8 @@ using PawAI.Pet;
 
 namespace PawAI.Garden
 {
-    /// <summary>Trò 2 bé chơi với nhau lúc qua nhà bạn (G103).</summary>
-    public enum MeetAct { Greet = 0, Chase = 1, Spar = 2, Lick = 3, Cuddle = 4, Romp = 5, Sing = 6, Rest = 7 }
+    /// <summary>Trò 2 bé chơi với nhau lúc qua nhà bạn (G103). Board = cờ ca-rô vẽ trên đất (G113), chỉ có ở vườn nhà bạn.</summary>
+    public enum MeetAct { Greet = 0, Chase = 1, Spar = 2, Lick = 3, Cuddle = 4, Romp = 5, Sing = 6, Rest = 7, Board = 8 }
 
     /// <summary>Dáng giữ lâu của 1 bé (View diễn).</summary>
     public enum MeetPose { Stand = 0, Crouch = 1, Sit = 2, Lie = 3, Belly = 4 }
@@ -21,6 +21,9 @@ namespace PawAI.Garden
 
         /// <summary>G111: cử chỉ của nết riêng (Arg = RitualAct).</summary>
         Quirk = 17,
+
+        /// <summary>G113: cào đất bằng 2 chân trước / vạch 1 nét bằng móng (Arg: 0 trái, 1 phải).</summary>
+        Dig = 18, Scratch = 19,
     }
 
     public readonly struct MeetBeat
@@ -55,6 +58,9 @@ namespace PawAI.Garden
         /// <summary>G111: nét riêng của bé. null = chưa biết (máy / máy chủ bản cũ).</summary>
         public PetWays Ways;
 
+        /// <summary>G113: đầu óc chơi cờ của bé (bé nhà mình tính từ não). null = đoán theo nét riêng.</summary>
+        public BoardMind Mind;
+
         // ---- PlayDate ghi
         public Vector2 Goal;
         public bool Moving;
@@ -76,7 +82,7 @@ namespace PawAI.Garden
     /// thắng thì khoe gì, thua thì dỗi hay làm hòa đều theo tính nết; tới lúc thì làm nết riêng. Không biết nét bé nào thì chạy y như trước.
     /// Đường đi, hình, tiếng do View lo; ở đây chỉ quyết ai làm gì, lúc nào.
     /// </summary>
-    public sealed class PlayDate
+    public sealed partial class PlayDate
     {
         /// <summary>Bãi chơi: giữa bãi cỏ trước vườn, chỗ trống nhất (xa ao, nhà, quầy).</summary>
         public static readonly Vector2 Field = new Vector2(-0.2f, -4.6f);
@@ -88,7 +94,7 @@ namespace PawAI.Garden
         private readonly IRandom _rng;
         private readonly Stack<IEnumerator> _run = new Stack<IEnumerator>();
         private readonly Queue<MeetBeat> _beats = new Queue<MeetBeat>();
-        private readonly int[] _done = new int[8];
+        private readonly int[] _done = new int[9];
         private readonly string[] _name;
         private float _dt;
         private MeetAct? _ask;
@@ -182,6 +188,7 @@ namespace PawAI.Garden
         {
             _dt = Math.Max(0f, Math.Min(0.1f, dt));
             Tired = Math.Max(0f, Tired - _dt * 0.008f);
+            TickBoard();
             for (int guard = 0; guard < 16 && _run.Count > 0; guard++)   // vào cảnh con thì chạy luôn trong khung này
             {
                 IEnumerator top = _run.Peek();
@@ -241,6 +248,7 @@ namespace PawAI.Garden
                 case MeetAct.Cuddle: return Cuddle();
                 case MeetAct.Romp: return Romp();
                 case MeetAct.Sing: return Sing();
+                case MeetAct.Board: return PlayBoard();
                 default: return Rest(3f);
             }
         }
@@ -252,7 +260,7 @@ namespace PawAI.Garden
             float fresh = 1f - Tired;
             float[] w =
             {
-                0f, 1.1f * fresh, 0.9f * fresh, Warmth >= LickFrom ? 0.5f + 0.6f * Warmth : 0f, Warmth >= CuddleFrom ? 0.15f + 0.9f * Tired : 0f, 0.5f * fresh, 0.35f, 0f,
+                0f, 1.1f * fresh, 0.9f * fresh, Warmth >= LickFrom ? 0.5f + 0.6f * Warmth : 0f, Warmth >= CuddleFrom ? 0.15f + 0.9f * Tired : 0f, 0.5f * fresh, 0.35f, 0f, 0.7f,
             };
             if (_own)
                 for (int i = 1; i < w.Length; i++) w[i] *= 0.5f * (PetWays.Like(_m[0], i) + PetWays.Like(_m[1], i));

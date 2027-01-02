@@ -118,6 +118,7 @@ namespace PawAI.Server
                     pet.Ticket.PetName = NetProto.CleanName(pet.Ticket.PetName) ?? "Thú";
                     pet.Decor &= 0xFFFF;
                     pet.Ticket.Ways = PetWays.Clean(pet.Ticket.Ways);   // G111: nét riêng, sai khuôn thì bỏ
+                    pet.Ticket.Board = BoardMind.Clean(pet.Ticket.Board);   // G113: đầu óc chơi cờ
                 }
                 store.PutPet(p.Id, pet?.Ticket != null ? pet : null, time.UtcNow);
                 return Json(new FriendChat());
