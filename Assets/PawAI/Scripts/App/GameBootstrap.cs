@@ -28,6 +28,8 @@ namespace PawAI.App
         private TutorialService _tutorial;
         private MobileNotificationScheduler _notifyOs;
         private NotificationService _notifications;
+        private MobilePushTokens _pushTokens;
+        private VisitPush _visitPush;   // báo về máy khi có bạn xin qua chơi (GDD G117)
         private BrainService _brain;
         private InstinctService _instinct;
         private ThoughtService _thoughts;
@@ -458,6 +460,17 @@ namespace PawAI.App
             };
             Services.Register(_notifications);
             _notifications.OnForeground();
+            if (_online != null && Features.Friends)
+            {
+                _pushTokens = new MobilePushTokens();
+                _visitPush = new VisitPush(_online.Api, _pushTokens)
+                {
+                    Account = () => _online.Connected ? _online.PlayerId : null,
+                    Wanted = () => _notifications.VisitsOn,
+                    OffsetMinutes = () => (int)LocalOffset().TotalMinutes,
+                };
+                Services.Register(_visitPush);
+            }
             Debug.Log("[PawAI] Ví: " + economy.Coins + " Coin · quảng cáo còn " + economy.AdsLeftToday + "/" + economy.MaxAdsPerDay + " lượt hôm nay");
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -529,6 +542,8 @@ namespace PawAI.App
             _social?.Update(Time.unscaledDeltaTime);   // bạn bè: danh sách, tin nhắn
             _net?.Update();   // tìm trận / nhịp trận PvP (mạng giả lập: người chơi ảo vào hàng chờ)
             _notifyOs?.Tick();   // chờ người chơi trả lời hộp thoại xin quyền thông báo
+            _pushTokens?.Tick();
+            _visitPush?.Update(Time.unscaledDeltaTime);
             _mindHost?.Tick(Time.unscaledDeltaTime);   // tải model, nạp model khi bé cần nghĩ, giải phóng khi nghỉ lâu
             SceneFlow.TickHud(Time.unscaledDeltaTime);   // thanh nhỏ trên cùng của vườn (Phase 18)
             if (_notifications != null && SceneFlow.AtGarden && !GardenUi.IsOpen)

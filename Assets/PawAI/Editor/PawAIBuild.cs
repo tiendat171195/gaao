@@ -109,7 +109,7 @@ namespace PawAI.EditorTools
 
         private static void BuildIos(bool dev)
         {
-            if (!Prepare(BuildTargetGroup.iOS, BuildTarget.iOS, "iOS Build Support"))
+            if (!Prepare(BuildTargetGroup.iOS, BuildTarget.iOS, "iOS Build Support", !dev))
                 return;
             if (!ModelTextureCheck.BeforeBuild()) return;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, PackageName);
@@ -124,7 +124,7 @@ namespace PawAI.EditorTools
         // ------------------------------------------------------------------
 
         /// <summary>Kiểm tra đã cài module + đã chạy Setup, đặt phần cài đặt chung, chuyển nền tảng. false = không build.</summary>
-        private static bool Prepare(BuildTargetGroup group, BuildTarget target, string module)
+        private static bool Prepare(BuildTargetGroup group, BuildTarget target, string module, bool release = false)
         {
             string problem = null;
             if (!BuildPipeline.IsBuildTargetSupported(group, target))
@@ -147,7 +147,7 @@ namespace PawAI.EditorTools
             // Máy chủ riêng: bản Dev được nối http:// (máy Mac trong nhà, vd http://192.168.1.10:5080);
             // bản Release bắt buộc https:// (máy chủ thật sau Caddy). Android / iOS mặc định chặn http.
             PlayerSettings.insecureHttpOption = InsecureHttpOption.DevelopmentOnly;
-            NotificationSetup.Apply();   // thông báo nhắc chăm thú: icon Android + cài đặt package
+            NotificationSetup.Apply(release);   // thông báo nhắc chăm thú: icon Android + cài đặt package
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
             if (icon != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);   // icon mặc định mọi nền tảng
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };

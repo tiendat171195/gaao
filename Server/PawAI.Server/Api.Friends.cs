@@ -23,13 +23,42 @@ namespace PawAI.Server
     ///   PUT    /v1/me/gate                đóng / mở cổng vườn (G116); đóng thì khách đang ở trong chơi nốt rồi về
     ///   POST   /v1/friends/{id}/knock     cổng đóng: xin qua chơi (hiệu lực 15 phút); DELETE = rút lời xin
     ///   POST   /v1/friends/{id}/knock/answer   trả lời người xin qua nhà mình
+    ///   GET    /v1/push                   máy chủ gửi được thông báo đẩy tới loại máy nào (G117)
+    ///   PUT    /v1/me/push                địa chỉ nhận thông báo của máy này; DELETE = tắt
     ///   PUT    /v1/me/pet                 bé của mình lúc này (bạn qua thăm / khiêu chiến lúc mình vắng thì gặp bé này)
     /// </summary>
     public static partial class Api
     {
+        private static void MapPush(WebApplication app, GameStore store, ITimeProvider time)
+        {
+            PushSender sender = app.Services.GetRequiredService<PushSender>();
+            app.MapGet("/v1/push", (HttpContext ctx) => Auth(ctx, store, time) == null ? Unauthorized() : Json(sender.Info));
+
+            app.MapPut("/v1/me/push", async (HttpContext ctx) =>
+            {
+                PlayerRow p = Auth(ctx, store, time);
+                if (p == null) return Unauthorized();
+                PushTarget t = await ReadAsync<PushTarget>(ctx);
+                if (!sender.Accepts(t)) return Err(400, "bad", "Máy chủ chưa gửi được thông báo tới máy này");
+                t.OffsetMinutes = Math.Clamp(t.OffsetMinutes, -14 * 60, 14 * 60);
+                store.SetPush(p.Id, t, time.UtcNow);
+                return Json(sender.Info);
+            });
+
+            app.MapDelete("/v1/me/push", (HttpContext ctx) =>
+            {
+                PlayerRow p = Auth(ctx, store, time);
+                if (p == null) return Unauthorized();
+                store.ClearPush(p.Id);
+                return Json(sender.Info);
+            });
+        }
+
         private static void MapFriends(WebApplication app, GameStore store, PvpHub hub, ITimeProvider time, ILogger log)
         {
             GameConfig cfg = app.Services.GetRequiredService<GameConfig>();
+            PushService push = app.Services.GetRequiredService<PushService>();
+            MapPush(app, store, time);
 
             IResult Everything(string me, int gained = 0)
             {
@@ -78,6 +107,7 @@ namespace PawAI.Server
                     case KnockResult.TooManyWaiting: return Err(409, "full", "Nhà này đang có nhiều người xin qua quá, lát nữa thử lại nhé");
                 }
                 Poke(id);
+                push.Knocked(p.Id, id);   // không ở trong game thì báo về điện thoại (G117)
                 return Everything(p.Id);
             });
 

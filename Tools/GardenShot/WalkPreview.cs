@@ -254,7 +254,7 @@ internal static class WalkPreview
         {
             ForcedForDebug = args.Contains("-rain") ? WeatherKind.Showers : args.Contains("-drizzle") ? WeatherKind.Drizzle : args.Contains("-snow") ? WeatherKind.Snow : WeatherKind.Sunny,
         };
-        if (!args.Contains("-noseason")) rain.Season = _ => PawAI.Core.YearSeason.Spring;
+        if (!args.Contains("-noseason")) rain.Season = _ => GardenShot.GardenProgram.SeasonArg(args);
         var cat = new GameObject("Pet").AddComponent<ActorModel>();
         cat.Path = "Pets/Species/Cat_Teen";
         cat.Height = 0.62f;
@@ -315,7 +315,7 @@ internal static class WalkPreview
             var cycle = new DayCycle(() => DateTime.Now) { DebugHour = p.Length > 1 ? float.Parse(p[1], CultureInfo.InvariantCulture) : 12f };
             var old = stage.GetComponentsInChildren<WalkSkyView>(true).FirstOrDefault();
             if (old != null) old.gameObject.SetActive(false);
-            WalkSkyView sky = WalkSkyView.Create(stage.transform, prep.Scene, cam, cycle, rain, () => cat.transform.position);
+            WalkSkyView sky = WalkSkyView.Create(stage.transform, prep.Scene, cam, cycle, rain, () => cat.transform.position, stage.GetComponentsInChildren<WalkWorld>(true).First().Season);
             foreach (WalkAir v in stage.GetComponentsInChildren<WalkAir>(true)) v.gameObject.SetActive(false);
             foreach (WalkNookView v in stage.GetComponentsInChildren<WalkNookView>(true)) v.gameObject.SetActive(false);
             foreach (WalkLife v in stage.GetComponentsInChildren<WalkLife>(true)) v.gameObject.SetActive(false);

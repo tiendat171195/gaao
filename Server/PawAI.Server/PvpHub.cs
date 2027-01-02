@@ -41,6 +41,11 @@ namespace PawAI.Server
 
         public bool IsClosed => _cts.IsCancellationRequested || _closeAfterFlush;
 
+        /// <summary>Lần cuối máy này nhắn gì đó (Environment.TickCount64). Đang mở game thì cứ 5 giây nhắn 1 lần, ẩn app là im.</summary>
+        public long HeardAt => Interlocked.Read(ref _heardAt);
+
+        private long _heardAt = Environment.TickCount64;
+
         public void Send(NetMsg m) => Send(NetProto.Write(m));
 
         public void Send(string json)
@@ -102,6 +107,7 @@ namespace PawAI.Server
                     {
                         WebSocketReceiveResult r = await _ws.ReceiveAsync(new ArraySegment<byte>(buffer), cts.Token);
                         if (r.MessageType == WebSocketMessageType.Close) return null;
+                        Interlocked.Exchange(ref _heardAt, Environment.TickCount64);
                         message.Write(buffer, 0, r.Count);
                         if (message.Length > NetProto.MaxMessageBytes) return null;
                         if (!r.EndOfMessage) continue;
@@ -149,6 +155,9 @@ namespace PawAI.Server
         public int OnlineCount => _online.Count;
 
         public bool IsOnline(string playerId) => playerId != null && _online.ContainsKey(playerId);
+
+        /// <summary>Máy của người chơi có nhắn gì từ lúc đó không: kết nối của game đang ẩn vẫn treo một lúc nên chỉ xem "đang nối" thì chưa đủ.</summary>
+        public bool HeardSince(string playerId, long tick) => playerId != null && _online.TryGetValue(playerId, out PvpConnection c) && c.HeardAt > tick;
 
         /// <summary>Gửi 1 tin tới người chơi nếu họ đang mở game (vắng thì thôi: lần sau mở danh sách bạn sẽ thấy).</summary>
         public void Push(string playerId, NetMsg m)

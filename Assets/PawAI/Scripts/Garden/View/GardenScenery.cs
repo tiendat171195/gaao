@@ -30,6 +30,9 @@ namespace PawAI.Garden.View
             public int State = -1;
         }
 
+        /// <summary>4 chỗ bày đồ theo mùa (G118).</summary>
+        public readonly SeasonProps Season = new SeasonProps();
+
         public GardenTerrain Terrain { get; private set; }
         public SceneryPlan Plan { get; private set; }
 

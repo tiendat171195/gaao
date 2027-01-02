@@ -210,6 +210,9 @@ namespace PawAI.Garden.Scenery
                 float path = PathDistance(mid);
                 if (path > 2.2f && !rnd.Chance(0.25f)) continue;   // phần lớn mọc ven lối
                 if (!Free(mid, 0.25f, true, false, 0.4f)) continue;
+                bool dig = false;
+                foreach (Vector2 d in l.DigSpots) dig |= Vector2.Distance(d, mid) < 1.3f;   // không mọc trên ụ đất bé đào
+                if (dig) continue;
                 int n = 3 + rnd.Int(3), tone = rnd.Int(SpringGen.Variants);
                 for (int i = 0; i < n && list.Count < most; i++)
                 {

@@ -246,6 +246,7 @@ namespace PawAI.Garden.View
         private void SeasonStep(float dt, bool paused)
         {
             _blooms.Show(_spring > 0.5f && !paused);
+            _scenery.Season.Show(_weather != null ? _weather.SeasonNow : null);   // chậu quất, người tuyết... theo mùa (G118)
             _leaves.Spring = _look.Spring > 0f;
             _leaves.Drift(dt, paused ? 0f : _look.Petals * (_low ? 0.5f : 1f));
             Camera cam = Camera.main;

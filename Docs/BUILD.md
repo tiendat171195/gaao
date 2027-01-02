@@ -793,3 +793,36 @@ Thử nhanh, không cần máy chủ: bảng DEV ▸ Thời tiết có nút **Tu
 4. Đêm: chạm cỏ thì đom đóm bay lên.
 5. **fps lúc tuyết rơi** ở cả vườn lẫn đường dạo, trên máy yếu nhất bạn có.
 6. Máy chủ bản mới: chạy lệnh `season winter` (Server/README mục 10), mở lại app: sổ thời tiết ghi "Mùa đông". Nhớ đặt lại `season spring`.
+
+## 48. Báo về điện thoại khi có bạn xin qua chơi (GDD G117)
+
+Chưa cài gì thì game build và chạy như trước, chỉ là không có loại thông báo này và Cài đặt không có hàng **Bạn xin qua chơi**.
+
+**iPhone:**
+
+1. Làm 3 bước iPhone ở `Server/README.md` mục 12 (khóa `.p8`, Key ID, Team ID), đưa máy chủ bản mới lên.
+2. Unity ▸ menu **PawAI ▸ Thông báo đẩy iPhone**: bấm cho có dấu tick. Lựa chọn này nhớ trên máy bạn, không lên git.
+3. Build iOS lại, mở Xcode, chọn Team là tài khoản trả phí. Tab **Signing & Capabilities** phải có mục **Push Notifications**.
+4. Mở game, cho phép thông báo, đợi vài giây. Bảng DEV ▸ **Thông báo** phải ghi "Bạn xin qua chơi (máy chủ gửi): đã đăng ký".
+5. Máy A đóng cổng rồi thoát hẳn game. Máy B bấm **Xin qua chơi**. Khoảng 10 giây sau máy A phải có thông báo, giờ ghi trong đó là 15 phút sau lúc xin. Chạm vào thì vào game, cờ hòm thư đang dựng.
+6. Máy A mở game sẵn, B xin qua: không được có thông báo của máy, chỉ có câu trong game.
+7. B rút rồi xin lại vài lần: máy A chỉ kêu 1 lần trong 1 giờ. Muốn thử lại ngay: trên máy chủ xóa bảng `push_log`.
+
+| Thấy gì | Cách xử lý |
+|---|---|
+| Xcode: *Personal development teams do not support the Push Notifications capability* | Apple ID miễn phí không dùng được. Bỏ tick menu ở bước 2 rồi build lại |
+| Bảng DEV ghi "máy chủ chưa cài cho máy này" | Nhật ký máy chủ có dòng `Thông báo đẩy: ... iPhone tắt`: thiếu khóa hoặc thiếu 1 trong 2 mã |
+| Ghi "chưa xin được địa chỉ" | Máy đang chặn thông báo, hoặc bản build chưa bật menu ở bước 2 |
+| Đã đăng ký mà không tới | Xem nhật ký máy chủ, dòng `Apple từ chối thông báo`. Đang từ 22:00 tới 08:00 thì game cố ý im |
+
+**Android:** máy chủ gửi được rồi, nhưng game chưa nhận được vì thiếu thư viện `com.google.firebase:firebase-messaging` của Google (Android không có cách nào khác để đánh thức 1 app đang tắt trong vài phút). Đây là gói ngoài nên chưa tự thêm. Thêm xong thì làm tiếp 3 bước Android ở `Server/README.md` mục 12. Máy Android không có Google Play, hoặc đang ở mạng chặn Google (Trung Quốc), sẽ không nhận được.
+
+**Khai với cửa hàng:** bật loại thông báo này thì phần quyền riêng tư của Play Console và App Store phải khai thêm "mã thiết bị" (địa chỉ nhận thông báo), dùng cho chức năng của app, không dùng để quảng cáo.
+
+## 49. Vật phẩm theo mùa (GDD G118)
+
+1. Bảng DEV ▸ Thời tiết: bấm lần lượt **Xuân / Hạ / Thu / Đông**. 4 chỗ trong vườn đổi món ngay: cạnh luống rau, bãi cỏ trước chòi ngủ, bờ hồ phía trước, sân sau giữa cối xay và sân tập. Bé đi vòng qua, không xuyên.
+2. Đi dạo ở mỗi mùa: cứ chừng 35 đến 40 m gặp 1 món cạnh lối, không chắn đường, không bị bụi hoa che.
+3. Mở Console: không có dòng báo thiếu model `Spring_`, `Summer_`, `Autumn_`, `Winter_`.
+
+Sửa bảng mùa (`SeasonAssets.cs`) xong thì in lại tài liệu: `dotnet run --project Tools/GardenPreview -- --seasons`.

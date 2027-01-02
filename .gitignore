@@ -62,8 +62,11 @@ crashlytics-build.properties
 /Server/*/TestResults/
 /Server/PawAI.Server/data/
 /Server/.env
-# khóa kiểm biên lai nạp tiền: KHÔNG BAO GIỜ đưa lên git
+# khóa kiểm biên lai nạp tiền, khóa gửi thông báo đẩy: KHÔNG BAO GIỜ đưa lên git
 /Server/secrets/
+*.p8
+google-services.json
+*firebase-adminsdk*.json
 
 # ---- Python / Blender ----
 __pycache__/

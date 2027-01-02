@@ -106,10 +106,7 @@ namespace PawAI.Server
         private readonly ILogger _log;
         private readonly HttpClient _http;
         private readonly X509Certificate2 _appleRoot;
-        private readonly string _googleEmail, _googleKeyId, _googleTokenUri, _googlePem;
-        private readonly SemaphoreSlim _tokenGate = new SemaphoreSlim(1, 1);
-        private string _token;
-        private DateTime _tokenUntil;
+        private readonly GoogleAccount _google;
 
         public ReceiptVerifier(ServerOptions opt, ITimeProvider time, ILoggerFactory logs)
         {
@@ -121,13 +118,8 @@ namespace PawAI.Server
             if (!string.IsNullOrWhiteSpace(opt.GoogleKeyFile))
                 try
                 {
-                    JObject key = JObject.Parse(File.ReadAllText(opt.GoogleKeyFile));
-                    _googleEmail = (string)key["client_email"];
-                    _googleKeyId = (string)key["private_key_id"];
-                    _googlePem = (string)key["private_key"];
-                    _googleTokenUri = (string)key["token_uri"] ?? "https://oauth2.googleapis.com/token";
-                    using (RSA rsa = RSA.Create()) rsa.ImportFromPem(_googlePem);   // khóa hỏng thì biết ngay lúc mở máy chủ
-                    Google = !string.IsNullOrEmpty(_googleEmail);
+                    _google = new GoogleAccount(opt.GoogleKeyFile, Scope);   // khóa hỏng thì biết ngay lúc mở máy chủ
+                    Google = true;
                 }
                 catch (Exception e)
                 {
@@ -180,7 +172,7 @@ namespace PawAI.Server
                 string url = PublisherApi + Uri.EscapeDataString(_opt.GooglePackage) + "/purchases/productsv2/tokens/" + Uri.EscapeDataString(r.Proof);
                 using (var req = new HttpRequestMessage(HttpMethod.Get, url))
                 {
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await GoogleTokenAsync());
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await _google.TokenAsync(_http, _time.UtcNow));
                     using (HttpResponseMessage res = await _http.SendAsync(req))
                     {
                         string body = await res.Content.ReadAsStringAsync();
@@ -229,7 +221,7 @@ namespace PawAI.Server
                 string url = PublisherApi + Uri.EscapeDataString(_opt.GooglePackage) + "/purchases/voidedpurchases" + (page == null ? "" : "?token=" + Uri.EscapeDataString(page));
                 using (var req = new HttpRequestMessage(HttpMethod.Get, url))
                 {
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await GoogleTokenAsync());
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await _google.TokenAsync(_http, _time.UtcNow));
                     using (HttpResponseMessage res = await _http.SendAsync(req))
                     {
                         if (!res.IsSuccessStatusCode) throw new InvalidOperationException("Google Play trả " + (int)res.StatusCode);
@@ -242,45 +234,6 @@ namespace PawAI.Server
                 }
             } while (!string.IsNullOrEmpty(page));
             return list;
-        }
-
-        /// <summary>Vé vào Google (sống ~1 giờ, giữ lại dùng chung): ký 1 JWT bằng khóa của tài khoản dịch vụ rồi đổi lấy vé.</summary>
-        private async Task<string> GoogleTokenAsync()
-        {
-            await _tokenGate.WaitAsync();
-            try
-            {
-                DateTime now = _time.UtcNow;
-                if (_token != null && now < _tokenUntil) return _token;
-                long iat = NetProto.ToMs(now) / 1000;
-                string head = Base64Url(Encoding.UTF8.GetBytes(new JObject { ["alg"] = "RS256", ["typ"] = "JWT", ["kid"] = _googleKeyId }.ToString(Newtonsoft.Json.Formatting.None)));
-                string claims = Base64Url(Encoding.UTF8.GetBytes(new JObject
-                {
-                    ["iss"] = _googleEmail, ["scope"] = Scope, ["aud"] = _googleTokenUri, ["iat"] = iat, ["exp"] = iat + 3600,
-                }.ToString(Newtonsoft.Json.Formatting.None)));
-                string signature;
-                using (RSA rsa = RSA.Create())
-                {
-                    rsa.ImportFromPem(_googlePem);
-                    signature = Base64Url(rsa.SignData(Encoding.ASCII.GetBytes(head + "." + claims), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
-                }
-                var form = new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["grant_type"] = "urn:ietf:params:oauth:grant-type:jwt-bearer", ["assertion"] = head + "." + claims + "." + signature,
-                });
-                using (HttpResponseMessage res = await _http.PostAsync(_googleTokenUri, form))
-                {
-                    if (!res.IsSuccessStatusCode) throw new InvalidOperationException("Google không cấp vé cho tài khoản dịch vụ (" + (int)res.StatusCode + ")");
-                    JObject o = JObject.Parse(await res.Content.ReadAsStringAsync());
-                    _token = (string)o["access_token"];
-                    _tokenUntil = now.AddSeconds(Math.Max(60, ((int?)o["expires_in"] ?? 3600) - 300));
-                    return _token;
-                }
-            }
-            finally
-            {
-                _tokenGate.Release();
-            }
         }
 
         // ------------------------------------------------------------------ App Store
@@ -361,8 +314,6 @@ namespace PawAI.Server
             return payload;
         }
 
-        public static string Base64Url(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-
         private static byte[] FromBase64Url(string s)
         {
             s = s.Replace('-', '+').Replace('_', '/');
@@ -373,7 +324,6 @@ namespace PawAI.Server
         {
             _http.Dispose();
             _appleRoot?.Dispose();
-            _tokenGate.Dispose();
         }
     }
 }

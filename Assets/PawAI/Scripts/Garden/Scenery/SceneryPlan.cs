@@ -833,6 +833,7 @@ namespace PawAI.Garden.Scenery
             // chân đồ cảnh (đèn đá, thùng nước, chậu, kệ củi, nhà chim) + 4 góc cầu gỗ: vài khóm nép vào cho món như mọc lên từ vườn
             foreach (DressingSpot d in GardenSpots.Dressing)
             {
+                if (SeasonAssets.SpotOf(d.Slot) >= 0) continue;   // đồ theo mùa: để trống chân cho người tuyết, bể phao...
                 bool shade = d.Slot == "Garden_StoneLantern" || d.Slot == "Garden_Barrel" || d.Slot == "Garden_WoodPile";
                 int n = d.Slot == "Garden_Pots" ? 3 : 5;
                 float a0 = rnd.Range(0f, 2f * Pi);

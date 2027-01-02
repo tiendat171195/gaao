@@ -21,7 +21,7 @@ def opt(name, default):
     return v
 
 
-TEX, PNG = opt('--tex', 1024), opt('--png', '')
+TEX, PNG, SPP = opt('--tex', 1024), opt('--png', ''), opt('--spp', 12)
 OAK = lambda t: mk.wood(t, '#5A3E27', '#8E6844', '#BC9468', gray=0.12, moss=0.05)
 OLD = lambda t: mk.wood(t, '#4C3E31', '#7D6A55', '#A6937A', gray=0.45, moss=0.18)
 
@@ -956,13 +956,15 @@ MODELS = {'Decor_Lanterns': lantern_string, 'Decor_Windmill': windmill, 'Decor_F
           'Garden_Barrel': barrel, 'Garden_WoodPile': wood_pile, 'Garden_Pots': pots, 'Garden_BirdHouse': bird_house, 'Garden_SandCorner': sand_corner,
           'NotebookStump': notebook_stump, 'Toy_Ball': rubber_ball, 'Toy_BubbleMachine': bubble_machine, 'Prop_TreasureChest': treasure_chest, 'Prop_Porridge': porridge, 'Prop_Pate': pate,
           'Walk_CatShrine': cat_shrine, 'Walk_HollowTree': hollow_tree, 'Walk_Pergola': pergola}
+import season_build
+MODELS.update(season_build.MODELS)      # đồ cảnh theo mùa (G112)
 
 
 
 def picture(obs, path):
     """Ảnh xem thử (Cycles, trời sáng + nắng chéo) nhìn từ góc camera vườn."""
     s = bpy.context.scene
-    s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = 12; s.cycles.use_denoising = False
+    s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = SPP; s.cycles.use_denoising = False
     s.render.resolution_x, s.render.resolution_y = 480, 620
     w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True
     w.node_tree.nodes['Background'].inputs[0].default_value = (0.62, 0.74, 0.95, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.8

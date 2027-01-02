@@ -182,7 +182,7 @@ namespace PawAI.Walk.View
             SetupCamera();
             // trời đúng giờ + đúng thời tiết của vườn (mốc 4)
             _sky = WalkSkyView.Create(transform, scene, _cam, _services.TryGet(out DayCycle cycle) ? cycle : null,
-                                      _services.TryGet(out WeatherService weather) ? weather : null, () => _pet.Feet);
+                                      _services.TryGet(out WeatherService weather) ? weather : null, () => _pet.Feet, _world.Season);
             _pet.Steps.Ground = _ => StepGrounds.Walk(scene.Map, _runner.Pos);
             BuildNooks(scene);
             BuildExtras(scene, seed);

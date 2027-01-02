@@ -42,6 +42,8 @@ namespace PawAI.Garden
             Add(GardenSpots.GiftBox, 0.35f);
             Add(GardenSpots.EggNest, 0.5f);
             Add(GardenSpots.Decor(DecorKind.Bench), 0.8f);
+            foreach (DressingSpot d in GardenSpots.Dressing)
+                if (Scenery.SeasonAssets.SpotOf(d.Slot) >= 0) Add(d.At, d.Half.X);   // đồ theo mùa (G118)
             if (trees != null)
                 foreach (TreeSpot t in trees) Add(new Vector2(t.Base.X, t.Base.Z), t.TrunkRadius + 0.05f);
             if (bushes != null)

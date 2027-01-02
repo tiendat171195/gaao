@@ -241,6 +241,24 @@ namespace PawAI.Core
             new PropSlot("Garden_Pots", "3 chậu đất (cây trong chậu mọc bằng code)", PropGroup.Decor, PropFit.Width, PropPivot.Bottom, V(0.73f, 0.34f, 0.66f), 1500).InMeters(),
             new PropSlot("Garden_BirdHouse", "Nhà chim trên cột", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.38f, 1.88f, 0.38f), 1500).InMeters(),
 
+            // ---- đồ bày theo mùa (G118; mùa nào bày món nào: Scripts/Garden/Scenery/SeasonAssets.cs). Dựng đúng mét bằng Tools/Blender/season_build.py
+            new PropSlot("Spring_Kumquat", "Chậu quất Tết", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.82f, 1.11f, 0.79f), 6000).InMeters(),
+            new PropSlot("Spring_Nest", "Tổ chim 3 trứng trên chạc cây", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.55f, 1.09f, 0.48f), 6000).InMeters(),
+            new PropSlot("Spring_Barrow", "Xe cút kít chở hoa", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.51f, 0.93f, 0.60f), 6000).InMeters(),
+            new PropSlot("Spring_Mai", "Chậu mai vàng", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.81f, 1.14f, 0.44f), 6000).InMeters(),
+            new PropSlot("Summer_Sunflowers", "Khóm hướng dương", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.84f, 1.51f, 0.74f), 6000).InMeters(),
+            new PropSlot("Summer_Melons", "Thùng dưa hấu", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.81f, 0.58f, 0.81f), 6000).InMeters(),
+            new PropSlot("Summer_Parasol", "Ô che nắng, tấm trải, giỏ mây", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.72f, 1.87f, 1.68f), 6000).InMeters(),
+            new PropSlot("Summer_Pool", "Bể phao, vịt cao su", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.09f, 0.37f, 1.08f), 6000).InMeters(),
+            new PropSlot("Autumn_StarLantern", "Đèn ông sao", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.81f, 1.62f, 0.23f), 6000).InMeters(),
+            new PropSlot("Autumn_Mums", "3 chậu cúc", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.00f, 0.53f, 0.72f), 6000).InMeters(),
+            new PropSlot("Autumn_Harvest", "Rơm, bí ngô, bắp", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.03f, 0.78f, 0.85f), 6000).InMeters(),
+            new PropSlot("Autumn_LeafPile", "Đống lá phong, cào tre", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.28f, 1.18f, 1.09f), 6000).InMeters(),
+            new PropSlot("Winter_Fir", "Cây thông đèn phủ tuyết", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.22f, 1.76f, 1.22f), 6000).InMeters(),
+            new PropSlot("Winter_RedPlum", "Chậu mai đỏ trong tuyết", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.75f, 1.13f, 0.41f), 6000).InMeters(),
+            new PropSlot("Winter_Snowman", "Người tuyết", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.16f, 1.45f, 0.92f), 6000).InMeters(),
+            new PropSlot("Winter_Sled", "Xe trượt tuyết chở quà", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.35f, 0.56f, 0.44f), 6000).InMeters(),
+
             // ---- đồ trên đường đi dạo (Docs/WALK_MODELS_TODO.md; mặt trước nhìn về phía bé đi tới). Cầu + đá bước giữ bản code:
             // mặt cầu / đá phải khớp đúng chỗ bé bước.
             new PropSlot("Walk_Bench", "Ghế gỗ ven đường", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(1.6f, 1f, 0.55f), 6000, 'X'),

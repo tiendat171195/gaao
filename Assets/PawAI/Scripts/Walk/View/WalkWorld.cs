@@ -70,6 +70,9 @@ namespace PawAI.Walk.View
         /// <summary>Mây (xoay chậm).</summary>
         public Transform Clouds { get; private set; }
 
+        /// <summary>Đồ bày theo mùa dọc đường (G118).</summary>
+        public SeasonProps Season { get; } = new SeasonProps();
+
         /// <summary>Ô model ngoài đang có (gọi ở luồng chính: đọc Resources).</summary>
         public static HashSet<string> AvailableModels(string[] props = null)
         {
@@ -237,6 +240,16 @@ namespace PawAI.Walk.View
                 else Destroy(holder.gameObject);
             }
             if (placed > 0) SceneryModels.Batch(models);
+
+            // đồ bày theo mùa (G118): chừa chỗ sẵn, WalkSkyView gắn model đúng mùa
+            Transform season = Prim.Group(transform, "Season");
+            foreach (WalkPlacement pl in s.SeasonSpots)
+            {
+                Transform holder = Prim.Group(season, "Season_" + pl.Seed, new Vector3(pl.Pos.X, pl.Pos.Y, pl.Pos.Z));
+                holder.localRotation = Quaternion.Euler(0f, pl.Yaw, 0f);
+                Season.Add(holder, pl.Seed);
+                Hide(holder, pl.Slot, low);
+            }
 
             // cỏ: khúc 8 m, gần dày / xa thưa / rất xa không có, dựng dần theo đường đi
             _grass = new WalkGrassView(Prim.Group(transform, "Grass"), s.Grass, low ? 14f : 20f, low ? 30f : 40f);

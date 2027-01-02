@@ -186,6 +186,7 @@ Cho người thích chăm sóc bé hơn đánh nhau. Số liệu đầy đủ: `
 - **Sổ kỷ niệm** (sổ tay ▸ Kỷ niệm): tự ghi ngày bé chào đời, những lần đầu tiên, lên cấp tình thân, lớn lên, món khoái, trò mới, khỏi ốm, bạn mới, hoa mới... Sinh nhật tròn 1 tuần / 2 tuần / 1 tháng / 50 / 100 / 200 ngày / 1 năm có quà Coin. Bé mất thì sổ kỷ niệm theo bé lên bia mộ.
 - **Đi dạo** (biển gỗ ▸ Đi dạo cùng bé, hoặc sổ tay ▸ Đi dạo): bé tự đi theo đường mòn qua đồi cỏ, rừng, suối; **không có quái**, không thua. Bạn chọn lối ở ngã rẽ, theo bé vào các chốn nhỏ.
 - **Mùa và thời tiết** (GDD G112): mùa do máy chủ định, đổi cả vườn và đường dạo. Mùa xuân có hoa nở, cánh hoa bay, chim én. Ngày, đêm, mưa, tuyết mỗi lúc gặp thứ khác nhau khi đi dạo.
+- **Vật phẩm theo mùa** (GDD G118): mỗi mùa 4 món 3D riêng bày trong vườn và dọc đường dạo. Cây nào, model nào thuộc mùa nào: `Docs/SEASON_ASSETS.md`.
   - **Nhịp đi theo ý bé:** hứng lên thì chạy, tò mò thì rảo bước, buồn ngủ hay mỏi chân thì đi chậm. Muốn nhanh hơn thì bấm **Giục bé** (bé mệt thì bé chịu).
   - **Góc máy:** kéo 1 ngón để xoay, chụm / xoè 2 ngón để xa gần, hoặc bấm **Góc máy** chọn 1 trong 6 góc sẵn.
   - **Mỗi chuyến một khác:** trên trời có lúc có khinh khí cầu, đèn trời, sứa ánh sáng..., chạm vào là có đáp lại. Dọc đường có **bạn tí hon** nấp sau gốc cây, thấy thò đầu ra thì chạm để bạn ấy đi cùng. Bấm **Ném que** cho bé chạy đi nhặt.
@@ -303,6 +304,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 - Tắt / ẩn game thì máy hẹn thông báo đúng lúc bé **đói, buồn ngủ, lấm lem, mệt, bị ốm, ốm nặng**, lúc "còn 1 ngày để cứu bé", hoặc lúc **trứng nở được**. Mở game lại thì xóa hết.
 - Tính bằng đúng luật nhu cầu + sức khỏe của game. Đêm 22:00–08:00 không báo, chuyện gần nhau gộp 1 thông báo.
 - Chơi khoảng 90 giây thì game hỏi có bật không, đồng ý mới hiện hộp thoại xin quyền của máy. Bật / tắt lại ở **hòm thư**.
+- **Bạn xin qua chơi lúc cổng đóng** (GDD G117): loại này do máy chủ gửi, có công tắc riêng trong Cài đặt. Cần khóa của Apple / Google (`Server/README.md` mục 12), chưa cài thì công tắc ẩn đi. Android còn chờ thêm thư viện `firebase-messaging`.
 - Bảng **DEV ▸ Thông báo**: xem lịch sẽ hẹn nếu ẩn app ngay bây giờ, nút **Thử sau 10 giây**.
 
 ## PvP + rank (Phase 4)

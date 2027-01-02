@@ -23,6 +23,13 @@ namespace PawAI.Garden.View
             {
                 Transform t = Prim.Group(r.Obstacles, d.Slot, new Vector3(d.At.X, terrain.HeightAt(d.At), d.At.Y));
                 t.localRotation = Quaternion.Euler(0f, d.Yaw, 0f);
+                int season = SeasonAssets.SpotOf(d.Slot);
+                if (season >= 0)   // đồ theo mùa: khối chặn đứng yên cả năm, model do GardenAtmosphere thay
+                {
+                    Block(t, new Vector3(0f, d.Height * 0.5f, 0f), new Vector3(d.Half.X * 2f, d.Height, d.Half.Y * 2f));
+                    if (r.Scenery != null) r.Scenery.Season.Add(Prim.Group(t, "Look", Vector3.zero), season);
+                    continue;
+                }
                 if (!(PropModels.Mount(d.Slot, t) is PropMount)) { Object.Destroy(t.gameObject); continue; }
                 Block(t, new Vector3(0f, d.Height * 0.5f, 0f), new Vector3(d.Half.X * 2f, d.Height, d.Half.Y * 2f));
                 if (d.Slot == "Garden_Pots") SceneryUnity.Spawn(DressingGen.PotPlants(7), t, "PotPlants", ShadowCastingMode.On);

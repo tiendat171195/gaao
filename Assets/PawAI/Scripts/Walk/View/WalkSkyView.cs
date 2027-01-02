@@ -102,7 +102,7 @@ namespace PawAI.Walk.View
         public float Hour { get; private set; } = 12f;
 
         public static WalkSkyView Create(Transform stage, WalkScene scene, Camera cam, DayCycle cycle, WeatherService weather,
-                                         Func<Vector3> petFeet)
+                                         Func<Vector3> petFeet, SeasonProps props = null)
         {
             var go = new GameObject("WalkSky");
             go.transform.SetParent(stage, false);
@@ -114,6 +114,7 @@ namespace PawAI.Walk.View
             v._cycle = cycle;
             v._weather = weather;
             v._petFeet = petFeet;
+            v._props = props;
             v._rainScale = WalkWorld.LowEnd ? 0.5f : 1f;
             v._fx = GlowFx.Create(go.transform, 900);   // riêng: mưa + sao không giành chỗ của khoảnh khắc
             foreach (NVec3 l in scene.Lamps) v._lamps.Add(new Vector3(l.X, l.Y, l.Z));
@@ -353,6 +354,7 @@ namespace PawAI.Walk.View
         private SnowFx _snowFx;
         private SwallowsView _swallows;
         private SpringBlooms _blooms;
+        private SeasonProps _props;   // đồ bày theo mùa dọc đường (G118)
         private float _spring, _snow, _snowing;
 
         /// <summary>Mùa máy chủ định (G112). null = không theo mùa.</summary>
@@ -367,6 +369,7 @@ namespace PawAI.Walk.View
         private void SeasonStep(float dt)
         {
             if (_blooms != null) _blooms.Show(_spring > 0.5f);
+            if (_props != null) _props.Show(_season);
             Vector3 f = Vector3.ProjectOnPlane(_cam.transform.forward, Vector3.up).normalized;
             _swallows.Step(dt, _look.Swallows, _cam.transform.position + f * 12f);
             _snowFx.Fall(_cam, _windDir * _wind, _snowing, Night, dt, _rainScale);

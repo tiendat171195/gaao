@@ -55,6 +55,7 @@ namespace UiPreview
                     new GardenUi.Setting { Label = "Nhạc nền", Icon = UiIcon.Music, Sub = () => "Đang bật", On = () => true },
                     new GardenUi.Setting { Label = "Ngày đêm theo giờ máy", Icon = UiIcon.Moon, Sub = () => "Vườn luôn sáng như buổi trưa", On = () => day },
                     new GardenUi.Setting { Label = "Nhắc chăm bé", Icon = UiIcon.Bell, Sub = () => "Báo khi bé đói, buồn ngủ, ốm", On = () => true },
+                    new GardenUi.Setting { Label = "Bạn xin qua chơi", Icon = UiIcon.Mail, Sub = () => "Báo lúc cổng đóng, game đang tắt", On = () => true },
                     new GardenUi.Setting { Label = "Lưu ảnh đi dạo ra máy", Icon = UiIcon.Camera, Sub = () => "Vào album game và thư viện ảnh", On = () => true },
                     new GardenUi.Setting { Label = "Góc camera", Icon = UiIcon.Camera, Enabled = false, Sub = () => "Đang ở góc mặc định, dùng 2 ngón để chỉnh" },
                     new GardenUi.Setting { Label = "Bộ não AI của bé", Icon = UiIcon.Sparkle, Sub = () => "Đang bật" },

@@ -40,6 +40,10 @@ namespace GardenShot
             ["leavesout"] = (10.3f, -10.4f, -96f, 22f, 5.2f),   // từ ngoài vườn nhìn vào
             ["low"] = (0.6f, 0.6f, -14f, 30f, 12.5f),        // người chơi hạ máy thấp nhất: thấy trời, núi
             ["lowpond"] = (5.8f, 1.2f, 24f, 30f, 11f),
+            ["season0"] = (-3.0f, 0.6f, 0f, 34f, 6f),        // 4 chỗ bày đồ theo mùa (G118), thêm -season=0..3
+            ["season1"] = (-5.6f, -4.4f, -12f, 42f, 5.2f),
+            ["season2"] = (5.1f, -3.1f, 0f, 34f, 6f),
+            ["season3"] = (-4.5f, 10.3f, 0f, 34f, 6f),
             ["near"] = (0.4f, -1.6f, 0f, 38f, 7f),
             ["nearpond"] = (5.4f, -0.6f, 10f, 40f, 7.5f),
             ["stream"] = (7.5f, 5.0f, 0f, 46f, 8f),
@@ -84,6 +88,13 @@ namespace GardenShot
             ["birchfar"] = (-5.2f, 17.4f, 0f, 26f, 8f),      // bạch dương ngoài rào sau vườn
             ["birds"] = (1.6f, -4.6f, 0f, 24f, 2.1f),   // soi từng loài: xếp 3 dáng đứng + 3 dáng bay ngay trước máy (ShowBirds)
         };
+
+        /// <summary>-season=0..3 (xuân, hạ, thu, đông), mặc định mùa xuân.</summary>
+        public static PawAI.Core.YearSeason SeasonArg(string[] args)
+        {
+            string s = args.FirstOrDefault(x => x.StartsWith("-season="));
+            return s == null ? PawAI.Core.YearSeason.Spring : (PawAI.Core.YearSeason)int.Parse(s.Substring(8));
+        }
 
         public static int Main(string[] args)
         {
@@ -145,7 +156,7 @@ namespace GardenShot
             weather.Now = new WeatherNow { Day = WeatherKind.Sunny, Cloud01 = 0.2f };
             if (args.Contains("-rain")) weather.Now = new WeatherNow { Day = WeatherKind.Showers, Raining = true, Rain01 = 0.8f, Cloud01 = 0.9f };
             if (args.Contains("-snow")) weather.Now = new WeatherNow { Day = WeatherKind.Snow, Snowing = true, Snow01 = 1f, Cloud01 = 0.75f };
-            if (!args.Contains("-noseason")) weather.SeasonNow = PawAI.Core.YearSeason.Spring;   // mùa xuân (G112); -noseason = cảnh thường
+            if (!args.Contains("-noseason")) weather.SeasonNow = SeasonArg(args);   // mùa xuân (G112); -noseason = cảnh thường
             string soaked = args.FirstOrDefault(x => x.StartsWith("-wet="));   // -wet=0..1: đất ướt + vũng nước (sau mưa)
             if (soaked != null) weather.Wet = float.Parse(soaked.Substring(5), CultureInfo.InvariantCulture);
             GardenAtmosphere atmo = GardenAtmosphere.Create(parent.transform, built.Scenery, weather, day, () => pet);

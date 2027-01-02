@@ -1297,7 +1297,15 @@ namespace UnityEditor
     using UnityEngine;
 
     [AttributeUsage(AttributeTargets.Method)]
-    public sealed class MenuItem : Attribute { public MenuItem(string itemName) { } }
+    public sealed class MenuItem : Attribute { public MenuItem(string itemName) { } public MenuItem(string itemName, bool isValidateFunction) { } }
+
+    public static class Menu { public static void SetChecked(string menuPath, bool isChecked) { } }
+
+    public static class EditorPrefs
+    {
+        public static bool GetBool(string key, bool defaultValue) => defaultValue;
+        public static void SetBool(string key, bool value) { }
+    }
 
     public static class AssetDatabase
     {
@@ -1631,7 +1639,36 @@ namespace Unity.Notifications
         public static class iOSSettings
         {
             public static bool RequestAuthorizationOnAppLaunch { get; set; }
+            public static bool AddRemoteNotificationCapability { get; set; }
+            public static bool UseAPSReleaseEnvironment { get; set; }
         }
+    }
+}
+
+// trang tài liệu của package: Unity.Notifications.iOS.AuthorizationRequest / iOSNotificationCenter
+namespace Unity.Notifications.iOS
+{
+    using System;
+
+    [Flags]
+    public enum AuthorizationOption { Badge = 1, Sound = 1 << 1, Alert = 1 << 2 }
+
+    public class AuthorizationRequest : IDisposable
+    {
+        public AuthorizationRequest(AuthorizationOption authorizationOption, bool registerForRemoteNotifications) { }
+        public bool IsFinished => true;
+        public bool Granted => true;
+        public string Error => "";
+        public string DeviceToken => "";
+        public void Dispose() { }
+    }
+
+    public class iOSNotification { }
+
+    public class iOSNotificationCenter
+    {
+        public delegate void NotificationReceivedCallback(iOSNotification notification);
+        public static event NotificationReceivedCallback OnRemoteNotificationReceived { add { } remove { } }
     }
 }
 

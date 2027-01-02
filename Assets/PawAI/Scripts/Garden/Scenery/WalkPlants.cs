@@ -28,6 +28,7 @@ namespace PawAI.Garden.Scenery
                 Groves();
                 NookPlants();
                 TrailMouths();
+                SeasonPlaces();
                 HydrangeaLane();
                 DaQuyThickets();
                 PinkHill();
@@ -41,6 +42,55 @@ namespace PawAI.Garden.Scenery
                 Fallen();
                 Mushrooms();
                 FarTrees();
+            }
+
+            /// <summary>Cứ chừng 35 m chừa 1 chỗ trống cạnh lối cho đồ theo mùa (G118): sau khi cây lớn đã đứng, trước khi hoa cỏ mọc kín.</summary>
+            private void SeasonPlaces()
+            {
+                int n = 0;
+                foreach (WalkEdge e in _m.Edges)
+                    for (float s = 12f; s < e.Length - 6f; s += 3f)
+                    {
+                        Vector2 p = e.Point(s, out Vector2 dir), side = new Vector2(dir.Y, -dir.X) * (n % 2 == 0 ? 1f : -1f);
+                        bool put = false;
+                        for (int k = 0; k < 4 && !put; k++)
+                        {
+                            Vector2 q = p + side * (k % 2 == 0 ? 1f : -1f) * (_m.PathHalf(e.Id, s) + 1.3f + 0.45f * (k / 2));
+                            if (!SeasonRoom(q)) continue;
+                            _s.SeasonSpots.Add(new WalkPlacement { Slot = "Season", Pos = G(q), Yaw = WalkPlacement.YawFacing(p - dir * 1.5f - q), Seed = n++ % SeasonAssets.Spots });
+                            Block(q, 0.8f);
+                            _open.Add((q, q, 1.35f));
+                            foreach (float ahead in new[] { -7f, 7f })   // đi từ đầu nào tới cũng thấy, không bị bụi hoa che
+                                _open.Add((q, e.Point(Clamp(s + ahead, 0f, e.Length), out _), 0.55f));
+                            put = true;
+                        }
+                        if (put) s += 32f;
+                    }
+            }
+
+            /// <summary>Khoảng quang giữa lối đi và đồ theo mùa: bụi hoa không mọc vào (đoạn thẳng + bán kính).</summary>
+            private readonly List<(Vector2 a, Vector2 b, float r)> _open = new List<(Vector2 a, Vector2 b, float r)>();
+
+            private bool InOpen(Vector2 q, float pad)
+            {
+                foreach ((Vector2 a, Vector2 b, float r) in _open)
+                {
+                    Vector2 d = b - a;
+                    float t = d.LengthSquared() > 1e-4f ? Clamp(Vector2.Dot(q - a, d) / d.LengthSquared(), 0f, 1f) : 0f;
+                    if (Vector2.Distance(q, a + d * t) < r + pad) return true;
+                }
+                return false;
+            }
+
+            private bool SeasonRoom(Vector2 q)
+            {
+                if (Off(q) < 1.05f || TrailD(q) < 1.5f || !Dry(q, 1.2f) || !Clear(q, 1f) || NearSpotLook(q, 4f)) return false;
+                foreach (WalkPlacement o in _s.SeasonSpots)
+                    if (Vector2.Distance(q, new Vector2(o.Pos.X, o.Pos.Z)) < 22f) return false;
+                float h = H(q);
+                foreach (Vector2 d in new[] { new Vector2(0.7f, 0f), new Vector2(-0.7f, 0f), new Vector2(0f, 0.7f), new Vector2(0f, -0.7f) })
+                    if (Math.Abs(H(q + d) - h) > 0.13f) return false;   // dốc quá thì món đứng xiên, hở đáy
+                return true;
             }
 
             // ---------------------------------------------------------- đặt cây
@@ -291,7 +341,7 @@ namespace PawAI.Garden.Scenery
                 if (!Dry(q, dry) || _m.OnCrossing(q) || Off(q) < Margin(kind) * scale) return false;
                 float tall = Tall(kind) * scale;
                 if (tall > 0f && OnStage(q, tall)) return false;
-                if (flat ? Slope(_m, q.X, q.Y) > 0.15f : TrailD(q) < 0.36f || !Clear(q, 0.08f) || NearSpotLook(q, 0.7f) || NearNook(q, 0.8f)) return false;
+                if (flat ? Slope(_m, q.X, q.Y) > 0.15f : TrailD(q) < 0.36f || !Clear(q, 0.08f) || InOpen(q, 0.1f) || NearSpotLook(q, 0.7f) || NearNook(q, 0.8f)) return false;
                 int tone = (int)Clamp((Fbm(q.X * 0.06f + 31f, q.Y * 0.06f + 7f, 2, 1787) - 0.28f) * 9.1f, 0f, 3.99f);   // đám gần nhau cùng tông hoa
                 Add(new SceneryItem
                 {
@@ -442,7 +492,7 @@ namespace PawAI.Garden.Scenery
 
             private void Bush(Vector2 q, float r, Vector4? tint)
             {
-                if (Off(q) < r * 0.62f + 0.12f || TrailD(q) < r * 0.7f + 0.3f || !Dry(q, 0.6f) || !Clear(q, r * 0.45f) || NearSpotLook(q, 1.1f) || NearNook(q, 1.4f)) return;
+                if (Off(q) < r * 0.62f + 0.12f || TrailD(q) < r * 0.7f + 0.3f || !Dry(q, 0.6f) || !Clear(q, r * 0.45f) || InOpen(q, r * 0.6f) || NearSpotLook(q, 1.1f) || NearNook(q, 1.4f)) return;
                 Add(new SceneryItem
                 {
                     Kind = PropKind.Bush, Slot = tint.HasValue ? "Bush_Flower" : "Bush_Round", Seed = 9400 + _rnd.Int(8), Pos = G(q, -0.04f), Scale = (float)Math.Round(r * 10f) / 10f,

@@ -117,6 +117,7 @@ blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blende
 | `garden_fit_test.py` | Phase 21: tự kiểm lệnh `fit` (cây tán lệch ×37, nhà cửa nhìn ra trước, thanh rào theo cm sai trục, cây dày kiểu Hunyuan có ảnh) |
 | `garden_templates/` | 34 FBX khuôn + `FoliageAtlas.png` (ảnh lá thu nhỏ, khuôn trỏ tới) + `slots.json` (bảng ô cho `fit` / `export`) |
 | `model_kit.py`, `garden_build.py` | 23/12: dựng đồ vật vườn bằng code Blender (gỗ, đá, sắt, vải, dây leo) → FBX + ảnh màu nướng sẵn. `garden_build.py -- <thư mục Props> <Tên> --tex 1024 [--png <dir>]` |
+| `season_build.py` | 02/01/2027: 16 vật phẩm theo mùa (G118), gọi qua `garden_build.py <Tên> --tex 512 [--png <thư mục>]`. Mùa của từng món ghi ở `SeasonAssets.cs`. |
 | `garden_leaves.py` | 23/12: dựng lá / hoa 3D rồi chụp thành `FoliageAtlas.png` 16 ô |
 | `walk_leaves.py` | 23/12: cây cỏ hoang của đường đi dạo (thông, phong, cỏ hồng, sao nhái, tử đằng…) → `FoliageWild.png` 16 ô |
 | `leaf_tints.py` | 23/12: đo màu trung bình từng ô của 2 ảnh lá → `LeafTints.cs` (ảnh soi bóng quanh ao). Chạy lại sau khi nung lại ảnh lá |

@@ -47,6 +47,9 @@ namespace PawAI.Garden.Scenery
         /// <summary>Vật cản tròn (x, z, bán kính): gốc cây, đá, biển, cột đèn → bé không đi xuyên khi rẽ ra cỏ.</summary>
         public readonly List<Vector3> Blockers = new List<Vector3>();
 
+        /// <summary>Chỗ bày đồ theo mùa ven đường (G118). Seed = món thứ mấy trong 4 món của mùa.</summary>
+        public readonly List<WalkPlacement> SeasonSpots = new List<WalkPlacement>();
+
         /// <summary>Ghế gỗ ven đường (bé nhảy lên ngồi) theo Id góc nhỏ.</summary>
         public readonly Dictionary<int, WalkSeat> Seats = new Dictionary<int, WalkSeat>();
 
