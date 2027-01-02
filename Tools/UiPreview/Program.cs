@@ -35,6 +35,11 @@ namespace UiPreview
                 CatScenes(_out, _only.Skip(1));
                 return 0;
             }
+            if (_only.Length > 1 && _only[0] == "townscenes")   // file cảnh PetPreview cho vài bé hàng xóm (G114)
+            {
+                TownScenes(_out, _only[1], _only.Length > 2 ? int.Parse(_only[2]) : 8);
+                return 0;
+            }
             Directory.CreateDirectory(_out);
             foreach (string f in Directory.GetFiles(_out, "*.json")) File.Delete(f);
             if (Directory.Exists(Path.Combine(_out, "3d")))

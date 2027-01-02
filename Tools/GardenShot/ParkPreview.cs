@@ -50,7 +50,7 @@ internal static class ParkPreview
         services.Register(new DayCycle(() => DateTime.Now) { DebugHour = 10f });
         var dna = PawAI.Pet.DnaGenerator.Random(new PawAI.Core.SeededRandom(3));
         PawAI.Pet.PetWays ways = PawAI.Pet.PetWays.Read("1QSDEMHMKQ0e4a");   // G111: bé quấn chủ, hiếu động; thấy bạn tới là vẫy chân, chơi xong xoay một vòng
-        var local = new PawAI.Online.LocalPark(new PawAI.Core.SeededRandom(5), cfg, () => 1000);
+        var local = new PawAI.Online.LocalPark(new PawAI.Core.SeededRandom(5), cfg, () => new DateTime(2027, 1, 2, 13, 0, 0, DateTimeKind.Utc));   // 20 giờ ở Việt Nam
         ParkTrip trip = null;
         bool closed = false;
         ParkStage stage = ParkStage.Enter(services, new ParkPlanIn

@@ -123,7 +123,7 @@ namespace PawAI.Tests
             Assert.AreEqual(0f, TowelGen.Paint(1f - mid, 0.5f).W, "2 đầu khăn đều có dải");
             Assert.AreEqual(0f, TowelGen.Paint(0.5f, TowelGen.HemV * 0.5f).W, "viền may phẳng");
             Vector4 band = TowelGen.Paint(TowelGen.BandFrom + 0.002f, 0.5f), body = TowelGen.Paint(0.5f, 0.5f);
-            Assert.That(body.X - band.X, Is.GreaterThan(0.2f), "dải xanh nổi trên nền kem");
+            Assert.That(band.X - body.X, Is.GreaterThan(0.2f), "dải kem nổi trên nền xanh");
         }
 
         [Test]
@@ -222,6 +222,60 @@ namespace PawAI.Tests
                 if (t < 0.8f) return;
                 foreach (Vector3 p in m.Cloth.Pos) Assert.That(Vector3.Distance(p, m.Body.Head), Is.GreaterThan(m.Body.HeadRadius * 0.9f));
             });
+        }
+
+        /// <summary>2/1/2027, Dat: "Khăn lau hiện tại hơi khó xem. Làm khăn trùm lên bé nhiều hơn".</summary>
+        [Test]
+        public void BathTowel_WrapsFromRumpToShoulders_BothSides()
+        {
+            foreach (float slope in new[] { 0f, 0.5f, 0.9f })   // đứng, ngồi, ngồi dốc lưng
+            {
+                TowelMotion m = Motion(0.14f, slope);
+                float worst = 1f, rump = float.MaxValue, neck = float.MinValue, left = 0f, right = 0f;
+                int frames = 0;
+                Wipe(m, 4f, t =>
+                {
+                    if (t < 1.2f) return;
+                    frames++;
+                    int on = 0, all = 0;
+                    for (float z = m.Body.MinZ + 0.04f; z < m.Body.MinZ + 0.9f * m.Body.Back; z += 0.04f)
+                    for (float a = -1.2f; a <= 1.21f; a += 0.4f)   // lưng + 2 bên hông
+                    {
+                        all++;
+                        Vector3 skin = m.Body.Point(z, a);
+                        foreach (Vector3 p in m.Cloth.Pos)
+                            if (Vector3.DistanceSquared(p, skin) < 0.0036f)
+                            {
+                                on++;
+                                break;
+                            }
+                    }
+                    worst = Math.Min(worst, on / (float)all);
+                    foreach (Vector3 p in m.Cloth.Pos)
+                    {
+                        rump = Math.Min(rump, p.Z);
+                        neck = Math.Max(neck, p.Z);
+                        left = Math.Min(left, p.X);
+                        right = Math.Max(right, p.X);
+                    }
+                });
+                Assert.That(frames, Is.GreaterThan(0));
+                Assert.That(worst, Is.GreaterThan(0.75f), "lúc nào cũng trùm gần kín lưng + hông, dốc " + slope);
+                Assert.That(neck, Is.GreaterThan(m.Body.MinZ + m.Body.Back), "2 góc trước ôm qua vai, nhìn từ phía mặt bé vẫn thấy khăn");
+                Assert.That(left, Is.LessThan(-0.12f));
+                Assert.That(right, Is.GreaterThan(0.12f));
+            }
+        }
+
+        [Test]
+        public void BathTowel_StandsOutFromTheFur()
+        {
+            Assert.AreSame(TowelGen.Bath, TowelGen.BathFor(0.89f, 0.75f, 0.51f), "lông kem, cam: khăn xanh");
+            Assert.AreSame(TowelGen.Bath, TowelGen.BathFor(0.5f, 0.5f, 0.5f));
+            Assert.AreSame(TowelGen.BathSun, TowelGen.BathFor(0.43f, 0.53f, 0.68f), "lông lam khói: khăn vàng");
+            Vector4 blue = TowelGen.Bath.Paint(0.5f, 0.5f), sun = TowelGen.BathSun.Paint(0.5f, 0.5f);
+            Assert.That(blue.Z - blue.X, Is.GreaterThan(0.3f));
+            Assert.That(sun.X - sun.Z, Is.GreaterThan(0.4f));
         }
 
         // ------------------------------------------------------------------ khăn ấm lúc bé ốm (27/12)

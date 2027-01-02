@@ -55,7 +55,16 @@ namespace PawAI.Garden.View
 
         private TowelView Towel()
         {
-            if (_towel == null) _towel = TowelView.Create(transform.parent != null ? transform.parent : transform);
+            if (_towel != null && _towel.Showing) return _towel;
+            TowelGen.Style style = TowelGen.Bath;
+            if (_dna != null)   // bé lông xanh, tím thì khăn vàng cho nổi
+            {
+                PetColor fur = CoatLook.For(_dna, _evo != null ? _evo.Stage : EvolutionStage.Baby, _evo != null ? _evo.Form : AdultForm.None, default).Signature;
+                style = TowelGen.BathFor(fur.R, fur.G, fur.B);
+            }
+            if (_towel != null && _towel.Motion.Style == style) return _towel;
+            if (_towel != null) Destroy(_towel.gameObject);   // bé đổi màu lông (lớn lên, thú mới): đổi khăn
+            _towel = TowelView.Create(transform.parent != null ? transform.parent : transform, style);
             return _towel;
         }
 

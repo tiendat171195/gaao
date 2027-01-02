@@ -13,7 +13,7 @@ namespace PawAI.Garden.Scenery
     public static class TowelGen
     {
         /// <summary>Khổ khăn chuẩn (m) cho bé có nửa bề ngang thân 0,1 m; View phóng theo thân bé.</summary>
-        public const float Width = 0.46f, Length = 0.29f;
+        public const float Width = 0.62f, Length = 0.44f;   // 2/1/2027 (Dat: "khăn trùm lên bé nhiều hơn"), trước là 0,46 × 0,29
 
         /// <summary>Nửa bề ngang thân ứng với khổ khăn chuẩn.</summary>
         public const float BodyHalf = 0.1f;
@@ -39,13 +39,22 @@ namespace PawAI.Garden.Scenery
             public string Name;
             public float Width, Length, Thick, Pile, Damp;
 
+            /// <summary>Khăn trùm: dài từ mông tới vai, 2 góc trước ôm vòng qua vai (false = khăn mặt nhỏ vắt ngang lưng).</summary>
+            public bool Wrap;
+
             /// <summary>Chăn chần bông: mỗi ô phồng lên, số ô ngang × dọc (0 = vải phẳng).</summary>
             public int CellsU, CellsV;
             public Func<float, float, Vector4> Paint;
         }
 
-        /// <summary>Khăn tắm lau khô: to, bông dày, kem + dải dệt xanh.</summary>
-        public static readonly Style Bath = new Style { Name = "TowelDesign", Width = Width, Length = Length, Thick = Thick, Pile = Pile, Paint = Paint };
+        /// <summary>Khăn tắm lau khô: to, bông dày, trùm từ mông tới vai. Nền xanh + dải dệt kem: nổi hẳn trên lông kem của bé và trên cỏ (khăn kem cũ chìm vào màu lông).</summary>
+        public static readonly Style Bath = new Style { Name = "TowelDesign", Width = Width, Length = Length, Thick = Thick, Pile = Pile, Wrap = true, Paint = Paint };
+
+        /// <summary>Khăn tắm vàng nắng cho bé lông xanh, tím (khăn xanh trên lông xanh thì lại khó thấy).</summary>
+        public static readonly Style BathSun = new Style { Name = "TowelSun", Width = Width, Length = Length, Thick = Thick, Pile = Pile, Wrap = true, Paint = (u, v) => Paint(u, v, Sun, SunDeep) };
+
+        /// <summary>Khăn tắm hợp với màu lông (sRGB) của bé: màu nào nổi hơn.</summary>
+        public static Style BathFor(float r, float g, float b) => b > r + 0.04f ? BathSun : Bath;
 
         /// <summary>Khăn ấm lau người lúc bé ốm (27/12, Dat: "Đổi luôn khăn ấm"): khăn mặt nhỏ hơn, màu cam đào, nhúng nước ấm vắt ráo nên bông xẹp, thêu dấu chân.</summary>
         public static readonly Style Warm = new Style { Name = "TowelWarm", Width = 0.38f, Length = 0.25f, Thick = 0.0062f, Pile = 0.0028f, Damp = 1f, Paint = PaintWarm };
@@ -53,7 +62,8 @@ namespace PawAI.Garden.Scenery
         /// <summary>Chăn đắp lúc bé ốm nằm ngủ (27/12, Dat: "Đổi luôn cái chăn"): chăn chần bông cam ấm, đầu chăn gập viền kem, thêu dấu chân ở các ô so le.</summary>
         public static readonly Style Blanket = new Style { Name = "SickBlanket", Width = 0.82f, Length = 0.64f, Thick = 0.019f, Pile = 0.0032f, CellsU = 8, CellsV = 6, Paint = PaintBlanket };
 
-        private static readonly Vector3 Body = Srgb("#F6EFE3"), Hem = Srgb("#EADFCD"), Band = Srgb("#5F9CC9"), BandLight = Srgb("#F3EADB"), Line = Srgb("#8FBBDB");
+        private static readonly Vector3 Body = Srgb("#6FB1DE"), Hem = Srgb("#F3EADB"), Band = Srgb("#F7F0E2"), BandLight = Srgb("#4E93C6"), Line = Srgb("#F7F0E2");
+        private static readonly Vector3 Sun = Srgb("#F3BE49"), SunDeep = Srgb("#D98A2F");
 
         // ------------------------------------------------------------------ ảnh
 
@@ -72,23 +82,25 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>Màu (sRGB) + độ cao vòng bông tại (u, v) 0..1.</summary>
-        public static Vector4 Paint(float u, float v)
+        public static Vector4 Paint(float u, float v) => Paint(u, v, Body, BandLight);
+
+        private static Vector4 Paint(float u, float v, Vector3 main, Vector3 motif)
         {
             float e = Math.Min(u, 1f - u), f = Math.Min(v, 1f - v);
             // sợi nhuộm không đều 1 chút: mảng rất nhạt, không thấy ô
             float blot = TextureGen.PNoise(u * 7f, v * 4f, 64, 21) * 0.6f + TextureGen.PNoise(u * 19f, v * 11f, 64, 22) * 0.4f;
-            Vector3 c = Body * (0.97f + 0.05f * blot);
+            Vector3 c = main * (0.97f + 0.05f * blot);
             float pile = 1f;
             float s = (e - BandFrom) / (BandTo - BandFrom);
             if (s > -0.42f && s < -0.2f || s > 1.2f && s < 1.42f)   // 2 đường chỉ mảnh 2 bên dải, vẫn là vòng bông
                 c = Line;
-            if (s >= 0f && s <= 1f)   // dải dệt phẳng: nền xanh, hàng quả trám kem ở giữa
+            if (s >= 0f && s <= 1f)   // dải dệt phẳng: nền kem, hàng quả trám cùng màu khăn ở giữa
             {
                 pile = 0f;
                 c = Band * (0.95f + 0.08f * Saw(v * 64f));
                 float row = Math.Abs(s - 0.5f) * 2f, dia = Math.Abs(Saw(v * 11f) * 2f - 1f);
-                if (row * 1.5f + dia < 0.78f && row * 1.5f + dia > 0.3f) c = BandLight;
-                if (row > 0.72f && row < 0.86f) c = BandLight;
+                if (row * 1.5f + dia < 0.78f && row * 1.5f + dia > 0.3f) c = motif;
+                if (row > 0.72f && row < 0.86f) c = motif;
             }
             if (e < HemU || f < HemV)   // viền may gấp đôi: vải trơn, có đường chỉ
             {

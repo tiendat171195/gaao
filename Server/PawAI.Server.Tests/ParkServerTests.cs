@@ -98,7 +98,8 @@ namespace PawAI.Server.Tests
                 ParkSession pa = EnterPark(a);
                 PumpUntil(() => pa.Pets.Count >= 3, 15, () => { a.Pump(); pa.Update(0.01f); });
                 Assert.AreEqual(1, pa.People);
-                Assert.IsTrue(pa.Pets.Where(p => p.N != pa.Me).All(p => p.Bot));
+                Assert.IsTrue(pa.Pets.Where(p => p.N != pa.Me).All(p => p.Bot && p.Who != null), "ghi rõ là hàng xóm, biết là ai để kết bạn");
+                Assert.IsTrue(pa.Pets.Where(p => p.N != pa.Me).All(p => p.Name == Town.Of(p.Who.Value).Name && p.PetName == Town.Of(p.Who.Value).PetName), "máy chủ và máy người chơi cùng biết một người");
                 pa.Leave();
             }
         }

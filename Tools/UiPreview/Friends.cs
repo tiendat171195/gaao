@@ -14,14 +14,24 @@ namespace UiPreview
         {
             Code = live ? "K7MP-2QXD" : null,
             Note = live ? null : "Bạn đang chơi không mạng, nên bạn bè ở đây là hàng xóm của game. Có máy chủ thì kết bạn được với người thật.",
-            Asking = { new FriendRow { Id = "a", Name = "Chị Bống", Asking = true, Sub = "Bé Mochi, Trưởng thành" } },
-            Friends =
+            Asking = { new FriendRow { Id = "a", Name = "Chị Bống", Asking = true, Sub = "Bé Mochi, Adult · hàng xóm" } },
+            Friends = live ? new List<FriendRow>
             {
-                new FriendRow { Id = "b", Name = "Minh Khang", Online = live, Unread = 2, Sub = "Tối nay cho 2 bé đấu một trận không?" },
-                new FriendRow { Id = "c", Name = "Khoai2k9", Online = live, Sub = "Bé Bơ, Thiếu niên · Bạn thân" },
-                new FriendRow { Id = "d", Name = "Một biệt danh dài hai mươi chữ", Sub = "Bé Bánh Bao, Thiếu niên · Mới quen" },
+                new FriendRow { Id = "b", Name = "Minh Khang", Online = true, Unread = 2, Sub = "Tối nay cho 2 bé đấu một trận không?" },
+                new FriendRow { Id = "d", Name = "Một biệt danh dài hai mươi chữ", Sub = "Bé Bánh Bao, Teen · Mới quen" },
+            } : new List<FriendRow>(),
+            Near =
+            {
+                new FriendRow { Id = "home-7", Name = "Khoai2k9", Online = true, Unread = live ? 0 : 1, Sub = live ? "Bé Bơ, Teen · đang săn quái" : "Bé Bơ lên Adult rồi nè!" },
+                new FriendRow { Id = "home-9", Name = "Mẹ Bống", Online = true, Sub = "Bé Tuyết, Adult · đang ở công viên" },
+                new FriendRow { Id = "home-12", Name = "trang_hn", Sub = "Bé Mun, Child · Quen thân" },
             },
             Sent = { new FriendRow { Id = "e", Name = "Tiểu Gấu", Sub = "Chạm để rút lời mời" } },
+            Around =
+            {
+                new FriendRow { Id = "home-31", Name = "Sen Mochi", Online = true, Sub = "Bé Mochi, Teen · đang leo tháp" },
+                new FriendRow { Id = "home-44", Name = "Bảo Linh", Online = true, Sub = "Bé Gừng, Baby · đang ở vườn" },
+            },
         };
 
         public static List<FriendTalkLine> SampleTalk() => new List<FriendTalkLine>
@@ -33,6 +43,27 @@ namespace UiPreview
             new FriendTalkLine { Text = "Tối nay cho 2 bé đấu một trận không? Lần này mình nhường cho đó, không thì tội nghiệp bé nhà bạn lắm", When = "20:15" },
             new FriendTalkLine { Mine = true, Text = "Ok!", When = "20:16" },
         };
+
+        /// <summary>Lời hàng xóm lấy thẳng từ NeighbourTalk (G114), không chép tay.</summary>
+        public static List<FriendTalkLine> SampleNearTalk()
+        {
+            var rng = new PawAI.Core.SeededRandom(4);
+            var s = new PawAI.Online.TalkScene { Pet = "Tuyết", MyPet = "Mochi", Voice = PawAI.Online.TownVoice.Lively, Doing = PawAI.Online.TownDoing.Park, Stage = PawAI.Pet.EvolutionStage.Adult, Elo = 1064, Hour = 19.4 };
+            var all = new List<FriendTalkLine>();
+            int minute = 12;
+            void Say(string t, bool mine)
+            {
+                if (!mine) s.Recent.Add(t);
+                all.Add(new FriendTalkLine { Text = t, Mine = mine, When = "19:" + (minute++).ToString("00") });
+            }
+            Say(PawAI.Online.NeighbourTalk.Open(PawAI.Online.TalkOpen.AtPark, s, rng), false);
+            foreach (string q in new[] { "Đang làm gì đó?", "Bé khỏe không?", "Bạn là người thật hả?" })
+            {
+                Say(q, true);
+                Say(PawAI.Online.NeighbourTalk.Reply(q, s, rng), false);
+            }
+            return all;
+        }
 
         public static void OpenFriend(Action<int> pick) => GardenUi.ShowChoice("Minh Khang", "Mochi và Bơ: Bạn thân (thêm 42 điểm thân nữa là lên bậc).\nĐang chơi · Elo 1180", new[]
         {
@@ -47,7 +78,9 @@ namespace UiPreview
             Garden("ban_mot", h => OpenFriend(i => { }));
             Garden("ban_them", h => GardenUi.AskFriendCode((c, a) => a("Không có ai dùng mã này"), null));
             Garden("ban_chat", h => GardenUi.ShowFriendTalk("Minh Khang", null, () => 1, SampleTalk, t => true, 160, null));
-            Garden("ban_chatmoi", h => GardenUi.ShowFriendTalk("Khoai2k9", "Hàng xóm của game, trả lời bằng câu có sẵn", () => 1, () => new List<FriendTalkLine>(), t => true, 160, null));
+            Garden("ban_chatmoi", h => GardenUi.ShowFriendTalk("Khoai2k9", "Hàng xóm của game · đang săn quái", () => 1, () => new List<FriendTalkLine>(), t => true, 160, null));
+            Garden("ban_chathangxom", h => GardenUi.ShowFriendTalk("Mẹ Bống", "Hàng xóm của game · đang ở công viên", () => 1, SampleNearTalk, t => true, 160, null));
+            Garden("ban_quanhday", h => GardenUi.ShowChoice("Sen Mochi", "Bé Mochi, Teen.\nHàng xóm của game · đang leo tháp · Elo 1064", new[] { "Kết bạn", "Quay lại" }, i => { }, new[] { true, true }, new[] { UiIcon.Heart, UiIcon.Back }));
             Garden("ban_moi_dau", h => GardenUi.ShowDuelAsk("Minh Khang khiêu chiến!", "Minh Khang và bé Bơ (Elo 1180) rủ bạn đấu giao hữu, không tính Elo.", 30f, "Nhận lời", () => { }, "Từ chối", () => { }));
             Garden("ban_cho_dau", h => GardenUi.ShowDuelAsk("Khiêu chiến Minh Khang", "Đã gửi lời mời, chờ Minh Khang trả lời...", 30f, null, null, "Thôi", () => { }));
             Garden("ban_tham", h =>
@@ -61,6 +94,7 @@ namespace UiPreview
             Park("vien_cho", p => p.TogglePlaces());
             Park("vien_ru", p => p.Invite("Bé Bơ rủ chơi rượt đuổi", 0.7f));
             Park("vien_be", p => p.ShowCard(new ParkCard { Title = "Rủ bé Bơ chơi gì?", Sub = "Bé của Minh Khang", Friend = "Kết bạn với Minh Khang" }));
+            Park("vien_hangxom", p => p.ShowCard(new ParkCard { Title = "Rủ bé Mít chơi gì?", Sub = "Bé của Mẹ Bống · hàng xóm của game", Friend = "Kết bạn với Mẹ Bống" }));
             Park("vien_choi", p => p.Tell("Mochi rượt Bơ chạy quanh bãi cỏ!", true));
         }
 
@@ -73,7 +107,7 @@ namespace UiPreview
             p.Status("3 người đang ở đây · 1 hàng xóm");
             for (int i = 0; i < 8; i++) p.SpotCount(i, i % 3);
             p.AddPet(1, "Bơ · Minh Khang", true);
-            p.AddPet(2, "Mít · hàng xóm", false);
+            p.AddPet(2, "Mít · Mẹ Bống", false);
             p.Bubble(1, "Chơi với nhau không?");
             Camera cam = Camera.main != null ? Camera.main : new GameObject("Cam").AddComponent<Camera>();
             Vector3 At(float u, float v, float d)

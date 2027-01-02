@@ -1330,9 +1330,21 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
-- **02/01/2027 — Đá chọn hệ xoay vòng, lấp lánh, nằm trong tủ nhung viền vàng** (Dat: "Làm hiệu ứng đá xoay vòng và lấp lánh. Tạo cảm giác luxury và premium"; GDD G89, ảnh `Docs/art/78_da_xoay_lap_lanh.jpg`)
+- **02/01/2027 — Đá chọn hệ xoay vòng, lấp lánh, nằm trong tủ nhung viền vàng** (Dat: "Làm hiệu ứng đá xoay vòng và lấp lánh. Tạo cảm giác luxury và premium"; GDD G89, ảnh `Docs/art/81_da_xoay_lap_lanh.jpg`)
   - 5 viên đá mài 3D dựng bằng code (`GemCut`), `GemSpin` vẽ lên giao diện: 1 viên tự xoay, hoặc cả bộ chạy vòng. Gắn vào thẻ hỏi, chọn, kệ, quà, mua, xác nhận, quầy, túi, battle pass.
   - Xem phim: `DA_FPS=15 DA_SEC=7.5 dotnet run --project Tools/UiPreview -- <ra> phim_da`. Chưa chạy trong Unity thật: fps lúc mở thẻ 5 viên phải đo trên máy (BUILD mục 24).
+- **02/01/2027 — Xóm 1.200 người chơi ảo, sống như người chơi** (Dat: "Làm thêm nhiều người chơi ảo như người thật để game có nhiều người chơi"; GDD **G114**, BUILD mục 44, ảnh `Docs/art/79_hang_xom.jpg`, `80_hang_xom_trong_game.jpg`)
+  - `Town` (ai, giờ nào chơi, đang làm gì, bé lớn tới đâu, Elo), `TownCrowd` (ra vào công viên), `NeighbourTalk` (nhắn tin), `LocalFriends` viết lại, `MixedFriends` (có máy chủ: bạn thật trước, hàng xóm sau). `ParkBot` xử sự như người chơi.
+  - Trước đó: hàng xóm ai cũng cùng tuổi bé mình, lúc nào cũng "đang vắng", trả lời vài câu chung; có máy chủ thì mục Bạn bè trống trơn.
+  - Dấu "hàng xóm" ở hồ sơ, chat, công viên, và nay cả 1vs1 (`OpponentInfo.Near`, `NetPlayer.Near`; trước máy chủ giấu việc đối thủ là ảo).
+  - Còn có thể làm: hàng xóm qua thăm vườn mình, để lại quà không có giá trị Coin; bảng xếp hạng (hiện game chưa có bảng nào).
+  - Công cụ: `UiPreview <thư mục> townscenes 2027-01-02T20:30 9` ra file cảnh vài bé hàng xóm đang chơi giờ đó; `UiPreview` nay gộp cả `Online`.
+  - Test: 2.204 logic (35 mới), 97 UiTap (4 mới), 20 GardenTap, 71 server, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Editor, Android, iOS) đều qua.
+  - Chưa chạy trong Unity thật, máy chủ thật, điện thoại thật. Cần đo: 6 bé ở công viên nặng bao nhiêu so với 4.
+- **02/01/2027 — Khăn tắm to hơn, trùm kín bé, màu nổi hơn** (Dat: "Khăn lau hiện tại hơi khó xem. Làm khăn trùm lên bé nhiều hơn"; GDD G61, ảnh `Docs/art/78_khan_tam_trum.jpg`)
+  - Khăn 62 × 44 cm (trước 46 × 29), choàng từ mông tới vai và 2 bên hông; hàng giữa khăn bám nhẹ theo sống lưng nên bé ngồi dốc lưng khăn không tụt về đuôi. Khăn ấm và chăn không đổi.
+  - Khăn xanh dương viền kem thay khăn kem; bé lông xanh / tím tự dùng khăn vàng.
+  - Hình dựng bằng Blender từ đúng code vải của game. Chưa chạy trong Unity thật. Thử trên máy: BUILD mục 19.
 - **02/01/2027 — Bé mang nét riêng ra công viên và nhà bạn** (Dat: "Làm tiếp"; GDD **G111**, ảnh `Docs/art/77_gap_nhau_khac_tinh.jpg`)
   - `PetWays` (9 mức tính nết + nết riêng, mã ≤ 20 ký tự) đi kèm `NetTicket.Ways` → `ParkPet.Ways` và thẻ bạn bè. `MannerRules.From` tính dáng điệu từ 9 mức đó, vườn và máy bạn dùng chung.
   - `PlayDate`: chào, chọn trò, thắng / thua, liếm, hát, khoe nết riêng theo từng bé; không biết nét thì chạy y như trước. `PlayActor` diễn 7 kiểu đáp + 12 cử chỉ riêng. Hàng xóm có nét theo DNA.

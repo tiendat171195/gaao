@@ -87,8 +87,10 @@ namespace PawAI.Server
         /// <summary>Lời khiêu chiến chờ bấy nhiêu giây.</summary>
         public double ChallengeSeconds = FriendRules.ChallengeSeconds;
 
-        /// <summary>Công viên vắng hơn bấy nhiêu bé thì bé hàng xóm của game ra chơi cho vui, có ghi rõ là hàng xóm (0 = tắt).</summary>
-        public int ParkNeighbours = 3;
+        /// <summary>
+        /// Giờ đông nhất, công viên vắng hơn bấy nhiêu bé thì hàng xóm của game dắt bé ra cho vui, thẻ của bé ghi rõ là hàng xóm; khuya thì khoảng một nửa. 0 = tắt.
+        /// </summary>
+        public int ParkNeighbours = LocalPark.Busy;
 
         /// <summary>Người chơi ảo (cùng số liệu với mạng giả lập trên máy).</summary>
         public LocalNetworkConfig Ghosts = new LocalNetworkConfig();

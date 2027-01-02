@@ -64,6 +64,9 @@ namespace PawAI.Battle.View
     {
         public string PetName, Player, Tier, Line;
         public int Elo, Power;
+
+        /// <summary>Hàng xóm của game, không phải người thật (GDD G114): ghi nhỏ cạnh tên.</summary>
+        public bool Near;
         public BattleElement Element;
     }
 
@@ -333,7 +336,7 @@ namespace PawAI.Battle.View
             _foundT = Mathf.Max(0.3f, seconds);
             Title("TÌM THẤY ĐỐI THỦ!", null);
             PetCard(_page, new Vector2(0f, 330f), foe.PetName, foe.Element, foe.Line, "Lực chiến " + foe.Power, false, 1.15f);
-            Text who = Ui.Fit(BattleUi.Outlined(_page, foe.Player + " · " + foe.Tier + " · " + foe.Elo + " Elo", 36, Soft, TextAnchor.MiddleCenter, 2f), 20);
+            Text who = Ui.Fit(BattleUi.Outlined(_page, foe.Player + (foe.Near ? " (hàng xóm) · " : " · ") + foe.Tier + " · " + foe.Elo + " Elo", 36, Soft, TextAnchor.MiddleCenter, 2f), 20);
             Ui.Place(who.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(960f, 56f));
             Text vs = BattleUi.Outlined(_page, "VS", 120, Prim.Hex("#FFE27A"), TextAnchor.MiddleCenter, 5f);
             Ui.Place(vs.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(300f, 160f));

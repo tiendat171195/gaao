@@ -396,6 +396,7 @@ Plugin để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện tho�
 - **Khăn lau sau tắm (26/12), cần xem trên máy thật:** bảng DEV ▸ tắm ▸ cho bé ướt rồi xoa lên lưng.
   1. Console không có dòng `Thiếu shader PawAI/Towel`. Có dòng đó thì khăn vẫn hiện nhưng trắng trơn: gửi tôi lỗi shader.
   2. Khăn ôm lưng, không có lông hay da đâm qua mặt khăn (thử cả Baby và Adult), khăn không lọt vào đầu.
+     Từ 02/01/2027 khăn to hơn: phải choàng từ mông tới vai, phủ 2 bên hông, không tụt về phía đuôi khi bé ngồi. Bé lông kem / cam dùng khăn xanh, bé lông xanh / tím dùng khăn vàng.
   3. Mép khăn tơi bông mềm, không thấy từng lớp tách rời khi phóng gần.
   4. fps lúc đang xoa: vải chỉ tính lúc khăn đang hiện. Tụt rõ thì gửi tôi tên máy, tôi giảm số hạt vải.
   5. Khăn ấm (27/12): cho bé ốm rồi chạm vào bé, cả lúc đứng lẫn lúc ngủ đắp chăn. Khăn cam đào ôm lưng (hoặc nằm trên mặt chăn), chà rồi tự cất, có hơi ấm mỏng, ban đêm hơi không sáng chói.
@@ -699,7 +700,7 @@ Chưa có máy chủ thì thử được bước 1 và 2 với "hàng xóm" củ
 ## 40. Công viên (GDD G108)
 
 1. Biển gỗ ▸ Ra ngoài: có 3 ô, ô Công viên không bị cắt ở màn nhỏ.
-2. Chưa nối máy chủ: vào công viên, góc trên ghi "Chơi một mình", vài bé "hàng xóm" lần lượt tới.
+2. Chưa nối máy chủ: vào công viên, góc trên ghi "Chơi một mình" kèm số bé hàng xóm, vài bé đang chơi sẵn (mục 44).
 3. Chạm bãi cỏ, chạm từng chỗ chơi: bé đi vòng qua vật cản, chân không lún, nhảy / trượt khớp với bạt và cầu trượt.
 4. Rủ 1 bé chơi đủ 6 trò. Bấm **Nghỉ chơi**, rồi **Về nhà**: về vườn có dòng báo vui lên. Vào ra nhiều lần trong ngày thì hết được cộng vui.
 5. Có máy chủ (đã cập nhật), 2 điện thoại cùng vào: thấy nhau, rủ chơi, bên kia đồng ý, 2 máy diễn giống nhau. Bấm Kết bạn. Tắt mạng 1 máy: bé đó biến mất ở máy kia.
@@ -730,3 +731,15 @@ Thử nhanh, không cần máy chủ: bảng DEV ▸ tab Vườn ▸ **Bộ não
 5. Cần **máy chủ bản mới** + 2 điện thoại: nuôi 2 bé bằng 2 nút **Nuôi thử** khác nhau rồi cùng vào công viên. Máy này thấy bé máy kia đúng nét, 2 máy diễn giống nhau.
 6. Qua thăm bạn: bé của bạn cư xử đúng như lúc ở nhà bạn. Thẻ bé gửi lên trong vòng 20 giây sau khi đổi tính nết.
 7. Đủ 8 bé ở công viên: fps không tụt so với mục 40.
+
+## 44. Xóm người chơi ảo (GDD G114)
+
+Thử nhanh, không cần máy chủ: bảng DEV ▸ mục **Hàng xóm** ghi bao nhiêu người đang chơi lúc này, có 3 nút **Thêm lời mời**, **Nhắn trước**, **Rủ đấu**.
+
+1. Chân mèo ▸ **Bạn bè**: có nhóm "Muốn kết bạn với bạn", "Hàng xóm của game", "Hàng xóm đang chơi quanh đây". Chấm xanh khớp với dòng "đang ở vườn", "đang săn quái"... Kéo danh sách mượt, chữ không bị cắt.
+2. Chạm 1 người quanh đây ▸ **Kết bạn**: trong 1 phút họ trả lời và nhắn câu chào.
+3. Nhắn cho người có chấm xanh: vài giây sau có trả lời. Nhắn cho người đang vắng, tắt game, lát sau mở lại: tin trả lời đã có, giờ gửi hợp lý. Thử gõ không dấu, thử hỏi "bạn là người thật hả": phải nói là hàng xóm của game.
+4. **Khiêu chiến** người có chấm xanh: thẻ chờ vài giây rồi vào trận, hoặc báo đang bận. Hết trận: Elo, Coin không đổi, khung nhắn tin có dòng kết quả và 1 câu của họ.
+5. Công viên buổi tối: vào là có bé đang chơi sẵn, tổng khoảng 6 bé. Nói "Chào bạn", rủ 1 bé chơi, bấm **Kết bạn** trên thẻ. Đứng 5 phút: có bé về, có bé tới. **Xem fps và máy nóng so với mục 40**, vì nay đông hơn (trước 4 bé).
+6. 1vs1 ▸ Tìm trận: màn tìm thấy ghi "(hàng xóm)" sau tên người chơi ảo.
+7. Cần **máy chủ bản mới** cho bước 5 và 6 lúc có mạng. Mục Bạn bè thì không cần: bạn thật ở trên, hàng xóm ở dưới. Tắt mạng rồi mở Bạn bè: bạn thật còn trong danh sách, hàng xóm vẫn nhắn được.

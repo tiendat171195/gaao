@@ -12,7 +12,7 @@ Máy chủ viết bằng **.NET 8 (ASP.NET Core) + SQLite**. Nó dùng lại đ�
 | Sao lưu | Game tải file lên máy chủ mỗi 2 phút (chỉ khi có thay đổi) và mỗi lần ẩn app. |
 | Kiểm dữ liệu chơi | Mỗi lần nhận file game, máy chủ tính lại Coin, Ngọc, túi đồ, battle pass, giờ lớn, sao của bé. Chơi không mạng vẫn được, có mạng thì kiểm sau. Sai chỗ nào chỉ sửa chỗ đó (mục 8). |
 | Rank | Elo / bậc / mùa do **máy chủ** tính, bằng đúng `RankRules` của game. |
-| PvP | Máy chủ ghép **người thật với nhau trước**. Chờ 6 giây chưa có ai thì **người chơi ảo** bắt đầu tới, ghép theo đúng luật ±100 Elo / ±10% lực chiến, nới khoảng sau 30 giây. Người chơi ảo đánh ngay trên máy chủ, và máy người chơi không phân biệt được là ảo. **Máy chủ chạy trận và quyết định kết quả.** 2 điện thoại chỉ chạy lại các nét vuốt máy chủ đã chốt, nên hai bên khớp nhau tới từng bit. Thoát app / mất mạng giữa trận tính là bỏ cuộc (thua). |
+| PvP | Máy chủ ghép **người thật với nhau trước**. Chờ 6 giây chưa có ai thì **người chơi ảo** bắt đầu tới, ghép theo đúng luật ±100 Elo / ±10% lực chiến, nới khoảng sau 30 giây. Người chơi ảo đánh ngay trên máy chủ, trên màn tìm thấy có ghi nhỏ "(hàng xóm)". **Máy chủ chạy trận và quyết định kết quả.** 2 điện thoại chỉ chạy lại các nét vuốt máy chủ đã chốt, nên hai bên khớp nhau tới từng bit. Thoát app / mất mạng giữa trận tính là bỏ cuộc (thua). |
 
 ## 1. Chạy thử trên máy Mac (không cần thuê gì)
 
@@ -137,7 +137,7 @@ Cấu hình đặt ở `appsettings.json`, mục `PawAI`, hoặc bằng biến m
 | `GuestPerHourPerIp` | `30` | Mỗi IP tạo tối đa bấy nhiêu tài khoản khách mỗi giờ. |
 | `RedeemPerHourPerIp` | `30` | Mỗi IP nhập mã chuyển máy tối đa bấy nhiêu lần mỗi giờ. |
 | `ReadyTimeoutSeconds` | `15` | Một bên chưa vào màn đấu sau bấy nhiêu giây thì trận vẫn bắt đầu. |
-| `ParkNeighbours` | `3` | Công viên vắng hơn bấy nhiêu bé thì bé hàng xóm của game ra chơi cùng, có ghi rõ (0 = tắt). |
+| `ParkNeighbours` | `6` | Giờ đông nhất, công viên vắng hơn bấy nhiêu bé thì hàng xóm của game dắt bé ra chơi cùng, có ghi rõ; khuya thì ít hơn, khoảng 2/3 (0 = tắt). Máy chủ đang đặt số riêng thì giữ số đó. |
 | `FrameEveryTicks` | `1` | Cứ bấy nhiêu bước gửi nhịp trận 1 lần (1 = 30 tin / giây). |
 | `Verify` | `Enforce` | Kiểm dữ liệu chơi: `Enforce`, `Observe` hoặc `Off` (mục 8). Trong `.env`: `PAWAI_VERIFY`. |
 | `AllowDev` | `false` | Bản Dev giữ nguyên số chỉnh bằng bảng DEV. Chỉ bật ở máy chủ thử. `PAWAI_ALLOW_DEV`. |
@@ -280,6 +280,8 @@ Cần cả 2 thứ: **máy chủ bản này** và địa chỉ máy chủ trong 
 **Máy chủ cũ với game mới:** mục Bạn bè báo máy chủ cần cập nhật, công viên chuyển sang chơi với bé hàng xóm sau vài giây. **Máy chủ mới với game cũ:** chạy như trước.
 
 **Nét riêng của bé (GDD G111):** máy chủ cần bản từ 02/01/2027 mới chuyển nét riêng cho máy khác. Bản cũ hơn vẫn chạy, chỉ là bé người khác đi dáng chung. Không có bước riêng, không đổi dữ liệu.
+
+**Xóm người chơi ảo (GDD G114):** máy chủ cần bản mới thì công viên mới đông hơn, biết tên từng hàng xóm để kết bạn tại chỗ, và 1vs1 mới ghi "(hàng xóm)". Bản cũ vẫn chạy như trước. Không có bước riêng, không đổi dữ liệu, không tốn thêm chỗ lưu.
 
 **Lùi về máy chủ cũ:** bảng và cột mới nằm yên, lên lại bản mới thì bạn bè và tin nhắn còn nguyên.
 

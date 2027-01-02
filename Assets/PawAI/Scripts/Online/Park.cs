@@ -16,8 +16,11 @@ namespace PawAI.Online
         /// <summary>G111: nét riêng của bé (<see cref="PawAI.Pet.PetWays"/>). null = máy chủ / game bản cũ.</summary>
         public string Ways;
 
-        /// <summary>Bé hàng xóm của game (không phải người thật): giao diện ghi rõ.</summary>
+        /// <summary>Bé hàng xóm của game (không phải người thật): thẻ của bé ghi rõ.</summary>
         public bool Bot;
+
+        /// <summary>G114: hàng xóm này là ai trong <see cref="Town"/> (để kết bạn tại chỗ). null = người thật, hoặc máy chủ bản cũ.</summary>
+        public int? Who;
 
         /// <summary>Đã là bạn của người đang xem.</summary>
         public bool Friend;
@@ -85,6 +88,7 @@ namespace PawAI.Online
             public double PlayUntil;
             public ParkPlayInfo Play;
             public bool Resting;         // vừa xong 1 lượt: máy kia báo "xong" muộn hơn chút, bỏ qua
+            public double AskedAt = double.MinValue, QuietUntil = double.MinValue;   // hàng xóm vừa rủ lúc nào / vừa từ chối hàng xóm thì để yên một lúc
             public readonly Dictionary<string, int> Refused = new Dictionary<string, int>();
             public readonly Dictionary<string, double> RefusedAt = new Dictionary<string, double>();
             public readonly Dictionary<string, int> Together = new Dictionary<string, int>();
@@ -107,8 +111,7 @@ namespace PawAI.Online
 
         private readonly IRandom _rng;
         private readonly Func<string, string, bool> _friends;
-        private readonly Func<int, ParkPet> _neighbour;
-        private readonly int _fill;
+        private readonly IParkCrowd _crowd;
         private readonly Dictionary<string, Member> _by = new Dictionary<string, Member>();
         private readonly List<Room> _rooms = new List<Room>();
         private int _nextBot;
@@ -117,14 +120,12 @@ namespace PawAI.Online
         public Func<string, string, string> Befriend { get; set; }
 
         /// <param name="friends">2 người này có phải bạn bè không.</param>
-        /// <param name="neighbour">Tạo bé hàng xóm thứ i (null = không có hàng xóm).</param>
-        /// <param name="fill">Vắng hơn bấy nhiêu bé thì hàng xóm ra chơi cho vui; đông người thật thì hàng xóm về.</param>
-        public ParkHall(IRandom rng, Func<string, string, bool> friends, Func<int, ParkPet> neighbour, int fill)
+        /// <param name="crowd">Hàng xóm ra chơi cho vui (null = không có); đông người thật thì hàng xóm về bớt.</param>
+        public ParkHall(IRandom rng, Func<string, string, bool> friends, IParkCrowd crowd)
         {
             _rng = rng ?? throw new ArgumentNullException(nameof(rng));
             _friends = friends ?? ((a, b) => false);
-            _neighbour = neighbour;
-            _fill = Math.Min(fill, ParkPlan.Seats - 1);
+            _crowd = crowd;
         }
 
         public int People { get; private set; }
@@ -148,7 +149,12 @@ namespace PawAI.Online
                 score = s;
                 best = r;
             }
-            if (best == null) _rooms.Add(best = new Room { BotAt = now });
+            if (best == null)
+            {
+                _rooms.Add(best = new Room { BotAt = now });
+                if (_crowd != null)
+                    for (int i = _crowd.Already(_crowd.Want(1)); i > 0; i--) AddBot(best, now, true);   // tới nơi là thấy có bé đang chơi sẵn
+            }
             if (Array.IndexOf(best.Seats, null) < 0) DropBot(best);   // hàng xóm nhường chỗ cho người thật
             pet.Bot = false;
             Member me = Sit(best, id, pet, send, now);
@@ -163,11 +169,11 @@ namespace PawAI.Online
             send(all);
         }
 
-        private Member Sit(Room r, string id, ParkPet pet, Action<ParkMsg> send, double now)
+        private Member Sit(Room r, string id, ParkPet pet, Action<ParkMsg> send, double now, Vector2? stand = null)
         {
             int n = Array.IndexOf(r.Seats, null);
             pet.N = n;
-            Vector2 at = ParkPlan.Gate + new Vector2((n % 4 - 1.5f) * 0.7f, n / 4 * 0.7f);
+            Vector2 at = stand ?? ParkPlan.Gate + new Vector2((n % 4 - 1.5f) * 0.7f, n / 4 * 0.7f);
             pet.X = pet.Gx = at.X;
             pet.Z = pet.Gz = at.Y;
             pet.Spot = -1;
@@ -195,6 +201,7 @@ namespace PawAI.Online
             r.Seats[me.Pet.N] = null;
             _by.Remove(id);
             if (!me.Pet.Bot) People--;
+            else _crowd?.Left(me.Pet);
             foreach (Member m in r.Seats)
             {
                 if (m == null) continue;
@@ -203,7 +210,11 @@ namespace PawAI.Online
             }
             if (me.Pet.Bot || r.Count(false) > 0) return;
             foreach (Member m in r.Seats)   // hết người thật: công viên đóng, hàng xóm về
-                if (m != null) _by.Remove(m.Id);
+            {
+                if (m == null) continue;
+                _by.Remove(m.Id);
+                _crowd?.Left(m.Pet);
+            }
             _rooms.Remove(r);
         }
 
@@ -346,6 +357,7 @@ namespace PawAI.Online
             who.Refused.TryGetValue(me.Id, out int n);
             who.Refused[me.Id] = n + 1;
             who.RefusedAt[me.Id] = now;
+            if (who.Pet.Bot) me.QuietUntil = now + 90.0;
             EndAsk(who, ParkMsg.Refused);
         }
 
@@ -420,7 +432,7 @@ namespace PawAI.Online
         {
             Member other = At(me.Room, to);
             if (other == null || other == me) return;
-            string text = other.Pet.Bot ? other.Pet.Name + " là hàng xóm của game, kết bạn ở mục Bạn bè nhé"
+            string text = other.Pet.Bot ? other.Pet.Name + " là hàng xóm của game, kết bạn ở mục Bạn bè nhé"   // máy bản mới tự lo, không hỏi máy chủ
                 : Befriend?.Invoke(me.Id, other.Id) ?? "Ở đây chưa kết bạn được";
             me.Send(new ParkMsg { T = ParkMsg.Befriend, N = to, Text = text });
         }
@@ -444,20 +456,36 @@ namespace PawAI.Online
                     Leave(id);
                     m.Send(new ParkMsg { T = ParkMsg.Out, N = m.Pet.N, Why = ParkMsg.Timeout });
                 }
-            if (_neighbour == null) return;
+            if (_crowd == null) return;
             foreach (Room r in _rooms)
             {
-                int people = r.Count(false), bots = r.Count(true), want = Math.Max(0, _fill - people);
-                if (bots != want && now >= r.BotAt)   // ra từng bé một cho tự nhiên
+                int want = _crowd.Want(r.Count(false)), bots = 0, all = r.Count(true);
+                foreach (Member m in r.Seats)
+                    if (m?.Bot != null && !m.Bot.GoingHome) bots++;
+                if (bots != want && now >= r.BotAt && (bots > want || all <= want))   // tới, về từng bé một cho tự nhiên; nhiều bé cùng về thì chờ ra khỏi cổng bớt rồi bé khác mới tới (máy yếu khỏi vẽ quá nhiều bé)
                 {
                     r.BotAt = now + 1.5 + 3.0 * _rng.NextDouble();
-                    if (bots > want) DropBot(r);
-                    else AddBot(r, now);
+                    if (bots < want) AddBot(r, now);
+                    else
+                        foreach (Member m in r.Seats)
+                            if (m?.Bot != null && !m.Bot.GoingHome && (m.With == null || m.With.Pet.Bot))
+                            {
+                                m.Bot.GoHome();
+                                break;
+                            }
                 }
-                foreach (Member m in r.Seats)
-                    if (m?.Bot != null) m.Bot.Tick(now);
+                for (int i = 0; i < r.Seats.Length; i++)
+                {
+                    Member m = r.Seats[i];
+                    if (m?.Bot == null) continue;
+                    if (_crowd.Leaving(m.Pet)) m.Bot.GoHome();
+                    m.Bot.Tick(now);
+                    if (m.Bot.AtGate) Leave(m.Id);
+                }
             }
         }
+
+        internal float Willing(ParkPet p) => _crowd.Willing(p);
 
         private static bool Named(Room r, string pet)
         {
@@ -466,39 +494,46 @@ namespace PawAI.Online
             return false;
         }
 
-        private void AddBot(Room r, double now)
+        /// <param name="inside">Đã chơi trong công viên từ trước (không phải vừa qua cổng).</param>
+        private void AddBot(Room r, double now, bool inside = false)
         {
             if (Array.IndexOf(r.Seats, null) < 0) return;
-            ParkPet pet;
-            string id;
-            int tries = 0;
-            do   // không cho 2 bé cùng tên đứng chung 1 công viên
+            ParkPet pet = null;
+            for (int tries = 0; tries < 9; tries++)   // không cho 2 bé cùng tên đứng chung 1 công viên
             {
-                pet = _neighbour(_nextBot);
-                id = "bot:" + _nextBot++;
+                if (pet != null) _crowd.Left(pet);
+                pet = _crowd.Next();
                 if (pet == null) return;
-            } while (Named(r, pet.PetName) && ++tries < 8);
+                if (!Named(r, pet.PetName)) break;
+            }
             pet.Bot = true;
             ParkBot bot = null;
-            Member me = Sit(r, id, pet, m => bot?.Hear(m), now);
+            Vector2? at = null;
+            if (inside) at = ParkPlan.Strolls[_rng.Next(ParkPlan.Strolls.Length)] + new Vector2((float)_rng.NextDouble() - 0.5f, (float)_rng.NextDouble() - 0.5f);
+            Member me = Sit(r, "bot:" + _nextBot++, pet, m => bot?.Hear(m), now, at);
             me.Bot = bot = new ParkBot(this, me, _rng, now);
+            if (inside && _rng.NextDouble() < 0.6) Use(me, _rng.Next(ParkPlan.Spots.Length));
         }
     }
 
     /// <summary>
-    /// Bé hàng xóm tự chơi trong công viên (khi vắng người): đi dạo, ghé chỗ chơi, nói câu chào, nhận lời khi được rủ, lâu lâu rủ bé khác.
-    /// Chỉ gửi đúng các tin như máy người chơi nên không có quyền gì hơn.
+    /// Bé hàng xóm trong công viên, "chủ" của bé cũng xử sự như người chơi: chào lại khi được chào, ra chỗ bạn rủ, nhận lời hay bận tùy người, chơi xong thì cười, tới giờ thì
+    /// chào rồi ra cổng về. Chỉ gửi đúng các tin như máy người chơi nên không có quyền gì hơn. Không nói gì ngoài các câu có sẵn của công viên.
     /// </summary>
     internal sealed class ParkBot
     {
+        private const int Hi = 0, Play = 1, Cute = 2, Haha = 3, Thanks = 4, ToFountain = 5, ToGrass = 6, Bye = 7;   // số câu trong ParkPlan.Phrases
+
         private readonly ParkHall _hall;
         private readonly ParkHall.Member _me;
         private readonly IRandom _rng;
         private readonly Manner _manner;   // G111: hàng xóm cũng mỗi bé một nết
+        private readonly HashSet<string> _saidNo = new HashSet<string>();
         private double _nextAt, _answerAt = -1, _askAt, _playEnd;
-        private double _leftAt;
+        private double _leftAt, _sayAt = -1, _goAt = -1, _homeAt = -1;
         private Vector2 _from;
-        private int _asker = -1;
+        private int _asker = -1, _say = -1, _heard = -1, _heardFrom = -1, _askNow = -1;
+        private bool _withPerson;
 
         public ParkBot(ParkHall hall, ParkHall.Member me, IRandom rng, double now)
         {
@@ -506,35 +541,58 @@ namespace PawAI.Online
             _me = me;
             _rng = rng;
             _manner = PetWays.Neighbour(me.Pet.Dna, me.Pet.Stage).Manner;
-            _nextAt = now + 0.5;
+            _nextAt = now + 0.5 + 3.0 * rng.NextDouble();
             _askAt = now + 25 + 30 * rng.NextDouble();
             _leftAt = now;
             _from = me.Pet.At;
         }
 
+        /// <summary>Đang chào ra về.</summary>
+        public bool GoingHome { get; private set; }
+
+        /// <summary>Đã ra tới cổng: phòng cho về.</summary>
+        public bool AtGate { get; private set; }
+
+        public void GoHome() => GoingHome = true;
+
         private double Roll(double a, double b) => a + (b - a) * _rng.NextDouble();
+        private bool Chance(double p) => _rng.NextDouble() < p;
 
         public void Hear(ParkMsg m)
         {
-            if (m.T == ParkMsg.Ask) _asker = m.N ?? -1;
-            else if (m.T == ParkMsg.Stop && m.To == null && m.N == _asker) _asker = -1;
+            switch (m.T)
+            {
+                case ParkMsg.Ask: _asker = m.N ?? -1; break;
+                case ParkMsg.Stop:
+                    if (m.To == null && m.N == _asker) _asker = -1;
+                    break;
+                case ParkMsg.Talk:
+                case ParkMsg.In:
+                    int from = m.T == ParkMsg.In ? m.Pet.N : m.N ?? -1;
+                    if (from < 0 || _me.Room.Seats[from] is ParkHall.Member who && who.Pet.Bot) break;   // chỉ đáp người chơi thật, không tự nói qua nói lại với nhau
+                    _heard = m.T == ParkMsg.In ? Hi : m.Say ?? -1;
+                    _heardFrom = from;
+                    break;
+            }
         }
 
         public void Tick(double now)
         {
             if (_asker >= 0)
             {
-                if (_answerAt < 0) _answerAt = now + Roll(0.6, 1.6);
-                if (now < _answerAt) return;
-                int to = _asker;
-                _asker = -1;
-                _answerAt = -1;
-                Send(new ParkMsg { T = ParkMsg.Yes, To = to }, now);
+                Answer(now);
                 return;
             }
             _answerAt = -1;
+            if (_heard >= 0) Listen(now);
+            if (_say >= 0 && now >= _sayAt)
+            {
+                Send(new ParkMsg { T = ParkMsg.Talk, Say = _say }, now);
+                _say = -1;
+            }
             if (_me.With != null)
             {
+                _withPerson = !_me.With.Pet.Bot;
                 if (_playEnd <= 0) _playEnd = now + Roll(34, 42);   // máy người chơi báo xong trước; đây là phòng hờ 2 bé hàng xóm chơi với nhau
                 if (now < _playEnd) return;
                 Vector2 p = ParkPlan.Grounds[_me.Play.Ground];
@@ -546,29 +604,115 @@ namespace PawAI.Online
                 _from = _me.Pet.At;
                 _leftAt = now;
                 _nextAt = now + Roll(2, 5);
+                if (_withPerson && Chance(0.65)) Later(Chance(0.6) ? Haha : Thanks, now);
+                _withPerson = false;
+            }
+            if (GoingHome)
+            {
+                WalkOut(now);
+                return;
+            }
+            if (_askNow >= 0 && now >= _goAt)   // bạn rủ "chơi với nhau không?" / "ra bãi cỏ chơi đi!"
+            {
+                int to = _askNow;
+                _askNow = -1;
+                if (_me.Room.Seats[to] is ParkHall.Member m && m.With == null) AskPlay(m, now);
+                return;
             }
             if (now < _nextAt || _me.AskTo >= 0) return;
             double what = _rng.NextDouble();
             if (now >= _askAt && TryAsk(now)) return;
-            if (what < 0.17 * _manner.Chatty) Send(new ParkMsg { T = ParkMsg.Talk, Say = _rng.Next(5) }, now);
-            if (what < 0.5)
+            if (what < 0.17 * _manner.Chatty && _say < 0 && Near(5f) != null) Later(Chance(0.5) ? Cute : Chance(0.5) ? Hi : Haha, now);
+            if (what < 0.5 && GoSpot(_rng.Next(ParkPlan.Spots.Length), now)) return;
+            Walk(ParkPlan.Strolls[_rng.Next(ParkPlan.Strolls.Length)] + new Vector2((float)Roll(-0.9, 0.9), (float)Roll(-0.9, 0.9)), _rng.NextDouble() < _manner.RunChance, now);
+            _nextAt += Roll(1.5, 6) * _manner.Rest;
+        }
+
+        /// <summary>Có bé rủ chơi: nghĩ một chút rồi nhận lời, hoặc bận. Từ chối 1 lần thôi, rủ lại là chơi.</summary>
+        private void Answer(double now)
+        {
+            if (_answerAt < 0) _answerAt = now + Roll(0.6, 1.6) + (_hall.Willing(_me.Pet) < 1f ? Roll(0, 2.2) : 0.0);
+            if (now < _answerAt) return;
+            int to = _asker;
+            _asker = -1;
+            _answerAt = -1;
+            string id = _me.Room.Seats[to]?.Id;
+            bool yes = !GoingHome && (id != null && _saidNo.Contains(id) || Chance(_hall.Willing(_me.Pet)));
+            if (!yes && id != null) _saidNo.Add(id);
+            Send(new ParkMsg { T = yes ? ParkMsg.Yes : ParkMsg.No, To = to }, now);
+        }
+
+        /// <summary>Người chơi vừa nói / vừa tới: bé gần nhất đáp, bé gần nhì thỉnh thoảng đáp theo, còn lại thôi.</summary>
+        private void Listen(double now)
+        {
+            int say = _heard, from = _heardFrom;
+            _heard = -1;
+            if (_me.With != null || GoingHome || !(_me.Room.Seats[from] is ParkHall.Member who)) return;
+            int closer = 0;
+            float mine = Vector2.Distance(Here(now), who.Pet.Goal);
+            foreach (ParkHall.Member m in _me.Room.Seats)
+                if (m?.Bot != null && m != _me && m.With == null && !m.Bot.GoingHome && Vector2.Distance(m.Bot.Here(now), who.Pet.Goal) < mine) closer++;
+            if (closer > 1 || closer == 1 && !Chance(0.4)) return;
+            switch (say)
             {
-                int spot = _rng.Next(ParkPlan.Spots.Length);
-                Send(new ParkMsg { T = ParkMsg.Use, Spot = spot }, now);
-                if (_me.Pet.Spot == spot)
-                {
-                    _from = ParkPlan.Spots[spot];
-                    _leftAt = now;
-                    _nextAt = now + Roll(16, 32);
-                    return;
-                }
+                case Hi: Later(Hi, now); break;
+                case Cute: Later(Thanks, now); break;
+                case Haha:
+                    if (Chance(0.5)) Later(Haha, now);
+                    break;
+                case Play:
+                    if (closer > 0) break;
+                    _askNow = from;
+                    _goAt = now + Roll(1, 2.5);
+                    break;
+                case ToFountain:
+                    if (_me.Pet.Spot != 0) GoSpot(0, now);
+                    break;
+                case ToGrass:
+                    if (closer > 0) break;
+                    Vector2 grass = ParkPlan.Grounds[Math.Max(0, ParkPlan.NearestGround(who.Pet.Goal, null))];
+                    Walk(grass + new Vector2(0.9f, 0.4f), true, now);
+                    _askNow = from;
+                    _goAt = _nextAt + 0.5;
+                    break;
             }
-            Vector2 at = Here(now), to2 = ParkPlan.Strolls[_rng.Next(ParkPlan.Strolls.Length)] + new Vector2((float)Roll(-0.9, 0.9), (float)Roll(-0.9, 0.9));
-            bool run = _rng.NextDouble() < _manner.RunChance;
-            Send(new ParkMsg { T = ParkMsg.Move, X = at.X, Z = at.Y, Gx = to2.X, Gz = to2.Y, Run = run }, now);
+        }
+
+        private void Later(int say, double now)
+        {
+            _say = say;
+            _sayAt = now + Roll(0.7, 2.4);
+        }
+
+        private void WalkOut(double now)
+        {
+            if (_homeAt < 0)
+            {
+                if (Near(8f) != null || Chance(0.4)) Send(new ParkMsg { T = ParkMsg.Talk, Say = Bye }, now);
+                Walk(ParkPlan.Gate, false, now);
+                _homeAt = _nextAt + 0.4;
+            }
+            else if (_me.With != null || _me.Pet.Spot >= 0) _homeAt = -1;   // lỡ bị kéo đi đâu: đi lại
+            AtGate = _homeAt > 0 && now >= _homeAt;
+        }
+
+        private bool GoSpot(int spot, double now)
+        {
+            Send(new ParkMsg { T = ParkMsg.Use, Spot = spot }, now);
+            if (_me.Pet.Spot != spot) return false;
+            _from = ParkPlan.Spots[spot];
+            _leftAt = now;
+            _nextAt = now + Roll(16, 32);
+            return true;
+        }
+
+        private void Walk(Vector2 to, bool run, double now)
+        {
+            Vector2 at = Here(now);
+            Send(new ParkMsg { T = ParkMsg.Move, X = at.X, Z = at.Y, Gx = to.X, Gz = to.Y, Run = run }, now);
             _from = at;
             _leftAt = now;
-            _nextAt = now + Vector2.Distance(at, to2) / (run ? 2.2f : 1f) / _manner.Pace + Roll(1.5, 6) * _manner.Rest;
+            _nextAt = now + Vector2.Distance(at, to) / (run ? 2.2f : 1f) / _manner.Pace;
         }
 
         /// <summary>Đang đi thì ước chừng đã tới đâu (máy người chơi tự vẽ đường vòng vật cản).</summary>
@@ -579,19 +723,37 @@ namespace PawAI.Online
             return far <= gone || far < 0.01f ? to : Vector2.Lerp(_from, to, gone / far);
         }
 
+        /// <summary>Bé nào đó đang ở gần.</summary>
+        private ParkHall.Member Near(float within)
+        {
+            foreach (ParkHall.Member m in _me.Room.Seats)
+                if (m != null && m != _me && Vector2.Distance(m.Pet.Goal, _me.Pet.Goal) < within) return m;
+            return null;
+        }
+
         private bool TryAsk(double now)
         {
             _askAt = now + Roll(70, 130);
             var free = new List<ParkHall.Member>();
             foreach (ParkHall.Member m in _me.Room.Seats)
-                if (m != null && m != _me && m.With == null && m.Pet.Spot < 0) free.Add(m);
+            {
+                if (m == null || m == _me || m.With != null || m.Pet.Spot >= 0 || m.Bot != null && m.Bot.GoingHome) continue;
+                if (!m.Pet.Bot && (now < m.QuietUntil || now < m.AskedAt + 40.0)) continue;   // người chơi vừa từ chối / vừa được rủ: để yên
+                free.Add(m);
+            }
             if (free.Count == 0) return false;
-            ParkHall.Member to = free[_rng.Next(free.Count)];
-            _me.Pet.X = Here(now).X;
-            _me.Pet.Z = Here(now).Y;
+            AskPlay(free[_rng.Next(free.Count)], now);
+            return true;
+        }
+
+        private void AskPlay(ParkHall.Member to, double now)
+        {
+            Vector2 at = Here(now);
+            _me.Pet.X = at.X;
+            _me.Pet.Z = at.Y;
+            to.AskedAt = now;
             Send(new ParkMsg { T = ParkMsg.Ask, To = to.Pet.N, Act = Favorite() }, now);
             _nextAt = now + 3;
-            return true;
         }
 
         /// <summary>Rủ trò mình thích: hiếu động thì rượt đuổi, kỹ tính thì liếm lông...</summary>

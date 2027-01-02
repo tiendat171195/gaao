@@ -18,8 +18,7 @@ namespace PawAI.Server
         private volatile int _parkPeople;
 
         private ParkHall NewPark() => new ParkHall(_rng, _store.AreFriends,
-            _opt.ParkNeighbours > 0 ? i => ParkCards.Neighbour((int)(_rng.NextUInt() & 0xFFFFFF), _cfg.Rank.StartElo, 1 + _rng.Next((int)EvolutionStage.Adult), _cfg) : null,
-            _opt.ParkNeighbours)
+            _opt.ParkNeighbours > 0 ? new TownCrowd(() => _time.UtcNow, _rng, _cfg, (_opt.ParkNeighbours * LocalPark.Quiet + LocalPark.Busy / 2) / LocalPark.Busy, _opt.ParkNeighbours) : null)
         {
             Befriend = Befriend,
         };

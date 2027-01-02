@@ -53,7 +53,7 @@ def image(path, nm, color):
     return im
 
 
-design, terry = image(os.path.join(cloth_dir, "TowelWarm.bin" if DAMP > 0 else "TowelDesign.bin"), "design", True), image(os.path.join(cloth_dir, "TowelTerry.bin"), "terry", False)
+design, terry = image(os.path.join(cloth_dir, open(os.path.join(cloth_dir, name + ".style")).read().strip() + ".bin"), "design", True), image(os.path.join(cloth_dir, "TowelTerry.bin"), "terry", False)
 
 
 def towel_mat(h, design, across, along, damp):

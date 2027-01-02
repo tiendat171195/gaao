@@ -267,8 +267,8 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 - **Điểm danh:** bảng 7 ngày tự mở lần vào game đầu tiên mỗi ngày (ngày mới bắt đầu lúc 6 giờ sáng GMT+7): 8 → 10 → 12 → 14 → 16 → 20 → **40 Coin**. Lỡ 1 ngày thì lùi 1 bậc.
 - **Battle pass theo mùa, mỗi mùa 5 tuần** (chân mèo ▸ Battle pass, GDD G92): mỗi ngày 3 nhiệm vụ, mỗi tuần 5 nhiệm vụ, đủ 100 điểm lên 1 mốc, 30 mốc. Hàng thường miễn phí, hàng VIP 100 Ngọc cho 1 mùa, không tự gia hạn. Không thích đánh nhau: mỗi ngày đổi được 1 nhiệm vụ.
 - **Kho báu:** mỗi ngày có 2 **ụ đất có dấu X lấp lánh** trong vườn. Chạm vào, bé chạy tới đào: được Coin, đôi khi bánh thưởng hoặc nước tăng lực.
-- **Bạn bè** (chân mèo ▸ Bạn bè, GDD G103): kết bạn bằng mã, nhắn tin, khiêu chiến giao hữu, dẫn bé qua vườn nhà bạn cho 2 bé rượt đuổi, đánh nhau, liếm lông nhau. Chưa nối máy chủ thì bạn là hàng xóm của game.
-- **Công viên** (biển gỗ ▸ Ra ngoài ▸ Công viên, GDD G108): chỗ chung, gặp bé của người chơi khác đang online, 8 chỗ chơi, rủ nhau chơi, kết bạn tại chỗ. Chưa nối máy chủ thì gặp bé hàng xóm của game.
+- **Bạn bè** (chân mèo ▸ Bạn bè, GDD G103): kết bạn bằng mã, nhắn tin, khiêu chiến giao hữu, dẫn bé qua vườn nhà bạn cho 2 bé rượt đuổi, đánh nhau, liếm lông nhau. Có thêm hàng xóm của game cho đông vui, ghi rõ ở nhóm riêng (GDD G114).
+- **Công viên** (biển gỗ ▸ Ra ngoài ▸ Công viên, GDD G108): chỗ chung, gặp bé của người chơi khác đang online, 8 chỗ chơi, rủ nhau chơi, kết bạn tại chỗ. Vắng người thì hàng xóm của game dắt bé ra chơi.
 - **Hòm thư** chứa thông báo của game (GDD G93). Cờ đỏ dựng lên (có dấu "!") là có thư chưa đọc. Gửi thư cho người chơi: `Server/README.md` mục 7.
 
 ## Coin, quầy hàng (làm lại 18/12, gọn lại 22/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
@@ -317,7 +317,7 @@ Có 2 chế độ, tự chọn theo file `Assets/PawAI/Resources/PawAIServer.txt
   - Chạm cổng đấu trường ▸ **Tìm trận**. Màn tìm hiện số giây đã chờ và khoảng đang tìm.
   - Lúc đầu tìm đối thủ chênh Elo ±100, lực chiến ±10%. Chờ 30 giây thì nới ra ±200 / ±20%.
   - Chờ 60 giây thì có thêm nút **Đấu tập** (với bot), vẫn tìm tiếp. Bấm **Hủy tìm** để thôi.
-- **Người chơi ảo** (chế độ offline, hoặc máy chủ vắng người):
+- **Người chơi ảo** (chế độ offline, hoặc máy chủ vắng người), từ GDD G114 là xóm 1.200 người có giờ vào game, bé lớn dần, gặp được cả ở Bạn bè và công viên:
   - Mỗi người chơi ảo có biệt danh, có thú riêng (DNA, tên, cùng giai đoạn tiến hóa với thú bạn, dạng Adult, có người đeo phụ kiện).
   - Mỗi người có lối đánh riêng: Hăng / Thủ / Kỹ thuật / Cân bằng. Elo càng cao đánh càng giỏi.
   - Họ vuốt chiêu y như người chơi, không ăn gian.
