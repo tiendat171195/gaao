@@ -94,10 +94,20 @@ namespace PawAI.Garden.View
         /// <summary>Món này đã có trong vườn chưa.</summary>
         public bool ContainsKey(DecorKind kind) => _touch.ContainsKey(kind);
 
+        private readonly Dictionary<DecorKind, Transform> _roots = new Dictionary<DecorKind, Transform>();
+
+        /// <summary>Qua thăm nhà bạn (G103): cất đồ bạn ấy không có. null = bày lại hết đồ của mình.</summary>
+        public void ShowOnly(System.Func<DecorKind, bool> keep)
+        {
+            foreach (KeyValuePair<DecorKind, Transform> d in _roots)
+                if (d.Value != null) d.Value.gameObject.SetActive(keep == null || keep(d.Key));
+        }
+
         /// <summary>Gắn "sự sống" cho 1 món vừa dựng (lúc vào vườn hoặc vừa mua). `root` = gốc món do DecorBuilder dựng.</summary>
         public void Add(DecorKind kind, Transform root)
         {
             if (root == null || _touch.ContainsKey(kind)) return;
+            _roots[kind] = root;
             switch (kind)
             {
                 case DecorKind.Bench:

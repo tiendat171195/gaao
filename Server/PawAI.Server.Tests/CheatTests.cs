@@ -371,6 +371,48 @@ namespace PawAI.Server.Tests
         }
 
         [Test]
+        public void Honest_VisitsParkAndFriendlyDuels_NothingIsPulledBack()   // G103 + G108 chạy chung với G105
+        {
+            Phone p = Started(1);
+            for (int day = 0; day < 10; day++)
+            {
+                p.BusyDay();
+                for (int i = 0; i < 6; i++)
+                {
+                    bool won = i % 2 == 0;
+                    if (won) _b.Won(p.Id, true);
+                    p.Bus.Publish(new BattleEnded((int)BattleMode.BotFight, won, false, false));   // đấu giao hữu tính như đấu tập
+                    p.Pets.Spend(NeedType.Energy, ParkRewards.Energy(5, 8));
+                    p.Pets.Care(NeedType.Mood, ParkRewards.Mood(5, 8, 0f));
+                }
+                p.Live(24);
+                p.Clean("ngày đi chơi " + day);
+            }
+        }
+
+        [Test]
+        public void Cheat_FriendlyWins_DoNotPayForPvpCoins()   // 2 bạn nhường nhau thắng giao hữu rồi sửa file khai là thắng đấu hạng
+        {
+            Phone p = Started(1);
+            p.Live(24);
+            p.Clean("nghỉ 1 ngày");
+            int real = p.Eco.Coins, coin = p.Cfg.Economy.PvpWinCoins;
+            for (int i = 0; i < 5; i++)
+            {
+                _b.Won(p.Id, true);
+                p.Eco.Add(coin, "thắng PvP");
+            }
+            p.Send();
+            Assert.AreEqual(real, p.Eco.Coins, p.Facts());
+            p.Live(24);   // có thể có thêm Coin của mốc lớn lên
+            real = p.Eco.Coins;
+            _b.Won(p.Id);
+            p.Eco.Add(coin, "thắng PvP");
+            p.Clean("thắng đấu hạng thật thì được đủ");
+            Assert.AreEqual(real + coin, p.Eco.Coins);
+        }
+
+        [Test]
         public void Cheat_ReplayAndReorder_OldPackets_ChangeNothing()
         {
             Phone p = Started();
@@ -523,7 +565,11 @@ namespace PawAI.Server.Tests
                     cmd.CommandText = @"CREATE TABLE players (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_ms INTEGER NOT NULL, seen_ms INTEGER NOT NULL, elo INTEGER NOT NULL, season INTEGER NOT NULL DEFAULT 0,
                         wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, draws INTEGER NOT NULL DEFAULT 0, peak INTEGER NOT NULL, last_tier INTEGER NOT NULL DEFAULT 0);
                         CREATE TABLE saves (player_id TEXT PRIMARY KEY REFERENCES players(id), revision INTEGER NOT NULL, data TEXT NOT NULL, updated_ms INTEGER NOT NULL);
+                        CREATE TABLE matches (id TEXT PRIMARY KEY, started_ms INTEGER NOT NULL, ended_ms INTEGER NOT NULL, a_id TEXT NOT NULL, b_id TEXT NOT NULL, outcome INTEGER NOT NULL, reason TEXT NOT NULL,
+                        ticks INTEGER NOT NULL, a_elo_before INTEGER NOT NULL, a_elo_after INTEGER NOT NULL, b_elo_before INTEGER NOT NULL, b_elo_after INTEGER NOT NULL);
+                        INSERT INTO matches VALUES ('m1', 1, 2, 'pold', 'bot', 1, 'ko', 9, 1000, 1016, 1000, 984);
                         INSERT INTO players (id, name, created_ms, seen_ms, elo, peak) VALUES ('pold', 'Cũ', 1, 1, 1000, 1000);
+                        INSERT INTO players (id, name, created_ms, seen_ms, elo, peak) VALUES ('pold2', 'Cũ 2', 1, 1, 1000, 1000);
                         INSERT INTO saves VALUES ('pold', 7, '{""Version"":16}', 5);";
                     cmd.ExecuteNonQuery();
                 }
@@ -535,6 +581,23 @@ namespace PawAI.Server.Tests
                 Assert.AreEqual(7, r.Revision);
                 Assert.IsNull(r.Id);
                 Assert.IsNull(store.GetLedger("pold"));
+                // bạn bè chạy ngay trên file dữ liệu cũ, trận cũ vẫn là trận thật
+                DateTime now = new DateTime(2027, 2, 1, 0, 0, 0, DateTimeKind.Utc);
+                if (open == 0)
+                {
+                    Assert.AreEqual(AddFriendResult.Ok, store.AddFriend("pold", store.FriendCode("pold2"), now, out _, out _));
+                    Assert.IsTrue(store.AcceptFriend("pold2", "pold", now, out _));
+                    store.FinishMatch(new MatchRecord { Id = "m2", StartedUtc = now, EndedUtc = now, AId = "pold", BId = "pold2", Outcome = 1, Reason = "ko", Friendly = true }, null, null, null, null);
+                }
+                Assert.IsTrue(store.AreFriends("pold", "pold2"));
+                Assert.AreEqual(2, store.MatchCount());
+                int wins = -1;
+                Assert.AreEqual(PutResult.Ok, store.PutSave("pold2", new SavePut { BaseRevision = open, Data = "{}", Id = "u" + open, Known = new System.Collections.Generic.List<string> { "u0" } }, now, (was, w) =>
+                {
+                    wins = w(0);
+                    return null;
+                }, out _, out _));
+                Assert.AreEqual(0, wins);
             }
         }
 

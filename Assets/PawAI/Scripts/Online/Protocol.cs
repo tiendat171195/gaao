@@ -301,6 +301,15 @@ namespace PawAI.Online
         public const string Leave = "leave";
         public const string Ping = "ping";
 
+        // bạn bè (G103), 2 chiều: bản máy chủ cũ bỏ qua tin lạ nên không phải tăng Version
+        public const string Friend = "friend";
+        public const string DuelAsk = "duel.ask";
+        public const string DuelYes = "duel.yes";
+        public const string DuelNo = "duel.no";
+        public const string DuelStop = "duel.stop";
+
+        // công viên (G108): các tin "park.*" nằm ở ParkMsg
+
         // máy chủ → máy
         public const string Welcome = "welcome";
         public const string Error = "error";
@@ -404,6 +413,9 @@ namespace PawAI.Online
         public int Side;
         public int DurationMs;
         public NetPlayer[] Players;
+
+        /// <summary>Trận khiêu chiến với bạn: không tính Elo, không thưởng Coin.</summary>
+        public bool Friendly;
     }
 
     public sealed class MatchMsg : NetMsg

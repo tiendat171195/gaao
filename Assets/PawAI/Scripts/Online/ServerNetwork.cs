@@ -149,7 +149,7 @@ namespace PawAI.Online
     /// nhận nhịp trận. Máy chủ ghép người thật trước; chờ vài giây không có thì thả người chơi ảo (chạy trên máy chủ, máy không
     /// biết là ảo). Elo do máy chủ tính. App gọi <see cref="Update"/> mỗi frame; mọi event chạy trong Update.
     /// </summary>
-    public sealed class ServerNetworkManager : INetworkManager
+    public sealed partial class ServerNetworkManager : INetworkManager
     {
         private readonly string _url;
         private readonly Func<string> _token;
@@ -268,6 +268,7 @@ namespace PawAI.Online
 
         public void Update()
         {
+            StayOnline();
             ISocketTransport socket = _socket;
             if (socket == null) return;
             while (socket == _socket && socket.TryReceive(out SocketEvent e))
@@ -304,6 +305,11 @@ namespace PawAI.Online
                 _log.Warn("[PawAI] Tin máy chủ hỏng");
                 return;
             }
+            if (ParkMsg.Is(head?.T))
+            {
+                _parkGot?.Invoke(NetProto.Read<ParkMsg>(text));
+                return;
+            }
             switch (head?.T)
             {
                 case MsgType.Welcome:
@@ -312,6 +318,7 @@ namespace PawAI.Online
                         PlayerId = m.PlayerId;
                         ServerElo = m.Elo;
                         State = NetworkState.Online;
+                        _retry = 0;
                         _nextPingAt = _clock.Elapsed.TotalSeconds + 5.0;
                         FinishConnect(true);
                         break;
@@ -321,6 +328,7 @@ namespace PawAI.Online
                         var m = NetProto.Read<ErrorMsg>(text);
                         LastError = m.Code == "proto" ? "Bản game cũ, hãy cập nhật để đấu PvP" : m.Message;
                         _log.Warn("[PawAI] Máy chủ báo lỗi " + m.Code + ": " + m.Message);
+                        if (m.Code == "replaced" || m.Code == "moved" || m.Code == "proto") KeepOnline = false;   // máy khác đang dùng tài khoản này / bản cũ: không nối lại qua lại
                         if (State == NetworkState.Connecting || m.Code == "auth" || m.Code == "proto")
                         {
                             _socket?.Close();
@@ -352,6 +360,11 @@ namespace PawAI.Online
                         if (m.Rank != null) ServerElo = m.Rank.Elo;
                         break;
                     }
+                case MsgType.Friend:
+                case MsgType.DuelAsk:
+                case MsgType.DuelStop:
+                    OnFriendMessage(head.T, text);
+                    break;
                 case MsgType.Pong:
                     {
                         var m = NetProto.Read<PingMsg>(text);
@@ -363,7 +376,8 @@ namespace PawAI.Online
 
         private void OnFound(FoundMsg m)
         {
-            if (State != NetworkState.Searching || m.Players == null || m.Players.Length < 2) return;
+            if (m.Players == null || m.Players.Length < 2 || !(State == NetworkState.Searching || (m.Friendly && State == NetworkState.Online))) return;
+            Asking = Answered = null;
             int side = m.Side == 1 ? 1 : 0;
             NetMatchFeed feed = null;
             feed = new NetMatchFeed(m, () => SendReady(feed), c => SendCommand(feed, c), LeaveMatch);
@@ -376,6 +390,7 @@ namespace PawAI.Online
                 LocalSide = side,
                 Opponent = ToOpponent(m.Players[1 - side]),
                 Feed = _match,
+                Friendly = m.Friendly,
             };
             MatchFound?.Invoke(info);
         }
@@ -421,13 +436,17 @@ namespace PawAI.Online
         private void Drop(string reason)
         {
             NetworkState was = State;
+            string asking = Asking;
+            Asking = Answered = null;
             _socket = null;
+            _retryAt = _clock.Elapsed.TotalSeconds + Math.Min(60.0, 2.0 * Math.Pow(2.0, _retry++));
             State = NetworkState.Offline;
             PingMs = -1;
             if (reason != null) LastError = reason;
             _match?.MarkLost();
             FinishConnect(false);
             if (was == NetworkState.Searching || was == NetworkState.InMatch) ConnectionLost?.Invoke(reason);
+            if (asking != null) ChallengeEnded?.Invoke(asking, DuelAskMsg.Stop);
         }
     }
 }

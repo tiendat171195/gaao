@@ -36,7 +36,7 @@ Kiểm tra máy chủ:
 curl http://localhost:5080/
 ```
 
-Phải ra `PawAI server OK · proto 7` (số này là `NetProto.Version`; game và máy chủ phải cùng số).
+Phải ra `PawAI server OK · proto 10` (số này là `NetProto.Version`; game và máy chủ phải cùng số).
 
 **Nối điện thoại vào máy Mac** (cùng Wi-Fi, chỉ áp dụng cho bản **Dev**):
 
@@ -59,11 +59,12 @@ Bản Dev được nối `http://`. Bản Release bắt buộc `https://`, vì A
 dotnet test Server/PawAI.Server.Tests
 ```
 
-60 test, khoảng 30 giây. Test chạy máy chủ thật ở một cổng ngẫu nhiên, rồi dùng đúng code mạng của game để nối vào. Các tình huống được thử:
+70 test, khoảng 40 giây. Test chạy máy chủ thật ở một cổng ngẫu nhiên, rồi dùng đúng code mạng của game để nối vào. Các tình huống được thử:
 
 - tài khoản khách, lưu game, chuyển máy;
 - 2 người đánh trọn 1 trận qua WebSocket;
 - người chơi ảo trên máy chủ;
+- kết bạn, nhắn tin, qua thăm, khiêu chiến, 2 người gặp nhau ở công viên;
 - rớt mạng giữa trận = bỏ cuộc;
 - chặn mã sai, bản game cũ, chỉ số gian;
 - sửa file lưu, thêm Coin / Ngọc / đá / sao, vặn đồng hồ, gửi lại gói cũ, 2 máy (`CheatTests`, `CheatNetTests`);
@@ -136,6 +137,7 @@ Cấu hình đặt ở `appsettings.json`, mục `PawAI`, hoặc bằng biến m
 | `GuestPerHourPerIp` | `30` | Mỗi IP tạo tối đa bấy nhiêu tài khoản khách mỗi giờ. |
 | `RedeemPerHourPerIp` | `30` | Mỗi IP nhập mã chuyển máy tối đa bấy nhiêu lần mỗi giờ. |
 | `ReadyTimeoutSeconds` | `15` | Một bên chưa vào màn đấu sau bấy nhiêu giây thì trận vẫn bắt đầu. |
+| `ParkNeighbours` | `3` | Công viên vắng hơn bấy nhiêu bé thì bé hàng xóm của game ra chơi cùng, có ghi rõ (0 = tắt). |
 | `FrameEveryTicks` | `1` | Cứ bấy nhiêu bước gửi nhịp trận 1 lần (1 = 30 tin / giây). |
 | `Verify` | `Enforce` | Kiểm dữ liệu chơi: `Enforce`, `Observe` hoặc `Off` (mục 8). Trong `.env`: `PAWAI_VERIFY`. |
 | `AllowDev` | `false` | Bản Dev giữ nguyên số chỉnh bằng bảng DEV. Chỉ bật ở máy chủ thử. `PAWAI_ALLOW_DEV`. |
@@ -160,7 +162,13 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 | `POST /v1/purchases` | Kiểm 1 biên lai nạp tiền: `valid`, `invalid` hoặc `unknown` (hỏi lại sau). |
 | `GET /v1/purchases` | Đơn đã trả tiền của tài khoản (đơn nào đã hoàn tiền) + cửa hàng máy chủ kiểm được. |
 | `POST /v1/apple/notifications` | Apple báo hoàn tiền (App Store Server Notifications V2, chỉ tin khi có chữ ký của Apple). |
-| `GET /v1/pvp` | WebSocket tìm trận + PvP. |
+| `GET /v1/friends` | Mã kết bạn của mình, danh sách bạn, lời mời đến / đi. Các lệnh đổi danh sách bên dưới cũng trả danh sách mới. |
+| `POST /v1/friends/add` · `POST /v1/friends/{id}/accept` | Gửi lời mời bằng mã · nhận lời mời. |
+| `DELETE /v1/friends/{id}` (`?block=1` = chặn) | Từ chối / hủy bạn / chặn. |
+| `GET /v1/friends/{id}/chat` · `POST /v1/friends/{id}/chat` | Đọc (đánh dấu đã đọc) · gửi tin nhắn. |
+| `POST /v1/friends/{id}/visit` | 2 bé vừa chơi với nhau: cộng điểm thân. |
+| `PUT /v1/me/pet` | Gửi bé của mình lên cho bạn bè qua thăm / đấu lúc mình vắng. |
+| `GET /v1/pvp` | WebSocket tìm trận + PvP + khiêu chiến bạn + báo tin nhắn / lời mời mới + công viên chung (tin `park.*`). |
 
 Đường dẫn nào cần đăng nhập thì gửi header `Authorization: Bearer <mã đăng nhập>`. Tin nhắn có dạng như trong `Assets/PawAI/Scripts/Online/Protocol.cs`. Khi đổi luật trận hoặc tin nhắn thì tăng `NetProto.Version`: bản game cũ sẽ được báo "hãy cập nhật".
 
@@ -261,9 +269,21 @@ docker compose exec pawai dotnet PawAI.Server.dll audit trust p0123456789ab
 - Xóa app, tạo tài khoản mới với file lưu "cũ" giả: nhận được tối đa bằng số Coin của người chơi chăm 90 ngày. Ngọc thì không.
 - Không bao giờ nối mạng: trên máy họ hiện gì cũng được, nhưng không dùng Ngọc, không đấu 1vs1 với ai.
 
-## 9. Giới hạn của giai đoạn thử nghiệm
+## 9. Bạn bè và công viên (GDD G103, G108)
 
-- **File sao lưu có cả chữ.** File game tải lên gồm tên chủ, nhật ký, sổ kỷ niệm và 12 câu chat gần nhất với bé (đã vậy từ khi có sao lưu, để chuyển máy không mất trí nhớ của bé). Phần kiểm chỉ đọc số, bảng `audits` và `ledgers` không có chữ nào của người chơi.
+Cần cả 2 thứ: **máy chủ bản này** và địa chỉ máy chủ trong `Assets/PawAI/Resources/PawAIServer.txt`. Thiếu 1 trong 2 thì game vẫn chạy, nhưng bạn bè là "hàng xóm" của game và công viên chỉ có bé hàng xóm.
+
+**Đưa lên:** làm đúng các bước ở mục 8, không có bước riêng. Máy chủ tự thêm bảng bạn bè (`friend_codes`, `friend_requests`, `friends`, `friend_blocks`, `messages`, `pet_cards`) và cột `matches.friendly` vào file dữ liệu cũ. Công viên không lưu gì.
+
+**Thử trên máy Mac:** chạy máy chủ như mục 1, nối 2 điện thoại bản Dev vào cùng địa chỉ, rồi làm theo `Docs/BUILD.md` mục 39 và 40.
+
+**Máy chủ cũ với game mới:** mục Bạn bè báo máy chủ cần cập nhật, công viên chuyển sang chơi với bé hàng xóm sau vài giây. **Máy chủ mới với game cũ:** chạy như trước.
+
+**Lùi về máy chủ cũ:** bảng và cột mới nằm yên, lên lại bản mới thì bạn bè và tin nhắn còn nguyên.
+
+## 10. Giới hạn của giai đoạn thử nghiệm
+
+- **File sao lưu có cả chữ.** File game tải lên gồm tên chủ, nhật ký, sổ kỷ niệm và 12 câu chat gần nhất với bé (đã vậy từ khi có sao lưu, để chuyển máy không mất trí nhớ của bé). Tin nhắn bạn bè nằm ở bảng `messages` (200 tin gần nhất mỗi cặp, hủy bạn là xóa). Phần kiểm chỉ đọc số, bảng `audits` và `ledgers` không có chữ nào của người chơi.
 - **Tài khoản khách mất nếu xóa app mà chưa lấy mã chuyển máy.** Đăng nhập Google / Apple làm sau. Trên iOS, có đăng nhập Google thì bắt buộc có thêm "Sign in with Apple".
 - **1 máy chủ, 1 file SQLite.** Đủ cho vài nghìn người. Khi đông hơn:
   - chuyển sang PostgreSQL;

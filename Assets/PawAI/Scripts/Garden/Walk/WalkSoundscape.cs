@@ -24,6 +24,18 @@ namespace PawAI.Garden
         /// <summary>Bao xa thì hết nghe suối / thác / ao (m).</summary>
         public const float StreamReach = 16f, FallsReach = 36f, PondReach = 10f;
 
+        /// <summary>Công viên: lá cây quanh rào, đài phun nước rì rào ở giữa (mượn tiếng suối), ao lặng ở góc đông bắc.</summary>
+        public static WalkTones Park(Vector2 at, float wind, float puff, float night, float rain)
+        {
+            float dry = 1f - 0.55f * Clamp01(rain), k = Clamp01(wind * (0.45f + 0.9f * puff));
+            return new WalkTones
+            {
+                Stream = 0.34f * Smooth(15f, 2f, at.Length()),
+                Pond = 0.4f * Smooth(PondReach + 3f, 3f, Vector2.Distance(at, PawAI.Core.ParkPlan.Spots[(int)PawAI.Core.ParkSpotKind.Pond])),
+                Leaves = Clamp01(0.5f * k * dry), Wind = 0.75f, Birds = 1.1f * dry * (1f - night), Dove = 0.6f * (1f - night), Pecker = 0.2f * (1f - night),
+            };
+        }
+
         private readonly struct Row
         {
             public readonly float Leaves, Wind, Birds, Dove, Pecker;

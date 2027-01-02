@@ -1,0 +1,95 @@
+using System;
+using PawAI.Core.Unity;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace PawAI.Garden.View
+{
+    /// <summary>
+    /// Giao diện lúc ở nhà bạn (G103): bảng tên vườn bạn (trên trái), nút Về nhà (trên phải), 1 dòng kể 2 bé đang làm gì, 6 nút rủ chơi ở dưới.
+    /// 6 nút ngang hàng nên cùng 1 màu giấy.
+    /// </summary>
+    public sealed class VisitHud : MonoBehaviour
+    {
+        public static readonly MeetAct[] Acts = { MeetAct.Chase, MeetAct.Spar, MeetAct.Lick, MeetAct.Cuddle, MeetAct.Romp, MeetAct.Sing };
+        private static readonly UiIcon[] Icons = { UiIcon.Paw, UiIcon.Sword, UiIcon.Heart, UiIcon.Moon, UiIcon.Star, UiIcon.Music };
+
+        private Text _say;
+        private CanvasGroup _sayGroup;
+        private string _shown;
+
+        public event Action<MeetAct> Asked;
+        public event Action Leave;
+
+        public static string NameOf(MeetAct a)
+        {
+            switch (a)
+            {
+                case MeetAct.Chase: return "Rượt đuổi";
+                case MeetAct.Spar: return "Đánh nhau";
+                case MeetAct.Lick: return "Liếm lông";
+                case MeetAct.Cuddle: return "Nằm cạnh";
+                case MeetAct.Romp: return "Nhảy nhót";
+                case MeetAct.Sing: return "Hát đối";
+                default: return "";
+            }
+        }
+
+        public static UiIcon IconOf(MeetAct a) => Icons[Mathf.Max(0, Array.IndexOf(Acts, a))];
+
+        public static VisitHud Create(string title, string sub)
+        {
+            RectTransform safe = Ui.Canvas("PawAI_VisitHud", 45, out Canvas canvas);
+            var hud = canvas.gameObject.AddComponent<VisitHud>();
+            hud.Build(safe, title, sub);
+            return hud;
+        }
+
+        private void Build(RectTransform safe, string title, string sub)
+        {
+            RectTransform chip = Ui.Chip(safe, UiIcon.Home, title, new Vector2(600f, 120f), out Text name, UiStyle.Glass, "VisitChip");
+            Ui.Place(chip, new Vector2(0f, 1f), new Vector2(324f, -100f), new Vector2(600f, 120f));
+            Ui.Stretch(name.rectTransform, 128f, 54f, 26f, 8f);
+            name.fontSize = 36;
+            name.alignment = TextAnchor.LowerLeft;
+            Text s = Ui.Fit(Ui.Label(chip, sub, 27, UiTheme.OnWoodSoft, TextAnchor.UpperLeft), 18);
+            Ui.Shadowed(s, new Color(0.22f, 0.12f, 0.05f, 0.7f), -2f);
+            Ui.Stretch(s.rectTransform, 128f, 14f, 26f, 68f);
+
+            Button home = Ui.Button(safe, "Về nhà", UiStyle.Sun, new Vector2(250f, 104f), UiIcon.Back, 38, -1f, "GoHome");
+            Ui.Place((RectTransform)home.transform, new Vector2(1f, 1f), new Vector2(-149f, -100f), new Vector2(250f, 104f));
+            home.onClick.AddListener(() => Leave?.Invoke());
+
+            RectTransform line = Ui.Node(safe, "Say");
+            Ui.ShadowFor(line, 26f, 0.3f, 5f);
+            Ui.Board(line, 24f);
+            Ui.Place(line, new Vector2(0.5f, 0f), new Vector2(0f, 352f), new Vector2(980f, 92f));
+            _sayGroup = line.gameObject.AddComponent<CanvasGroup>();
+            _say = Ui.Fit(Ui.Label(line, "", 34, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 22);
+            Ui.Stretch(_say.rectTransform, 26f, 4f, 26f, 4f);
+
+            for (int i = 0; i < Acts.Length; i++)
+            {
+                MeetAct act = Acts[i];
+                var size = new Vector2(320f, 112f);
+                Button b = Ui.Button(safe, NameOf(act), UiStyle.Light, size, Icons[i], 36, -1f, "Act" + act);
+                Ui.Place((RectTransform)b.transform, new Vector2(0.5f, 0f), new Vector2((i % 3 - 1) * 336f, i < 3 ? 226f : 98f), size);
+                b.onClick.AddListener(() => Asked?.Invoke(act));
+            }
+        }
+
+        /// <summary>1 dòng kể chuyện; đổi câu thì hiện mờ dần lên cho dễ nhận ra.</summary>
+        public void Say(string text)
+        {
+            if (text == _shown) return;
+            _shown = text;
+            _say.text = text ?? "";
+            _sayGroup.alpha = string.IsNullOrEmpty(text) ? 0f : 0.35f;
+        }
+
+        private void Update()
+        {
+            if (!string.IsNullOrEmpty(_shown)) _sayGroup.alpha = Mathf.MoveTowards(_sayGroup.alpha, 1f, Time.unscaledDeltaTime * 3f);
+        }
+    }
+}

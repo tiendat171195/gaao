@@ -35,6 +35,9 @@ namespace PawAI.Battle.View
         /// <summary>Đấu tập với bot: không tính Elo, nhiệm vụ ngày tính như đấu hình nộm.</summary>
         public bool Practice;
 
+        /// <summary>Đấu giao hữu với bạn (GDD G103): nhãn riêng, thưởng tính như đấu tập (2 bạn nhường nhau thắng qua lại không lấy thưởng của đấu hạng được).</summary>
+        public bool Friendly;
+
         /// <summary>Nút "Đấu trận nữa" trên thẻ kết quả (null = không có). Gọi sau khi đã rời màn trận.</summary>
         public Action Again;
 
@@ -198,12 +201,12 @@ namespace PawAI.Battle.View
                                            : KitLine(foe.Kit);
             int match = foe.IsMonster ? HuntElements.Match(me.Kit.Element, foe.Monster.Def) : DuelElements.Match(me.Kit.Element, foe.Kit.Element);
             _hud.SetMatchup(match, foe.IsMonster);
-            if (o.Practice) _hud.Tag("ĐẤU TẬP");
+            if (o.Practice || o.Friendly) _hud.Tag(o.Friendly ? "GIAO HỮU" : "ĐẤU TẬP");
             if (tw != null) _hud.Tag(TowerTag(tw));
             if (_arena != null)
             {
                 _hud.UseGlass(tw, Sim.Poise01(Foe) >= 0f, tw != null && tw.Boss ? new[] { Sim.Config.Hunt.PhaseTwoBelow, Sim.Config.Hunt.EnrageBelow } : new float[0]);
-                _hud.ShowIntro(tw, o.Practice ? "ĐẤU TẬP" : "ĐẤU HẠNG", _pets.Current.Name, me.Kit.Element, KitLine(me.Kit), o.FoeName ?? "Đối thủ", foe.Kit.Element, tw == null && !string.IsNullOrEmpty(foeSub) ? foeSub + "\n" + foeLine : foeLine, match);
+                _hud.ShowIntro(tw, o.Friendly ? "GIAO HỮU" : o.Practice ? "ĐẤU TẬP" : "ĐẤU HẠNG", _pets.Current.Name, me.Kit.Element, KitLine(me.Kit), o.FoeName ?? "Đối thủ", foe.Kit.Element, tw == null && !string.IsNullOrEmpty(foeSub) ? foeSub + "\n" + foeLine : foeLine, match);
                 StageIntro();
             }
             else
@@ -977,7 +980,7 @@ namespace PawAI.Battle.View
                 _pets.Spend(NeedType.Energy, c.FightEnergyCost);
                 _pets.Spend(NeedType.Satiety, c.FightSatietyCost);
             }
-            _bus?.Publish(new BattleEnded((int)(_opt.Practice || _opt.Tower != null ? BattleMode.BotFight : BattleMode.Ranked), won,
+            _bus?.Publish(new BattleEnded((int)(_opt.Practice || _opt.Friendly || _opt.Tower != null ? BattleMode.BotFight : BattleMode.Ranked), won,
                                           _session.Reason == "left" && !won, _opt.Tower != null));
             _log.Info("[PawAI] Hết trận 1vs1: " + _session.MyOutcome + " (" + _session.Reason + ")" + (_session.HpFixes > 0 ? " · sửa máu " + _session.HpFixes : ""));
         }

@@ -29,10 +29,11 @@ namespace PawAI.Server
     ///   POST /v1/purchases        kiểm 1 biên lai nạp tiền với cửa hàng            (cần đăng nhập)
     ///   GET  /v1/purchases        mọi đơn đã trả tiền + cửa hàng kiểm được         (cần đăng nhập)
     ///   POST /v1/apple/notifications  Apple báo hoàn tiền (chữ ký của Apple)
+    ///   GET  /v1/friends ...      bạn bè, nhắn tin, qua thăm (FriendApi)            (cần đăng nhập)
     ///   GET  /v1/pvp              WebSocket tìm trận + PvP (PvpHub)
     /// Đăng nhập = header "Authorization: Bearer &lt;mã đăng nhập&gt;".
     /// </summary>
-    public static class Api
+    public static partial class Api
     {
         public static void Map(WebApplication app)
         {
@@ -172,6 +173,8 @@ namespace PawAI.Server
                 if (n.Refund.HasValue && store.SetRefunded(n.Key, n.Refund.Value, time.UtcNow)) log.LogInformation("App Store báo {Type}: {Key}", n.Type, n.Key);
                 return Results.Ok();
             }).RequireRateLimiting("purchase");
+
+            MapFriends(app, store, hub, time, log);
 
             app.Map("/v1/pvp", async (HttpContext ctx) =>
             {

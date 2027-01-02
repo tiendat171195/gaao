@@ -35,7 +35,8 @@ namespace PawAI.Walk.View
         }
 
         private Transform _stage;
-        private WalkMap _map;
+        private WalkMap _map;   // null = công viên
+        private WalkScene _scene;
         private Camera _cam;
         private GlowFx _fx;
         private DayCycle _cycle;
@@ -108,6 +109,7 @@ namespace PawAI.Walk.View
             var v = go.AddComponent<WalkSkyView>();
             v._stage = stage;
             v._map = scene.Map;
+            v._scene = scene;
             v._cam = cam;
             v._cycle = cycle;
             v._weather = weather;
@@ -339,7 +341,7 @@ namespace PawAI.Walk.View
         private float Floor(Vector3 world)
         {
             Vector3 l = _stage.InverseTransformPoint(world);
-            float y = _map.Water(l.x, l.z, out float surface) ? surface : _map.Height(l.x, l.z);
+            float y = _scene.TopAt(l.x, l.z);
             return _stage.TransformPoint(new Vector3(l.x, y, l.z)).y;
         }
 
@@ -540,7 +542,7 @@ namespace PawAI.Walk.View
                 {
                     float a = Random.Range(0f, Mathf.PI * 2f), r = Random.Range(5f, 18f);
                     float x = pet.x + Mathf.Cos(a) * r, z = pet.z + Mathf.Sin(a) * r;
-                    float y = (_map.Water(x, z, out float s) ? s : _map.Height(x, z)) + Random.Range(0.4f, 1.6f);
+                    float y = _scene.TopAt(x, z) + Random.Range(0.4f, 1.6f);
                     f.Home = new Vector3(x, y, z);
                     f.Pos = f.Home;
                 }
@@ -588,7 +590,8 @@ namespace PawAI.Walk.View
             if (_petFeet == null) return;
             Vector3 pet = _stage.InverseTransformPoint(_petFeet());
             // tiếng của từng chỗ: suối, thác, ao theo khoảng cách; lá, gió, chim theo cảnh (WalkSoundscape). Sang cảnh khác thì đổi dần trong ~2 giây
-            WalkTones to = WalkSoundscape.At(_map, new NVec2(pet.x, pet.z), Zone, Wind, _puff, Night, _rain);
+            WalkTones to = _map == null ? WalkSoundscape.Park(new NVec2(pet.x, pet.z), Wind, _puff, Night, _rain)
+                : WalkSoundscape.At(_map, new NVec2(pet.x, pet.z), Zone, Wind, _puff, Night, _rain);
             float ease = _tones.Wind <= 0f ? 1f : 1f - Mathf.Exp(-dt * 1.4f);
             _tones.Stream = to.Stream;
             _tones.Pond = to.Pond;

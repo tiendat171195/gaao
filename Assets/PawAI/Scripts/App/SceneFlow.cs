@@ -68,8 +68,8 @@ namespace PawAI.App
         /// <summary>Màn đấu 1vs1 đang mở (người thật qua máy chủ hoặc người chơi ảo).</summary>
         public static DuelScene Duel { get; private set; }
 
-        /// <summary>Đang ở màn đấu / Săn quái / Đi dạo (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
-        public static bool InFight => Hunt != null || Walking || Duel != null;
+        /// <summary>Đang ở màn đấu / Săn quái / Đi dạo / nhà bạn / công viên (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
+        public static bool InFight => Hunt != null || Walking || Duel != null || Visiting || AtPark;
 
         /// <summary>Người chơi đang nhìn vườn: không ở màn đấu, không ở bản đồ tháp 3D (bản đồ mượn máy quay + đèn của vườn, vườn tạm dừng).</summary>
         public static bool AtGarden => Garden != null && !InFight && _towerMap == null;
@@ -99,6 +99,7 @@ namespace PawAI.App
             BuildHud();   // thanh nhỏ trên cùng: tên bé, Coin, hòm thư, tải AI (Phase 18)
             bool picking = PickStarter();   // người mới: chọn 1 trong 4 mẫu mèo trước, rồi mới tới trứng nở (26/12)
             if (!picking) StartTutorial();   // lần đầu chơi: hướng dẫn từng bước (Phase 18)
+            HookFriends();   // bạn bè (GDD G103)
             HookPass();   // battle pass, điểm danh, hòm thư (GDD G92, G93)
             services.Get<EventBus>().Subscribe<PetEvolved>(e => OnEvolved(services));   // lên giai đoạn: báo chiêu mới mở (Phase 11)
             _inCeremony = false;
@@ -177,20 +178,26 @@ namespace PawAI.App
         {
             if (Garden == null || InFight) return;
             TipDone(TipId.Adventure);
-            if (!Features.Walks || !_services.TryGet(out WalkService _))   // Phase 1: chưa có đi dạo → vào thẳng bản đồ Săn quái
+            bool walk = Features.Walks && _services.TryGet(out WalkService _);
+            if (!walk && !Features.Park)   // Phase 1: chưa có chỗ nào khác → vào thẳng bản đồ Săn quái
             {
                 OpenHuntMap();
                 return;
             }
             string stars = _services.TryGet(out AdventureService adv) ? "★ " + adv.TotalStars + "/" + adv.MaxStars : "Gom sao, nhận Coin";
-            GardenUi.ShowGrid("Ra ngoài chơi", null, new[]
+            var tiles = new List<GardenUi.GridTile>();
+            var go = new List<Action>();
+            void Add(string name, string sub, string picture, Action open)
             {
-                new GardenUi.GridTile { Name = "Đi dạo", Sub = "Thong thả cùng bé", Picture = "walk" },
-                new GardenUi.GridTile { Name = "Săn quái", Sub = stars, Picture = "hunt" },
-            }, GardenUi.GridKind.Picture, i =>
+                tiles.Add(new GardenUi.GridTile { Name = name, Sub = sub, Picture = picture });
+                go.Add(open);
+            }
+            if (walk) Add("Đi dạo", "Thong thả cùng bé", "walk", EnterWalk);
+            Add("Săn quái", stars, "hunt", OpenHuntMap);
+            if (Features.Park) Add("Công viên", _services.Get<INetworkManager>() is ServerNetworkManager ? "Gặp các bé khác" : "Chơi với bé hàng xóm", "park", EnterPark);
+            GardenUi.ShowGrid("Ra ngoài chơi", null, tiles, GardenUi.GridKind.Picture, i =>
             {
-                if (i == 0) EnterWalk();
-                else if (i == 1) OpenHuntMap();
+                if (i >= 0 && i < go.Count) go[i]();
             }, UiIcon.Outing);
         }
 
@@ -472,16 +479,28 @@ namespace PawAI.App
             }
             if (net.State != NetworkState.Online) return;
             if (SendPetFirst()) return;
+            MatchTicket ticket = MyTicket();
+            net.MatchFound -= OnMatchFound;
+            net.MatchFound += OnMatchFound;
+            net.FindMatch(ticket);
+            ShowSearching();
+        }
+
+        /// <summary>Bé của mình như đối thủ / bạn bè sẽ thấy: chỉ số, chiêu, dáng, phụ kiện.</summary>
+        private static MatchTicket MyTicket()
+        {
+            var pets = _services.Get<PetService>();
+            var evo = _services.Get<EvolutionService>();
             PetStats ps = evo.Stats;
             bool[] learned = evo.LearnedMask();
             int mask = 0;
             for (int i = 0; i < learned.Length; i++) if (learned[i]) mask |= 1 << i;
-            var ticket = new MatchTicket
+            return new MatchTicket
             {
                 Name = "Bạn",
                 PetName = pets.Current.Name,
                 DnaCode = pets.DnaCode,
-                Elo = rank.Elo,
+                Elo = _services.Get<RankService>().Elo,
                 Power = ps.Power,
                 Stage = pets.Current.Growth.Stage,
                 Stats = new FighterStats(ps.Hp, ps.Atk, ps.Def, ps.Spd, ps.Crit),
@@ -491,10 +510,6 @@ namespace PawAI.App
                 Form = evo.Stage == EvolutionStage.Baby ? AdultForm.None : evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm,
                 Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None,
             };
-            net.MatchFound -= OnMatchFound;
-            net.MatchFound += OnMatchFound;
-            net.FindMatch(ticket);
-            ShowSearching();
         }
 
         private static bool _petSent;
@@ -634,6 +649,7 @@ namespace PawAI.App
         /// <summary>Ghép được: sảnh lật thẻ "?" thành đối thủ (bậc, Elo, loài · hệ, khắc hệ) ~1,6 giây rồi vào trận (màn VS ở đầu trận).</summary>
         private static void OnMatchFound(MatchInfo match)
         {
+            if (match.Friendly) return;   // trận với bạn: OnFriendlyFound lo
             var net = _services.Get<INetworkManager>();
             net.MatchFound -= OnMatchFound;
             if (!CanEnterDuel(net)) return;
@@ -705,7 +721,7 @@ namespace PawAI.App
             StartDuel(o, seed, null, true);
         }
 
-        private static void StartDuel(OpponentInfo o, ulong seed, NetMatchFeed feed, bool practice)
+        private static void StartDuel(OpponentInfo o, ulong seed, NetMatchFeed feed, bool practice, FriendDuel friend = null)
         {
             var net = _services.Get<INetworkManager>();
             var cfg = _services.Get<GameConfig>();
@@ -726,18 +742,21 @@ namespace PawAI.App
                 Session = session,
                 Local = local,
                 FoeName = o.PetName,
-                FoePlayer = practice ? "Bot tập" : o.Name,
-                FoeTitle = practice ? null : TierName(o.Elo) + " · Elo " + o.Elo,
+                FoePlayer = practice && friend == null ? "Bot tập" : o.Name,
+                FoeTitle = friend != null ? friend.Title : practice ? null : TierName(o.Elo) + " · Elo " + o.Elo,
                 FoeDna = o.Dna ?? DnaCodec.Decode(o.DnaCode),
                 FoeLook = BotPlayers.LookFor(o.Stage, o.Form, cfg.Evolution),
                 FoeAccessory = o.Accessory,
                 Practice = practice,
+                Friendly = friend != null,
                 Reward = s =>
                 {
                     if (practice) TowerArena.PrepareCourt();   // trận tập kế dựng sẵn trong lúc xem kết quả
+                    if (friend != null) return FriendReward(feed);
                     return practice ? PracticeReward() : feed != null ? ServerReward(feed) : Reward(_services.Get<RankService>().ApplyMatch(o.Elo, s.MyOutcome));
                 },
-                Again = practice ? (Action)EnterDuelPractice : () =>
+                AgainLabel = friend != null ? "Rủ đấu lại" : null,
+                Again = friend != null ? () => ChallengeFriend(friend.Id) : practice ? (Action)EnterDuelPractice : () =>
                 {
                     OpenDuelLobby();
                     if (_lobby != null && RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out _)) StartSearch();

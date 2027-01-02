@@ -81,6 +81,15 @@ namespace PawAI.Server
         /// <summary>Test: đồng hồ giả.</summary>
         public ITimeProvider Clock;
 
+        /// <summary>Mỗi IP nhập mã kết bạn tối đa bấy nhiêu lần mỗi giờ (không cho dò mã).</summary>
+        public int FriendAddsPerHourPerIp = 60;
+
+        /// <summary>Lời khiêu chiến chờ bấy nhiêu giây.</summary>
+        public double ChallengeSeconds = FriendRules.ChallengeSeconds;
+
+        /// <summary>Công viên vắng hơn bấy nhiêu bé thì bé hàng xóm của game ra chơi cho vui, có ghi rõ là hàng xóm (0 = tắt).</summary>
+        public int ParkNeighbours = 3;
+
         /// <summary>Người chơi ảo (cùng số liệu với mạng giả lập trên máy).</summary>
         public LocalNetworkConfig Ghosts = new LocalNetworkConfig();
     }
@@ -112,6 +121,7 @@ namespace PawAI.Server
                 o.AddPolicy("guest", ctx => PerIp(ctx, opt.GuestPerHourPerIp));
                 o.AddPolicy("redeem", ctx => PerIp(ctx, opt.RedeemPerHourPerIp));
                 o.AddPolicy("purchase", ctx => PerIp(ctx, opt.PurchasesPerHourPerIp));
+                o.AddPolicy("friend", ctx => PerIp(ctx, opt.FriendAddsPerHourPerIp));
             });
             builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = Math.Max(64 * 1024, opt.MaxSaveBytes * 2 + 4096));
             // cổng mặc định 5080 (mọi địa chỉ mạng); đổi bằng --urls hoặc biến ASPNETCORE_URLS
@@ -148,6 +158,7 @@ namespace PawAI.Server
             if (double.TryParse(s["BotDelaySeconds"], NumberStyles.Float, CultureInfo.InvariantCulture, out double d)) o.BotDelaySeconds = d;
             if (double.TryParse(s["ReadyTimeoutSeconds"], NumberStyles.Float, CultureInfo.InvariantCulture, out double rt)) o.ReadyTimeoutSeconds = rt;
             if (int.TryParse(s["FrameEveryTicks"], NumberStyles.Integer, CultureInfo.InvariantCulture, out int f)) o.FrameEveryTicks = Math.Max(1, f);
+            if (int.TryParse(s["ParkNeighbours"], NumberStyles.Integer, CultureInfo.InvariantCulture, out int pn)) o.ParkNeighbours = Math.Max(0, pn);
             if (int.TryParse(s["TransferCodeDays"], NumberStyles.Integer, CultureInfo.InvariantCulture, out int days)) o.TransferCodeDays = Math.Max(1, days);
             if (!string.IsNullOrWhiteSpace(s["GoogleKeyFile"])) o.GoogleKeyFile = s["GoogleKeyFile"];
             if (!string.IsNullOrWhiteSpace(s["GooglePackage"])) o.GooglePackage = s["GooglePackage"];

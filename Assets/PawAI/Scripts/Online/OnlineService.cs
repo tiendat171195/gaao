@@ -171,8 +171,9 @@ namespace PawAI.Online
         public void Update(float deltaSeconds)
         {
             _api.Update();
-            if (RestartPending) return;
             float dt = Math.Max(0f, deltaSeconds);
+            TickWhenSent(dt);
+            if (RestartPending) return;
             if (State == OnlineState.Offline && _retryIn >= 0f)
             {
                 _retryIn -= dt;
@@ -394,6 +395,44 @@ namespace PawAI.Online
                 _account.SaveIds.Remove(id);   // máy chủ từ chối hẳn
                 _log.Warn("[PawAI] Lưu game lên máy chủ lỗi: " + r.Error);
             });
+        }
+
+        private Action _whenSent;
+        private float _whenSentIn;
+        private bool _sendAgain;
+
+        /// <summary>
+        /// Gửi file game lên rồi mới làm `go` (khiêu chiến bạn: máy chủ chỉ nhận bé nó đã kiểm, GDD G105). Không có gì mới thì làm ngay. Quá `maxSeconds` thì cứ
+        /// làm: máy chủ tự kẹp chỉ số theo lần gửi trước. Gọi lần nữa lúc đang chờ thì việc trước bỏ.
+        /// </summary>
+        public void WhenSent(Action go, float maxSeconds = 8f)
+        {
+            if (go == null) throw new ArgumentNullException(nameof(go));
+            _whenSent = null;
+            _sendAgain = _uploading;   // lần gửi đang chạy có từ trước: có thể chưa có bé lúc này
+            UploadIfChanged();
+            if (!_uploading)
+            {
+                go();
+                return;
+            }
+            _whenSent = go;
+            _whenSentIn = Math.Max(0f, maxSeconds);
+        }
+
+        private void TickWhenSent(float dt)
+        {
+            if (_whenSent == null) return;
+            _whenSentIn -= dt;
+            if (!_uploading && _sendAgain)
+            {
+                _sendAgain = false;
+                UploadIfChanged();
+            }
+            if (_uploading && _whenSentIn > 0f) return;
+            Action go = _whenSent;
+            _whenSent = null;
+            go();
         }
 
         private bool Knows(string id) => _account.SaveIds != null && _account.SaveIds.Contains(id);

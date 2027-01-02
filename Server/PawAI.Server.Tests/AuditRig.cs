@@ -40,8 +40,8 @@ namespace PawAI.Server.Tests
         }
 
         /// <summary>1 trận 1vs1 người chơi này thắng trên máy chủ.</summary>
-        public void Won(string playerId) =>
-            Store.FinishMatch(new MatchRecord { Id = "m" + ++_matches, StartedUtc = Time.UtcNow, EndedUtc = Time.UtcNow, AId = playerId, BId = "bot", Outcome = (int)BattleOutcome.Win0, Reason = "ko" }, null, null, null, null);
+        public void Won(string playerId, bool friendly = false) =>
+            Store.FinishMatch(new MatchRecord { Id = "m" + ++_matches, StartedUtc = Time.UtcNow, EndedUtc = Time.UtcNow, AId = playerId, BId = "bot", Outcome = (int)BattleOutcome.Win0, Reason = "ko", Friendly = friendly }, null, null, null, null);
 
         public void Dispose()
         {

@@ -125,6 +125,19 @@ namespace PawAI.Garden.View
 
         public int RowCount => _plots.Count;
 
+        /// <summary>Qua thăm nhà bạn (G103): cất cây rau của mình, chỉ còn luống đất trống.</summary>
+        public void ShowCrops(bool on)
+        {
+            foreach (PlotView p in _plots)
+            {
+                p.Crop.gameObject.SetActive(on);
+                if (!on && p.Drop != null) p.Drop.gameObject.SetActive(false);   // giọt nước / dấu chín: vườn chạy lại thì tự hiện theo luống
+                if (!on && p.Mark != null) p.Mark.gameObject.SetActive(false);
+                if (p.Pest != null) p.Pest.gameObject.SetActive(on && p.HasPest);
+            }
+        }
+
+
         /// <summary>Điểm trên luống i (thế giới), u 0..1 dọc luống.</summary>
         public Vector3 RowPoint(int i, float u) => i >= 0 && i < _plots.Count ? _plots[i].Root.TransformPoint(RowLocal(Mathf.Clamp01(u))) : transform.position;
 

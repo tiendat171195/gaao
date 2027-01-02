@@ -88,6 +88,28 @@ namespace PawAI.Online
         /// <summary>Mọi đơn đã trả tiền của tài khoản + cửa hàng nào máy chủ kiểm được.</summary>
         public void Purchases(Action<ApiResult<PurchasesReply>> done) => Call("GET", "/v1/purchases", null, done);
 
+        // ---- bạn bè (G103) ----
+
+        public void Friends(Action<ApiResult<FriendsReply>> done) => Call("GET", "/v1/friends", null, done);
+
+        public void AddFriend(string code, Action<ApiResult<FriendsReply>> done) => Call("POST", "/v1/friends/add", new AddFriendRequest { Code = code }, done);
+
+        public void AcceptFriend(string id, Action<ApiResult<FriendsReply>> done) => Call("POST", "/v1/friends/" + Uri.EscapeDataString(id) + "/accept", null, done);
+
+        /// <summary>Hủy bạn / từ chối / rút lời mời; `block` = chặn luôn.</summary>
+        public void RemoveFriend(string id, bool block, Action<ApiResult<FriendsReply>> done) =>
+            Call("DELETE", "/v1/friends/" + Uri.EscapeDataString(id) + (block ? "?block=1" : ""), null, done);
+
+        public void Chat(string id, Action<ApiResult<FriendChat>> done) => Call("GET", "/v1/friends/" + Uri.EscapeDataString(id) + "/chat", null, done);
+
+        public void Say(string id, string text, Action<ApiResult<FriendChat>> done) =>
+            Call("POST", "/v1/friends/" + Uri.EscapeDataString(id) + "/chat", new SayRequest { Text = text }, done);
+
+        public void Visited(string id, VisitReport visit, Action<ApiResult<FriendsReply>> done) => Call("POST", "/v1/friends/" + Uri.EscapeDataString(id) + "/visit", visit, done);
+
+        /// <summary>Bé của mình lúc này (Ticket null = đang không có bé).</summary>
+        public void PutPet(FriendPet pet, Action<ApiResult<FriendChat>> done) => Call("PUT", "/v1/me/pet", pet, done);
+
         /// <summary>Gọi 1 API bất kỳ. `auth` = gửi kèm Token.</summary>
         public void Call<T>(string method, string path, object body, Action<ApiResult<T>> done, bool auth = true)
         {

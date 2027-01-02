@@ -1330,6 +1330,19 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **02/01/2027 — Gộp bạn bè (G103) và công viên (G108) vào `claude/main`** (Dat: "Gộp bạn bè công viên đi")
+  - Nhánh `claude/youthful-tesla-hmu4gk` gộp vào bản có chống cheat (G105), xưng hô (G106), sống riêng lúc vắng (G107). Công viên đổi số G105 thành **G108** vì trùng với chống cheat; BUILD mục 39 (bạn bè), 40 (công viên).
+  - **Phải sửa để chạy chung:** (1) khiêu chiến bạn nay qua `CheckedPet` như đấu hạng, game gửi bé lên trước khi mời / nhận lời (`OnlineService.WhenSent`); (2) bảng `matches` thêm cột `friendly`, phần kiểm Coin 1vs1 bỏ qua trận giao hữu (trước đó 2 bạn nhường nhau là có "trận thắng" để khai Coin). File dữ liệu cũ tự thêm cột.
+  - Đã xem và không phải sửa: thăm nhà / công viên không có Coin, giờ lớn, điểm tập; ẩn app lúc đó thì việc vườn chờ (`InFight`); không câu nào của bé nói với chủ trong 2 phần này; dữ liệu mới nằm ở chỗ nút "Xóa hết" và `FreshStartTests` quét tới; `NetProto.Version` giữ 10 (máy chủ cũ bỏ qua tin lạ).
+  - **Test hay quá giờ** `Pvp_OnlyAcceptsThePetTheServerHasChecked`: lỗi ở test, không ở máy chủ. Người chơi ảo mặc định 1,5 tới 6 giây mới tới 1 người, chừng 4 người mới có 1 người vừa Elo và lực chiến, nên 10 giây có lúc không đủ. Test nay cho người chơi ảo tới dày hơn.
+  - Test: 2.143 logic, 93 UiTap, 20 GardenTap, 70 server (4 mới: 2 chống cheat với giao hữu, khiêu chiến qua mạng thật, `WhenSent`), AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Editor, Android, iOS) đều qua. Bản máy chủ dựng từ đúng các thư mục trong `Dockerfile` chạy được. Chưa chạy trong Unity thật, máy chủ thật, 2 điện thoại thật.
+- **02/01/2027 — Công viên chung: gặp người chơi khác, 8 chỗ chơi, rủ nhau chơi, kết bạn tại chỗ** (GDD **G108**, ảnh `Docs/art/74_cong_vien.jpg`)
+  - **Máy chủ:** `MatchService.Park.cs`, tin `park.*` chung đường WebSocket với PvP, không có bảng mới. Luật phòng ở `ParkHall` (chạy chung cho máy chủ và bản không mạng). Phải cập nhật máy chủ thì mới gặp được người thật.
+  - **Máy người chơi:** cảnh `ParkScenery`, màn `ParkStage` + `ParkHud` + `ParkCamera`, thân bé dùng chung với thăm nhà (`PlayActor`, tách từ `VisitView`). Tắt cả mục bằng `Features.Park`.
+  - **Công cụ:** `Tools/GardenShot -park` vẽ cảnh, thêm `-play` thì chạy đúng `ParkStage` với bé hàng xóm, đi từng chỗ và chơi đủ 6 trò; `UiPreview vien_*`.
+  - Chưa làm: báo cáo người chơi, trời mưa chung cho mọi máy, chọn công viên theo bạn đang ở đó.
+  - Test: 2.095 logic, 27 server (có 2 người chơi nối máy chủ thật gặp nhau ở công viên), 93 UiTap, 20 GardenTap, AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) đều qua.
+  - Chưa chạy trong Unity thật. Cần đo trên điện thoại: 8 bé lông cùng lúc nặng bao nhiêu.
 - **02/01/2027 — Bé xưng con gọi ba mẹ, xưng em gọi anh chị** (Dat: "Bé xưng như nào cho thân thương hơn. Bạn tôi nghe chán"; GDD G106, ảnh `Docs/art/73_be_xung_ho.jpg`)
   - Dữ kiện trong game vẫn viết trung tính "bạn" / "mình"; `Kinship.Dress` đổi ở 1 chỗ duy nhất, `LocalMindLink.Ask`: lời nhắc gửi đi và câu AI viết ra. Câu người chơi gõ thì "mình" là người chơi (`Kinship.FromOwner`).
   - Thẻ hỏi 1 lần, dòng trong Cài đặt, dặn bé lúc trò chuyện. Lưu trong não của bé.
@@ -1345,13 +1358,18 @@
   - **Xong:** sổ thu chi trong file lưu, máy chủ tính lại Coin / Ngọc / túi / battle pass / giờ lớn / sao, chỉ kéo phần sai về, thư báo; Ngọc và 1vs1 cần mạng; khôi phục bản sao lưu cũ không còn đè bản mới. Lệnh `audit` cho Dat, nút lùi `PAWAI_VERIFY=Observe`.
   - **Không đổi** `NetProto.Version` (10) và `GameSave.CurrentVersion` (16). Máy chủ lên trước hoặc cùng lúc với game.
   - Test: 2071 logic, 71 UiTap, 20 GardenTap, 60 server (39 mới) qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck 3 nền 0 lỗi. Chưa chạy trong Unity thật, chưa chạy trên máy chủ thật. Việc thử ở `BUILD.md` mục 36.
-  - **Lúc gộp nhánh bạn bè (G103)** chỉ vướng vài dòng chữ: `GameStore` chạy cả `FriendSchema` lẫn `OpenAudit(db)`; `StartSearch` gọi `SendPetFirst()` rồi mới `MyTicket()`; `ServerOptions` giữ cả 2 bên. Vé khiêu chiến bạn (`MatchService.Friends.cs`, 2 chỗ sau `TicketRules.Validate`) nên gọi thêm `CheckedPet(...)` như `OnQueue`.
 - **02/01/2027 — Mây suy nghĩ: thấy bé nghĩ gì, vì sao, AI chọn việc và nói thành lời** (Dat: "làm nét lại Brain của bé… Cần thể hiện được Model AI là key feature của game"; GDD G104, ảnh `Docs/art/72_may_suy_nghi.jpg`)
   - Não có sẵn lý do cho từng việc nhưng chưa từng hiện ra: `ThoughtRules.Explain` đọc lý do, `ThoughtService` quyết lúc nào hiện, `ThoughtCloud` vẽ.
   - 2 việc mới cho AI trên máy: `MindKind.Think` (nói điều đang nghĩ), `MindKind.Decide` (chọn 1 trong 2–3 việc, bé làm thật qua `InstinctService.Resolve`). Lời nhắc có thêm giai đoạn lớn, câu dài theo tuổi.
   - Lưu thêm trong não: câu nói đầu tiên của mỗi giai đoạn, số lượt nghĩ trong ngày. File lưu cũ mở được.
   - Công cụ: DEV "Nghĩ ngay / Phân vân ngay / Nói câu đầu / Nuôi thử"; `UiPreview nghi_*`; `GardenShot -cpu` giờ vẽ được bé, thêm `-face=`, `-model=`; 5 icon mới (bàn tay, tim nứt, mưa, Zzz, lược).
   - Test: 2.065 logic (hơn 30 test mới), 71 UiTap (4 mới), 20 GardenTap, 21 server, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) đều qua. Chưa chạy trong Unity thật, chưa chạy với model thật (máy làm việc không tải được model); kiểm trên máy: BUILD mục 35.
+- **02/01/2027 — Bạn bè: kết bạn, nhắn tin, khiêu chiến, qua thăm nhà, 2 bé chơi với nhau** (GDD **G103**)
+  - **Máy chủ:** `GameStore.Friends.cs`, `Api.Friends.cs`, `MatchService.Friends.cs`; bảng mới tự tạo khi khởi động. Phải cập nhật máy chủ cùng lúc với bản game này.
+  - **Máy người chơi:** `SocialService` (máy chủ hoặc hàng xóm `LocalFriends`), thẻ `GardenUiFriends.cs`, `SceneFlowFriends.cs`; cảnh thăm nhà `GardenScene.Visit.cs` + `VisitView` + `VisitHud`, luật chơi của 2 bé ở `PlayDate`.
+  - Menu chân mèo thành 10 mục nên vòng ngoài rộng thêm (`ActionMenu.FarWidest`). Tắt cả mục bằng `Features.Friends`.
+  - Chưa làm: 2 người cùng lúc ở 1 vườn, thông báo đẩy khi có tin nhắn lúc tắt game, lọc từ xấu trong tin nhắn.
+  - Chưa chạy trong Unity thật.
 - **02/01/2027 — Chặn mọi chỗ spam lấy thưởng** (Dat: "Kiểm tra mọi thứ có thể spam rồi chặn giúp tôi nhé"; GDD **G102**)
   - Giờ lớn của Leo tháp và săn quái trả theo từng sao, mỗi sao 1 lần cho mỗi bé. Đánh lại tháp không thêm sao thì không có gì.
   - Hình nộm + đấu tập 60 phút / ngày, phải thắng. 1vs1 có Coin 5 trận thắng đầu mỗi ngày. Bỏ cuộc không tính nhiệm vụ. Ghế gỗ lưu giờ chờ. Chỉnh giờ máy lấy quà thì phải chờ đủ ngày thật.

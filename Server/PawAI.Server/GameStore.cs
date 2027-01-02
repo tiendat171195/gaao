@@ -26,6 +26,9 @@ namespace PawAI.Server
         public string Reason;
         public int Ticks;
         public int AEloBefore, AEloAfter, BEloBefore, BEloAfter;
+
+        /// <summary>Đấu giao hữu với bạn bè: không Elo, không Coin, nên phần kiểm Coin 1vs1 không đếm trận này.</summary>
+        public bool Friendly;
     }
 
     /// <summary>
@@ -77,7 +80,8 @@ CREATE TABLE IF NOT EXISTS matches (
   a_elo_before INTEGER NOT NULL,
   a_elo_after INTEGER NOT NULL,
   b_elo_before INTEGER NOT NULL,
-  b_elo_after INTEGER NOT NULL
+  b_elo_after INTEGER NOT NULL,
+  friendly INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS purchases (
   key TEXT PRIMARY KEY,
@@ -109,6 +113,9 @@ CREATE TABLE IF NOT EXISTS refunds (
                 {
                     Exec(db, "PRAGMA journal_mode=WAL;");
                     Exec(db, Schema);
+                    Exec(db, FriendSchema);
+                    if (Scalar(db, null, "SELECT COUNT(*) FROM pragma_table_info('matches') WHERE name = 'friendly'") == 0)   // file dữ liệu có từ trước phần bạn bè
+                        Exec(db, "ALTER TABLE matches ADD COLUMN friendly INTEGER NOT NULL DEFAULT 0;");
                     OpenAudit(db);
                 }
             }
@@ -240,11 +247,11 @@ CREATE TABLE IF NOT EXISTS refunds (
                     if (idA != null && rankA != null) WriteRank(db, tx, idA, rankA);
                     if (idB != null && rankB != null) WriteRank(db, tx, idB, rankB);
                     Exec(db, tx, @"INSERT OR REPLACE INTO matches (id, started_ms, ended_ms, a_id, b_id, outcome, reason, ticks,
-                                   a_elo_before, a_elo_after, b_elo_before, b_elo_after)
-                                   VALUES ($id, $s, $e, $a, $b, $o, $r, $t, $ab, $aa, $bb, $ba)",
+                                   a_elo_before, a_elo_after, b_elo_before, b_elo_after, friendly)
+                                   VALUES ($id, $s, $e, $a, $b, $o, $r, $t, $ab, $aa, $bb, $ba, $f)",
                          ("$id", rec.Id), ("$s", NetProto.ToMs(rec.StartedUtc)), ("$e", NetProto.ToMs(rec.EndedUtc)), ("$a", rec.AId), ("$b", rec.BId),
                          ("$o", rec.Outcome), ("$r", rec.Reason ?? ""), ("$t", rec.Ticks), ("$ab", rec.AEloBefore), ("$aa", rec.AEloAfter),
-                         ("$bb", rec.BEloBefore), ("$ba", rec.BEloAfter));
+                         ("$bb", rec.BEloBefore), ("$ba", rec.BEloAfter), ("$f", rec.Friendly ? 1 : 0));
                     tx.Commit();
                 }
             }

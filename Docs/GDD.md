@@ -1636,6 +1636,17 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chỉnh giờ máy:** tắt mạng, chỉnh tới từng ngày lấy quà rồi bật mạng lại thì trước đây về ngay ngày đúng và làm lại được mãi. Giờ mở lố bao nhiêu ngày thì ngày game đứng yên chờ bấy nhiêu ngày thật. Máy lỡ sai ngày xa 1 lần chỉ chờ 2 ngày. Lần đầu có giờ máy chủ thì bỏ qua chuyện cũ. Máy không bao giờ bật mạng thì không phát hiện được.
   - **Cố ý để nguyên** (đã có giới hạn): cho ăn (no thì từ chối, tốn thức ăn), vuốt ve và đồ chơi (20 phút / ngày), điều ước (8 / ngày), đi dạo (chuyến đầu), tình thân (45 / ngày), điểm tập (30 mỗi hướng / ngày, trần 20%), nhiệm vụ và quà ngày, sổ tay quái và rương (1 lần), hạt rơi khi săn và 1 Coin thắng lại màn cũ (tốn 10 năng lượng).
   - **Nhịp lớn người chơi thường:** giờ thưởng khoảng 6,1 còn 5,3 giờ / ngày. Adult 5,6 thành 5,7 ngày, Ultimate 12,0 thành 12,3 ngày (tính tay theo bảng PACING mục 3, 2 màn săn mới và 1,2 tầng tháp mỗi ngày, trung bình 2 sao).
+- **G103 — Bạn bè: kết bạn, nhắn tin, khiêu chiến, qua thăm nhà** (02/01/2027, `Online/Friends.cs`, `SocialService`, `LocalFriends`, `Garden/PlayDate.cs`, `VisitView`, `SceneFlowFriends`; người dùng: "làm thêm phần kết bạn, nhắn tin cho bạn, khiêu chiến với bạn, qua thăm nhà bạn, 2 bé gặp nhau ở vườn nhà bạn, có thể tương tác với nhau như rượt đuổi, đánh nhau, liếm nhau...")
+  - **Lối vào:** chân mèo ▸ Bạn bè. Chấm đỏ khi có lời mời hoặc tin chưa đọc.
+  - **Kết bạn:** mỗi người có mã 8 ký tự; nhập mã là gửi lời mời, bên kia nhận mới thành bạn. Tối đa 50 bạn, 20 lời mời chờ. Hủy bạn được, chặn được.
+  - **Nhắn tin:** tối đa 160 chữ, 20 tin / phút, giữ 200 tin gần nhất mỗi cặp. Kết quả trận khiêu chiến và chuyến thăm cũng ghi vào khung chat.
+  - **Khiêu chiến:** bạn đang chơi thì nhận lời trong 30 giây rồi 2 người đấu thật. Bạn vắng thì đấu với bé của bạn do máy điều khiển, hỏi trước khi vào. Không tính Elo, không có Coin; giờ lớn và nhiệm vụ tính như đấu tập (G102). Vẫn cần bé từ Teen như PvP.
+  - **Qua nhà chơi:** 2 bé chạm mũi chào nhau rồi tự rủ nhau chơi; bấm nút để chọn Rượt đuổi, Đánh nhau, Liếm lông, Nằm cạnh, Nhảy nhót, Hát đối. Mới quen thì bé còn ngại, né ra khi bị liếm / nằm sát; chơi với nhau một lúc mới chịu. Chơi nhiều thì mệt, tự nằm nghỉ. Chạm bé thì bé nhảy lên mừng. Đánh nhau chỉ là đùa, không mất máu.
+  - **Bé của bạn là bản lưu** máy bạn gửi lên lần cuối, do game điều khiển; bạn không nhìn thấy buổi thăm đang diễn ra, chỉ thấy dòng ghi trong khung chat. Vườn nào cũng chung khung cảnh, khác ở đồ trang trí.
+  - **Điểm thân của 2 bé:** mỗi trò 2 điểm, tối đa 20 / ngày / cặp. Mới quen 0, Quen thân 10, Bạn thân 60, Tri kỷ 160. Về nhà bé vui thêm theo điểm thân vừa nhận (tối đa 24, hết điểm trong ngày thì thôi), chạy nhảy thì tốn sức (tối đa 12). Ốm, ngủ, kiệt sức thì không đi được.
+  - **Chạy chung với phần kiểm của máy chủ (G105):** mời và nhận lời khiêu chiến thì game gửi bé lúc này lên trước, máy chủ chỉ nhận bé đúng giai đoạn đã kiểm và kẹp chỉ số như đấu hạng. Trận thắng giao hữu không được tính là trận thắng 1vs1 khi kiểm Coin. Đi thăm và giao hữu không đụng tới số nào máy chủ sửa.
+  - **Ẩn app lúc đang ở nhà bạn:** bé đi cùng bạn nên việc vườn chờ, như lúc đi săn, đi dạo (G107).
+  - **Chưa có máy chủ:** bạn là "hàng xóm" của game, giao diện ghi rõ. Ngày đầu 2 nhà sang làm quen, mỗi ngày thêm 1, tối đa 8. Trả lời tin nhắn bằng câu có sẵn; bé nhà họ cùng tuổi, lực chiến xấp xỉ bé mình.
 - **G104 — Mây suy nghĩ: thấy bé đang nghĩ gì, vì sao** (02/01/2027, `ThoughtMind.cs`, `ThoughtService`, `ThoughtCloud`, test `ThoughtTests`, `ThoughtTapTests`, ảnh `Docs/art/72_may_suy_nghi.jpg`; Dat: "làm nét lại Brain của bé, tôi cần thể hiện việc bé suy nghĩ trong game hay hơn, cá nhân hóa hơn trong suốt quá trình nuôi và phát triển của bé. Cần thể hiện được Model AI là key feature của game")
   - **Vì sao cần:** não đã học thật (nếp quen, thích / ghét, giờ của chủ, chỗ ruột) nhưng ngoài vườn bé tự đi làm việc mà không cho thấy lý do, AI chạy cũng không có dấu hiệu gì, và Baby nói câu dài như Ultimate.
   - **Mây hình "vì sao → muốn gì":** bé tự chọn việc thì mây hiện chuỗi hình lấy thẳng từ não của chính bé (`ThoughtRules.Explain`): nếp quen, giờ chờ chủ, đói / mệt, cảm giác đã học, chỗ ruột, trời, nét bẩm sinh. Cùng 1 việc, 2 bé nuôi khác nhau thì lý do khác nhau. Không nhắc tới hệ (thẻ chọn hệ vẫn giấu bé nghiêng hệ nào).
@@ -1696,6 +1707,18 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Đi săn, đi dạo, đấu, leo tháp:** bé đi cùng bạn nên việc vườn chờ, về vườn làm tiếp.
   - **Chỉnh lùi giờ máy:** không có gì xảy ra. Mở ra tắt vào liên tục: việc đang chờ không nhanh hơn.
   - **Mọi con số** ở `AwayConfig`.
+- **G108 — Công viên: chỗ chung, gặp người chơi khác đang online** (02/01/2027, `ParkPlan`, `ParkHall`, `ParkSession`, `ParkMap` / `ParkSpots` / `ParkBody`, `ParkStage`, `ParkHud`, `SceneFlowPark`, ảnh `Docs/art/74_cong_vien.jpg`; người dùng: "công viên. Đây là nơi chung, người chơi có thể dắt bé đến đây chơi, SẼ GẶP NGƯỜI CHƠI KHÁC cũng đang online dắt bé tới đây. Tất nhiên bé cũng có vài chỗ có thể tương tác ở công viên này.")
+  - **Lối vào:** biển gỗ ▸ Ra ngoài ▸ Công viên. Bé ngủ, ốm hoặc kiệt sức thì chưa đi được.
+  - **Gặp nhau:** mỗi công viên tối đa 8 bé, đông hơn thì mở thêm công viên. Ưu tiên xếp vào chỗ có bạn mình, rồi tới chỗ đông nhất. Trên đầu mỗi bé có tên bé và tên chủ, bạn bè có tim.
+  - **Đi lại:** chạm bãi cỏ là bé đi tới đó, kéo để xoay, chụm 2 ngón để phóng. Máy khác thấy bé đi cùng lúc.
+  - **8 chỗ chơi:** đài phun nước, hố cát, bạt nhún, cầu trượt, ao vịt, trụ cào móng, thảm nắng, máy bong bóng. Mỗi chỗ 2–4 bé chơi cùng lúc. Chạm thẳng vào chỗ đó, hoặc nút Chỗ chơi.
+  - **Chơi với bé khác:** chạm bé đó, chọn 1 trong 6 trò như lúc qua nhà bạn (G103). Chủ bên kia phải đồng ý trong 12 giây; chơi với nhau rồi thì lần sau khỏi hỏi. Từ chối 2 lần thì thôi hẳn. Cả 2 máy thấy cùng một diễn biến.
+  - **Kết bạn:** nút ngay trên thẻ của bé kia, gửi lời mời như nhập mã.
+  - **Không có chữ tự gõ:** chỉ 8 câu có sẵn, vì ở đây toàn người lạ.
+  - **Thưởng:** mỗi lượt chơi vui +5, mỗi chỗ khác nhau +3, cả ngày tối đa 24. Mất 2 / 1 năng lượng, tối đa 14 mỗi buổi. Không có Coin, không có giờ lớn.
+  - **Vắng người:** bé hàng xóm của game ra cho đủ 3 bé, ghi rõ "hàng xóm", nhường chỗ khi có người thật. Đang chơi với nhau mà bạn rủ thì bỏ ra chơi với bạn.
+  - **Chạy chung với G105, G107:** vui và năng lượng không thuộc phần máy chủ kiểm nên không bị kéo về. Ẩn app lúc ở công viên thì việc vườn chờ bé về. Giai đoạn và dáng bé người khác thấy là do máy họ khai, chỉ để nhìn, không có lợi gì.
+  - **Chưa có máy chủ hoặc mất mạng:** chỉ gặp bé hàng xóm, màn hình ghi "Chơi một mình".
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

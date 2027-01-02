@@ -680,3 +680,25 @@ Thử nhanh: bảng DEV ▸ tab Bé ▸ **Lúc bạn vắng**: 30 giây, 2 phút
 7. **Đang đi săn, leo tháp** thì bấm Home: quay lại trận như cũ. Về vườn: việc đã nhờ còn đó, bé làm tiếp.
 8. **Có bộ não AI:** vắng 2 giờ rồi chat "lúc vắng con làm gì": bé kể đúng việc trong sổ.
 9. Bật thông báo, gieo hạt rồi thoát ngay: thông báo quả chín đúng ngày.
+
+## 39. Bạn bè (GDD G103)
+
+Chưa có máy chủ thì thử được bước 1 và 2 với "hàng xóm" của game. Từ bước 3 cần 2 điện thoại và máy chủ bản mới (`Server/README.md` mục 9).
+
+1. Chân mèo ▸ **Bạn bè**: danh sách, 1 người bạn, khung nhắn tin không bị cắt chữ, bàn phím không che ô gõ.
+2. **Qua nhà chơi**: 2 bé chạm mũi chào rồi tự chơi, bấm đủ 6 nút. **Về nhà**: vườn, rau, đồ trang trí, bé của mình trở lại y như cũ.
+3. 2 máy: máy A chép mã, máy B dán vào **Thêm bạn**, máy A nhận. Nhắn qua lại: tin tới ngay, có chấm đỏ khi chưa đọc.
+4. **Khiêu chiến** (bé 2 bên từ Teen): máy kia hiện thẻ mời, nhận lời thì vào trận, hết trận ghi "không tính Elo", Coin không đổi. Vừa chăm bé xong mời ngay có thể thấy "Đang gửi dữ liệu bé" 1 thoáng.
+5. Tắt app máy B rồi khiêu chiến từ máy A: game hỏi có đấu với bé do máy điều khiển không.
+6. Đi thăm, giao hữu vài lần rồi ẩn app, mở lại: Coin, giờ lớn giữ nguyên, hòm thư không có thư "Máy chủ chỉnh lại vài con số".
+7. Đang ở nhà bạn thì bấm Home vài phút rồi mở lại: vẫn ở nhà bạn. Về vườn: việc vườn đã nhờ còn đó, bé làm tiếp.
+
+## 40. Công viên (GDD G108)
+
+1. Biển gỗ ▸ Ra ngoài: có 3 ô, ô Công viên không bị cắt ở màn nhỏ.
+2. Chưa nối máy chủ: vào công viên, góc trên ghi "Chơi một mình", vài bé "hàng xóm" lần lượt tới.
+3. Chạm bãi cỏ, chạm từng chỗ chơi: bé đi vòng qua vật cản, chân không lún, nhảy / trượt khớp với bạt và cầu trượt.
+4. Rủ 1 bé chơi đủ 6 trò. Bấm **Nghỉ chơi**, rồi **Về nhà**: về vườn có dòng báo vui lên. Vào ra nhiều lần trong ngày thì hết được cộng vui.
+5. Có máy chủ (đã cập nhật), 2 điện thoại cùng vào: thấy nhau, rủ chơi, bên kia đồng ý, 2 máy diễn giống nhau. Bấm Kết bạn. Tắt mạng 1 máy: bé đó biến mất ở máy kia.
+6. Đang ở công viên thì bấm Home vài phút rồi mở lại: vẫn ở công viên, góc trên ghi đang nối lại rồi thấy mọi người. Về vườn: việc vườn đã nhờ còn đó, bé làm tiếp.
+7. Đủ 8 bé cùng lúc: xem fps và máy nóng.

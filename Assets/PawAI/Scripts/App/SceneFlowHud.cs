@@ -72,6 +72,7 @@ namespace PawAI.App
                 if (_services.TryGet(out BrainService _)) items.Add(new ActionMenu.Item("Trò chuyện", UiIcon.Chat, OpenChat));
                 items.Add(new ActionMenu.Item("Ra ngoài", UiIcon.Outing, OpenAdventure));
                 if (Garden.ArenaTapped != null) items.Add(new ActionMenu.Item("Đấu trường", UiIcon.Sword, () => Garden?.ArenaTapped?.Invoke()));
+                if (FriendsOn) items.Add(new ActionMenu.Item("Bạn bè", UiIcon.Heart, OpenFriends, null, FriendsWaiting));
                 items.Add(new ActionMenu.Item(PawAI.Core.Features.Book ? "Sổ tay" : "Nhật ký", UiIcon.Book, () => OpenPetBook()));
             }
             if (_services.TryGet(out AlbumService _)) items.Add(new ActionMenu.Item("Album", UiIcon.Camera, () => OpenAlbum()));   // kể cả lúc ấp trứng: ảnh của bé trước vẫn còn
@@ -118,7 +119,8 @@ namespace PawAI.App
             _hud.SetChat(pets.HasPet);
             if (_services.TryGet(out EconomyService economy)) _hud.SetCoins(economy.Coins);
             PassWaiting(out bool pass);
-            _hud.SetMailBadge(pass || MailWaiting);
+            _hud.SetMailBadge(pass || MailWaiting || FriendsWaiting);
+            TickFriends();
             TickCheckIn();
             TickCall();
             if (_services.TryGet(out MindHost mind) && mind.Download.Busy)

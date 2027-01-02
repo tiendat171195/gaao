@@ -125,7 +125,7 @@ CREATE INDEX IF NOT EXISTS matches_b ON matches(b_id, ended_ms);";
                     if (check != null)
                     {
                         string was = Text(db, tx, "SELECT data FROM ledgers WHERE player_id = $id", ("$id", id));
-                        audit = check(was, since => (int)Scalar(db, tx, @"SELECT COUNT(*) FROM matches WHERE ended_ms >= $ms AND (a_id = $id AND outcome = 1 OR b_id = $id AND outcome = 2)",
+                        audit = check(was, since => (int)Scalar(db, tx, @"SELECT COUNT(*) FROM matches WHERE ended_ms >= $ms AND friendly = 0 AND (a_id = $id AND outcome = 1 OR b_id = $id AND outcome = 2)",
                                                                 ("$ms", since), ("$id", id)));
                         if (audit?.Next != null)
                             Exec(db, tx, @"INSERT INTO ledgers (player_id, data, updated_ms) VALUES ($id, $d, $ms) ON CONFLICT(player_id) DO UPDATE SET data = $d, updated_ms = $ms",

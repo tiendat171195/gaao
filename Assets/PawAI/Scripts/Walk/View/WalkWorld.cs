@@ -71,13 +71,13 @@ namespace PawAI.Walk.View
         public Transform Clouds { get; private set; }
 
         /// <summary>Ô model ngoài đang có (gọi ở luồng chính: đọc Resources).</summary>
-        public static HashSet<string> AvailableModels()
+        public static HashSet<string> AvailableModels(string[] props = null)
         {
             var set = new HashSet<string>();
             foreach (string slot in GardenScenery.SlotNames)
                 if (SceneryModels.Prefab(slot) != null) set.Add(slot);
             if (PropModels.Enabled)   // đồ trên đường (ghế, đèn, biển, rào, sen...): Resources/Garden/Props
-                foreach (string slot in WalkScenery.ModelSlots)
+                foreach (string slot in props ?? WalkScenery.ModelSlots)
                     if (PropModels.Has(slot)) set.Add(slot);
             return set;
         }
@@ -85,11 +85,18 @@ namespace PawAI.Walk.View
         /// <summary>Dựng phần C# thuần (chạy ở luồng phụ được). Lần sau cùng bộ model thì dùng lại bản đã dựng.</summary>
         public static Prepared Prepare(WalkRoute route, HashSet<string> models)
         {
-            string key = (int)route + "|" + string.Join(",", Sorted(models));
+            return Prepare((int)route + "|" + string.Join(",", Sorted(models)), () => WalkScenery.Build(WalkMap.For(route), models), models);
+        }
+
+        /// <summary>Công viên (G108): cùng cách gộp lô, trời, mặt nước với đường đi dạo.</summary>
+        public static Prepared PreparePark(HashSet<string> models) => Prepare("park|" + string.Join(",", Sorted(models)), () => ParkScenery.Build(models), models);
+
+        private static Prepared Prepare(string key, Func<WalkScene> build, HashSet<string> models)
+        {
             lock (CacheLock)
                 if (Cache.TryGetTarget(out Prepared old) && old.Key == key) return old;
             var sw = Stopwatch.StartNew();
-            WalkScene scene = WalkScenery.Build(WalkMap.For(route), models);
+            WalkScene scene = build();
             bool Generated(SceneryItem it) => it.Kind == PropKind.FarTree || !models.Contains(it.Slot);
             var p = new Prepared
             {
@@ -103,9 +110,8 @@ namespace PawAI.Walk.View
                 Clouds = SkyGen.Clouds(61, 16, CloudRadius),
                 Mountains = SkyGen.Mountains(67, MountainRadius),
             };
-            WalkMap map = scene.Map;
-            p.PondRing = Ring(p, "PondRing", map.PondCenter, map.PondLevel, map.PondRadius * 0.97f, WaterMirror.Top, 70f);
-            p.LakeRing = Ring(p, "LakeRing", WalkValley.At(WalkValley.LakeU, 0f), WalkValley.LakeLevel, WalkValley.LakeD * 0.95f, LakeTop, 320f);
+            p.PondRing = Ring(p, "PondRing", scene.PondCenter, scene.PondLevel, scene.PondRadius * 0.97f, WaterMirror.Top, 70f);
+            if (scene.Map != null) p.LakeRing = Ring(p, "LakeRing", WalkValley.At(WalkValley.LakeU, 0f), WalkValley.LakeLevel, WalkValley.LakeD * 0.95f, LakeTop, 320f);
             p.Ms = sw.ElapsedMilliseconds;
             lock (CacheLock) Cache.SetTarget(p);
             return p;
@@ -307,7 +313,7 @@ namespace PawAI.Walk.View
         {
             GameObject go = SceneryUnity.Spawn(p.Scene.Pond, ground, "Pond", ShadowCastingMode.Off);
             if (go == null || p.PondRing == null) return;
-            WalkMap m = p.Scene.Map;
+            WalkScene m = p.Scene;
             _pondRing = SceneryUnity.ToTexture(p.PondRing, true, TextureWrapMode.Repeat);
             Vector3 at = transform.TransformPoint(new Vector3(m.PondCenter.X, m.PondLevel, m.PondCenter.Y));
             _pondMat = new Material(SceneryUnity.Mat(SceneryMat.Water)) { name = "Walk_Pond" };
