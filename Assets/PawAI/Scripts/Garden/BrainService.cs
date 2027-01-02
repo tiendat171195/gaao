@@ -381,7 +381,7 @@ namespace PawAI.Garden
             RecallData rc = b.Recall;
             Welcome = WelcomeRules.Pick(b, rc != null ? RecallRules.Affinity(rc, "player") : 0f, rc?.Quirks?.Wary ?? 0.5f, gone);
             WelcomeAwayHours = gone;
-            bool welcomed = Welcome != WelcomeKind.None && AskSay(WelcomeRules.Facts(Welcome, gone), WelcomeRules.MoodOf(Welcome));
+            bool welcomed = Welcome != WelcomeKind.None && AskSay(WelcomeRules.Facts(Welcome, gone) + (AwayNow != null ? " " + AwayStory.Facts(AwayNow, 2) : ""), WelcomeRules.MoodOf(Welcome));
             // không có LLM viết lời đón: câu LLM viết sẵn (vắng lâu mà vẫn mừng thì câu "nhớ bạn", đúng giờ quen thì câu chào), không có thì bé chỉ kêu
             if (!welcomed && Welcome == WelcomeKind.Overjoyed) Say(Line(gone >= _cfg.MissYouHours ? MindCue.Missed : MindCue.Greeted, VoiceMood.Happy), _cfg.VisitLineMinutes);
             else if (!welcomed && Welcome == WelcomeKind.None && usual && away >= 1.0) Say(Line(MindCue.Greeted, VoiceMood.Hello), _cfg.VisitLineMinutes);
@@ -395,6 +395,18 @@ namespace PawAI.Garden
             }
             _pets.Save();
             return away;
+        }
+
+        /// <summary>Sổ "lúc bạn vắng" còn mới (bạn quay lại chưa quá 3 giờ): bé trả lời được "lúc vắng con làm gì". null = không có.</summary>
+        private AwayLog AwayNow
+        {
+            get
+            {
+                AwayLog a = _pets.Current?.Away;
+                if (a == null || a.Hours * 60 < 5 || AwayStory.Facts(a) == null) return null;
+                double since = (_time.UtcNow - a.BackUtc).TotalHours;
+                return since >= 0 && since < 3 ? a : null;
+            }
         }
 
         /// <summary>Brain thêm 1: lần ghé này bé đón bạn kiểu gì (lớp phản ứng đọc), bạn đã vắng bao nhiêu giờ.</summary>
@@ -810,7 +822,7 @@ namespace PawAI.Garden
                 Kind = (int)MindKind.Chat,
                 Pet = pet,
                 Said = Kinship.FromOwner(said.Text),   // "mình" của người chơi không phải "mình" của bé (G106)
-                DayFacts = BrainRules.Clean(ChatRules.Gist(said, b.OwnerName), MindRules.MaxFactsChars),
+                DayFacts = BrainRules.Clean(ChatRules.Gist(said, b.OwnerName) + (AwayNow != null ? " " + AwayStory.Facts(AwayNow, 2) : ""), MindRules.MaxFactsChars),
                 Weather = BrainRules.Clean(WeatherOf?.Invoke(Today), 40),
             };
             List<string> talk = ChatRules.Recent(b, MindRules.MaxTalkLines + 1, pet.Name, b.OwnerName);

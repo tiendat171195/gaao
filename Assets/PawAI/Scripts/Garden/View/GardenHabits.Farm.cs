@@ -126,6 +126,7 @@ namespace PawAI.Garden.View
         private void EndFarm()
         {
             ClearLoad();
+            if (_plan?.Order != null) _plan.Order.StartedUtc = null;
             FarmView fv = Farm?.Invoke();
             if (fv == null || _plan == null) return;
             if (_plan.Kind == HabitKind.HarvestCrops)

@@ -27,6 +27,8 @@ namespace PawAI.Core
         /// <summary>Vụ này sâu đã bò tới mấy lần (24/12: mỗi loại cây có số lần định sẵn, rải dọc lúc cây lớn) + hạt giống để mỗi vụ sâu tới 1 lúc khác.</summary>
         public int PestsCome;
         public int PestSeed;
+
+        public PlotState Clone() => (PlotState)MemberwiseClone();
     }
 
     /// <summary>Tên tiếng Việt của loại cây (dùng chung: vườn rau, thẻ kết quả săn quái, HUD).</summary>
@@ -105,6 +107,11 @@ namespace PawAI.Core
 
         /// <summary>Bé tự làm tiếp (gieo xong đi tưới), không phải bạn chạm: không tính vào nhiệm vụ.</summary>
         public bool Auto;
+
+        /// <summary>Bé bắt tay vào việc này lúc nào (2/1): bạn thoát game giữa chừng thì chỉ phải làm nốt phần còn lại. null = chưa bắt đầu.</summary>
+        public DateTime? StartedUtc;
+
+        public FarmOrder Clone() => (FarmOrder)MemberwiseClone();
     }
 
     /// <summary>Vườn rau (Phase 10.2, trong file lưu game; bé mất thì luống + sổ công thức về 0, hạt / quả / món nấu giữ): luống đất, hạt giống, giỏ quả đã hái.</summary>

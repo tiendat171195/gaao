@@ -273,7 +273,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Trên điện thoại: thêm bật / tắt thông báo nhắc chăm bé (G14).
 - **G14 · Thông báo nhắc chăm thú (thông báo cục bộ, không cần máy chủ; tôi tự đặt số, bạn sửa ở `NotificationConfig`):**
   - Ẩn / tắt app thì hẹn lịch, mở lại app thì xóa hết (đang ở trong game rồi).
-  - Cách tính: mô phỏng tới trước 8 ngày bằng đúng luật nhu cầu + sức khỏe của game (bản sao dữ liệu).
+  - Cách tính: mô phỏng tới trước 8 ngày bằng đúng luật nhu cầu + sức khỏe + nếp sống lúc vắng của game (bản sao dữ liệu, G107). Bé tự ngủ được nên không báo buồn ngủ; quả chín tính cả việc gieo, tưới bé còn phải làm.
   - Lấy lần đầu mỗi chuyện xảy ra:
     - Đói / buồn ngủ / lấm lem: đúng ngưỡng biểu cảm ở vườn (no < 35, năng lượng < 30 khi thức, sạch < 40).
     - Mệt (bỏ bê 24 giờ), ốm (72 giờ), ốm lại, ốm nặng (120 giờ), "còn 1 ngày để cứu bé" (24 giờ trước lúc mất), trứng nở được.
@@ -1567,7 +1567,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | bị bạn gọi đi giữa chừng | 1,5 giây sau khi rảnh thì quay lại làm tiếp |
 
   - **Gieo:** cào 3 hố dọc luống, thả hạt, lấp, rồi tự đi múc nước tưới. **Hái:** hái 3 cụm bỏ lên lá sen, tha ra giỏ cạnh khay ăn. **Tưới, bắt sâu:** như cũ (G54), giờ luống nào cũng vậy.
-  - Rời vườn hay thoát game lúc bé đang thức và khỏe: việc đã nhờ coi như bé làm nốt. Bé ngủ / ốm thì việc lưu trong file game (`FarmData.Orders`). Bé mất thì bỏ.
+  - Việc chưa làm xong lưu trong file game (`FarmData.Orders`). Thoát game thì bé làm tiếp theo giờ thật (**G107**, 02/01; trước đó coi như làm nốt ngay). Đi săn, đi dạo, đấu thì việc chờ tới khi về vườn. Bé mất thì bỏ.
   - Nhiệm vụ battle pass "tưới nước" tính lần bạn nhờ; lần bé tự ý đi tưới và lần tưới ngay sau khi gieo không tính.
   - **Con sâu mới:** 1 thân liền 8 đốt, đầu tròn có mắt, má hồng, 2 râu, chân; bò kiểu cong lưng rồi duỗi, thỉnh thoảng dừng gặm. Bị vồ thì văng ra bãi cỏ.
   - **Bong bóng suy nghĩ / câu nói:** vẽ trên lớp giao diện (dưới HUD) thay cho khối cầu 3D, nên không đổ bóng xuống cỏ, không bị hậu kỳ kéo trắng thành xám. Giọt nước và dấu chân trên luống cũng không đổ bóng.
@@ -1675,6 +1675,27 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Áp cho mọi câu AI viết:** mây suy nghĩ, chat, chào, mong muốn, câu nghĩ sẵn, nhật ký. Lời nhắc dặn cách xưng hô, rồi câu AI viết ra còn được sửa lại nếu model lỡ nói "mình", "bạn". "Một mình", "giật mình", "bạn thỏ", "kết bạn", "bạn Bông" giữ nguyên.
   - **Lưu cùng bé:** bé mới thì hỏi lại. Đổi cách gọi thì bỏ các câu nghĩ sẵn theo cách cũ. Trang nhật ký đã viết giữ nguyên.
   - Chữ của game nói với người chơi (nút, mẹo, báo) vẫn gọi "bạn".
+- **G107 — Bé sống riêng lúc bạn không mở game** (02/01/2027, `AwayLife.cs`, `AwayStory.cs`, `Pet/Away/AwayLife.cs`, `PetService.TickAway`, test `AwayLifeTests`; Dat: "Lúc giao cho bé tưới nước mà tôi home app thì bé làm xong ngay lập tức. Sửa lại time lúc tôi k vào app. Bé tự hoạt động riêng trong lúc người chơi k vào app (làm việc đã được giao trước đó, tự chơi, tự ngủ...)")
+  - **Trước đó:** ẩn app là mọi việc vườn đã nhờ được đánh dấu xong ngay; khoảng vắng chỉ là "ngủ" trên con số, mở lại thấy cảnh đứng hình.
+  - **Cách làm:** mở lại game thì khoảng vắng được chạy lại theo đúng giờ thật, từng việc một. Cùng 1 bé, cùng lúc rời đi thì luôn ra cùng 1 nếp, nên thông báo hẹn trước khớp với lúc mở game.
+  - **Thứ tự việc:**
+
+    | Lúc nào | Bé làm gì |
+    |---|---|
+    | có việc vườn đã nhờ, bé thức và khỏe | làm lần lượt, mỗi việc lâu như trên màn hình (1 lượt tưới chừng 12 tới 30 giây, bé nhỏ đi chậm hơn); đang làm dở thì làm nốt phần còn lại |
+    | đang ngủ / ốm | việc chờ bé dậy / khỏi |
+    | buồn vệ sinh, khát, đói | ra góc cát; ra hồ uống; ngồi chờ ở khay ăn (không tự ăn) |
+    | ban ngày | thức 25 tới 60 phút (chơi trò của loài theo tính nết, giờ, trời mưa, nếp quen; nghỉ), rồi ngủ 45 tới 130 phút |
+    | gần giờ bạn hay ghé | có lúc ngồi ngóng bạn |
+    | 21:30 tới 23:00 | còn thức nếu chưa buồn ngủ |
+    | 23:00 tới 6:00 | ngủ một mạch, sáng ra thức lâu hơn |
+
+  - **Không được thêm gì:** không Coin, giờ lớn, tình thân, điểm chăm, điểm hệ, nếp quen, độ vui. Đói, bẩn, buồn, mốc ốm / mất giữ như trước. Bé không tự ý tưới rau, bắt sâu thay bạn lúc vắng. Việc bạn nhờ thì tính nhiệm vụ như khi bé làm trước mặt bạn. Góc cát không bẩn tới mức bé chê, mỗi lần vắng nhiều nhất 1 bãi trên cỏ.
+  - **Mở lại thấy gì:** vắng dưới 1 phút: cảnh y như lúc rời đi. Từ 1 phút: bé ở đúng chỗ của việc đang làm. Đang chợp mắt ban ngày mà còn sức thì vài giây sau tự dậy, không tính là bị đánh thức; ban đêm thì ngủ tiếp. Vắng từ 8 giờ: ra đón bạn như cũ.
+  - **Kể lại:** 1 dòng của game (từ 5 phút, hoặc từ 1 phút nếu bé vừa xong việc bạn nhờ); mây suy nghĩ hiện hình việc đã làm; có AI thì AI viết lời đón, trả lời "lúc vắng con làm gì" trong 3 giờ đầu; nhật ký có thêm ý đó. Không có câu viết sẵn cho bé.
+  - **Đi săn, đi dạo, đấu, leo tháp:** bé đi cùng bạn nên việc vườn chờ, về vườn làm tiếp.
+  - **Chỉnh lùi giờ máy:** không có gì xảy ra. Mở ra tắt vào liên tục: việc đang chờ không nhanh hơn.
+  - **Mọi con số** ở `AwayConfig`.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

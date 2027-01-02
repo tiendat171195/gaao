@@ -588,7 +588,7 @@ Bảng DEV ▸ xóa hết, chơi lại từ đầu, rồi đi hết hướng d�
 5. **Bắt sâu:** DEV ▸ Thả sâu. Sâu bò cong lưng rồi duỗi, có mặt; bé rình cách 1 đoạn rồi nhào tới vồ, sâu văng ra cỏ.
 6. **Hái:** DEV ▸ Chín hết, chạm luống: cây biến mất từng cụm, quả nằm trên lá sen, bé tha ra giỏ đổ vào thì giỏ mới đầy lên.
 7. **Thẻ cây:** chạm luống còn ẩm: chỉ có tên cây, đất còn ẩm bao lâu, tới mấy giờ.
-8. **Thoát game ngay sau khi chạm** (bé đang thức): mở lại thấy việc đã xong. Lúc bé ngủ: mở lại dấu chân còn đó.
+8. **Thoát game ngay sau khi chạm:** việc chạy theo giờ thật, xem mục 38.
 9. **Người chơi mới:** bước Trồng cây chờ bé gieo và tưới xong mới sang bước cuối.
 
 ## 31. Mở hộp quà mỗi ngày (GDD G99)
@@ -666,3 +666,17 @@ Cần máy chủ đã lên bản mới (`Server/README.md` mục 8). Thử trên
 2. Cài đặt ▸ **Bé gọi bạn là**: chọn Mẹ, rồi DEV ▸ Vườn ▸ **Nghĩ ngay** và chat vài câu. Bé phải xưng con, gọi mẹ. Đổi sang Anh: bé xưng em.
 3. Chat "gọi ba đi": từ câu trả lời đó bé gọi ba.
 4. Đọc chừng 20 câu AI viết: còn câu nào xưng "mình", gọi "bạn" hay nghe ngang tai không.
+
+## 38. Bé sống riêng lúc không mở game (GDD G107)
+
+Thử nhanh: bảng DEV ▸ tab Bé ▸ **Lúc bạn vắng**: 30 giây, 2 phút, 10 phút, 2 giờ, Tới 7h sáng, 3 ngày. Mỗi nút giống thoát game rồi mở lại sau chừng đó; dòng chữ dưới nút kể bé đã làm gì. Bản Dev tua giờ rồi tắt hẳn app thì giờ về như thật.
+
+1. **Đúng việc Dat báo:** chạm 3 luống khô, bấm Home ngay, mở lại sau 5 giây: 3 luống vẫn khô, bé đi tiếp từ chỗ đang đi. Làm lại, chờ 1 phút 30 giây: ít nhất 1 luống ướt, luống còn lại bé làm tiếp.
+2. **Tắt hẳn app** (vuốt khỏi danh sách) lúc bé đang tưới, 5 phút sau mở: 3 luống ướt, nhiệm vụ tưới nước tính đủ.
+3. **10 phút:** bé đứng ở chỗ khác, đang chơi hoặc nghỉ, có 1 dòng "Bạn vắng 10 phút. Kem đã ...". Vài giây sau có mây hình. Dòng chữ có tràn không.
+4. **Tới 7h sáng:** bé thức hoặc vừa chợp mắt, năng lượng gần đầy. Tua giờ tới sau 23 giờ rồi bấm **2 giờ**: bé ngủ, không tự dậy.
+5. **Đang chợp mắt ban ngày:** mở game thấy bé nằm ngủ chừng 5 giây rồi tự dậy, không dỗi.
+6. **Rời đi lúc đang tắm / ăn / chờ lau khăn**, vắng 10 phút: quay lại không còn khăn, tô dở hay bé kẹt dưới nước; lông khô.
+7. **Đang đi săn, leo tháp** thì bấm Home: quay lại trận như cũ. Về vườn: việc đã nhờ còn đó, bé làm tiếp.
+8. **Có bộ não AI:** vắng 2 giờ rồi chat "lúc vắng con làm gì": bé kể đúng việc trong sổ.
+9. Bật thông báo, gieo hạt rồi thoát ngay: thông báo quả chín đúng ngày.

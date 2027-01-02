@@ -53,6 +53,9 @@ namespace PawAI.Garden
 
         /// <summary>Vắng từ bấy nhiêu giờ trở lên thì vào game có dòng "trong lúc bạn vắng".</summary>
         public float WelcomeBackHours = 1f;
+
+        /// <summary>Có sổ "lúc bạn vắng" (GDD G107): vắng từ bấy nhiêu phút là kể bé đã làm gì; bé vừa làm xong việc bạn nhờ thì kể sớm hơn.</summary>
+        public float AwayStoryMinutes = 5f, AwayJobMinutes = 1f;
     }
 
     /// <summary>
@@ -284,9 +287,12 @@ namespace PawAI.Garden
         }
 
         /// <summary>Dòng "trong lúc bạn vắng" khi vào game (null nếu vắng chưa lâu / không có thú).</summary>
-        public string WelcomeBack(double hoursAway)
+        /// <param name="log">Sổ của đúng lần vắng này (null = không có): kể bé đã tự làm gì.</param>
+        public string WelcomeBack(double hoursAway, AwayLog log = null)
         {
-            if (!_pets.HasPet || hoursAway < _cfg.WelcomeBackHours) return null;
+            List<string> did = AwayStory.Did(log, 3);
+            bool tell = did.Count > 0 && hoursAway * 60 >= (log.Did.Exists(x => x.Act == AwayAct.Job) ? _cfg.AwayJobMinutes : _cfg.AwayStoryMinutes) - 1e-6;
+            if (!_pets.HasPet || (hoursAway < _cfg.WelcomeBackHours && !tell)) return null;
             PetNeeds n = _pets.Current.Needs;
             bool asleep = _pets.Current.IsSleeping;
             var states = new List<string>();
@@ -294,8 +300,12 @@ namespace PawAI.Garden
             if (n.Satiety < _expr.HungryBelowSatiety) states.Add("đói");
             if (n.Hygiene < _expr.DirtyBelowHygiene) states.Add("bẩn");
             if (!asleep && n.Energy < _expr.SleepyBelowEnergy) states.Add("buồn ngủ");
-            string away = hoursAway >= 48 ? ((int)(hoursAway / 24)) + " ngày" : ((int)Math.Round(hoursAway)) + " giờ";
+            string away = AwayStory.Span(hoursAway);
             string pet = _pets.Current.Name;
+            if (tell)
+                return "Bạn vắng " + away + ". " + pet + " đã " + AwayStory.Join(did) + "." +
+                       (asleep ? " Giờ bé đang ngủ " + SleepSpots.Where(_pets.Current.SleepPlace) + (states.Count > 0 ? " (" + string.Join(", ", states) + ")" : "") + "."
+                        : states.Count > 0 ? " Giờ bé đang " + string.Join(", ", states) + "." : "");
             if (asleep)   // bé ngủ từ lúc bạn rời đi: nói rõ để bạn không tưởng bé chưa ngủ
                 return "Bạn vắng " + away + ". " + pet + " vẫn đang ngủ say " + SleepSpots.Where(_pets.Current.SleepPlace) +
                        (states.Count > 0 ? " (" + string.Join(", ", states) + ")" : "") + ". Chạm 2 lần vào bé để gọi bé dậy.";

@@ -23,6 +23,9 @@ namespace PawAI.Garden
 
         /// <summary>Câu đầu tiên của giai đoạn hỏng thì bấy nhiêu giây sau thử lại, mỗi lần mở game thử tối đa bấy nhiêu lần.</summary>
         public double FirstRetrySeconds = 60;
+
+        /// <summary>Bạn quay lại sau khi vắng: chờ bấy nhiêu giây (bé chào trước) rồi mây mới kể chuyện lúc vắng; quá bấy nhiêu giây thì thôi.</summary>
+        public double AwayDelaySeconds = 6, AwayFreshSeconds = 240;
         public int FirstTries = 3;
     }
 
@@ -111,6 +114,7 @@ namespace PawAI.Garden
             _chosen = PetDrive.None;
             _firstTries = 0;
             _firstUtc = DateTime.MinValue;
+            _away = null;
             Show(null, false);
         }
 
@@ -202,6 +206,7 @@ namespace PawAI.Garden
         /// <summary>Mỗi giây khi ở vườn.</summary>
         public void Tick()
         {
+            if (TellAway()) return;
             if (Quiet || Busy || !_brain.CanThink || !(AtLeisure?.Invoke() ?? true)) return;
             if (FirstWords()) return;
             DateTime now = _time.UtcNow;
@@ -210,6 +215,29 @@ namespace PawAI.Garden
             if (options < 2 || _brain.DecidesLeft <= 0 || (now - _startUtc).TotalSeconds < _cfg.SettleSeconds) return;
             if ((now - b.LastDecideUtc).TotalMinutes < _cfg.DecideGapMinutes || (now - _shownUtc).TotalSeconds < _cfg.GapSeconds) return;
             Ponder(options);
+        }
+
+        private AwayLog _away;
+        private DateTime _awayUtc;
+
+        /// <summary>Bạn vừa quay lại: vài giây sau mây kể lúc vắng bé đã làm gì (hình từ sổ thật; có AI thì AI viết thành lời). Bé đang ngủ thì dậy mới kể.</summary>
+        public void CameBack(AwayLog log)
+        {
+            _away = log;
+            _awayUtc = _time.UtcNow;
+        }
+
+        private bool TellAway()
+        {
+            if (_away == null) return false;
+            double since = (_time.UtcNow - _awayUtc).TotalSeconds;
+            if (since > _cfg.AwayFreshSeconds || since < 0) _away = null;
+            if (_away == null || since < _cfg.AwayDelaySeconds || Quiet || Busy || Now != null) return false;
+            var t = new PetThought { Key = "away", Pics = AwayStory.Pics(_away, ThoughtRules.PicCount(Stage)), Facts = AwayStory.Facts(_away), Mood = VoiceMood.Talk };
+            _away = null;
+            if (t.Pics.Count == 0 || t.Facts == null) return false;
+            Present(t, true);
+            return true;
         }
 
         /// <summary>Bé phân vân: hình các việc đang muốn hiện cạnh nhau, AI chọn 1 rồi bé đi làm. false = chẳng có gì để phân vân.</summary>

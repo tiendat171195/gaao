@@ -65,7 +65,8 @@ namespace PawAI.Garden
         /// <param name="cropRipeUtc">Lúc luống rau chín sớm nhất (Phase 10.2), null = không có luống nào đang lớn.</param>
         public static List<PlannedNotification> Plan(PetData pet, EggData egg, DateTime nowUtc, TimeSpan localOffset,
                                                      GameConfig cfg, ExpressionConfig expr, NotificationConfig nc = null,
-                                                     CarePerks perks = default, DateTime? cropRipeUtc = null)
+                                                     CarePerks perks = default, DateTime? cropRipeUtc = null, AwayLife life = null,
+                                                     Func<IReadOnlyList<AwayJob>, DateTime?> cropAfter = null)
         {
             if (cfg == null) throw new ArgumentNullException(nameof(cfg));
             expr = expr ?? new ExpressionConfig();
@@ -74,7 +75,10 @@ namespace PawAI.Garden
             string name = pet?.Name;
 
             if (pet != null && pet.Health != null && pet.Health.Stage != HealthStage.Dead && pet.Needs != null)
-                Simulate(pet, nowUtc, cfg, expr, nc, perks, events);
+            {
+                AwayLife.AwaySession s = Simulate(pet, nowUtc, cfg, expr, nc, perks, life, events);
+                if (s != null && cropAfter != null) cropRipeUtc = cropAfter(s.Jobs);   // bé còn việc gieo / tưới: cây chín theo lúc bé làm xong
+            }
             else if (egg != null && egg.ReadyAtUtc > nowUtc)
                 events.Add(new KeyValuePair<DateTime, PetAlertKind>(egg.ReadyAtUtc, PetAlertKind.EggReady));
             if (cropRipeUtc.HasValue && cropRipeUtc.Value > nowUtc && cropRipeUtc.Value <= nowUtc.AddHours(nc.HorizonHours))
@@ -147,12 +151,14 @@ namespace PawAI.Garden
         }
 
         /// <summary>Chạy tới trước từng bước nhỏ (bước của luật sức khỏe) trên bản sao, ghi lần đầu mỗi chuyện xảy ra.</summary>
-        private static void Simulate(PetData pet, DateTime nowUtc, GameConfig cfg, ExpressionConfig expr, NotificationConfig nc,
-                                     CarePerks perks, List<KeyValuePair<DateTime, PetAlertKind>> events)
+        private static AwayLife.AwaySession Simulate(PetData pet, DateTime nowUtc, GameConfig cfg, ExpressionConfig expr, NotificationConfig nc,
+                                                     CarePerks perks, AwayLife life, List<KeyValuePair<DateTime, PetAlertKind>> events)
         {
-            PetNeeds needs = pet.Needs.Clone();
-            PetHealth health = pet.Health.Clone();
+            pet = pet.ForForecast();
+            PetNeeds needs = pet.Needs;
+            PetHealth health = pet.Health;
             bool sleeping = pet.IsSleeping || cfg.Needs.AwaySleeps;   // vắng mặt bé ngủ phần lớn (như lúc mở game tính bù, PetService.TickAway)
+            AwayLife.AwaySession s = life?.Leave(pet, pet.LastSimulatedUtc > nowUtc ? nowUtc : pet.LastSimulatedUtc, true);   // đúng nếp bé sẽ sống lúc vắng (GDD G107)
             float awayDecay = Math.Max(0f, cfg.Needs.AwayDecayFactor);
             double neglect = Math.Max(0.0, cfg.Health.AwayNeglectFactor);
             bool hungry = needs.Satiety < expr.HungryBelowSatiety;
@@ -172,12 +178,21 @@ namespace PawAI.Garden
                 if (seen.Add(k)) events.Add(new KeyValuePair<DateTime, PetAlertKind>(at, k));
             }
 
-            for (double h = step; h <= horizon + 1e-9; h += step)
+            double h = 0.0;
+            while (h < horizon - 1e-9)
             {
+                double dt = step;
+                if (s != null)
+                {
+                    DateTime from = nowUtc.AddHours(h);
+                    pet.IsSleeping = sleeping = s.Asleep(pet, from, out DateTime until);   // tự ngủ được: không có chuyện "buồn ngủ chờ bạn"
+                    dt = Math.Min(step, Math.Max(1.0 / 3600.0, (until - from).TotalHours));
+                }
+                h += dt;
                 DateTime at = nowUtc.AddHours(h);
-                NeedsSimulator.Advance(needs, step, sleeping, cfg.Needs, perks, awayDecay);
-                HealthChange change = HealthRules.Step(health, needs, step, at, cfg, neglect);
-                grown += step * EvolutionRules.GrowthFactor(health.Stage, cfg.Evolution);
+                NeedsSimulator.Advance(needs, dt, sleeping, cfg.Needs, perks, NeedsSimulator.DecayFactor((at - pet.BornAtUtc).TotalHours - dt * 0.5, cfg.Needs) * awayDecay);   // bé mới nở hao chậm, như lúc tính thật
+                HealthChange change = HealthRules.Step(health, needs, dt, at, cfg, neglect);
+                grown += dt * EvolutionRules.GrowthFactor(health.Stage, cfg.Evolution);
                 if (grown >= need - 1e-9) Add(PetAlertKind.GrowUp, at);
                 if (!hungry && needs.Satiety < expr.HungryBelowSatiety)
                 {
@@ -189,7 +204,7 @@ namespace PawAI.Garden
                     dirty = true;
                     Add(PetAlertKind.Dirty, at);
                 }
-                if (!sleepy && !sleeping && needs.Energy < expr.SleepyBelowEnergy)
+                if (s == null && !sleepy && !sleeping && needs.Energy < expr.SleepyBelowEnergy)
                 {
                     sleepy = true;
                     Add(PetAlertKind.Sleepy, at);
@@ -204,9 +219,10 @@ namespace PawAI.Garden
                         DateTime died = health.DiedAtUtc ?? at;
                         DateTime warn = died.AddHours(-Math.Max(1.0, nc.LastChanceHours));
                         if (warn > nowUtc) Add(PetAlertKind.LastChance, warn);
-                        return;   // thú mất: không báo gì sau đó nữa
+                        return s;   // thú mất: không báo gì sau đó nữa
                 }
             }
+            return s;
         }
 
         /// <summary>Rơi vào giờ yên tĩnh (theo giờ trên máy) thì dời tới giờ hết yên tĩnh gần nhất.</summary>
@@ -360,6 +376,10 @@ namespace PawAI.Garden
         /// <summary>Lúc luống rau chín sớm nhất (Phase 10.2, App nối vào FarmService.NextRipeUtc). null = không báo quả chín.</summary>
         public Func<DateTime?> CropRipeAt { get; set; }
 
+        /// <summary>Nếp sống lúc vắng (GDD G107): đoán trước đúng như lúc tính thật. CropRipeAfter: quả chín lúc nào nếu bé làm xong các việc đã nhờ.</summary>
+        public AwayLife Life { get; set; }
+        public Func<IReadOnlyList<AwayJob>, DateTime?> CropRipeAfter { get; set; }
+
         /// <summary>null = chưa hỏi, true = bật, false = tắt.</summary>
         public bool? Setting => _settings.Current.NotificationsOn;
 
@@ -400,7 +420,7 @@ namespace PawAI.Garden
         /// <summary>Lịch sẽ hẹn nếu ẩn app ngay bây giờ (bảng DEV xem trước).</summary>
         public List<PlannedNotification> Preview() =>
             _pets.IsChoosing ? new List<PlannedNotification>()   // chưa chọn mẫu mèo: chưa có bé nào đói
-            : NotificationPlanner.Plan(_pets.Current, _pets.Egg, _time.UtcNow, _localOffset(), _cfg, _expr, _nc, _pets.Perks, CropRipeAt?.Invoke());
+            : NotificationPlanner.Plan(_pets.Current, _pets.Egg, _time.UtcNow, _localOffset(), _cfg, _expr, _nc, _pets.Perks, CropRipeAt?.Invoke(), Life, CropRipeAfter);
 
         /// <summary>Ẩn / tắt app: hẹn lịch mới (tắt thông báo thì thôi).</summary>
         public void OnBackground()

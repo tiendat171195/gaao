@@ -79,9 +79,35 @@ namespace PawAI.Garden
             get
             {
                 ToiletData d = Data;
-                if (d == null) return 0f;
-                return Math.Min(1f, (d.SandDays + d.Days * _cfg.NaturalPerDay) / Math.Max(1f, _cfg.LearnDays));
+                return d == null ? 0f : LearnedOf(d, _cfg);
             }
+        }
+
+        // ---- luật dùng chung với lúc bạn vắng (AwayLife, GDD G107) ----
+
+        public static float LearnedOf(ToiletData d, ToiletConfig cfg) => Math.Min(1f, (d.SandDays + d.Days * cfg.NaturalPerDay) / Math.Max(1f, cfg.LearnDays));
+
+        public static float UrgeGain(double hours, bool sleeping, ToiletConfig cfg) => (float)(hours * (sleeping ? cfg.SleepRate : 1f) / Math.Max(0.1f, cfg.AwakeHours));
+
+        /// <summary>Sang ngày mới: thêm 1 ngày có góc cát.</summary>
+        public static void DayPassed(ToiletData d, DateTime local)
+        {
+            string day = local.ToString("yyyy-MM-dd");
+            if (d.LastDay == day) return;
+            if (d.LastDay != null) d.Days++;
+            d.LastDay = day;
+        }
+
+        /// <summary>Vệt bậy để lâu làm bé bẩn + kém vui dần. `madeBefore` = chỉ tính các bãi có từ trước lúc này.</summary>
+        public static void Smell(ToiletData d, PetNeeds n, DateTime now, double hours, ToiletConfig cfg, DateTime? madeBefore = null)
+        {
+            int stale = 0;
+            foreach (ToiletMess m in d.Mess ?? new System.Collections.Generic.List<ToiletMess>())
+                if ((now - m.AtUtc).TotalHours >= cfg.MessFlyHours && (!madeBefore.HasValue || m.AtUtc <= madeBefore.Value)) stale++;
+            if (stale == 0) return;
+            float k = (float)hours * Math.Min(3, stale);
+            if (n.Hygiene > cfg.FloorHygiene) n.Set(NeedType.Hygiene, Math.Max(cfg.FloorHygiene, n.Hygiene - k * cfg.MessHygienePerHour));
+            if (n.Mood > cfg.FloorMood) n.Set(NeedType.Mood, Math.Max(cfg.FloorMood, n.Mood - k * cfg.MessMoodPerHour));
         }
 
         /// <summary>Bé đang buồn đi (GardenChores hỏi).</summary>
@@ -120,23 +146,9 @@ namespace PawAI.Garden
             double hours = Math.Min(12.0, (now - d.UpdatedUtc).TotalHours);
             d.UpdatedUtc = now;
             PetData p = _pets.Current;
-            float rate = (p.IsSleeping ? _cfg.SleepRate : 1f) / Math.Max(0.1f, _cfg.AwakeHours);
-            d.Urge = Math.Min(1f, d.Urge + (float)(hours * rate));
-            string day = _toLocal(now).ToString("yyyy-MM-dd");
-            if (d.LastDay != day)
-            {
-                if (d.LastDay != null) d.Days++;
-                d.LastDay = day;
-            }
-            int stale = 0;
-            foreach (ToiletMess m in d.Mess)
-                if ((now - m.AtUtc).TotalHours >= _cfg.MessFlyHours) stale++;
-            if (stale > 0)
-            {
-                float k = (float)hours * Math.Min(3, stale);
-                if (p.Needs.Hygiene > _cfg.FloorHygiene) p.Needs.Set(NeedType.Hygiene, Math.Max(_cfg.FloorHygiene, p.Needs.Hygiene - k * _cfg.MessHygienePerHour));
-                if (p.Needs.Mood > _cfg.FloorMood) p.Needs.Set(NeedType.Mood, Math.Max(_cfg.FloorMood, p.Needs.Mood - k * _cfg.MessMoodPerHour));
-            }
+            d.Urge = Math.Min(1f, d.Urge + UrgeGain(hours, p.IsSleeping, _cfg));
+            DayPassed(d, _toLocal(now));
+            Smell(d, p.Needs, now, hours, _cfg);
         }
 
         /// <summary>Vệt bậy này đã có ruồi chưa (để lâu).</summary>

@@ -30,6 +30,7 @@ namespace PawAI.App
         private BrainService _brain;
         private InstinctService _instinct;
         private ThoughtService _thoughts;
+        private AwayLife _away;
         private PaymentService _payments;
         private MindHost _mindHost;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -94,13 +95,33 @@ namespace PawAI.App
             var evo = new EvolutionService(_pets, health, time, bus, cfg) { DayClock = calendar.Clock };   // tự gắn vào PetService (chạy mỗi bước thời gian)
             Services.Register(evo);
 
+            // Nếp sống của bé lúc bạn không mở game (2/1, GDD G107): phải có trước khi nạp file, vì nạp file là tính bù luôn khoảng vắng. Cần biết: việc vườn
+            // đã nhờ (vườn rau), giờ ngủ (ngày / đêm), trời mưa. Tin báo của các việc bé làm xong thì giữ lại tới khi mọi nơi sẵn sàng (_away.Open ở dưới).
+            var gardenCfg = new GardenConfig();
+            var layout = GardenLayout.CreateDefault();
+            var care = new CareActionService(_pets, health, evo, gardenCfg, time, bus, log);
+            var farm = new FarmService(_pets, care, time, bus, null, null, log);   // vườn rau: gieo, tưới, hái, bé ăn quả (Phase 10.2)
+            var settings = new SettingsService(save, bus);
+            var dayCycle = new DayCycle(() => time.UtcNow.ToLocalTime()) { Enabled = settings.DayNightOn };
+            var weather = new WeatherService(time, null, () => _pets.Daily?.Salt ?? 0U, bus, null, _pets, log) { Farm = farm };
+            _away = new AwayLife(layout, gardenCfg)
+            {
+                Farm = farm,
+                Bedtime = utc => dayCycle.BedtimeAt(utc.ToLocalTime()),
+                Raining = utc =>
+                {
+                    DateTime local = utc.ToLocalTime();
+                    return weather.At((float)local.TimeOfDay.TotalHours, weather.DayOf(local.Date)).Raining;
+                },
+                AtHome = () => !SceneFlow.InFight && settings.TutorialDone,   // đi săn / dạo / đấu thì bé đi cùng bạn; đang hướng dẫn đầu game thì để nguyên từng bước
+            };
+            _pets.AwayLife = _away;
+            Services.Register(_away);
+
             _pets.LoadOrCreate("Kem", offerChoice: true);   // người mới: chọn 1 trong 4 mẫu mèo (SceneFlow.PickStarter)
             LogPet(time);
 
             // Vườn (Phase 1.2): luật chăm sóc + "bộ não" thú đều là C# thuần
-            var gardenCfg = new GardenConfig();
-            var layout = GardenLayout.CreateDefault();
-            var care = new CareActionService(_pets, health, evo, gardenCfg, time, bus, log);
             var brain = new PetBrain(layout, gardenCfg, new SeededRandom(rng.NextUInt()), _pets, care);
             Services.Register(gardenCfg);
             Services.Register(layout);
@@ -140,7 +161,7 @@ namespace PawAI.App
             Services.Register(new PawAI.Battle.TowerService(_pets, evo, health, economy, bus) { MyKit = () => adventure.DuelKit });   // Leo tháp (G53): tiến độ 100 tầng
             var play = new PlayService(_pets, health, evo, time, bus);   // đồ chơi + trò chơi trong vườn (Phase 8.3)
             Services.Register(play);
-            var farm = new FarmService(_pets, care, time, bus, economy, null, log);   // vườn rau: gieo, tưới, hái, bé ăn quả (Phase 10.2)
+            farm.Wallet = economy;   // mua hạt
             Services.Register(farm);
             adventure.Seeds = farm;   // săn quái rơi hạt giống vào vườn rau (Phase 10.3)
             // Phase 12 — cho người thích chăm bé hơn đánh nhau: tình thân + món khoái, dạy trò, sổ kỷ niệm, đi dạo (đều C# thuần)
@@ -196,7 +217,6 @@ namespace PawAI.App
             // Phase 13 — đời sống của bé: bếp nhỏ, thời tiết theo ngày, mong muốn, nhật ký, bé nói chuyện (đều C# thuần)
             var kitchen = new KitchenService(_pets, care, evo, bus, null, log);
             Services.Register(kitchen);
-            var weather = new WeatherService(time, null, () => _pets.Daily?.Salt ?? 0U, bus, null, _pets, log) { Farm = farm };
             Services.Register(weather);
             walks.Weather = () => weather.Now;   // đi dạo: khoảnh khắc + bưu thiếp theo trời của vườn
             walks.DaySalt = () => _pets.Daily?.Salt ?? 0U;
@@ -250,7 +270,6 @@ namespace PawAI.App
             gameObject.AddComponent<UiSounds>().Init(bus);   // tiếng "ting" khi nhận / tiêu Coin
 
             // Cài đặt ở hòm thư: lưu file riêng của máy này. Tiếng và nhạc nền bật / tắt riêng (Phase 8.1).
-            var settings = new SettingsService(save, bus);
             Services.Register(settings);
             PawAI.Core.Unity.Sfx.SoundOn = settings.SoundOn;
             PawAI.Core.Unity.Sfx.MusicOn = settings.MusicOn;
@@ -258,7 +277,6 @@ namespace PawAI.App
 
             // Ngày / đêm theo giờ máy (Phase 10.1): giờ của game (bảng DEV tua giờ thì trời đổi theo) đổi ra giờ trên máy.
             // Đêm bé buồn ngủ sớm hơn + ngủ một mạch tới sáng; tắt ở hòm thư thì vườn luôn sáng như buổi trưa.
-            var dayCycle = new DayCycle(() => time.UtcNow.ToLocalTime()) { Enabled = settings.DayNightOn };
             Services.Register(dayCycle);
             brain.Bedtime = () => dayCycle.IsBedtime;
             walks.Hour = () => dayCycle.Hour;   // đi dạo: trời / khoảnh khắc theo đúng giờ của vườn
@@ -403,6 +421,8 @@ namespace PawAI.App
             _notifications = new NotificationService(settings, _pets, time, cfg, exprCfg, _notifyOs, LocalOffset, null, log)
             {
                 CropRipeAt = () => farm.NextRipeUtc,   // "vườn rau có quả chín rồi" (Phase 10.2)
+                Life = _away,   // đoán trước đúng nếp bé sẽ sống lúc bạn vắng, kể cả việc vườn bé còn phải làm (GDD G107)
+                CropRipeAfter = farm.NextRipeAfter,
                 ReadyToAsk = () => _tutorial == null || !_tutorial.Active,   // hỏi sau hướng dẫn, lúc đã thấy bé lớn dần (Phase 23)
             };
             Services.Register(_notifications);
@@ -412,6 +432,8 @@ namespace PawAI.App
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             gameObject.AddComponent<DebugOverlay>();   // công cụ test, không có trong bản phát hành
 #endif
+            _away.Open();   // mọi nơi đã nghe: báo các việc vườn bé làm xong lúc bạn vắng (nhiệm vụ, kỷ niệm...)
+            SettleAway();
             SceneFlow.EnterGarden(Services);
             _payments.Start();   // vào vườn rồi mới nối cửa hàng: đơn cũ chưa giao được báo lại thì có chỗ để báo người chơi
         }
@@ -500,9 +522,8 @@ namespace PawAI.App
             if (_pets == null) return;
             if (paused)
             {
-                if (Services.TryGet(out FarmService farm)) farm.FinishOrders();   // nhờ bé làm vườn rồi thoát game: bé làm nốt
-                _brain?.Leave();   // bé nhớ lúc bạn đi (lần sau biết bạn vắng bao lâu)
-                _pets.Save();
+                Left();
+                _left = true;
                 _online?.OnPause();   // tải file game lên máy chủ (có thể bị tắt hẳn sau đó)
                 _notifications?.OnBackground();   // hẹn thông báo nhắc chăm thú
                 _brain?.Interrupt();   // AI đang nghĩ dở: thôi, quay lại thì nghĩ lại
@@ -510,9 +531,8 @@ namespace PawAI.App
             }
             else
             {
-                _pets.TickAway();   // quay lại app: tính bù thời gian vắng mặt (lúc vắng bé ngủ phần lớn)
-                _brain?.BeginVisit();
-                _instinct?.BeginVisit();   // bạn quay lại: bé ra đón
+                _left = false;
+                CameBack();
                 _online?.OnResume();   // đồng bộ giờ lại / nối lại máy chủ
                 _payments?.RetryNow();
                 _notifications?.OnForeground();   // đang ở trong game: xóa lịch + thông báo đang hiện
@@ -521,11 +541,53 @@ namespace PawAI.App
 
         private void OnApplicationQuit()
         {
-            if (_pets != null && Services.TryGet(out FarmService farm)) farm.FinishOrders();
-            _brain?.Leave();
-            _pets?.Save();
+            if (_pets == null) return;
+            if (!_left) Left();   // đã ẩn app từ trước thì mốc rời đi là lúc đó
             _notifications?.OnBackground();
         }
+
+        private bool _left;
+
+        /// <summary>Bạn rời app: chốt mốc giờ rời đi. Việc đã nhờ vẫn nằm trong hàng chờ, bé làm dần theo giờ thật (<see cref="AwayLife"/>).</summary>
+        private void Left()
+        {
+            _pets.Tick();
+            _brain?.Leave();   // bé nhớ lúc bạn đi (lần sau biết bạn vắng bao lâu)
+            _pets.Save();
+        }
+
+        /// <summary>Bạn quay lại app (chưa bị tắt hẳn): tính bù khoảng vắng theo nếp sống riêng của bé rồi dựng đúng cảnh lúc này.</summary>
+        private void CameBack()
+        {
+            _pets.TickAway();
+            _brain?.BeginVisit();
+            _instinct?.BeginVisit();   // bạn quay lại: bé ra đón
+            SceneFlow.CameBack(SettleAway());
+        }
+
+        /// <summary>Bé đang ở đâu, làm gì lúc bạn vừa quay lại; mây suy nghĩ + nhật ký biết để kể. null = vắng chớp nhoáng, để nguyên cảnh cũ.</summary>
+        private AwayScene SettleAway()
+        {
+            if (_away == null) return null;
+            AwayScene scene = _away.Settle(_pets.Current, _instinct != null ? _instinct.ChooseSleep : (Func<System.Numerics.Vector2, SleepSpot>)null, new SeededRandom((ulong)DateTime.UtcNow.Ticks));
+            if (scene == null) return null;
+            if (_brain != null && _brain.Welcome != WelcomeKind.None) scene.Habit = HabitKind.None;   // vắng lâu: bỏ trò đang chơi, ra đón bạn
+            if (Services.TryGet(out DiaryService diary)) diary.CameBack(_away.Story);
+            _thoughts?.CameBack(_away.Story);
+            _pets.Save();
+            return scene;
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Bảng DEV: như thể bạn thoát game `gone` rồi mở lại (không tắt app, không gọi mạng).</summary>
+        public void PretendAway(TimeSpan gone)
+        {
+            if (_pets == null || !_pets.HasPet || _left) return;
+            Left();
+            Services.Get<DebugTimeProvider>().Advance(gone);
+            CameBack();
+        }
+#endif
 
         /// <summary>Món khoái / đồ chơi khoái bạn đã phát hiện ra (bé nhắc tới trong câu nói, nhật ký).</summary>
         private static System.Collections.Generic.List<string> Likes(BondService bond)

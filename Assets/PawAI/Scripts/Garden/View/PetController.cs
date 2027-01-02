@@ -251,6 +251,34 @@ namespace PawAI.Garden.View
             }
         }
 
+        /// <summary>
+        /// Bạn vừa quay lại sau khi vắng (GDD G107): bỏ hết cảnh đang dở lúc bạn đi (bữa ăn, tắm, chờ khăn, vuốt ve), lông khô, bé có mặt ở `at`; ngủ hay thức theo
+        /// dữ liệu bé. false = không dựng lại được (đang làm lễ lớn lên, đã mất).
+        /// </summary>
+        public bool Restage(Vector3 at)
+        {
+            if (_dead || InCeremony) return false;
+            EndStroke();
+            _bath?.Abort(_avatar);
+            _bath?.TowelDry();
+            EndMeal(0f);
+            StopLoops();
+            _brain.Reset();
+            _lastActivity = (PetActivity)(-1);   // như vừa mở game: đang ngủ thì nằm sẵn, không vươn vai, không xoay vòng
+            _kneaded = false;
+            _spinT = 0f;
+            Vector3 ground = Ground(at);
+            if (_agent != null && _agent.isOnNavMesh) _agent.Warp(ground);
+            else transform.position = ground;
+            _sentTarget = NoTarget;
+            if (_avatar != null)
+            {
+                _avatar.SetMoveSpeed(0f);
+                _avatar.SetPose(AvatarPose.Idle);
+            }
+            return true;
+        }
+
         /// <summary>Thú đã mất: đứng lại, chạy cảnh chia tay rồi tự biến mất (gọi `done` khi xong).</summary>
         public void PlayDeath(Action done)
         {

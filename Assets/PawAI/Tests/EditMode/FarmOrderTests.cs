@@ -121,31 +121,6 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void LeavingTheGarden_AwakePetFinishes_SleepingPetKeepsOrdersInTheSave()
-        {
-            _farm.Order(0, FarmJob.Sow, CropKind.Strawberry);
-            _f.Pets.Current.IsSleeping = true;
-            Assert.AreEqual(0, _farm.FinishOrders(), "bé đang ngủ: việc chờ bé dậy");
-            _f.Pets.Save();
-            var again = new GardenFixture(1, _f.Save, _f.Time);
-            var farm = new FarmService(again.Pets, again.Care, again.Time, again.Bus);
-            Assert.AreEqual(FarmJob.Sow, farm.NextOrder().Job, "tắt game mở lại: việc vẫn còn");
-            again.Pets.Current.IsSleeping = false;
-            Assert.AreEqual(2, farm.FinishOrders(), "gieo + tưới");
-            Assert.IsTrue(farm.Plot(0).Planted && farm.IsWet(0));
-            Assert.IsNull(farm.NextOrder());
-        }
-
-        [Test]
-        public void SickPet_DoesNotWork_UntilWell()
-        {
-            _farm.Order(0, FarmJob.Sow, CropKind.Strawberry);
-            _f.Pets.Current.Health.Stage = HealthStage.Sick;
-            Assert.AreEqual(0, _farm.FinishOrders());
-            Assert.IsNotNull(_farm.OrderAt(0, FarmJob.Sow));
-        }
-
-        [Test]
         public void PlayfulHabits_YieldToOrders_UrgentOnesDoNot()
         {
             foreach (HabitKind k in new[] { HabitKind.ChaseButterfly, HabitKind.Sunbathe, HabitKind.SandPlay, HabitKind.Zoomies }) Assert.IsTrue(HabitService.YieldsToOrder(k), k.ToString());

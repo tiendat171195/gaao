@@ -1334,6 +1334,13 @@
   - Dữ kiện trong game vẫn viết trung tính "bạn" / "mình"; `Kinship.Dress` đổi ở 1 chỗ duy nhất, `LocalMindLink.Ask`: lời nhắc gửi đi và câu AI viết ra. Câu người chơi gõ thì "mình" là người chơi (`Kinship.FromOwner`).
   - Thẻ hỏi 1 lần, dòng trong Cài đặt, dặn bé lúc trò chuyện. Lưu trong não của bé.
   - Test: 2.091 logic (bộ mới `KinshipTests`), 71 UiTap, 20 GardenTap, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck đều qua; 60 server có `Pvp_OnlyAcceptsThePetTheServerHasChecked` (G105) lúc qua lúc quá giờ 10 giây, trên bản trước thay đổi này cũng vậy. Chưa chạy trong Unity thật và với model thật; kiểm trên máy: BUILD mục 37.
+- **02/01/2027 — Bé sống riêng lúc bạn không mở game** (Dat: "Lúc giao cho bé tưới nước mà tôi home app thì bé làm xong ngay lập tức... Bé tự hoạt động riêng trong lúc người chơi k vào app"; GDD G107)
+  - Lỗi: `FarmService.FinishOrders` chạy lúc ẩn app / tắt app / rời vườn, đánh dấu mọi việc xong ngay. Đã bỏ hẳn.
+  - Mới: `AwayLife` (C# thuần) chạy lại khoảng vắng theo giờ thật: việc đã nhờ, rồi chơi, ngủ, uống nước, chờ ăn, ngóng bạn. `PetService.TickAway` hỏi nó; thông báo dùng bản đoán trước của chính nó; `FarmService.At / Hold / Release` để việc đổi vườn đúng lúc bé làm xong và tin báo không bị sớm.
+  - Dựng lại cảnh lúc quay lại: `GardenScene.Restage`, `PetController.Restage`. Kể lại: `AwayStory`. Bảng DEV ▸ Bé ▸ Lúc bạn vắng.
+  - Thông báo đoán trước nay tính cả bé mới nở hao chậm (trước đây báo đói sớm hơn thật trong 3 ngày đầu).
+  - Lựa chọn của mình, Dat chưa xác nhận: nhịp thức / ngủ, bé không tự ý tưới lúc vắng, không được thêm gì, dưới 1 phút giữ nguyên cảnh, chợp mắt ban ngày thấy bạn thì tự dậy, việc chờ khi đi săn / dạo / đấu.
+  - Test: 2.113 logic (bộ mới `AwayLifeTests`), 71 UiTap, 20 GardenTap, 60 server (`Pvp_OnlyAcceptsThePetTheServerHasChecked` quá giờ khi chạy chung, chạy riêng thì qua), AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck. Chưa chạy trong Unity thật; kiểm trên máy: `Docs/BUILD.md` mục 38.
 - **02/01/2027 — Máy chủ kiểm dữ liệu chơi, vẫn chơi được không mạng** (Dat: "Data phải qua server để verify, vẫn có mode offline nhưng sẽ gửi lên server để verify data sau"; GDD **G105**)
   - **Xong:** sổ thu chi trong file lưu, máy chủ tính lại Coin / Ngọc / túi / battle pass / giờ lớn / sao, chỉ kéo phần sai về, thư báo; Ngọc và 1vs1 cần mạng; khôi phục bản sao lưu cũ không còn đè bản mới. Lệnh `audit` cho Dat, nút lùi `PAWAI_VERIFY=Observe`.
   - **Không đổi** `NetProto.Version` (10) và `GameSave.CurrentVersion` (16). Máy chủ lên trước hoặc cùng lúc với game.

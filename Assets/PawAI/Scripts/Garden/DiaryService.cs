@@ -220,6 +220,7 @@ namespace PawAI.Garden
             if (d.Rainbow) f.Add("có cầu vồng");
             if (d.Birthday > 0) f.Add("sinh nhật " + MemoryLog.AgeText(d.Birthday));
             if (!Together(d)) f.Add("bạn bận, không chơi cùng bé");
+            if (!string.IsNullOrEmpty(d.Alone)) f.Add("lúc bạn vắng bé tự " + d.Alone);
             if (d.Greeted) f.Add("bé ra đón bạn");
             if (d.Feeds > 0) f.Add("được ăn " + d.Feeds + " bữa" + (d.FavoriteDish ? " (có món khoái " + (d.Dish ?? "") + ")" : d.FavoriteFruit ? " (có quả khoái)" : ""));
             if (d.Dishes > 0 && !d.FavoriteDish) f.Add("bạn nấu " + (d.Dish ?? "món ngon"));
@@ -285,11 +286,12 @@ namespace PawAI.Garden
         }
 
         /// <summary>Trang cho những ngày bạn vắng mặt: tranh bé ngồi chờ (mỗi ngày vắng 1 cái đồng hồ, tối đa 3).</summary>
-        public static DiaryEntry Missed(string day, int days) => new DiaryEntry
+        public static DiaryEntry Missed(string day, int days, AwayLog away = null) => new DiaryEntry
         {
             Day = day,
             Stamps = new List<DiaryStamp> { new DiaryStamp { Mark = (int)DiaryMark.Waited, Count = Math.Max(1, Math.Min(3, days)) } },
-            Facts = "bạn vắng " + days + " ngày; bé ngồi chờ bạn ở cổng vườn.",
+            Facts = "bạn vắng " + days + " ngày; " + (away != null && away.Hours >= 20 && AwayStory.Did(away, 3).Count > 0
+                        ? "bé tự " + AwayStory.Join(AwayStory.Did(away, 3)) + ", vẫn nhớ bạn." : "bé ngồi chờ bạn ở cổng vườn."),
             Mood = (int)VoiceMood.Sad,
         };
 
@@ -350,6 +352,14 @@ namespace PawAI.Garden
             }
         }
 
+        /// <summary>Bạn vừa quay lại sau khi vắng từ 2 giờ: trang hôm nay ghi bé đã tự làm gì.</summary>
+        public void CameBack(AwayLog log)
+        {
+            if (log == null || log.Hours < 2) return;
+            string did = AwayStory.Join(AwayStory.Did(log, 3));
+            if (did.Length > 0) Count(d => d.Alone = did);
+        }
+
         private void Count(Action<DiaryDay> change, bool save = true)
         {
             BondData b = Bond;
@@ -375,7 +385,7 @@ namespace PawAI.Garden
             int gap = DaysBetween(b.DiaryToday.Day, today);
             if (gap >= 2)   // vắng trọn ít nhất 1 ngày
             {
-                written = Missed(DayKey(_time.UtcNow.AddDays(-1)), gap - 1);
+                written = Missed(DayKey(_time.UtcNow.AddDays(-1)), gap - 1, _pets.Current?.Away);
                 Add(b, written);
             }
             b.DiaryToday = new DiaryDay { Day = today };

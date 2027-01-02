@@ -46,6 +46,9 @@ namespace PawAI.Pet
 
         /// <summary>Mốc 6: chủ nói chuyện với bé mấy câu, đi săn mấy trận.</summary>
         public int Talks, Hunts;
+
+        /// <summary>2/1: lúc bạn vắng hôm nay bé tự làm gì ("tưới 2 luống, ngủ 7 giờ và đuổi bướm"). null = chưa vắng lâu lần nào.</summary>
+        public string Alone;
     }
 
     /// <summary>

@@ -16,8 +16,8 @@ namespace PawAI.Garden
     /// </summary>
     public enum PetDoing { Free, Going, Eating, MealLeft, Bathing, TowelWait, Drying, Petted, Asleep, Chore }
 
-    /// <summary>Bé vừa thức dậy vì sao: ngủ đủ giấc (View cho vươn vai + báo "dậy rồi") hay bạn gọi dậy.</summary>
-    public enum WakeReason { None = 0, Rested = 1, Player = 2 }
+    /// <summary>Bé vừa thức dậy vì sao: ngủ đủ giấc (View cho vươn vai + báo "dậy rồi"), bạn gọi dậy, hay đang chợp mắt ban ngày thì thấy bạn về.</summary>
+    public enum WakeReason { None = 0, Rested = 1, Player = 2, OwnerBack = 3 }
 
     /// <summary>Chạm vào bé thì ra sao. Đang ngủ: lần đầu chỉ cựa mình (Nudged), chạm thêm trong vài giây mới dậy (Woke).</summary>
     public enum PetTapResult { None = 0, Nudged = 1, Woke = 2, Reacted = 3, Wiped = 4 }
@@ -49,6 +49,7 @@ namespace PawAI.Garden
         private bool _resumeSleep;      // đang đổi chỗ giữa giấc: tới nơi ngủ tiếp, không tính là giấc mới
         private bool _liesAwake;        // còn tỉnh, bị bạn bắt vào chòi nằm
         private float _feelT;
+        private bool _rouse;            // bạn vừa về lúc bé đang chợp mắt: ngủ thêm vài giây cho bạn thấy rồi tự dậy
 
         public PetBrain(GardenLayout layout, GardenConfig cfg, IRandom rng, PetService pets, CareActionService care)
         {
@@ -161,11 +162,15 @@ namespace PawAI.Garden
             _sleepGoal = default;
             _resumeSleep = false;
             _liesAwake = false;
+            _rouse = false;
             LastWake = WakeReason.None;
             Run = false;
             _followed = null;
             _lingering = false;
         }
+
+        /// <summary>Bạn vừa quay lại lúc bé đang chợp mắt ban ngày (GDD G107): vài giây nữa bé tự dậy ra chơi với bạn.</summary>
+        public void Rouse() => _rouse = true;
 
         /// <summary>Thú có đang cần di chuyển tới Target không.</summary>
         public bool IsMoving =>
@@ -574,6 +579,13 @@ namespace PawAI.Garden
                 case PetActivity.Sleeping:
                     _asleepFor += dt;
                     if (!pet.IsSleeping) SetIdle(1f);
+                    else if (_rouse && !IsBedtime && _asleepFor >= _cfg.WakeGraceSeconds)
+                    {
+                        _rouse = false;
+                        _care.Wake();
+                        LastWake = WakeReason.OwnerBack;
+                        SetIdle(1f);
+                    }
                     else if (pet.Needs.Energy >= _cfg.WakeAboveEnergy && !IsBedtime   // đêm: ngủ một mạch tới sáng
                              && _asleepFor >= (_liesAwake ? _cfg.ForcedRestSeconds : _cfg.WakeGraceSeconds))   // vừa mở game: ngủ thêm chút cho bạn thấy rồi mới dậy
                     {

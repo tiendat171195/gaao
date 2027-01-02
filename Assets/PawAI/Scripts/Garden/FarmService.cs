@@ -229,7 +229,7 @@ namespace PawAI.Garden
         private readonly CareActionService _care;
         private readonly ITimeProvider _time;
         private readonly EventBus _bus;
-        private readonly ICoinWallet _wallet;
+        private ICoinWallet _wallet;
         private readonly FarmConfig _cfg;
         private readonly ILog _log;
 
@@ -246,6 +246,85 @@ namespace PawAI.Garden
         }
 
         public FarmConfig Config => _cfg;
+
+        // ------------------------------------------------------------------ việc bé làm lúc bạn vắng (2/1, GDD G107)
+
+        /// <summary>Ví Coin để mua hạt (App gắn sau: vườn rau dựng trước khi nạp file để tính các việc bé làm lúc vắng).</summary>
+        public ICoinWallet Wallet { get => _wallet; set => _wallet = value; }
+
+        private DateTime? _asOf;      // đang chạy lại chuyện đã qua: "bây giờ" là lúc đó
+        private List<Action> _held;   // tin báo giữ lại tới khi chạy xong (kẻo nơi khác tính cây lớn vượt qua các việc còn lại)
+        private bool _quiet;          // chỉ đoán trước: không lưu, không báo ai
+
+        private DateTime Now => _asOf ?? _time.UtcNow;
+
+        /// <summary>Làm 1 việc như thể đang là lúc `utc` (việc bé làm xong lúc bạn vắng: cây lớn, đất khô đúng từ lúc đó).</summary>
+        public T At<T>(DateTime utc, Func<T> work)
+        {
+            DateTime? was = _asOf;
+            _asOf = utc;
+            try { return work(); }
+            finally { _asOf = was; }
+        }
+
+        /// <summary>Giữ các tin báo lại; <see cref="Release"/> thì báo hết theo đúng thứ tự.</summary>
+        public void Hold() => _held = _held ?? new List<Action>();
+
+        public void Release()
+        {
+            List<Action> held = _held;
+            _held = null;
+            if (held == null) return;
+            foreach (Action a in held) a();
+        }
+
+        private void Publish<T>(T e)
+        {
+            if (_quiet) return;
+            if (_held != null) _held.Add(() => _bus.Publish(e));
+            else _bus.Publish(e);
+        }
+
+        /// <summary>
+        /// Luống chín sớm nhất nếu bé làm xong các việc này đúng giờ (thông báo "quả chín" lúc bạn thoát game mà bé còn việc gieo / tưới). Chạy trên bản sao:
+        /// vườn thật không đổi.
+        /// </summary>
+        public DateTime? NextRipeAfter(IReadOnlyList<AwayJob> jobs)
+        {
+            FarmData f = Data;
+            if (f == null || jobs == null || jobs.Count == 0) return NextRipeUtc;
+            List<PlotState> plots = f.Plots;
+            List<int> seeds = f.Seeds, basket = f.Basket;
+            List<FarmOrder> orders = f.Orders;
+            int harvests = f.Harvests;
+            DateTime last = Now;
+            _quiet = true;
+            try
+            {
+                f.Plots = plots.ConvertAll(p => p.Clone());
+                f.Seeds = new List<int>(seeds);
+                f.Basket = new List<int>(basket);
+                f.Orders = orders.ConvertAll(o => o.Clone());
+                foreach (AwayJob j in jobs)
+                {
+                    FarmOrder o = OrderAt(j.Plot, j.Job);
+                    if (o == null) continue;
+                    last = j.DoneUtc;
+                    At(last, () => Fits(o) ? Do(o, out _) : FarmResult.Empty);
+                }
+                return At(last, () => NextRipeUtc);
+            }
+            finally
+            {
+                f.Plots = plots;
+                f.Seeds = seeds;
+                f.Basket = basket;
+                f.Orders = orders;
+                f.Harvests = harvests;
+                _quiet = false;
+            }
+        }
+
         public int PlotCount => _cfg.PlotCount;
         public static readonly CropKind[] Kinds = (CropKind[])Enum.GetValues(typeof(CropKind));
 
@@ -290,7 +369,7 @@ namespace PawAI.Garden
             if (!fresh)
                 foreach (CropKind k in new[] { CropKind.Blueberry, CropKind.Pumpkin })
                     if (f.Seeds[(int)k] <= 0) f.Seeds[(int)k] = 1;
-            DateTime now = _time.UtcNow;
+            DateTime now = Now;
             foreach (PlotState p in f.Plots)
             {
                 if (!p.Planted || (int)p.Crop >= was.Length) continue;
@@ -338,7 +417,7 @@ namespace PawAI.Garden
             FarmData f = Data;
             if (f == null || i < 0 || i >= _cfg.PlotCount) return null;
             PlotState p = f.Plots[i];
-            Grow(p, _time.UtcNow);
+            Grow(p, Now);
             return p;
         }
 
@@ -351,7 +430,7 @@ namespace PawAI.Garden
         public bool IsWet(int i)
         {
             PlotState p = Plot(i);
-            return p != null && p.Planted && !IsRipe(i) && p.WetUntilUtc > _time.UtcNow;
+            return p != null && p.Planted && !IsRipe(i) && p.WetUntilUtc > Now;
         }
 
         /// <summary>0..1: đất còn ẩm bao nhiêu (1 = vừa tưới). Luống trống / chín = 0.</summary>
@@ -359,7 +438,7 @@ namespace PawAI.Garden
         {
             PlotState p = Plot(i);
             if (p == null || !p.Planted || IsRipe(i)) return 0f;
-            return (float)Math.Max(0.0, Math.Min(1.0, (p.WetUntilUtc - _time.UtcNow).TotalHours / Math.Max(0.01, _cfg.WaterHours)));
+            return (float)Math.Max(0.0, Math.Min(1.0, (p.WetUntilUtc - Now).TotalHours / Math.Max(0.01, _cfg.WaterHours)));
         }
 
         /// <summary>0..1: cây khát tới mức nào (0 = đất còn ẩm, 1 = rũ hẳn). Chỉ để vẽ lá rũ.</summary>
@@ -367,7 +446,7 @@ namespace PawAI.Garden
         {
             PlotState p = Plot(i);
             if (p == null || !p.Planted || IsRipe(i)) return 0f;
-            return (float)Math.Max(0.0, Math.Min(1.0, (_time.UtcNow - p.WetUntilUtc).TotalHours / Math.Max(0.01, _cfg.WiltHours)));
+            return (float)Math.Max(0.0, Math.Min(1.0, (Now - p.WetUntilUtc).TotalHours / Math.Max(0.01, _cfg.WiltHours)));
         }
 
         /// <summary>Tưới được không: đang lớn và đất đã vơi ẩm quá nửa.</summary>
@@ -418,7 +497,7 @@ namespace PawAI.Garden
         {
             PlotState p = Plot(i);
             if (p == null || !p.Planted) return null;
-            DateTime now = _time.UtcNow;
+            DateTime now = Now;
             var s = new Growth { Grown = p.GrownHours, Pest = p.Pest, Come = p.PestsCome };
             return now.AddHours(Run(p, ref s, now, double.PositiveInfinity, newPests));
         }
@@ -428,7 +507,7 @@ namespace PawAI.Garden
         {
             DateTime? at = RipeAtUtc(i);
             if (!at.HasValue) return null;
-            TimeSpan left = at.Value - _time.UtcNow;
+            TimeSpan left = at.Value - Now;
             return left < TimeSpan.Zero ? TimeSpan.Zero : left;
         }
 
@@ -457,7 +536,7 @@ namespace PawAI.Garden
             if (p.Planted) return FarmResult.NotEmpty;
             FarmData f = Data;
             if (f.Seeds[(int)kind] <= 0) return FarmResult.NoSeed;
-            DateTime now = _time.UtcNow;
+            DateTime now = Now;
             f.Seeds[(int)kind]--;
             p.Planted = true;
             p.Pest = false;
@@ -468,7 +547,7 @@ namespace PawAI.Garden
             p.UpdatedUtc = now;
             p.WetUntilUtc = wet ? now.AddHours(_cfg.WaterHours) : p.WetUntilUtc > now ? p.WetUntilUtc : now;   // vừa mưa thì đất vẫn ẩm
             Changed(i, "gieo " + Def(kind).Name + " ở luống " + (i + 1));
-            _bus.Publish(new CropPlanted(i, kind));
+            Publish(new CropPlanted(i, kind));
             return FarmResult.Ok;
         }
 
@@ -480,11 +559,11 @@ namespace PawAI.Garden
             if (p == null) return FarmResult.BadPlot;
             if (!p.Planted) return FarmResult.Empty;
             if (IsRipe(i)) return FarmResult.Ripe;
-            DateTime now = _time.UtcNow;
+            DateTime now = Now;
             if (!CanWater(i)) return FarmResult.AlreadyWet;
             p.WetUntilUtc = now.AddHours(_cfg.WaterHours);
             Changed(i, "tưới luống " + (i + 1));
-            if (!byPet) _bus.Publish(new CropWatered(i));
+            if (!byPet) Publish(new CropWatered(i));
             return FarmResult.Ok;
         }
 
@@ -527,7 +606,7 @@ namespace PawAI.Garden
             p.PestsCome = 0;
             p.GrownHours = 0;
             Changed(i, "hái " + count + " " + def.Name + " ở luống " + (i + 1));
-            _bus.Publish(new CropHarvested(def.Kind, count));
+            Publish(new CropHarvested(def.Kind, count));
             return FarmResult.Ok;
         }
 
@@ -570,7 +649,7 @@ namespace PawAI.Garden
             if (!Fits(o)) return false;
             f.Orders.Add(o);
             _pets.Save();
-            if (!auto) _bus.Publish(new FarmOrdered(plot, job));
+            if (!auto) Publish(new FarmOrdered(plot, job));
             return true;
         }
 
@@ -627,18 +706,6 @@ namespace PawAI.Garden
                 case FarmJob.Water: return Water(o.Plot, o.Auto);
                 default: return Harvest(o.Plot, out count);
             }
-        }
-
-        /// <summary>
-        /// Bạn rời vườn / tắt game lúc bé còn việc: bé đang thức và khỏe thì coi như bé làm nốt ngay, khỏi mất công bạn nhờ. Bé ngủ / ốm thì để đó, lần sau làm.
-        /// Trả về số việc đã xong.
-        /// </summary>
-        public int FinishOrders()
-        {
-            if (!_pets.HasPet || _pets.Current.IsSleeping || HealthRules.IsIll(_pets.Current.Health.Stage)) return 0;
-            int n = 0;
-            for (FarmOrder o = NextOrder(); o != null && n < 24; o = NextOrder(), n++) Do(o, out _);
-            return n;
         }
 
         // ------------------------------------------------------------------ sâu (16/12)
@@ -756,7 +823,7 @@ namespace PawAI.Garden
             f.Basket[(int)kind]--;
             if (d.Tonic) _pets.AddTonic();
             Changed(-1, "bé ăn " + d.Name);
-            _bus.Publish(new FruitEaten(kind));
+            Publish(new FruitEaten(kind));
             return r;
         }
 
@@ -850,9 +917,10 @@ namespace PawAI.Garden
 
         private void Changed(int plot, string what)
         {
+            if (_quiet) return;
             _pets.Save();
             _log.Info("[PawAI] Vườn rau: " + what);
-            _bus.Publish(new FarmChanged(plot));
+            Publish(new FarmChanged(plot));
         }
     }
 }

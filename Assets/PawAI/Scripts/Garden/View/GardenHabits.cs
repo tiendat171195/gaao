@@ -184,8 +184,7 @@ namespace PawAI.Garden.View
             {
                 _paused = value;
                 if (!value) return;
-                Abort();
-                _farmSvc?.FinishOrders();   // bạn rời vườn: việc vừa nhờ coi như bé làm nốt
+                Abort();   // bé đi cùng bạn: việc vườn đang dở để đó, về vườn làm tiếp
             }
         }
 
@@ -208,7 +207,10 @@ namespace PawAI.Garden.View
             return h;
         }
 
-        /// <summary>Bảng DEV: bắt bé làm tập tính / khoe kỹ năng ngay.</summary>
+        /// <summary>Bạn vừa quay lại sau khi vắng: bỏ tập tính đang dở trên màn hình (bé đã làm chuyện khác từ lâu).</summary>
+        public void Drop() => Abort();
+
+        /// <summary>Bảng DEV: bắt bé làm tập tính / khoe kỹ năng ngay. Cũng dùng lúc quay lại game: bé đang chơi dở trò gì.</summary>
         public bool Force(HabitKind kind)
         {
             PetController pc = _pet?.Invoke();
@@ -288,6 +290,7 @@ namespace PawAI.Garden.View
         private void Begin(PetController pc, HabitPlan plan)
         {
             _plan = plan;
+            if (plan.Order != null) plan.Order.StartedUtc = _time.UtcNow;   // thoát game giữa chừng: chỉ phải làm nốt phần còn lại (GDD G107)
             _t = 0f;
             _count = 0;
             _impactDone = false;

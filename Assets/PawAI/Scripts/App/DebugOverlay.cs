@@ -106,6 +106,7 @@ namespace PawAI.App
                         DrawPet();
                         DrawNeeds();
                         DrawQuickStates();
+                        DrawAway();
                         DrawHealth();
                         DrawBond();
                         DrawWishDiary();
@@ -236,6 +237,33 @@ namespace PawAI.App
             foreach (SleepPlace place in new[] { SleepPlace.Grass, SleepPlace.Tree, SleepPlace.Bench, SleepPlace.Hut })
                 if (GUILayout.Button(place == SleepPlace.Grass ? "Cỏ" : place == SleepPlace.Tree ? "Cây" : place == SleepPlace.Bench ? "Ghế" : "Chòi", _button)) SleepAt(place);
             GUILayout.EndHorizontal();
+        }
+
+        /// <summary>GDD G107: thử như thật "thoát game rồi mở lại" mà không phải chờ + sổ của lần vắng vừa rồi.</summary>
+        private void DrawAway()
+        {
+            var boot = GetComponent<GameBootstrap>();
+            if (boot == null) return;
+            Section("Lúc bạn vắng");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("30 giây", _button)) boot.PretendAway(TimeSpan.FromSeconds(30));
+            if (GUILayout.Button("2 phút", _button)) boot.PretendAway(TimeSpan.FromMinutes(2));
+            if (GUILayout.Button("10 phút", _button)) boot.PretendAway(TimeSpan.FromMinutes(10));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("2 giờ", _button)) boot.PretendAway(TimeSpan.FromHours(2));
+            if (GUILayout.Button("Tới 7h sáng", _button)) boot.PretendAway(UntilMorning(S.Get<ITimeProvider>().UtcNow.ToLocalTime()));
+            if (GUILayout.Button("3 ngày", _button)) boot.PretendAway(TimeSpan.FromDays(3));
+            GUILayout.EndHorizontal();
+            AwayLog log = S.Get<PetService>().Current?.Away;
+            if (log == null) return;
+            GUILayout.Label($"Vắng {AwayStory.Span(log.Hours)}: {AwayStory.Join(AwayStory.Did(log, 12))}. Lúc bạn về: {AwayStory.NameOf(log.Now, log.NowWhat)}", _small);
+        }
+
+        private static TimeSpan UntilMorning(DateTime local)
+        {
+            DateTime seven = local.Date.AddHours(7);
+            return (seven > local ? seven : seven.AddDays(1)) - local;
         }
 
         private void SleepAt(SleepPlace place)

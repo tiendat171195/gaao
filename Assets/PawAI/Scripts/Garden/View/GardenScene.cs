@@ -152,6 +152,27 @@ namespace PawAI.Garden.View
             if (!paused && _camCtl != null) _camCtl.ResumeFollow();
         }
 
+        // ------------------------------------------------------------------ bạn quay lại sau khi vắng (2/1, GDD G107)
+
+        /// <summary>Dựng lại cảnh theo việc bé đang làm lúc này (không phải cảnh đứng hình từ lúc bạn rời đi).</summary>
+        public void Restage(AwayScene away)
+        {
+            if (away == null || Pet == null || _paused) return;
+            if (_habits != null) _habits.Drop();
+            EndSkyShow();
+            _pendingDig = -1;
+            if (!Pet.Restage(_layout.Clamp(away.At, 0.6f).ToGarden())) return;
+            Resume(away);
+            if (_camCtl != null) _camCtl.ResumeFollow();
+        }
+
+        private void Resume(AwayScene away)
+        {
+            if (away == null || Pet == null) return;
+            if (away.Rouse) _s.Get<PetBrain>().Rouse();
+            if (away.Habit != HabitKind.None && _habits != null) _habits.Force(away.Habit);
+        }
+
         // ------------------------------------------------------------------ pháo hoa, đèn trời (26/12)
 
         /// <summary>
@@ -248,10 +269,12 @@ namespace PawAI.Garden.View
             _focus = new GameObject("CameraFocus").transform;
             _focus.SetParent(transform, false);
 
+            AwayScene away = null;
             if (_pets.HasPet)
             {
                 PetData cur = _pets.Current;   // đang ngủ: bé nằm đúng chỗ lúc bạn rời đi (25/12: có thể là bãi cỏ, ghế gỗ), trong chòi thì ở cửa chòi
-                NVec2 spawn = !cur.IsSleeping ? _layout.PetSpawn
+                if (s.TryGet(out AwayLife alone)) away = alone.Scene;   // GDD G107: thức thì ở chỗ hợp với việc bé đang làm
+                NVec2 spawn = !cur.IsSleeping ? (away != null ? _layout.Clamp(away.At, 0.6f) : _layout.PetSpawn)
                             : cur.SleepPlace == SleepPlace.Hut || cur.SleepPlace == SleepPlace.None ? _layout.Get(ZoneType.Bed).UsePoint
                             : _layout.Clamp(new NVec2(cur.SleepX, cur.SleepZ), 0.6f);
                 SpawnPet(spawn.ToGarden());
@@ -351,6 +374,8 @@ namespace PawAI.Garden.View
                     ? new SleepGround(_layout, _scenery.Terrain, _scenery.Plan.Trees, _scenery.Plan.Footprints) : null;
                 instinct.FurWet = () => Pet != null && Pet.Bath != null ? Pet.Bath.WetAny : 0f;
             }
+
+            Resume(away);
 
             _subs.Add(bus.Subscribe<PetDied>(e => StartCoroutine(Farewell(e))));
             _subs.Add(bus.Subscribe<PetCreated>(OnPetCreated));
