@@ -396,6 +396,7 @@ Plugin để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện tho�
 - **Khăn lau sau tắm (26/12), cần xem trên máy thật:** bảng DEV ▸ tắm ▸ cho bé ướt rồi xoa lên lưng.
   1. Console không có dòng `Thiếu shader PawAI/Towel`. Có dòng đó thì khăn vẫn hiện nhưng trắng trơn: gửi tôi lỗi shader.
   2. Khăn ôm lưng, không có lông hay da đâm qua mặt khăn (thử cả Baby và Adult), khăn không lọt vào đầu.
+     Từ 02/01/2027 khăn to hơn: phải choàng từ mông tới vai, phủ 2 bên hông, không tụt về phía đuôi khi bé ngồi. Bé lông kem / cam dùng khăn xanh, bé lông xanh / tím dùng khăn vàng.
   3. Mép khăn tơi bông mềm, không thấy từng lớp tách rời khi phóng gần.
   4. fps lúc đang xoa: vải chỉ tính lúc khăn đang hiện. Tụt rõ thì gửi tôi tên máy, tôi giảm số hạt vải.
   5. Khăn ấm (27/12): cho bé ốm rồi chạm vào bé, cả lúc đứng lẫn lúc ngủ đắp chăn. Khăn cam đào ôm lưng (hoặc nằm trên mặt chăn), chà rồi tự cất, có hơi ấm mỏng, ban đêm hơi không sáng chói.

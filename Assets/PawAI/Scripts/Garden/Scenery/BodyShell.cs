@@ -229,6 +229,21 @@ namespace PawAI.Garden.Scenery
             return r0 + (r1 - r0) * f;
         }
 
+        /// <summary>Đi dọc sống lưng từ lát `z` một đoạn `length` mét theo mặt da (+ = về phía đầu): tới lát nào. Bé ngồi lưng dốc thì đi xa mà z đổi ít.</summary>
+        public float Along(float z, float length)
+        {
+            const float step = 0.02f;
+            float left = Math.Abs(length), dir = length < 0f ? -1f : 1f, y = Point(z, 0f).Y;
+            while (left > 1e-5f)
+            {
+                float d = Math.Min(step, left), to = Point(z + dir * d, 0f).Y, slope = Math.Min(2.5f, Math.Abs(to - y) / d);
+                z += dir * d / (float)Math.Sqrt(1f + slope * slope);
+                y = Point(z, 0f).Y;
+                left -= d;
+            }
+            return z;
+        }
+
         /// <summary>Điểm cách mặt da `off` mét tại lát z, góc `angle`.</summary>
         public Vector3 Point(float z, float angle, float off = 0f)
         {

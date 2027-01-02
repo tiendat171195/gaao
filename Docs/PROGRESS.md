@@ -1338,6 +1338,10 @@
   - Công cụ: `UiPreview <thư mục> townscenes 2027-01-02T20:30 9` ra file cảnh vài bé hàng xóm đang chơi giờ đó; `UiPreview` nay gộp cả `Online`.
   - Test: 2.204 logic (35 mới), 97 UiTap (4 mới), 20 GardenTap, 71 server, AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (Editor, Android, iOS) đều qua.
   - Chưa chạy trong Unity thật, máy chủ thật, điện thoại thật. Cần đo: 6 bé ở công viên nặng bao nhiêu so với 4.
+- **02/01/2027 — Khăn tắm to hơn, trùm kín bé, màu nổi hơn** (Dat: "Khăn lau hiện tại hơi khó xem. Làm khăn trùm lên bé nhiều hơn"; GDD G61, ảnh `Docs/art/78_khan_tam_trum.jpg`)
+  - Khăn 62 × 44 cm (trước 46 × 29), choàng từ mông tới vai và 2 bên hông; hàng giữa khăn bám nhẹ theo sống lưng nên bé ngồi dốc lưng khăn không tụt về đuôi. Khăn ấm và chăn không đổi.
+  - Khăn xanh dương viền kem thay khăn kem; bé lông xanh / tím tự dùng khăn vàng.
+  - Hình dựng bằng Blender từ đúng code vải của game. Chưa chạy trong Unity thật. Thử trên máy: BUILD mục 19.
 - **02/01/2027 — Bé mang nét riêng ra công viên và nhà bạn** (Dat: "Làm tiếp"; GDD **G111**, ảnh `Docs/art/77_gap_nhau_khac_tinh.jpg`)
   - `PetWays` (9 mức tính nết + nết riêng, mã ≤ 20 ký tự) đi kèm `NetTicket.Ways` → `ParkPet.Ways` và thẻ bạn bè. `MannerRules.From` tính dáng điệu từ 9 mức đó, vườn và máy bạn dùng chung.
   - `PlayDate`: chào, chọn trò, thắng / thua, liếm, hát, khoe nết riêng theo từng bé; không biết nét thì chạy y như trước. `PlayActor` diễn 7 kiểu đáp + 12 cử chỉ riêng. Hàng xóm có nét theo DNA.

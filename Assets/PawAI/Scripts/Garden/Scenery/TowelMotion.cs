@@ -23,7 +23,7 @@ namespace PawAI.Garden.Scenery
         private const float CarrySeconds = 0.5f, LeaveSeconds = 0.3f;
 
         private bool _wiping, _offered, _live, _flat;
-        private float _show, _carry, _spin, _spinVel, _angle, _z, _lastX, _lastZ, _size;
+        private float _show, _carry, _spin, _spinVel, _angle, _z, _lastX, _lastZ, _size, _grip;
 
         /// <summary>Khăn vải đang hiện (đang lau / đang cất).</summary>
         public bool Draped => _live;
@@ -38,7 +38,9 @@ namespace PawAI.Garden.Scenery
         {
             get
             {
-                float wide = Body.Half / TowelGen.BodyHalf, fit = Body.Back * 0.95f / Style.Length;
+                float wide = Body.Half / TowelGen.BodyHalf;
+                if (Style.Wrap) return Clamp(Math.Min(wide * 1.05f, Math.Min((Body.MaxZ - Body.MinZ) * 0.95f, Body.Back * 1.7f) / Style.Length), 0.3f, 3f);   // trùm: mông tới vai
+                float fit = Body.Back * 0.95f / Style.Length;
                 return Clamp(Math.Min(wide, Math.Max(fit, wide * 0.85f)), 0.3f, 3f);
             }
         }
@@ -65,9 +67,13 @@ namespace PawAI.Garden.Scenery
         {
             if (!Body.Ready) Body.Round(0.1f, 0.45f, -0.35f, 0.35f);
             float back = Body.Back, reach = Style.Length * Scale * 0.42f;
+            float home = Style.Wrap ? Body.Along(Body.MinZ + 0.03f * Scale, 0.5f * Style.Length * Scale) : 0f;   // khăn trùm: giữa khăn nằm ở đây thì mép sau vừa tới gốc đuôi
             float lo = Body.MinZ + 0.24f * back, hi = Math.Max(lo + 0.12f * back, Body.MinZ + back - reach);
+            if (Style.Wrap) (lo, hi) = (home - 0.28f * Style.Length * Scale, home + 0.2f * Style.Length * Scale);
             _z = Clamp(hand.Z, lo, hi);   // giữa lưng: tránh đầu, đuôi
-            _angle = Clamp(0.7f * (float)Math.Atan2(hand.X - Body.CenterX(_z), Math.Max(0.4f * Body.Half, hand.Y - Body.CenterY(_z))), -0.6f, 0.6f);
+            _grip = Style.Wrap ? 0.68f * (_z - home) : 0f;   // tay chà đi 1 đoạn thì cả tấm khăn chỉ trượt theo 1/3, chỗ dưới tay dồn nếp
+            float sway = Style.Wrap ? 0.4f : 0.6f;   // khăn trùm lệch ít thôi: 2 bên hông luôn được phủ
+            _angle = Clamp(0.7f * (float)Math.Atan2(hand.X - Body.CenterX(_z), Math.Max(0.4f * Body.Half, hand.Y - Body.CenterY(_z))), -sway, sway);
             Cloth.Offset = Scale * (0.0085f + 0.0095f * (1f - Clamp(wet, 0f, 1f)));
             if (!_wiping || !_live) Begin(hand);
             _spinVel += ((hand.X - _lastX) * 9f + (hand.Z - _lastZ) * 5f) / Scale;   // chà qua lại: khăn xoay nhẹ theo cổ tay
@@ -85,6 +91,10 @@ namespace PawAI.Garden.Scenery
             _size = Scale;
             Cloth.Resize(Style.Width * _size, Style.Length * _size);
             Cloth.HandZ = _z;
+            Cloth.GripZ = _grip;
+            Cloth.Spine = Style.Wrap ? 0.3f : 0f;
+            Cloth.Shawl = Style.Wrap ? Clamp(Body.MinZ + 0.94f * (Body.MaxZ - Body.MinZ) - Body.Along(Body.MinZ, Style.Length * _size), 0f, 0.3f * Style.Length * _size) : 0f;
+            Cloth.Rough = Style.Wrap ? 0.6f : 0.3f;
             Cloth.HandAngle = _angle;
             Cloth.Twist = _spin = _spinVel = 0f;
             Cloth.Lift = 0f;
@@ -166,10 +176,12 @@ namespace PawAI.Garden.Scenery
             float k = 1f - (float)Math.Exp(-dt * 16f);
             Cloth.Carry = _carry;
             Cloth.HandZ += (_z - Cloth.HandZ) * k;
+            Cloth.GripZ += (_grip - Cloth.GripZ) * k;
             Cloth.HandAngle += (_angle - Cloth.HandAngle) * k;
             float t = Math.Min(dt, 0.05f);
             _spinVel += (-_spin * 70f - _spinVel * 10f) * t;
-            _spin = Clamp(_spin + _spinVel * t, -0.28f, 0.28f);
+            float turn = Style.Wrap ? 0.14f : 0.28f;
+            _spin = Clamp(_spin + _spinVel * t, -turn, turn);
             Cloth.Twist = _spin;
             Cloth.Press = _wiping ? 1f : 0f;
             Cloth.Lift = _wiping ? 0f : 0.16f * _size * Ease(1f - _show);

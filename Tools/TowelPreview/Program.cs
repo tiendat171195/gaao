@@ -23,7 +23,7 @@ namespace PawAI.Tools.TowelPreview
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             string from = args[0], to = args[2];
             Directory.CreateDirectory(to);
-            foreach (TexData t in new[] { TowelGen.Design(), TowelGen.Design(TowelGen.Warm), TowelGen.Design(TowelGen.Blanket), TowelGen.Terry() })
+            foreach (TexData t in new[] { TowelGen.Design(), TowelGen.Design(TowelGen.BathSun), TowelGen.Design(TowelGen.Warm), TowelGen.Design(TowelGen.Blanket), TowelGen.Terry() })
                 using (var w = new BinaryWriter(File.Create(Path.Combine(to, t.Name + ".bin"))))
                 {
                     w.Write(t.Width);
@@ -39,7 +39,8 @@ namespace PawAI.Tools.TowelPreview
         {
             // tên cảnh có "om_" = khăn ấm lúc bé ốm (tự lau 1 lượt từ giây 0,2), "ngu_" = bé ốm ngủ: đắp chăn từ giây 0,2, lau khăn ấm trên chăn từ giây 3,6
             bool asleep = name.StartsWith("ngu_"), warm = asleep || name.StartsWith("om_");
-            var m = new TowelMotion(warm ? TowelGen.Warm : TowelGen.Bath);
+            var m = new TowelMotion(warm ? TowelGen.Warm : name.Contains("_Xanh") ? TowelGen.BathSun : TowelGen.Bath);   // tên có "_Xanh" = bé lông xanh, khăn vàng
+            File.WriteAllText(Path.Combine(to, name + ".style"), m.Style.Name);
             BlanketMotion quilt = asleep ? new BlanketMotion() : null;
             var under = new Under();
             int wipeAt = asleep ? 216 : 12;
