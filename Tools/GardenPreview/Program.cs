@@ -21,9 +21,20 @@ namespace PawAI.Tools.GardenPreview
     /// </summary>
     public static class Program
     {
+        /// <summary>--seasons [gốc repo]: in bảng mùa (SeasonAssets) ra Docs/SEASON_ASSETS.md.</summary>
+        private static int Seasons(string root)
+        {
+            string garden = Path.Combine(root, "Assets/PawAI/Resources/Garden");
+            string file = Path.Combine(root, "Docs/SEASON_ASSETS.md");
+            File.WriteAllText(file, SeasonAssets.Markdown(p => File.Exists(Path.Combine(garden, p + ".fbx"))));
+            Console.WriteLine("Đã ghi " + file);
+            return 0;
+        }
+
         public static int Main(string[] args)
         {
             if (args.Length > 0 && args[0] == "--slots") return Slots(args.Length > 1 ? args[1] : "garden_slots");
+            if (args.Length > 0 && args[0] == "--seasons") return Seasons(args.Length > 1 ? args[1] : ".");
             if (args.Length > 2 && args[0] == "--arena") return Arena(args);
             string outDir = args.Length > 0 ? args[0] : "garden_preview";
             // --models <thư mục>: món có FBX ngoài (<thư mục>/<Ô>.fbx, như Resources/Garden/Models) không dựng bằng code mà ghi vào scene.json

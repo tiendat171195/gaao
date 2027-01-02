@@ -260,6 +260,7 @@ namespace PawAI.Garden.Scenery
                 clear = !Blocked(b);
             }
             b.Seconds = Math.Max(0.45f, Length(b) / (scared ? 4.6f : 3.1f));
+            if (landing != GardenBird.Mode.Gone) b.Seconds = Math.Max(b.Seconds, 3.01f * Vector3.Distance(b.From, b.Mid) / 7.8f);   // vồng dốc: lúc vụt lên không quá 7,8 m/s
             b.Way = 0f;
             return clear;
         }

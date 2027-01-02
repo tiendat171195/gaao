@@ -287,7 +287,7 @@ namespace PawAI.App
                 if (day != null) rows.Add(BookRow.Line(day));
             }
             if (_services.TryGet(out WeatherService weather))   // thời tiết (Phase 13.3)
-                rows.Add(BookRow.Line("Thời tiết hôm nay: " + weather.Forecast + " · mưa tự tưới vườn rau, tạnh mưa ban ngày có cầu vồng."));
+                rows.Add(BookRow.Line((weather.SeasonNow.HasValue ? SeasonCalendar.Name(weather.SeasonNow.Value) + " · " : "") + "Thời tiết hôm nay: " + weather.Forecast + " · mưa tự tưới vườn rau, tạnh mưa ban ngày có cầu vồng."));
             if (bond.GiftReady)
                 rows.Add(new BookRow
                 {
@@ -517,6 +517,7 @@ namespace PawAI.App
                     Text = k.Name + (n > 1 ? "  ·  ghé " + n + " lần" : "") + "\n" + NookBook.Story(k.Act), Button = shot != null ? "Xem ảnh" : null, Pressed = () => OpenAlbum(shot),
                 });
             }
+            WalkExtraRows(walks, rows);
             rows.Add(BookRow.Head("Kỷ vật bé ngậm về · " + walks.KeepsakeKinds + "/" + WalkCatalog.KeepsakeCount));
             for (int k = 0; k < WalkCatalog.KeepsakeCount; k++)   // chưa tìm được thì để ??? mờ (tò mò lần sau)
             {
@@ -524,6 +525,29 @@ namespace PawAI.App
                 rows.Add(BookRow.Line(n > 0 ? WalkCatalog.KeepsakeName(k) + (n > 1 ? " ×" + n : "") : "??? (chưa tìm thấy)", n == 0));
             }
             return rows;
+        }
+
+        /// <summary>Tem, bạn tí hon, điều lạ trong sổ Đi dạo (G110). Chưa gặp thì để ??? + 1 câu gợi ý.</summary>
+        private static void WalkExtraRows(WalkService walks, List<BookRow> rows)
+        {
+            int stamps = walks.Data.Stamps, peeks = 0;
+            string next = stamps < 1 ? "Con tem đầu tiên mở ra một điều lạ mới" : stamps < 2 ? "Tem thứ 2: có bạn chỉ ra chơi ban đêm" : stamps < 3 ? "Tem thứ 3: nghe nói có cá voi bơi trên trời"
+                : stamps < 4 ? "Tem thứ 4: một bạn tí hon rất hiếm" : "Đã mở hết mọi điều lạ";
+            rows.Add(BookRow.Head("Tem đi dạo · " + stamps));
+            rows.Add(BookRow.Line("Làm đủ 3 điều muốn ngắm trong một chuyến thì được một con tem\n" + next, stamps == 0));
+            for (int k = 0; k < WalkExtras.PeekCount; k++)
+                if (walks.Peeked(k) > 0) peeks++;
+            rows.Add(BookRow.Head("Bạn tí hon · " + peeks + "/" + WalkExtras.PeekCount));
+            for (int k = 0; k < WalkExtras.PeekCount; k++)
+            {
+                int n = walks.Peeked(k);
+                rows.Add(BookRow.Line(n > 0 ? WalkExtras.PeekName(k) + (n > 1 ? " ×" + n : "") : "???\n" + WalkExtras.PeekClue(k), n == 0));
+            }
+            var seen = new List<string>();
+            for (int k = 0; k < WalkExtras.WonderCount; k++)
+                if (walks.Wondered(k) > 0) seen.Add(WalkExtras.WonderName(k));
+            rows.Add(BookRow.Head("Điều lạ đã thấy · " + seen.Count + "/" + WalkExtras.WonderCount));
+            rows.Add(BookRow.Line(seen.Count > 0 ? string.Join(", ", seen) : "Chưa thấy gì. Đi dạo nhớ ngước nhìn trời nhé", seen.Count == 0));
         }
 
         // ------------------------------------------------------------------ dạy trò / bảo bé làm trò
@@ -701,7 +725,9 @@ namespace PawAI.App
                 line += ", tìm ra " + NookBook.Name(r.NewNooks[0]) + (r.NewNooks.Count > 1 ? " và " + (r.NewNooks.Count - 1) + " chốn nữa" : "");
             else if (r.NewKeepsake && r.Postcard != null && r.Postcard.Keepsake >= 0)
                 line += ", ngậm về " + WalkCatalog.KeepsakeName(r.Postcard.Keepsake);
+            else if (r.NewPeeks.Count > 0) line += ", quen thêm bạn " + WalkExtras.PeekName(r.NewPeeks[0]);
             else if (r.MoodGained >= 1f) line += ", vui hẳn lên";
+            if (r.Stamp) line += ". Sổ có thêm một con tem";
             return line;
         }
     }

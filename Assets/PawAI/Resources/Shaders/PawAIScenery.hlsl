@@ -13,6 +13,7 @@
 //   _PawAIBoard      xy = tâm bàn cờ vẽ trên đất (x, z), z = nửa cạnh khoảng đất (m), w = cỏ đã bị cào tróc 0..1 (G113; 0 = không có)
 //   _PawAIBoardY     độ cao mặt đất ở đó
 //   _PawAIBush0/1    xyz = tâm bụi đang rung (bé chui vào / đi xuyên qua), w = độ rung 0..1 (16/12)
+//   _PawAISeason     x = mùa xuân 0..1 (cỏ lá non, cây trổ hoa, hoa nhỏ rải trong cỏ), w = tuyết phủ 0..1 (G112: máy chủ định mùa)
 // Mọi biến mới mặc định 0 → không đổi gì (cảnh cũ vẫn y như trước khi chưa có GardenAtmosphere).
 #ifndef PAWAI_SCENERY_INCLUDED
 #define PAWAI_SCENERY_INCLUDED
@@ -32,10 +33,46 @@ float4 _PawAICloudShadow;
 float4 _PawAIBush0;
 float4 _PawAIBush1;
 float4 _PawAINear;
+float4 _PawAISeason;
 float4 _PawAIBoard;
 float _PawAIBoardY;
 TEXTURE2D(_PawAICloudTex);
 SAMPLER(sampler_PawAICloudTex);
+
+// Số ngẫu nhiên cố định theo ô (0..1) + nhiễu mềm 2 lớp: mép tuyết, đám hoa trong cỏ. Chỉ gọi khi có mùa / tuyết.
+float2 PawAIHash2(float2 c)
+{
+    float3 p = frac(float3(c.xyx) * float3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yzx + 33.33);
+    return frac((p.xx + p.yz) * p.zy);
+}
+
+float PawAINoise(float2 p)
+{
+    float2 c = floor(p), f = p - c;
+    f = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(PawAIHash2(c).x, PawAIHash2(c + float2(1.0, 0.0)).x, f.x), lerp(PawAIHash2(c + float2(0.0, 1.0)).x, PawAIHash2(c + float2(1.0, 1.0)).x, f.x), f.y);
+}
+
+// Tuyết đọng: mặt hướng lên trắng trước, mép loang theo nhiễu. `hold` = chỗ này giữ tuyết nhiều hay ít (đường mòn bị giẫm thì ít).
+half PawAISnow(inout half3 albedo, inout half gloss, float3 positionWS, float3 N, half hold)
+{
+    half snow = saturate(_PawAISeason.w);
+    if (snow <= 0.01) return 0.0;
+    float n = PawAINoise(positionWS.xz * 1.7) * 0.6 + PawAINoise(positionWS.xz * 6.3) * 0.4;
+    half up = smoothstep(0.15, 0.65, N.y);
+    half k = up * smoothstep(1.02 - snow * hold * 1.15, 1.3 - snow * hold * 1.15, n + 0.28);
+    albedo = lerp(albedo, half3(0.74, 0.79, 0.88) * (0.78 + 0.26 * n), k);
+    gloss = lerp(gloss, 0.12, k);
+    return k;
+}
+
+// Lá cỏ non mùa xuân: chỉ nhuộm chỗ đang xanh lá, hoa và thân gỗ giữ nguyên màu.
+half3 PawAIFresh(half3 albedo)
+{
+    half k = saturate(_PawAISeason.x) * saturate((albedo.g - max(albedo.r, albedo.b)) / max(albedo.g, 0.02) * 3.0);
+    return albedo * lerp(half3(1.0, 1.0, 1.0), half3(1.16, 1.2, 0.82), k);
+}
 
 // Lay theo gió (bản đủ): `weight` = độ lay của đỉnh (gốc 0, ngọn 1), `stiff` = độ mềm (cành cứng 0,3, lá / cỏ 1),
 // `phase` = lệch nhịp riêng của cụm lá 0..1, `flutter` = lá rung lăn tăn ở mép tán 0..1.

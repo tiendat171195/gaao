@@ -102,7 +102,7 @@ namespace PawAI.Walk.View
         public float Hour { get; private set; } = 12f;
 
         public static WalkSkyView Create(Transform stage, WalkScene scene, Camera cam, DayCycle cycle, WeatherService weather,
-                                         Func<Vector3> petFeet)
+                                         Func<Vector3> petFeet, SeasonProps props = null)
         {
             var go = new GameObject("WalkSky");
             go.transform.SetParent(stage, false);
@@ -114,10 +114,14 @@ namespace PawAI.Walk.View
             v._cycle = cycle;
             v._weather = weather;
             v._petFeet = petFeet;
+            v._props = props;
             v._rainScale = WalkWorld.LowEnd ? 0.5f : 1f;
             v._fx = GlowFx.Create(go.transform, 900);   // riêng: mưa + sao không giành chỗ của khoảnh khắc
             foreach (NVec3 l in scene.Lamps) v._lamps.Add(new Vector3(l.X, l.Y, l.Z));
             foreach (NVec3 l in scene.Windows) v._windows.Add(new Vector3(l.X, l.Y, l.Z));
+            v._snowFx = new SnowFx(v._fx, v.Floor);
+            v._swallows = SwallowsView.Create(go.transform, v.Floor, WalkWorld.LowEnd ? 2 : Atmosphere.MaxSwallows, 1.15f);
+            if (v._map != null) v._blooms = SpringBlooms.Create(stage, () => SpringGen.Along(scene.Map, scene.Blockers));
             v.Init();
             return v;
         }
@@ -178,12 +182,13 @@ namespace PawAI.Walk.View
             DayLight light = DayCycle.Sample(hour, cfg);
             WeatherNow now = _weather != null ? _weather.Now : new WeatherNow { Day = WeatherKind.Sunny, Cloud01 = 0.2f };
             _goal = WeatherService.Shade(light, now);
+            _season = _weather?.SeasonNow;
             // ngoài đồng đêm hơi sáng hơn vườn một chút: bé + đường mòn vẫn rõ dưới trăng
             float lift = 1f + 0.22f * _goal.Night;
             _goal.AmbientSky = Mul(_goal.AmbientSky, lift);
             _goal.AmbientEquator = Mul(_goal.AmbientEquator, lift);
             _goal.AmbientGround = Mul(_goal.AmbientGround, lift);
-            _look = Atmosphere.Compute(now, _weather != null ? _weather.WetnessNow : 0f, _goal.Night, _goal.SunPitch, WalkLife.MaxButterflies);
+            _look = Atmosphere.Compute(now, _weather != null ? _weather.WetnessNow : 0f, _goal.Night, _goal.SunPitch, WalkLife.MaxButterflies, _season);
             // sương sớm: dày nhất lúc rạng đông, tan dần khi nắng lên
             _mistGoal = Smooth(4.6f, 6f, hour) * (1f - Smooth(7f, 9f, hour));
         }
@@ -200,6 +205,9 @@ namespace PawAI.Walk.View
             _shafts = _look.Shafts;
             _cloudSpeed = _look.CloudSpeed;
             _mist = _mistGoal;
+            _spring = _look.Spring;
+            _snow = _look.SnowCover;
+            _snowing = _look.SnowFall;
             ComputeFog(out _fogStart, out _fogEnd);
             RenderSettings.fogStartDistance = _fogStart;
             RenderSettings.fogEndDistance = _fogEnd;
@@ -209,7 +217,7 @@ namespace PawAI.Walk.View
         {
             // lên cao (đỉnh đồi, mỏm đá) thì đứng trên lớp sương: nhìn thoáng ra xa, sương nằm dưới thung lũng (WalkAir vẽ)
             float mist = _mist * (_cam != null ? 1f - 0.8f * Smooth(5f, 8.5f, _cam.transform.position.y) : 1f);
-            float thick = Mathf.Max(mist * 0.75f, _rain * 0.8f);
+            float thick = Mathf.Max(mist * 0.75f, Mathf.Max(_rain * 0.8f, _snowing * 0.6f));
             end = FogEnd * (_look != null ? _look.FogEnd / 210f : 1f) * (1f - 0.5f * mist) * Mathf.Lerp(1f, 0.85f, Night);
             start = Mathf.Lerp(FogStart, 10f, thick);
             end = Mathf.Max(end, start + 40f);
@@ -235,6 +243,9 @@ namespace PawAI.Walk.View
             _shafts = Mathf.Lerp(_shafts, _look.Shafts, kw);
             _cloudSpeed = Mathf.Lerp(_cloudSpeed, _look.CloudSpeed, kw);
             _mist = Mathf.Lerp(_mist, _mistGoal, kw);
+            _spring = Mathf.MoveTowards(_spring, _look.Spring, dt / 4f);
+            _snow = Mathf.MoveTowards(_snow, _look.SnowCover, dt / 12f);
+            _snowing = Mathf.MoveTowards(_snowing, _look.SnowFall, dt / 4f);
             ComputeFog(out float fs, out float fe);
             _fogStart = Mathf.Lerp(_fogStart, fs, kw);
             _fogEnd = Mathf.Lerp(_fogEnd, fe, kw);
@@ -251,6 +262,7 @@ namespace PawAI.Walk.View
             Sfx.Night(_shown.Night, _shown.Birds * Mathf.Lerp(1f, _tones.Birds, 0.8f));
             if (_cam == null) return;
             if (_rain > 0.01f) EmitRain(dt);
+            SeasonStep(dt);
             DrawSky(t);
             DrawLamps(dt);
             UpdateFlies(dt, t);
@@ -264,6 +276,7 @@ namespace PawAI.Walk.View
             Shader.SetGlobalVector("_PawAIWeather", new Vector4(_rain, _wet, _cloud, Gust));
             Shader.SetGlobalVector("_PawAIWind", new Vector4(_windDir.x, 0f, _windDir.z, Wind));
             Shader.SetGlobalVector("_PawAICloudShadow", new Vector4(_cloudOffset.x, _cloudOffset.y, CloudScale, _shadow));
+            SeasonSky.Push(_spring, _snow);
             RenderSettings.fogStartDistance = _fogStart;
             RenderSettings.fogEndDistance = _fogEnd;
         }
@@ -337,6 +350,37 @@ namespace PawAI.Walk.View
             }
         }
 
+        private PawAI.Core.YearSeason? _season;
+        private SnowFx _snowFx;
+        private SwallowsView _swallows;
+        private SpringBlooms _blooms;
+        private SeasonProps _props;   // đồ bày theo mùa dọc đường (G118)
+        private float _spring, _snow, _snowing;
+
+        /// <summary>Mùa máy chủ định (G112). null = không theo mùa.</summary>
+        public PawAI.Core.YearSeason? Season => _season;
+
+        /// <summary>Tuyết phủ / đang rơi 0..1, mùa xuân đang hiện 0..1, cánh hoa bay (cánh / giây).</summary>
+        public float Snow => _snow;
+        public float Snowing => _snowing;
+        public float Spring => _spring;
+        public float Petals => _look != null ? _look.Petals : 0f;
+
+        private void SeasonStep(float dt)
+        {
+            if (_blooms != null) _blooms.Show(_spring > 0.5f);
+            if (_props != null) _props.Show(_season);
+            Vector3 f = Vector3.ProjectOnPlane(_cam.transform.forward, Vector3.up).normalized;
+            _swallows.Step(dt, _look.Swallows, _cam.transform.position + f * 12f);
+            _snowFx.Fall(_cam, _windDir * _wind, _snowing, Night, dt, _rainScale);
+            if (_petFeet != null) _snowFx.Steps(_petFeet(), _snow, Night);
+        }
+
+        private void OnDisable()
+        {
+            if (_blooms != null) _blooms.Show(false);
+        }
+
         /// <summary>Mặt đất / mặt nước (thế giới) dưới điểm p.</summary>
         private float Floor(Vector3 world)
         {
@@ -356,7 +400,7 @@ namespace PawAI.Walk.View
 
         private void DrawSky(float t)
         {
-            float clear = (1f - Smooth(0.55f, 0.95f, _cloud)) * (1f - _rain);
+            float clear = (1f - Smooth(0.55f, 0.95f, _cloud)) * (1f - _rain) * (1f - _snowing);
             float fade = Smooth(0.35f, 0.85f, Night) * clear;
             if (fade <= 0.01f) return;
             Vector3 eye = _cam.transform.position;

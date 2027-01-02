@@ -13,7 +13,7 @@ namespace PawAI.Walk.View
         private WalkTouch _touch;
         private Vector3 _glance;
         private float _glanceT;
-        private int _pokes;
+        private int _pokes, _pats;
         private bool _glancing;
 
         private Touched Poke(Vector2 screen)
@@ -21,8 +21,16 @@ namespace PawAI.Walk.View
             if (_touch == null) return Touched.None;
             Touched k = _touch.Poke(screen, out Vector3 at);
             if (k == Touched.None) return k;
-            _glance = at;
-            _glanceT = 1.7f;
+            LookAt(at);
+            if (k == Touched.Tree) Did(WalkWish.Trees);
+            else if (k == Touched.Flower) Did(WalkWish.Flowers);
+            else if (k == Touched.Puddle) Did(WalkWish.Puddle);
+            else if (k == Touched.Star) Did(WalkWish.Stars);
+            else if (k == Touched.Snow)
+            {
+                Did(WalkWish.SnowPlay);
+                if (++_pats % 3 == 1 && _runner.Phase == WalkPhase.Walking) _pet.Avatar.PlayHop();   // bé nhảy chồm theo bột tuyết
+            }
             // bé đang dừng ngắm cảnh: chạm nước, chạm hoa ngay trước mặt thì với tay khều theo
             if (_runner.Phase == WalkPhase.Linger && !_moments.Active && (k == Touched.Water || k == Touched.Flower) && (at - _pet.Center).magnitude < 2f) _pet.Avatar.PlayEmote(PetEmote.PawBat);
             return k;
@@ -34,7 +42,7 @@ namespace PawAI.Walk.View
             _glanceT -= dt;
             WalkPhase ph = _runner.Phase;
             bool free = !_moments.Active && ph != WalkPhase.Sniff && ph != WalkPhase.AtNook;
-            Vector3? to = !free ? null : _glanceT > 0f ? _glance : _life?.Glance;
+            Vector3? to = !free ? null : _glanceT > 0f ? _glance : _peeks?.Glance ?? _wonders?.Glance ?? _life?.Glance;
             if (to.HasValue) _pet.LookOverride = to;
             else if (_glancing && free) _pet.LookOverride = null;
             _glancing = to.HasValue;

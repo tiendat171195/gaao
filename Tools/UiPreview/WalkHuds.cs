@@ -20,12 +20,20 @@ namespace UiPreview
             const string pet = "Mochi";
             WalkBook("walk_book", 0f);
             WalkBook("walk_book2", 560f);
+            WalkBook("walk_book3", 1500f);
             Hud("walk_road", WalkZones.Title(WalkZone.Meadow), 1.5f, h => h.Hint(pet + " đang hứng chí, chạy lon ton", 5f));
             Hud("walk_views", WalkZones.Title(WalkZone.Meadow), 1.5f, h =>
             {
                 h.Views(WalkView.Front, v => { });
                 h.OpenViews(true);
             });
+            Hud("walk_wish", WalkZones.Title(WalkZone.Meadow), 1.5f, h => { });
+            Hud("walk_rest", WalkZones.Title(WalkZone.Hilltop), 1.5f, h =>
+            {
+                h.RestButton(true);
+                h.Hint("Có chỗ ngồi kìa. Bấm Ngồi nghỉ để cùng " + pet + " ngắm cảnh", 5f);
+            });
+            Hud("walk_idle", WalkZones.Title(WalkZone.Meadow), 12f, h => { });
             Postcard("walk_card", pet);
             foreach (NookAct act in new[] { NookAct.Swing, NookAct.Glow, NookAct.LeafBoat })
                 Hud("walk_sniff" + (int)act, Road(act), 1.5f, h =>
@@ -71,6 +79,12 @@ namespace UiPreview
             foreach (WalkNook k in WalkMap.For(WalkRoute.HillsAndStream).Nooks)
                 rows.Add(visits[k.Id] == 0 ? BookRow.Line("???\n" + NookBook.Clue(k.Act), true)
                     : new BookRow { Text = k.Name + (visits[k.Id] > 1 ? "  ·  ghé " + visits[k.Id] + " lần" : "") + "\n" + NookBook.Story(k.Act), Button = k.Id != 6 ? "Xem ảnh" : null, Pressed = () => { } });
+            rows.Add(BookRow.Head("Tem đi dạo · 2"));
+            rows.Add(BookRow.Line("Làm đủ 3 điều muốn ngắm trong một chuyến thì được một con tem\nTem thứ 3: nghe nói có cá voi bơi trên trời"));
+            rows.Add(BookRow.Head("Bạn tí hon · 4/" + WalkExtras.PeekCount));
+            for (int i = 0; i < WalkExtras.PeekCount; i++) rows.Add(BookRow.Line(i % 3 == 0 ? WalkExtras.PeekName(i) + " ×2" : "???\n" + WalkExtras.PeekClue(i), i % 3 != 0));
+            rows.Add(BookRow.Head("Điều lạ đã thấy · 3/" + WalkExtras.WonderCount));
+            rows.Add(BookRow.Line(string.Join(", ", Enumerable.Range(0, 3).Select(WalkExtras.WonderName))));
             rows.Add(BookRow.Head("Kỷ vật bé ngậm về · 3/" + WalkCatalog.KeepsakeCount));
             for (int i = 0; i < WalkCatalog.KeepsakeCount; i++) rows.Add(BookRow.Line(i % 4 == 0 ? WalkCatalog.KeepsakeName(i) : "??? (chưa tìm thấy)", i % 4 != 0));
             GardenUi.ShowBook("Nhật ký của Mochi", "♥ Thân thiết · 120/200 điểm · hôm nay +12/30", 0.6f, new[] { "Tình thân", "Nhật ký", "Đi dạo" }, 2, rows, i => { });
@@ -109,7 +123,8 @@ namespace UiPreview
             foreach (GameObject g in GameObject.Roots.ToArray())
                 if (g.name != "Main Camera" && g.name != "Sun") Object.Destroy(g);
             Screen.Set(1080, 1920, 0, 0);
-            WalkHud hud = WalkHud.Create(null, title, () => { }, () => { }, () => { }, () => { }, () => { });
+            WalkHud hud = WalkHud.Create(null, title, () => { }, () => { }, () => { }, () => { }, () => { }, () => { });
+            hud.Wishes(new[] { "Tìm 2 bạn tí hon đang nấp · 1/2", "Rung 3 cái cây cho lá rơi", "Chụp một tấm thật đẹp" }, new[] { false, true, false }, name == "walk_wish" ? 9f : 0f);
             act(hud);
             UiDump.Run(seconds);
             UiDump.Write(_out, name, "3d/" + name + "_main.png");

@@ -347,7 +347,18 @@ namespace PawAI.Garden
         }
 
         /// <summary>Chạm đúp ra cỏ: bé rẽ ra ngó (tối đa DetourMax m tính từ đường, không lội nước, không xuyên vật cản) rồi quay lại.</summary>
-        public bool GoTo(Vector2 where)
+        public bool GoTo(Vector2 where) => GoTo(where, false);
+
+        /// <summary>Bạn ném que tới `where`: bé chạy vụt ra nhặt rồi quay lại đường. `Fetching` = đang chạy ra nhặt / mang về.</summary>
+        public bool Fetch(Vector2 where) => GoTo(where, true);
+        public bool Fetching { get; private set; }
+
+        /// <summary>Chỗ bé đang đi tới (Approach).</summary>
+        public Vector2 Target => _target;
+
+        private const float FetchPace = 2.1f;   // gấp mấy lần đi thường
+
+        private bool GoTo(Vector2 where, bool fetch)
         {
             if (Held || (Phase != WalkPhase.Walking && Phase != WalkPhase.Linger && Phase != WalkPhase.Return && Phase != WalkPhase.Sniff)) return false;
             Vector2 from = Pos, to = where;
@@ -370,8 +381,9 @@ namespace PawAI.Garden
             CurrentSpot = null;
             PolylineDistance(E.Points, last, out float s);
             _returnS = Math.Max(S, Math.Min(s, S + Config.DetourMax));
-            BeginApproach(last, WalkLinger.Detour, Config.DetourLinger + (float)_rng.NextDouble() * 2f);
-            Emit(WalkEventKind.Detour);
+            BeginApproach(last, WalkLinger.Detour, fetch ? 1.3f : Config.DetourLinger + (float)_rng.NextDouble() * 2f);
+            Fetching = fetch;
+            if (!fetch) Emit(WalkEventKind.Detour);
             return true;
         }
 
@@ -685,6 +697,7 @@ namespace PawAI.Garden
         private void BeginApproach(Vector2 target, WalkLinger kind, float linger)
         {
             _target = target;
+            Fetching = false;
             LingerKind = kind;
             _lingerFor = linger;
             _drawn = -1;
@@ -715,6 +728,7 @@ namespace PawAI.Garden
             float v = pace;
             if (Phase == WalkPhase.Approach) v = Math.Max(v, 0.9f * GaitFactor());   // đang chạy tới thì chạy luôn tới nơi
             if (LingerKind == WalkLinger.Inspect && Phase == WalkPhase.Approach) v = Math.Max(v, 1.35f);
+            if (Fetching) v = Phase == WalkPhase.Approach ? FetchPace : 1.5f;
             Vector2 dir = dist > 1e-4f ? d / dist : Facing;
             float sp = Ease(Config.Speed * v * _speedJitter * SlopeFactor(Pos, dir), dt, Phase == WalkPhase.Approach && !turning ? dist : float.MaxValue);
             if (dist <= sp * dt || dist < 0.05f)   // bước bằng đúng tốc độ thật: không vọt qua đích rồi lắc qua lại
@@ -849,6 +863,7 @@ namespace PawAI.Garden
         private void BackOnPath()
         {
             CurrentSpot = null;
+            Fetching = false;
             S = _returnS;
             Phase = WalkPhase.Walking;
         }

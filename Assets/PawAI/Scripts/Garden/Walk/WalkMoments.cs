@@ -11,6 +11,15 @@ namespace PawAI.Garden
         public float Hour;
         public bool Sunny, Windy, Rain, Clear, AfterRain;
 
+        /// <summary>Có tuyết (đang rơi, hoặc còn phủ rõ trên đất) / tuyết đang rơi (G112).</summary>
+        public bool Snow, Snowing;
+
+        /// <summary>Mùa máy chủ định. null = không theo mùa.</summary>
+        public PawAI.Core.YearSeason? Season;
+
+        public bool Spring => Season == PawAI.Core.YearSeason.Spring;
+        public bool Dark => Time == WalkTime.Night || Time == WalkTime.Evening;
+
         /// <summary>Thời tiết của vườn hôm nay (WeatherKind, ghi lên bưu thiếp).</summary>
         public int Weather;
 
@@ -23,7 +32,7 @@ namespace PawAI.Garden
         /// Từ giờ + thời tiết vườn. Gió: ngày nhiều mây luôn có gió, ngày khác thì tùy hạt giống của ngày (khoảng 1/3 số ngày),
         /// mưa thì không tính gió (bồ công anh, lá rơi chỉ có lúc khô ráo).
         /// </summary>
-        public static WalkConditions From(float hour, WeatherNow w, uint daySalt)
+        public static WalkConditions From(float hour, WeatherNow w, uint daySalt, PawAI.Core.YearSeason? season = null)
         {
             WalkTime t = WalkCatalog.TimeOf(hour);
             bool light = t == WalkTime.Dawn || t == WalkTime.Day || t == WalkTime.Sunset;
@@ -32,6 +41,9 @@ namespace PawAI.Garden
                 Time = t,
                 Hour = hour,
                 Rain = w.Raining,
+                Snow = w.Snowing || w.Snow01 > 0.35f,
+                Snowing = w.Snowing,
+                Season = season,
                 AfterRain = w.Rainbow && !w.Raining,
                 Sunny = !w.Raining && light && w.Day == WeatherKind.Sunny,
                 Windy = !w.Raining && (w.Day == WeatherKind.Cloudy || daySalt % 3u == 1u),

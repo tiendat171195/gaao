@@ -322,7 +322,7 @@ namespace PawAI.Garden
         public static string Facts(WalkTalk why, int value, int count, WalkConditions c, string route = null)
         {
             string where = "Đang đi dạo cùng bạn ở " + (route ?? WalkCatalog.RouteName(0)) + ", " + TimeName(c.Time) +
-                           (c.Rain ? ", trời mưa lất phất, bé ngậm lá sen che đầu" : c.Sunny ? ", nắng đẹp" : "") + ". ";
+                           (c.Rain ? ", trời mưa lất phất, bé ngậm lá sen che đầu" : c.Snow ? ", tuyết phủ trắng đường" : c.Sunny ? ", nắng đẹp" : "") + ". ";
             switch (why)
             {
                 case WalkTalk.Rare: return where + "Đang " + WalkCatalog.MomentName(value) + ", hiếm lắm mới gặp, bé thấy kỳ diệu và muốn khoe với bạn.";
@@ -413,7 +413,8 @@ namespace PawAI.Garden
             b.Append(TimeName(WalkCatalog.TimeOf(card.Hour + 0.5f))).Append(" · ").Append(place ?? WalkCatalog.RouteName(card.Route));
             string sky = card.Rain ? "mưa lất phất"
                        : card.Weather == (int)WeatherKind.Sunny ? "trời nắng"
-                       : card.Weather == (int)WeatherKind.Cloudy ? "trời mây" : "trời ẩm";
+                       : card.Weather == (int)WeatherKind.Cloudy ? "trời mây"
+                       : card.Weather == (int)WeatherKind.Snow ? "trời tuyết" : "trời ẩm";
             return b.Append(" · ").Append(sky).ToString();
         }
 

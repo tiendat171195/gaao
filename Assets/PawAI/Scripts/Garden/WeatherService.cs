@@ -5,15 +5,20 @@ using PawAI.Pet;
 
 namespace PawAI.Garden
 {
-    public enum WeatherKind { Sunny = 0, Cloudy = 1, Drizzle = 2, Showers = 3 }
+    public enum WeatherKind { Sunny = 0, Cloudy = 1, Drizzle = 2, Showers = 3, Snow = 4 }
 
-    /// <summary>Thời tiết của 1 ngày: kiểu trời + giờ mưa (giờ trên máy, -1 = không mưa).</summary>
+    /// <summary>Thời tiết của 1 ngày: kiểu trời + giờ mưa hoặc tuyết rơi (giờ trên máy, -1 = không có).</summary>
     public struct WeatherDay
     {
         public WeatherKind Kind;
         public float RainFrom, RainTo;
 
-        public bool Rainy => RainFrom >= 0f && RainTo > RainFrom;
+        public bool Rainy => Kind != WeatherKind.Snow && Falling;
+
+        /// <summary>Ngày có tuyết: RainFrom / RainTo là giờ tuyết rơi.</summary>
+        public bool Snowy => Kind == WeatherKind.Snow && Falling;
+
+        private bool Falling => RainFrom >= 0f && RainTo > RainFrom;
     }
 
     /// <summary>Trời lúc này (View vẽ mây / mưa / cầu vồng theo đây).</summary>
@@ -27,6 +32,12 @@ namespace PawAI.Garden
 
         /// <summary>Có cầu vồng (ngay sau cơn mưa, ban ngày).</summary>
         public bool Rainbow;
+
+        /// <summary>Tuyết đang rơi (lúc này Raining = false: tuyết không làm bé ướt, không tưới vườn).</summary>
+        public bool Snowing;
+
+        /// <summary>Tuyết phủ mặt đất 0..1 (còn phủ vài giờ sau khi ngừng rơi).</summary>
+        public float Snow01;
     }
 
     /// <summary>Số liệu thời tiết — GDD G34 (chỉnh ở đây, không phải sửa code).</summary>
@@ -34,6 +45,18 @@ namespace PawAI.Garden
     {
         /// <summary>Tỉ lệ từng kiểu ngày: nắng / nhiều mây / mưa phùn / mưa rào.</summary>
         public float[] Weights = { 45f, 25f, 18f, 12f };
+
+        /// <summary>Tỉ lệ theo mùa (YearSeason), thêm cột cuối = tuyết (G112). Xuân: nhiều mưa phùn, thỉnh thoảng 1 đợt tuyết muộn. Chỉ dùng khi có lịch mùa.</summary>
+        public float[][] SeasonWeights =
+        {
+            new[] { 40f, 17f, 26f, 9f, 8f },
+            new[] { 50f, 15f, 5f, 30f, 0f },
+            new[] { 42f, 36f, 14f, 8f, 0f },
+            new[] { 28f, 30f, 8f, 0f, 34f },
+        };
+
+        /// <summary>Tuyết bắt đầu rơi trong SnowEarliest..SnowLatest giờ, rơi SnowMin..Max giờ; phủ dày dần trong SnowBuildHours, ngừng rơi thì tan trong SnowMeltHours.</summary>
+        public float SnowEarliest = 2f, SnowLatest = 9f, SnowMinHours = 8f, SnowMaxHours = 14f, SnowBuildHours = 1.5f, SnowMeltHours = 4f;
 
         /// <summary>Mưa phùn dài DrizzleMin..Max giờ, mưa rào ShowersMin..Max giờ; mưa bắt đầu trong khoảng RainEarliest..RainLatest giờ.</summary>
         public float DrizzleMinHours = 2f;
@@ -71,13 +94,15 @@ namespace PawAI.Garden
         public readonly bool RainStarted;
         public readonly bool RainStopped;
         public readonly bool RainbowStarted;
+        public readonly bool SnowStarted;
 
-        public WeatherChanged(WeatherNow now, bool rainStarted, bool rainStopped, bool rainbowStarted)
+        public WeatherChanged(WeatherNow now, bool rainStarted, bool rainStopped, bool rainbowStarted, bool snowStarted = false)
         {
             Now = now;
             RainStarted = rainStarted;
             RainStopped = rainStopped;
             RainbowStarted = rainbowStarted;
+            SnowStarted = snowStarted;
         }
     }
 
@@ -119,6 +144,12 @@ namespace PawAI.Garden
         /// <summary>Vườn rau để mưa tưới (App gắn). null = không có.</summary>
         public FarmService Farm { get; set; }
 
+        /// <summary>Mùa ở lúc `utc` (GDD G112): mỗi mùa 1 tỉ lệ nắng mưa tuyết. null = không theo mùa (WeatherConfig.Weights).</summary>
+        public Func<DateTime, YearSeason> Season { get; set; }
+
+        /// <summary>Mùa lúc này (null = không theo mùa).</summary>
+        public YearSeason? SeasonNow => Season?.Invoke(_time.UtcNow);
+
         /// <summary>Bảng DEV: ép kiểu trời hôm nay (mưa phùn / mưa rào: đang mưa ngay bây giờ). null = theo ngày.</summary>
         public WeatherKind? ForcedForDebug { get; set; }
 
@@ -132,6 +163,7 @@ namespace PawAI.Garden
                 case WeatherKind.Sunny: return "Nắng đẹp";
                 case WeatherKind.Cloudy: return "Nhiều mây";
                 case WeatherKind.Drizzle: return "Mưa phùn";
+                case WeatherKind.Snow: return "Tuyết rơi";
                 default: return "Mưa rào";
             }
         }
@@ -161,12 +193,13 @@ namespace PawAI.Garden
             string key = localDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             var rng = new SeededRandom(Hash(key) ^ (_salt?.Invoke() ?? 0U), 41UL);
             float total = 0f;
-            foreach (float w in _cfg.Weights) total += Math.Max(0f, w);
+            float[] weights = WeightsOf(localDate);
+            foreach (float w in weights) total += Math.Max(0f, w);
             double roll = rng.NextDouble() * total;
             var kind = WeatherKind.Sunny;
-            for (int i = 0; i < _cfg.Weights.Length && i < 4; i++)
+            for (int i = 0; i < weights.Length; i++)
             {
-                roll -= Math.Max(0f, _cfg.Weights[i]);
+                roll -= Math.Max(0f, weights[i]);
                 if (roll < 0) { kind = (WeatherKind)i; break; }
             }
             var d = new WeatherDay { Kind = kind, RainFrom = -1f, RainTo = -1f };
@@ -179,7 +212,21 @@ namespace PawAI.Garden
                 d.RainFrom = start;
                 d.RainTo = Math.Min(24f, start + len);
             }
+            else if (kind == WeatherKind.Snow)
+            {
+                d.RainFrom = _cfg.SnowEarliest + (float)rng.NextDouble() * Math.Max(0f, _cfg.SnowLatest - _cfg.SnowEarliest);
+                d.RainTo = Math.Min(24f, d.RainFrom + _cfg.SnowMinHours + (float)rng.NextDouble() * Math.Max(0f, _cfg.SnowMaxHours - _cfg.SnowMinHours));
+            }
             return d;
+        }
+
+        private float[] WeightsOf(DateTime localDate)
+        {
+            if (Season == null || _cfg.SeasonWeights == null) return _cfg.Weights;
+            // mùa tính theo giữa trưa ngày đó trên máy
+            DateTime noon = localDate.Date.AddHours(12);
+            int s = (int)Season(_time.UtcNow + (noon - LocalNow));
+            return s >= 0 && s < _cfg.SeasonWeights.Length ? _cfg.SeasonWeights[s] : _cfg.Weights;
         }
 
         /// <summary>Thời tiết hôm nay (bảng DEV ép thì theo bảng DEV).</summary>
@@ -192,6 +239,7 @@ namespace PawAI.Garden
                 WeatherKind k = ForcedForDebug.Value;
                 float h = (float)local.TimeOfDay.TotalHours;
                 bool rain = k == WeatherKind.Drizzle || k == WeatherKind.Showers;
+                if (k == WeatherKind.Snow) return new WeatherDay { Kind = k, RainFrom = Math.Max(0f, h - _cfg.SnowBuildHours), RainTo = Math.Min(24f, h + 6f) };
                 return new WeatherDay { Kind = k, RainFrom = rain ? Math.Max(0f, h - 0.5f) : -1f, RainTo = rain ? Math.Min(24f, h + 2f) : -1f };
             }
         }
@@ -219,8 +267,23 @@ namespace PawAI.Garden
                     w.Cloud01 = rainCloud + (baseCloud - rainCloud) * ((hour - d.RainTo) / 0.5f);
                 w.Rainbow = !w.Raining && hour >= d.RainTo && hour < d.RainTo + _cfg.RainbowHours && hour >= _cfg.DayFrom && hour < _cfg.DayTo;
             }
+            if (d.Snowy)
+            {
+                w.Snowing = hour >= d.RainFrom && hour < d.RainTo;
+                w.Snow01 = SnowCover(hour, d);
+                w.Cloud01 = w.Snowing ? 0.75f : hour >= d.RainTo ? Math.Max(0.15f, 0.75f - 0.6f * (hour - d.RainTo)) : 0.45f;
+            }
             if (RainbowForDebug && !w.Raining) w.Rainbow = true;
             return w;
+        }
+
+        /// <summary>Tuyết phủ đất 0..1 ở giờ `hour` ngày `d`: dày dần khi rơi, ngừng rơi thì tan dần.</summary>
+        public float SnowCover(float hour, WeatherDay d)
+        {
+            if (!d.Snowy || hour < d.RainFrom) return 0f;
+            float build = Math.Max(0.1f, _cfg.SnowBuildHours);
+            if (hour < d.RainTo) return Clamp01(0.25f + (hour - d.RainFrom) / build);
+            return Clamp01(1f - (hour - d.RainTo) / Math.Max(0.1f, _cfg.SnowMeltHours));
         }
 
         /// <summary>
@@ -233,15 +296,18 @@ namespace PawAI.Garden
             if (light == null) return null;
             DayLight s = light.Clone();
             float c = Clamp01(w.Cloud01), r = Clamp01(w.Rain01);
-            if (c <= 0f && r <= 0f) return s;
+            float snow = Clamp01(w.Snow01);
+            if (c <= 0f && r <= 0f && snow <= 0f) return s;
             s.SunIntensity = light.SunIntensity * (1f - 0.55f * c);
             s.ShadowStrength = light.ShadowStrength * (1f - 0.75f * c);
             s.SunColor = Grey(light.SunColor, 0.5f * c, 1f, 0f);
             s.AmbientSky = Grey(light.AmbientSky, 0.45f * c, 1f - 0.08f * c, r);
             s.AmbientEquator = Grey(light.AmbientEquator, 0.45f * c, 1f - 0.05f * c, r);
-            s.AmbientGround = Grey(light.AmbientGround, 0.4f * c, 1f, 0f);
+            s.AmbientSky = new Rgb(s.AmbientSky.R * (1f + 0.12f * snow), s.AmbientSky.G * (1f + 0.12f * snow), s.AmbientSky.B * (1f + 0.12f * snow));
+            // tuyết hắt sáng ngược lên: mặt dưới của mọi thứ sáng và hơi xanh hơn
+            s.AmbientGround = Grey(light.AmbientGround, Math.Max(0.4f * c, 0.7f * snow), 1f + 0.45f * snow, snow);
             s.Fog = Grey(light.Fog, 0.6f * c, 1f - 0.12f * c - 0.08f * r, r);
-            s.Birds = light.Birds * Math.Max(0f, 1f - 0.3f * c - 0.7f * r);
+            s.Birds = light.Birds * Math.Max(0f, 1f - 0.3f * c - 0.7f * r - (w.Snowing ? 0.3f : 0f));
             return s;
         }
 
@@ -270,7 +336,7 @@ namespace PawAI.Garden
         /// </summary>
         public float SunHeat(float hour, WeatherNow w)
         {
-            if (w.Raining) return 0f;
+            if (w.Raining || w.Snowing || w.Snow01 > 0.3f) return 0f;
             float t = (hour - _cfg.HeatPeak) / Math.Max(0.5f, _cfg.HeatHalfWidth);
             float bell = Clamp01(1f - t * t);
             return bell * Clamp01(1f - w.Cloud01 * 1.1f);
@@ -288,7 +354,7 @@ namespace PawAI.Garden
             get
             {
                 WeatherDay d = Today;
-                if (!d.Rainy) return Name(d.Kind);
+                if (!d.Rainy && !d.Snowy) return Name(d.Kind);
                 return Name(d.Kind) + " từ " + Clock(d.RainFrom) + " tới " + Clock(d.RainTo);
             }
         }
@@ -308,7 +374,8 @@ namespace PawAI.Garden
             bool started = now.Raining && (!_hasLast || !_last.Raining || newDay);
             bool stopped = _hasLast && _last.Raining && !now.Raining && !newDay;
             bool bow = now.Rainbow && (!_hasLast || !_last.Rainbow);
-            bool changed = !_hasLast || newDay || started || stopped || bow || _last.Rainbow != now.Rainbow;
+            bool snow = now.Snowing && (!_hasLast || !_last.Snowing || newDay);
+            bool changed = !_hasLast || newDay || started || stopped || bow || snow || _last.Snowing != now.Snowing || _last.Rainbow != now.Rainbow;
             bool first = !_hasLast;
             _hasLast = true;
             _last = now;
@@ -316,13 +383,14 @@ namespace PawAI.Garden
             if (!changed) return false;
             if (started && !first) React(true);   // vừa mở game giữa cơn mưa: không tính là "trời đổ mưa"
             if (started) Remember(MemoryKind.FirstRain);
+            if (snow && !first && _pets != null && _pets.HasPet && !_pets.Current.IsSleeping) _pets.Care(NeedType.Mood, _cfg.RainbowMood);   // tuyết đầu: bé nào cũng thích
             if (bow)
             {
                 Remember(MemoryKind.Rainbow);
                 if (!first && _pets != null && _pets.HasPet && !_pets.Current.IsSleeping) _pets.Care(NeedType.Mood, _cfg.RainbowMood);
             }
-            _log?.Info("[PawAI] Thời tiết: " + Name(now.Day) + (now.Raining ? " · đang mưa" : "") + (now.Rainbow ? " · cầu vồng" : ""));
-            _bus?.Publish(new WeatherChanged(now, started, stopped, bow));
+            _log?.Info("[PawAI] Thời tiết: " + Name(now.Day) + (now.Raining ? " · đang mưa" : now.Snowing ? " · tuyết đang rơi" : "") + (now.Rainbow ? " · cầu vồng" : ""));
+            _bus?.Publish(new WeatherChanged(now, started, stopped, bow, snow));
             return true;
         }
 

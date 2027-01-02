@@ -19,7 +19,7 @@ namespace PawAI.Server.Tests
     /// <summary>Thông báo đẩy khi có người xin qua chơi (GDD G117): Google + Apple giả trong RAM, máy chủ thật.</summary>
     public partial class ServerTests
     {
-        private const string Apns1 = "aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999", Fid1 = "cXyZ0123456789_-AbCdEf";
+        private const string Apns1 = "aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999", Token1 = "cXyZ0123456789_-AbCdEf:APA91bH-x_y0123456789";
 
         private sealed class NoonClock : ITimeProvider
         {
@@ -196,14 +196,14 @@ namespace PawAI.Server.Tests
                 FcmApp app = Ask<PushInfo>(lan, d => lan.Api.Push(d)).Value.Fcm;
                 Assert.AreEqual("1:123456:android:abc", app.AppId);
                 Assert.AreEqual("123456", app.SenderId);
-                Assert.IsTrue(Register(lan, PushKinds.Fcm, Fid1).Ok);
+                Assert.IsTrue(Register(lan, PushKinds.Fcm, Token1).Ok);
                 SetGate(lan, false);
                 Knock(a, lan);
                 WaitSent(f, 1);
                 Assert.AreEqual("https://www.googleapis.com/auth/firebase.messaging", f.GoogleScope);
                 Assert.AreEqual("https://fcm.googleapis.com/v1/projects/pawai-thu/messages:send", f.Sent[0].url);
                 JToken m = f.Sent[0].body["message"];
-                Assert.AreEqual(Fid1, (string)m["fid"]);
+                Assert.AreEqual(Token1, (string)m["token"]);
                 Assert.IsNull(m["notification"], "app tự dựng thông báo để tự tắt khi hết giờ");
                 Assert.AreEqual("HIGH", (string)m.SelectToken("android.priority"));
                 int ttl = int.Parse(((string)m.SelectToken("android.ttl")).TrimEnd('s'));
@@ -287,7 +287,7 @@ namespace PawAI.Server.Tests
                 MakeFriends(a, lan);
                 MakeFriends(a, mun);
                 Register(lan, PushKinds.Apns, Apns1, 11 * 60);   // 12:00 UTC là 23:00 ở chỗ chủ vườn
-                Register(mun, PushKinds.Fcm, Fid1, -60);
+                Register(mun, PushKinds.Fcm, Token1, -60);
                 SetGate(lan, false);
                 SetGate(mun, false);
                 Knock(a, lan);
@@ -309,7 +309,7 @@ namespace PawAI.Server.Tests
                 foreach (Player p in new[] { a, b, c, e }) MakeFriends(p, lan);
                 SetGate(lan, false);
 
-                Register(lan, PushKinds.Fcm, Fid1);
+                Register(lan, PushKinds.Fcm, Token1);
                 f.Answer = _ => ++n < 3 ? (503, "{}") : (200, "{}");
                 Knock(a, lan);
                 WaitSent(f, 3);

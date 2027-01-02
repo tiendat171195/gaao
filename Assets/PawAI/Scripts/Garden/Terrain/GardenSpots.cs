@@ -218,6 +218,11 @@ namespace PawAI.Garden
             new DressingSpot("Garden_Pots", new Vector2(-6.02f, -0.12f), 0f, new Vector2(0.3f, 0.3f), 0.34f),            // cạnh thùng hứng nước, góc nhà (25/12: nhường chỗ cạnh khay cho giỏ quả)
             new DressingSpot("Garden_WoodPile", new Vector2(-9.4f, -3.5f), -90f, new Vector2(0.72f, 0.3f), 1.15f),       // sát rào trái, quay mặt ra vườn
             new DressingSpot("Garden_BirdHouse", new Vector2(5.7f, -4.7f), 24f, new Vector2(0.1f, 0.1f), 1.9f),          // giữa bãi cỏ phía Nam hồ, xa chỗ bé đào
+            // 4 chỗ bày đồ theo mùa (G118): khối chặn cố định, model đổi theo mùa (SeasonAssets)
+            new DressingSpot("Season_0", new Vector2(-3.0f, 1.0f), 0f, new Vector2(0.4f, 0.36f), 1.2f),                   // giữa vườn, cạnh lối ra sân tập
+            new DressingSpot("Season_1", new Vector2(-5.6f, -4.2f), -14f, new Vector2(0.44f, 0.36f), 0.9f),               // bãi cỏ trước chòi ngủ
+            new DressingSpot("Season_2", new Vector2(5.1f, -2.8f), 16f, new Vector2(0.55f, 0.42f), 1.1f),                 // bờ nam hồ
+            new DressingSpot("Season_3", new Vector2(-4.5f, 10.6f), -8f, new Vector2(0.5f, 0.42f), 0.6f),                 // trên sân sau, giữa cối xay và sân tập
         };
 
         /// <summary>Cầu gỗ vồng bắc ngang suối (dọc trục X). Số trùng BRIDGE trong Tools/Blender/garden_build.py: mặt cầu bé đi khớp đúng ván.</summary>

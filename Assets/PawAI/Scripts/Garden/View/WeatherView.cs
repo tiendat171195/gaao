@@ -30,6 +30,9 @@ namespace PawAI.Garden.View
         /// <summary>Trời đang hiện (lấy mẫu mỗi nửa giây).</summary>
         public WeatherNow Now => _now;
 
+        /// <summary>Mùa máy chủ định (G112).</summary>
+        public PawAI.Core.YearSeason? SeasonNow => _weather?.SeasonNow;
+
         /// <summary>Độ mưa đang hiện 0..1 (đã chuyển mượt).</summary>
         public float Rain => _rain;
 

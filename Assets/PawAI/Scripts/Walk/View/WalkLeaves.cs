@@ -40,6 +40,10 @@ namespace PawAI.Walk.View
         public Vector3 Pull { get; set; }
         public float PullPower { get; set; }
 
+        /// <summary>Cánh hoa xuân bay ngang đường (cánh / giây). 0 = không.</summary>
+        public float Petals { get; set; }
+        private float _petal;
+
         public static WalkLeaves Create(Transform stage, WalkScene scene, int max)
         {
             var go = new GameObject("WalkLeaves");
@@ -84,12 +88,16 @@ namespace PawAI.Walk.View
             return new Crown { At = new Vector3(it.Pos.X, it.Pos.Y + h * it.Scale, it.Pos.Z), R = r * it.Scale, Rate = rate, Kind = it.Tree };
         }
 
+        /// <summary>Mùa xuân: phong đang ra lá non nên lá rụng cũng xanh (G112).</summary>
+        public static bool Young { get; set; }
+
         public static Color ColorOf(TreeKind k)
         {
             float v = Random.value;
             switch (k)
             {
                 case TreeKind.Cherry: return Color.Lerp(new Color(1f, 0.76f, 0.85f), new Color(1f, 0.92f, 0.95f), v);
+                case TreeKind.Maple when Young: return Color.Lerp(new Color(0.62f, 0.8f, 0.34f), new Color(0.8f, 0.9f, 0.5f), v);
                 case TreeKind.Maple: return Color.Lerp(new Color(0.86f, 0.3f, 0.12f), new Color(0.98f, 0.66f, 0.2f), v);
                 case TreeKind.Birch: return Color.Lerp(new Color(0.97f, 0.84f, 0.3f), new Color(0.72f, 0.8f, 0.32f), v * v);
                 case TreeKind.Willow: return Color.Lerp(new Color(0.6f, 0.78f, 0.38f), new Color(0.84f, 0.85f, 0.45f), v);
@@ -169,6 +177,18 @@ namespace PawAI.Walk.View
                         if (_trees.TryGetValue(Key(focus.x + x, focus.z + z), out List<Crown> list))
                             foreach (Crown c in list)
                                 if (c.Rate > 0f && (c.At.x - focus.x) * (c.At.x - focus.x) + (c.At.z - focus.z) * (c.At.z - focus.z) < Reach * Reach) _near.Add(c);
+            }
+            if (Petals > 0f)   // mùa xuân: cánh hoa từ đâu bay tới, qua đồng nào cũng có (G112)
+            {
+                _petal += dt * Petals;
+                for (int n = 0; _petal >= 1f && n < 6; n++)
+                {
+                    _petal -= 1f;
+                    Vector2 r = Random.insideUnitCircle * 5.5f;
+                    var at = new Vector3(focus.x + r.x - windDir.x * 2f, 0f, focus.z + r.y - windDir.z * 2f);
+                    at.y = _map.Height(at.x, at.z) + Random.Range(1f, 3.4f);
+                    Add(at, windDir * 0.8f, ColorOf(TreeKind.Cherry), 0.045f, Random.Range(8f, 12f));
+                }
             }
             float t = Time.time, blow = 1f + gust * Mathf.Max(0f, Mathf.Sin(t * 0.9f)) * 1.5f;
             if (_near.Count > 0)

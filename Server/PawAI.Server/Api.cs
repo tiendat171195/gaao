@@ -19,6 +19,7 @@ namespace PawAI.Server
     ///   GET  /                    kiểm tra máy chủ sống
     ///   GET  /v1/time             giờ máy chủ
     ///   GET  /v1/notices          thư gửi mọi người chơi (hòm thư)
+    ///   GET  /v1/season           lịch mùa của trời đất trong game
     ///   POST /v1/auth/guest       tạo tài khoản khách (giới hạn theo IP)
     ///   POST /v1/auth/redeem      nhập mã chuyển máy (giới hạn theo IP)
     ///   GET  /v1/me               hồ sơ + giờ + rank + bản lưu mới nhất          (cần đăng nhập)
@@ -50,6 +51,8 @@ namespace PawAI.Server
             SaveKeeper keeper = app.Services.GetRequiredService<SaveKeeper>();
             NoticeBoard board = app.Services.GetRequiredService<NoticeBoard>();
             app.MapGet("/v1/notices", () => Json(new NoticesReply { Items = board.Current(time.UtcNow) }));
+            SeasonBoard seasons = app.Services.GetRequiredService<SeasonBoard>();
+            app.MapGet("/v1/season", () => Json(new SeasonReply { Steps = seasons.Steps() }));
 
             app.MapPost("/v1/auth/guest", async (HttpContext ctx) =>
             {

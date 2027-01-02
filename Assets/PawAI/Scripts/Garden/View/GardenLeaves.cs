@@ -179,6 +179,37 @@ namespace PawAI.Garden.View
             }
         }
 
+        /// <summary>Mùa xuân: lá rụng là lá non + cánh hoa.</summary>
+        public bool Spring { get; set; }
+
+        private float _drift;
+
+        /// <summary>Cánh hoa từ đâu bay tới, băng ngang chỗ đang nhìn theo gió (`perSecond` cánh mỗi giây).</summary>
+        public void Drift(float dt, float perSecond)
+        {
+            if (perSecond <= 0f || _mesh == null) return;
+            _drift += dt * perSecond;
+            Camera cam = Camera.main;
+            while (_drift >= 1f)
+            {
+                _drift -= 1f;
+                int slot = -1;
+                for (int i = 0; i < _leaves.Length; i++)
+                    if (_leaves[i].State == DriftLeaf.Mode.Dead) { slot = i; break; }
+                if (slot < 0 || cam == null) return;
+                Vector3 f = cam.transform.forward, at = cam.transform.position + f * (f.y < -0.1f ? Mathf.Min(13f, cam.transform.position.y / -f.y * 0.8f) : 8f), wd = _scenery.WindDirection;
+                Vector2 r = Random.insideUnitCircle * 5f;
+                _seed++;
+                _leaves[slot] = new DriftLeaf
+                {
+                    Pos = new NVec3(at.x + r.x - wd.x * 2f, GardenGround.Height(at) + Random.Range(1.2f, 3.6f), at.z + r.y - wd.z * 2f),
+                    Vel = new NVec3(wd.x, 0f, wd.z) * 0.8f, Tumble = Random.Range(0f, 360f), TumbleSpeed = Random.Range(160f, 340f), Yaw = Random.Range(0f, 360f), Life = Random.Range(8f, 12f),
+                    State = DriftLeaf.Mode.Falling, Seed = _seed,
+                };
+                _color[slot] = LeafColor(TreeKind.Cherry);
+            }
+        }
+
         private void Spawn()
         {
             IReadOnlyList<TreeSpot> trees = _scenery.Trees;
@@ -213,10 +244,10 @@ namespace PawAI.Garden.View
                 State = DriftLeaf.Mode.Falling,
                 Seed = _seed,
             };
-            _color[slot] = LeafColor(tree.Kind);
+            _color[slot] = LeafColor(Spring && tree.Kind != TreeKind.Willow && Random.value < 0.5f ? TreeKind.Cherry : tree.Kind, Spring);
         }
 
-        private static Color LeafColor(TreeKind kind)
+        private static Color LeafColor(TreeKind kind, bool spring = false)
         {
             float v = Random.value;
             switch (kind)
@@ -225,6 +256,7 @@ namespace PawAI.Garden.View
                 case TreeKind.Birch: return v < 0.5f ? new Color(0.95f, 0.82f, 0.3f) : new Color(0.62f, 0.78f, 0.32f);
                 case TreeKind.Willow: return Color.Lerp(new Color(0.6f, 0.78f, 0.38f), new Color(0.82f, 0.84f, 0.42f), v);
                 default:
+                    if (spring) v = 1f;   // mùa xuân không có lá úa
                     if (v < 0.22f) return new Color(0.92f, 0.66f, 0.24f);   // lá vàng úa
                     if (v < 0.3f) return new Color(0.82f, 0.42f, 0.2f);     // lá đỏ cam
                     return Color.Lerp(new Color(0.36f, 0.6f, 0.22f), new Color(0.55f, 0.72f, 0.3f), Random.value);

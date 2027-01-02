@@ -154,6 +154,7 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 |---|---|
 | `GET /` | Kiểm tra máy chủ còn sống. |
 | `GET /v1/time` | Giờ máy chủ. |
+| `GET /v1/season` | Lịch mùa của game (không cần đăng nhập). |
 | `GET /v1/notices` | Thư gửi mọi người chơi (không cần đăng nhập). |
 | `POST /v1/auth/guest` | Tạo tài khoản khách. |
 | `POST /v1/auth/redeem` | Nhập mã chuyển máy. |
@@ -294,7 +295,31 @@ Cần cả 2 thứ: **máy chủ bản này** và địa chỉ máy chủ trong 
 
 **Lùi về máy chủ cũ:** bảng và cột mới nằm yên, lên lại bản mới thì bạn bè và tin nhắn còn nguyên.
 
-## 10. Giới hạn của giai đoạn thử nghiệm
+## 10. Đổi mùa trong game (GDD G112)
+
+Mùa áp cho mọi người chơi, cả vườn lẫn đi dạo. Máy người chơi nhận ở lần mở app sau, hoặc trong 10 phút nếu đang chơi. Không phải khởi động lại máy chủ.
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll season spring
+```
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll season summer 2027-05-01
+```
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll season list
+```
+
+```bash
+docker compose exec pawai dotnet PawAI.Server.dll season remove 2027-05-01
+```
+
+- 4 mùa: `spring`, `summer`, `autumn`, `winter`. Không ghi ngày là đổi ngay; có ngày thì đổi lúc 0 giờ sáng giờ Việt Nam ngày đó.
+- Hiện chỉ **mùa xuân** có cảnh riêng. Mùa khác chỉ đổi tỉ lệ nắng mưa tuyết (mùa đông nhiều tuyết).
+- Chưa đặt lần nào thì game là mùa xuân. Lịch nằm ở `/data/seasons.json`.
+
+## 11. Giới hạn của giai đoạn thử nghiệm
 
 - **File sao lưu có cả chữ.** File game tải lên gồm tên chủ, nhật ký, sổ kỷ niệm và 12 câu chat gần nhất với bé (đã vậy từ khi có sao lưu, để chuyển máy không mất trí nhớ của bé). Tin nhắn bạn bè nằm ở bảng `messages` (200 tin gần nhất mỗi cặp, hủy bạn là xóa). Phần kiểm chỉ đọc số, bảng `audits` và `ledgers` không có chữ nào của người chơi.
 - **Tài khoản khách mất nếu xóa app mà chưa lấy mã chuyển máy.** Đăng nhập Google / Apple làm sau. Trên iOS, có đăng nhập Google thì bắt buộc có thêm "Sign in with Apple".
@@ -316,7 +341,7 @@ Nhật ký lúc mở máy chủ có dòng `Thông báo đẩy: Android tắt, iP
 3. Chép file vào `Server/secrets/apns.p8`. Mở 3 dòng `PAWAI_APNS_...` trong `.env`, điền 2 mã trên, rồi `docker compose up -d --build`.
 4. Trong Unity bật menu **PawAI ▸ Thông báo đẩy iPhone** (có dấu tick), rồi build iOS lại. Chi tiết: `Docs/BUILD.md` mục 48.
 
-**Android** (cần 1 dự án Firebase, gói miễn phí là đủ; game cũng phải có thư viện `firebase-messaging`, **hiện chưa có**, xem `Docs/BUILD.md` mục 48):
+**Android** (cần 1 dự án Firebase, gói miễn phí là đủ; bản game từ 02/01/2027 đã có thư viện nhận, xem `Docs/BUILD.md` mục 48):
 
 1. console.firebase.google.com ▸ tạo dự án ▸ thêm app Android với tên gói `com.tiedee.pawai` ▸ tải `google-services.json`. Không cần bật Analytics.
 2. Project settings ▸ **Service accounts** ▸ **Generate new private key** ▸ tải file JSON.

@@ -41,6 +41,7 @@ namespace PawAI.Garden.View
         public WeatherNow Now;
         public float Wet;
         public bool Paused;
+        public PawAI.Core.YearSeason? SeasonNow;
     }
 
     public sealed class GardenSwimFx : MonoBehaviour

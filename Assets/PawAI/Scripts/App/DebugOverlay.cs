@@ -593,7 +593,7 @@ namespace PawAI.App
             if (!S.TryGet(out WeatherService weather)) return;
             Section("Thời tiết");
             WeatherNow now = weather.Now;
-            GUILayout.Label($"{weather.Forecast}{(now.Raining ? " · đang mưa" : "")}{(now.Rainbow ? " · cầu vồng" : "")} · " +
+            GUILayout.Label($"{weather.Forecast}{(now.Raining ? " · đang mưa" : now.Snowing ? " · đang rơi tuyết" : "")}{(now.Rainbow ? " · cầu vồng" : "")} · " +
                             $"mây {now.Cloud01:0.00} · đất ướt {weather.WetnessNow:0.00}{(weather.ForcedForDebug.HasValue ? " (ép)" : "")}", _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Thật", _button)) Force(weather, null, false);
@@ -604,6 +604,14 @@ namespace PawAI.App
             if (GUILayout.Button("Mây", _button)) Force(weather, WeatherKind.Cloudy, false);
             if (GUILayout.Button("Mưa phùn", _button)) Force(weather, WeatherKind.Drizzle, false);
             if (GUILayout.Button("Mưa rào", _button)) Force(weather, WeatherKind.Showers, false);
+            if (GUILayout.Button("Tuyết", _button)) Force(weather, WeatherKind.Snow, false);
+            GUILayout.EndHorizontal();
+            if (!S.TryGet(out SeasonService seasons)) return;
+            GUILayout.Label(SeasonCalendar.Name(seasons.Now) + (seasons.ForcedForDebug.HasValue ? " (ép)" : seasons.Steps.Count > 0 ? " (lịch máy chủ)" : " (chưa có lịch)"), _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Mùa thật", _button)) seasons.ForcedForDebug = null;
+            for (int i = 0; i < SeasonCalendar.Count; i++)
+                if (GUILayout.Button(SeasonCalendar.Name((YearSeason)i).Substring(4), _button)) seasons.ForcedForDebug = (YearSeason)i;
             GUILayout.EndHorizontal();
         }
 

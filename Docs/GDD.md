@@ -1763,6 +1763,15 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - AI bị ngắt / viết hỏng: không chọn bừa, 2 phút sau hỏi lại. Máy chưa có AI: chờ sống đủ 12 lúc rồi luật tự chọn, không có câu nói.
     - Không có màn liệt kê nết (giữ quyết định "không có màn đã học"): bạn tự nhận ra, hoặc hỏi lúc trò chuyện vì hồ sơ gửi AI có 2 nết mới nhất.
   - **Không cộng** sức đánh, Coin, giờ lớn. Tính nết đổi nhanh hơn lúc nhỏ nên phần "ý muốn" trong thang hệ (25%) và cách bé tự đánh cũng nghiêng theo nhanh hơn. Bộ kiểm của máy chủ (G105) không đổi.
+- **G110 — Đi dạo để ngắm cảnh, mỗi chuyến 1 khác** (02/01/2027, `WalkScenic`, `WalkWonders` (luật), `WalkWonderGen` (hình), `WalkWonderView`, `WalkPeekView`, `WalkStage.Extras`, `WalkHud`, test `WalkExtrasTests`, ảnh `Docs/art/76_di_dao_moi_chuyen.jpg`; Dat: "làm lại góc camera nữa, điều chỉnh các nút xuống góc dưới nhiều hơn để người dùng ngắm cảnh... nhiều tương tác hơn... tránh đi 1 lần là chán"):
+  - **Góc máy:** lùi xa, hạ thấp, bé ở 1/3 dưới màn, 2/3 trên là cây, đồi, trời. Để góc mặc định thì máy tự nghiêng chậm về phía có cảnh đẹp; kéo tay hay chọn góc khác thì máy nghe theo bạn. 6 góc sẵn đều chỉnh lại. Góc nhớ từ bản cũ bỏ 1 lần cho ai cũng thấy góc mới.
+  - **Nút:** 5 nút tròn nhỏ sát đáy: trái là Về nhà, Giục bé, Ném que; phải là Góc máy, Chụp ảnh. Không chạm 6 giây thì cả hàng mờ đi, chạm bất kỳ đâu là rõ lại. Tên cảnh chỉ hiện vài giây lúc tới vùng mới.
+  - **Điều lạ trên trời** (10 loại, mỗi chuyến tối đa 2, tránh loại vừa gặp): khinh khí cầu, diều, bong bóng, đèn trời, hạt bồ công anh, máy bay giấy, mưa sao băng, ô bay lúc mưa, sứa ánh sáng (từ 1 tem), cá voi mây (từ 3 tem). Chọn theo giờ và trời. Chạm vào thì mỗi loại đáp 1 kiểu.
+  - **Bạn tí hon** (12 bạn): nấp sau gốc cây, tảng đá, mỗi chuyến chỗ khác, thò ra thụt vào. Chạm trúng thì nhảy ra rồi nối đuôi theo bé tới hết chuyến (nhiều nhất 5). Chọn theo vùng, giờ, trời; 2 bạn hiếm cần 2 và 4 tem. Máy tự nghiêng về phía bạn đang nấp.
+  - **Ném que:** que bay ra chỗ trống phía trước, bé phóng ra nhặt, ngậm về. Có lúc làm đàn chim giật mình bay lên.
+  - **3 điều muốn ngắm:** mỗi chuyến 3 việc nhẹ nhàng trong 9 loại, 2 chuyến liền không trùng (trừ việc đầu). Đủ 3 thì được 1 con tem. Không đủ thì thôi, không mất gì, không đếm giờ, không Coin.
+  - **Sổ tay ▸ Đi dạo:** số tem, bạn tí hon (chưa gặp thì có gợi ý), điều lạ đã thấy.
+  - **Lưu:** thêm vào `WalkData`, file cũ vẫn đọc được.
   - **Chỗ chưa có:** đi dạo dùng nhịp riêng đã có (G51), loài khác mèo giữ bộ dáng lúc rảnh của loài. Công viên và thăm nhà: xem G111.
 - **G111 — Bé mang nét riêng ra công viên và nhà bạn** (02/01/2027, `PetWays.cs`, `PlayDate`, `PlayActor`, `ParkStage`, `VisitView`, test `PetWaysTests`, ảnh `Docs/art/77_gap_nhau_khac_tinh.jpg`; Dat chọn "Làm tiếp" khi được hỏi có làm nét riêng ở công viên và nhà bạn bè không)
   - **Người chơi khác cũng thấy đúng nét của bé:** thẻ bé gửi lên máy chủ có thêm 1 mã ngắn (tối đa 20 ký tự): 9 mức tính nết + các nết riêng (lúc nào, cử chỉ gì). Không có lời bé nói, ký ức, câu chuyện hay giờ giấc của chủ. Máy chủ chỉ cho qua mã đúng khuôn. Vé tìm trận 1vs1 không kèm mã này.
@@ -1786,6 +1795,21 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Bé hàng xóm** của game: nét cố định theo mã DNA, máy tự tính nên không cần máy chủ mới. Tự rủ trò mình thích, bé lười đứng nghỉ lâu.
   - **Bản cũ:** máy chủ cũ bỏ qua mã, game cũ không gửi mã: bé đó đi dáng chung như trước, không lỗi. Bản mạng giữ 10.
   - Không đổi điểm thân, vui, năng lượng, Coin, sức đánh.
+- **G112 — Mùa do máy chủ định, nắng mưa tuyết, ngày đêm đổi cả vườn và đường dạo; mùa xuân trước** (02/01/2027, `SeasonData`, `SeasonBoard` (máy chủ), `WeatherService`, `Atmosphere`, `SpringGen`, `SeasonView`, `WalkWonders`, test `SeasonTests`, `WalkExtrasTests`, ảnh `Docs/art/86_mua_xuan.jpg`; Dat: "Làm phần đi dạo có thay đổi tùy theo ngày nữa, ban ngày ban đêm khác nhau, nắng mưa tuyết khác nhau. Mùa trong game do server quy định, ảnh hưởng cả vườn và đi dạo. Làm phần mùa xuân trước"):
+  - **Mùa:** máy chủ giữ lịch mùa (đổi ngay hoặc hẹn ngày bằng lệnh `season`), game tải về và nhớ, mất mạng vẫn đổi đúng ngày. Chưa nối được máy chủ lần nào, hoặc máy chủ chưa đặt lịch: mùa xuân. Hạ, thu, đông hiện chỉ đổi tỉ lệ nắng mưa tuyết, **chưa có cảnh riêng**.
+  - **Mùa xuân (vườn + đường dạo):** cỏ non lấm tấm hoa, cây lá tròn trổ hoa, phong ra lá non; khóm uất kim hương, thủy tiên, dạ lan hương ven lối; cánh hoa bay ngang; chim én lượn ban ngày lúc không mưa tuyết; bướm đông gấp rưỡi. Màn đấu và leo tháp không theo mùa.
+  - **Tuyết:** kiểu trời thứ 5. Xuân 8%, đông 34% số ngày. Hạt tuyết bay, mặt đất trắng dần, cây cỏ đọng tuyết, bé in dấu chân. Tuyết ngừng thì tan dần. Không tính là mưa (không tưới vườn, không cần lá che).
+  - **Đi dạo theo lúc:**
+
+    | Lúc | Điều lạ trên trời | Bạn tí hon | Chạm / việc muốn làm |
+    |---|---|---|---|
+    | Ngày xuân | Lốc hoa đào, Cờ cá chép | Nụ Đào | chạm lốc cho hoa tung |
+    | Đêm xuân | Hoa đêm phát sáng | Hoa Quỳnh | chạm cỏ: đom đóm bay lên; nối 3 ngôi sao (đêm quang) |
+    | Mưa | Giọt mưa biết hát | Ếch Lá (cả lúc vừa tạnh) | chạm đất cho nước bắn |
+    | Có tuyết | Bông tuyết khổng lồ | Tuyết Tròn | tung bột tuyết, rũ tuyết khỏi cây, ném cầu tuyết thay que |
+
+  - Thứ chỉ có đúng mùa thì dễ gặp hơn. Trời tuyết không có diều, bong bóng, máy bay giấy, khinh khí cầu (lúc đang rơi). Câu tả trời lúc ra cổng ghép theo giờ, mùa, thời tiết.
+  - Tổng cộng nay có 15 điều lạ, 16 bạn tí hon, 12 kiểu việc muốn làm. Luật đi dạo giữ nguyên: không thua, không giờ, không Coin.
 - **G113 — Cờ ca-rô vẽ trên đất vườn** (02/01/2027, `BoardMind.cs`, `PlayDate.Board.cs`, `BoardBed.cs`, `BoardView`, test `BoardPlayTests`, ảnh `Docs/art/81_co_ca_ro.jpg`; Dat: "Làm thêm trò tic tac toe khi bé qua vườn nhau, vẽ ô trên đất của vườn. Bé chơi bằng brain ai của mình, tùy bé thông minh hay ko"; số G112 để cho phần mùa và thời tiết)
   - **Ở đâu:** nút thứ 7 **Cờ ca-rô** lúc thăm vườn nhà bạn; 2 bé tò mò cũng tự rủ nhau chơi. Công viên chưa có.
   - **Diễn biến:** 2 bé cào cỏ ra một khoảng đất trên bãi cỏ trước sân đá, mỗi bé kẻ 2 đường, rồi thay nhau đi tới ô mình chọn vạch X (bé nhà mình) / O (bé bạn), quay về chỗ cho bạn kia nghĩ. Đủ 3 nét thì bé thắng chạy gạch ngang cả hàng. Bé hiếu thắng / hiếu động mà thua thì đòi gỡ, tối đa 3 ván. Một ván khoảng 30 tới 40 giây. Chơi xong cỏ mọc trùm lại; đổi trò giữa chừng thì cỏ mọc nhanh.
@@ -1870,14 +1894,15 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Mọi máy thấy cùng 1 cảnh:** cùng hạt ngẫu nhiên thì diễn ra y như nhau (như công viên, G108), nước cờ gửi qua máy chủ. Vào xem giữa ván cũng thấy đúng bàn cờ.
   - **Hàng xóm của game** cũng theo cổng: có nhà đóng cổng vài giờ, trả lời lời xin trong vài giây nếu đang chơi. Cổng mình mở: họ tự ghé, nhiều nhất 2 bé cùng lúc và 8 lượt mỗi ngày, mỗi lượt 2,5 đến 5 phút, nhường chỗ khi bạn thật qua. Cổng đóng: cả ngày chỉ xin 2 lần.
   - **Không mở thêm đường cày:** tiếp khách không có Coin, giờ lớn, Elo. Bé vui lên chung trần mỗi ngày với công viên và tốn sức như thường. Điểm thân giữ trần mỗi ngày của G103.
-- **G117 — Báo về điện thoại khi có bạn xin qua chơi** (02/01/2027, `Online/{Push,VisitPush}.cs`, `App/MobilePushTokens.cs`, máy chủ `Push.cs`, `GameStore.Push.cs`, `GoogleAccount.cs`; test `VisitPushTests`, `PushTests`; Dat: "Làm thông báo", trả lời câu hỏi làm thêm thông báo trên điện thoại vì không mở game thì lời xin dễ hết hạn)
+- **G117 — Báo về điện thoại khi có bạn xin qua chơi** (02/01/2027, `Online/{Push,VisitPush}.cs`, `App/MobilePushTokens.cs`, `Editor/PushGradle.cs`, `Editor/Android~/PawPush.java`, máy chủ `Push.cs`, `GameStore.Push.cs`, `GoogleAccount.cs`; test `VisitPushTests`, `PushTests`; Dat: "Làm thông báo", trả lời câu hỏi làm thêm thông báo trên điện thoại vì không mở game thì lời xin dễ hết hạn)
   - **Khi nào báo:** cổng đóng, bạn thật gửi lời xin, chủ vườn không ở trong game. Máy chủ đợi 10 giây rồi mới gửi, để người đang chơi không bị báo thừa và người xin đổi ý thì thôi. Hàng xóm của game không bao giờ báo về máy.
   - **Chữ:** tiêu đề luôn là "Có bạn xin qua chơi". Nội dung: "“Na” và 1 bạn nữa xin dắt bé qua vườn. Trả lời trước 14:35 nhé." Giờ theo máy của chủ vườn. Chạm vào thì mở game, cờ hòm thư đang dựng sẵn.
   - **Không báo muộn:** thông báo mang đúng hạn 15 phút của lời xin. Máy tắt nguồn hay mất mạng quá giờ thì Google, Apple bỏ luôn. Lời xin còn dưới 1 phút cũng không gửi. Mở game là mọi thông báo đang hiện tự xóa.
   - **Không làm phiền:** cùng 1 bạn nhiều nhất 1 lần mỗi giờ dù xin bao nhiêu lần; cả vườn 4 lần mỗi giờ, 10 lần mỗi ngày; lời xin sau thay thông báo trước; đêm 22:00 tới 08:00 im (như G14). Lời xin vẫn vào hòm thư như thường.
   - **Quyền và công tắc:** dùng chung lần xin quyền của G14, không hỏi thêm. Cài đặt có hàng riêng **Bạn xin qua chơi**, ban đầu theo công tắc **Nhắc chăm bé**; tắt cái này không ảnh hưởng cái kia. Máy chủ chưa gửi được tới máy này thì hàng đó ẩn đi.
   - **Tên do người khác đặt** được lọc còn chữ, số, hình cảm xúc, luôn nằm trong ngoặc kép, để không giả làm lời của game hay chèn địa chỉ web.
-  - **Cần cài thêm:** khóa của Apple (iPhone) và Firebase (Android), xem `Server/README.md` mục 12. Android còn cần thư viện `firebase-messaging`, chưa thêm vì là gói ngoài, chờ Dat quyết.
+  - **Cần cài thêm:** khóa của Apple (iPhone) và Firebase (Android), xem `Server/README.md` mục 12. Android dùng thư viện `firebase-messaging` của Google (Dat 2/1: "Thêm thư viện").
+  - **Android tự dựng thông báo** (máy chủ chỉ gửi dữ liệu): hết hạn lời xin thì thông báo tự biến mất, tới trễ thì không hiện, đang mở game thì im. Kênh riêng tên "Bạn bè", tắt được trong Cài đặt của máy mà không tắt phần nhắc chăm bé. iPhone do Apple hiện nên thông báo đã hiện thì nằm đó tới khi mở game, trong chữ có ghi giờ hết hạn. Máy không có Google Play thì không có loại thông báo này.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
@@ -1909,3 +1934,15 @@ Cột "Trên model mèo" là thứ người chơi thấy từ 24/12/2026 (G67).
 | Ánh Sáng | cao thanh, chân mảnh | kem trắng xù, 1 sừng vàng phát sáng, chóp lông vàng |
 | Thép | chắc nịch, chân to | xám bạc sọc như giáp, 2 sừng kim loại, tai tròn |
 | Bóng Tối | thon dài | tím đen, sọc tím phát sáng, 3 sừng dài, mắt đỏ |
+
+- **G118 — Bảng mùa: cây nào, model nào dùng cho mùa nào** (Dat 02/01/2027: "Đánh dấu rõ cây nào, vật model 3d nào dùng cho mùa nào"; `Garden/Scenery/SeasonAssets.cs`, bảng đọc: `Docs/SEASON_ASSETS.md`)
+  - **Một nơi duy nhất:** mỗi cây, hoa, model ghi mùa có mặt, mùa chính và dáng từng mùa. Món không ghi là dùng quanh năm. Game đọc thẳng bảng này; dáng chưa làm thì bảng ghi rõ "chưa làm".
+  - **16 vật phẩm 3D mới** (ảnh `Docs/art/87_mau_vat_pham_4_mua.jpg`, trong vườn `88_...`), mỗi mùa 4 món:
+
+    | Xuân | Hè | Thu | Đông |
+    |---|---|---|---|
+    | chậu quất, tổ chim, xe chở hoa, chậu mai vàng | hướng dương, dưa hấu, ô che nắng, bể phao | đèn ông sao, chậu cúc, rơm và bí ngô, đống lá phong | cây thông đèn, mai đỏ, người tuyết, xe trượt |
+
+  - **Bày ở đâu:** vườn 4 chỗ cố định; đường dạo 12 chỗ cạnh lối, bụi hoa chừa khoảng quang để thấy từ xa. Chỉ để ngắm, không Coin, không mua bán.
+  - **Mới làm đủ cảnh cho mùa xuân.** Hè, thu, đông mới có 4 món riêng; cây lá các mùa đó chưa đổi màu.
+  - **Thêm mùa sau này:** thêm tên mùa ở `SeasonData.cs`, rồi thêm 4 dòng trong bảng. Vườn, đường dạo, tài liệu tự theo.

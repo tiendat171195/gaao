@@ -39,6 +39,9 @@ namespace PawAI.Online
         /// <summary>Giờ máy chủ − giờ máy lần đồng bộ gần nhất (giây), dùng ngay lúc mở app khi chưa kịp đồng bộ.</summary>
         public double ClockOffsetSeconds;
 
+        /// <summary>Lịch mùa máy chủ gửi lần gần nhất (GDD G112): mở game lúc mất mạng vẫn đúng mùa. null = chưa từng nhận.</summary>
+        public List<SeasonStep> Seasons;
+
         /// <summary>Bản Dev: địa chỉ máy chủ gõ ở bảng DEV (trống = dùng địa chỉ trong bản build).</summary>
         public string ServerUrlOverride;
     }
@@ -284,6 +287,7 @@ namespace PawAI.Online
                 _uploadIn = _cfg.UploadEverySeconds;
                 SetState(OnlineState.Online);
                 FetchNotices();
+                FetchSeason();
                 _log.Info("[PawAI] Đã nối máy chủ " + _api.BaseUrl + " · " + _account.Name + " · lệch giờ " +
                           _clock.OffsetSeconds.ToString("0.0") + " giây");
                 if (_account.NeedsDownload) DownloadForRestart(null);
@@ -301,6 +305,32 @@ namespace PawAI.Online
             _api.Notices(r =>
             {
                 if (r.Ok && r.Value?.Items != null) Mail.Receive(r.Value.Items);
+            });
+        }
+
+        private SeasonService _seasons;
+
+        /// <summary>Mùa trong game (GDD G112). Gắn vào là nhận ngay lịch đã nhớ. null = không theo mùa (test, công cụ).</summary>
+        public SeasonService Seasons
+        {
+            get => _seasons;
+            set
+            {
+                _seasons = value;
+                _seasons?.Receive(_account.Seasons);
+            }
+        }
+
+        /// <summary>Lịch mùa của máy chủ: tải cùng nhịp với hòm thư. Máy chủ cũ chưa có đường này (404) thì giữ lịch đang nhớ.</summary>
+        private void FetchSeason()
+        {
+            if (_seasons == null) return;
+            _api.Season(r =>
+            {
+                if (!r.Ok || r.Value?.Steps == null) return;
+                if (!_seasons.Receive(r.Value.Steps) && _account.Seasons != null) return;
+                _account.Seasons = new List<SeasonStep>(_seasons.Steps);
+                SaveAccount();
             });
         }
 
@@ -324,6 +354,7 @@ namespace PawAI.Online
         private void SyncTime()
         {
             FetchNotices();
+            FetchSeason();
             _api.Time(r =>
             {
                 if (!r.Ok || r.Value == null) return;

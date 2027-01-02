@@ -176,6 +176,12 @@ namespace PawAI.Online
         public List<PawAI.Core.Notice> Items;
     }
 
+    /// <summary>GET /v1/season: lịch mùa của trời đất trong game, cũ trước. Trống = mùa xuân.</summary>
+    public sealed class SeasonReply
+    {
+        public List<PawAI.Core.SeasonStep> Steps;
+    }
+
     /// <summary>GET /v1/me: hồ sơ + giờ máy chủ + rank (đã tính sang mùa) + bản lưu game mới nhất trên máy chủ.</summary>
     public sealed class MeReply
     {

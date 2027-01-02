@@ -158,6 +158,8 @@ namespace PawAI.Walk.View
             }
             if (ph == WalkPhase.AtNook) AtNook(dt);
             Vector3 ahead = _pet.Stand + new Vector3(_runner.Facing.X, 0f, _runner.Facing.Y) * 4f;
+            if (_leaves != null) _leaves.Petals = _sky.Petals;
+            WalkLeaves.Young = _sky.Spring > 0.5f;
             _leaves?.Step(dt, ahead, _sky.WindDirection, _sky.Wind, _sky.Gust);
             _life?.Step(dt, _runner.Edge, _runner.S, _pet.Stand, new Vector2(_runner.Facing.X, _runner.Facing.Y));
             UpdateGlance(dt);

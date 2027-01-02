@@ -135,6 +135,7 @@ namespace PawAI.Server
             builder.Services.AddSingleton<PvpHub>();
             builder.Services.AddSingleton<ReceiptVerifier>();
             builder.Services.AddSingleton(new NoticeBoard(NoticeBoard.FileFor(opt.DbPath)));
+            builder.Services.AddSingleton(new SeasonBoard(SeasonBoard.FileFor(opt.DbPath)));
             builder.Services.AddRateLimiter(o =>
             {
                 o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

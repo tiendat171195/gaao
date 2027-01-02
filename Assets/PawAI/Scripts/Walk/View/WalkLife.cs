@@ -93,7 +93,7 @@ namespace PawAI.Walk.View
                 _blooms.Add(it.Pos + new NVec3(0f, Mathf.Clamp(h * 0.92f, 0.12f, 1.4f), 0f));
             }
             Material card = AtmosphereTex.Card("Walk_Butterflies", AtmosphereTex.Butterflies, 0.35f);
-            int flies = _low ? 3 : MaxButterflies;
+            int flies = _low ? 3 : MaxButterflies * 3 / 2;   // mùa xuân đông gấp rưỡi (Atmosphere)
             if (card != null && _blooms.Count > 0)
             {
                 _wings = QuadBatch.Create(transform, "WalkButterflies", card, flies * GardenButterflies.Quads).Local();

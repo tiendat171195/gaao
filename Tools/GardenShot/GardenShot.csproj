@@ -48,6 +48,8 @@
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/DayNightView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenAtmosphere.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenButterflies.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/SeasonView.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/SeasonProps.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenLeaves.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenWaterfallFx.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenDragonflies.cs" />
@@ -91,6 +93,8 @@
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkLeaves.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkRipples.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkLife.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkWonderView.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkPeekView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkTouch.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkScent.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkRainLeaf.cs" />
