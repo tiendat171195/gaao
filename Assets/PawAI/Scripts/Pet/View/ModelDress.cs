@@ -62,6 +62,7 @@ namespace PawAI.Pet.View
             CoatDress coat = CoatDress.Prepare(go, file, dna, stage, form, style, b);   // lúc xương còn dáng gốc, trước khi DNA co giãn xương
             Color fur = Paint(go, file, dnaFur, formModel, stage, form, b, coat);
             if (coat?.Body != null) b.Fur = FurShell.Attach(coat.Body, coat.FurTile, b);   // sau khi da đã có đủ màu: lông chép số từ da
+            if (coat != null) b.Whiskers = coat.Whisk(b, go.layer);
             if (coat == null) ModelLids.Attach(b, file, fur);   // không có bộ lông DNA: mắt vẽ sẵn trong ảnh, chớp bằng tấm mí rời
             b.FaceRest = HeadAim.FaceRest(ModelLids.DataFor(file));   // Dat 17/12: model Teen+ gen sẵn đầu ngoái trái — đo từ 2 mắt để bù
             Shape(b, body, parent, ModelCatalog.ExtraGirth(stage, fileStage), coat?.Morph ?? MorphLook.For(dna, stage, form, style));
@@ -223,7 +224,7 @@ namespace PawAI.Pet.View
                 list.Add(t);
                 rots.Add(Quaternion.Inverse(space.rotation) * t.rotation);
                 foreach (Transform c in t)
-                    if (b.Bones.TryGetValue(c.name, out Transform same) && same == c) Walk(c, t.name);
+                    if (!c.name.StartsWith(HeadRig.Mark, System.StringComparison.Ordinal) && b.Bones.TryGetValue(c.name, out Transform same) && same == c) Walk(c, t.name);
             }
             if (b.Root != null) Walk(b.Root, null);
             Transform head = b.Bone(SpeciesBones.Head);

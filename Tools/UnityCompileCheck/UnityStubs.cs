@@ -363,6 +363,7 @@ namespace UnityEngine
     {
         public void Clear() { }
         public void SetFloat(string name, float value) { }
+        public void SetFloat(int nameID, float value) { }
         public void SetVector(string name, Vector4 value) { }
         public void SetVector(int nameID, Vector4 value) { }
         public void SetColor(string name, Color value) { }

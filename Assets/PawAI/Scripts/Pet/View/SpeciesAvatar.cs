@@ -1210,6 +1210,7 @@ namespace PawAI.Pet.View
                 foreach (Material m in _built.PaintedEyes)
                     if (m != null) m.SetFloat("_EyeGlow", _built.EyeGlow + 2.2f * glow);
             }
+            if (_gaze != null) _built.Whiskers?.Tick(WhiskerSway.MoodOf(_gaze.Alert, _gaze.Happy, _gaze.Tired, _cm.EyeOpen), transform.position.y, Time.deltaTime);
             ApplyPupils();
             ApplyTint();
             ApplyWet();
@@ -1379,7 +1380,7 @@ namespace PawAI.Pet.View
             _gaze.Happy = Mathf.Max(_petted, 0.5f * Mathf.Clamp01(_look.Bounce)) * (1f - fight);
             _gaze.Tired = Mathf.Clamp01(Mathf.Max(_look.Droop, _look.Sick)) * (1f - fight);
             _gaze.Step(dt);
-            ModelLids.Look(_built, _gaze);
+            ModelLids.Look(_built, _gaze, _cm != null ? ModelPose.MouthOpen(_cm.Rig, _jawI) : 0f);
         }
 
         private EyeGaze _gaze;

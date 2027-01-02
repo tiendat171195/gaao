@@ -35,6 +35,9 @@ namespace PawAI.Pet.View
             /// <summary>Lớp lông bay của model 3D (<see cref="FurShell"/>); null = model không mọc lông.</summary>
             public FurShell Fur;
 
+            /// <summary>Râu vẽ bằng code (<see cref="WhiskerView"/>); null = model không mọc râu.</summary>
+            public WhiskerView Whiskers;
+
             /// <summary>Bán kính sọ (m, theo bản vẽ) + tâm sọ local theo xương đầu — gắn phụ kiện vừa đầu.</summary>
             public float HeadRadius = 0.2f;
             public Vector3 HeadCenter;
@@ -68,6 +71,9 @@ namespace PawAI.Pet.View
             public System.Numerics.Quaternion FaceRest = System.Numerics.Quaternion.Identity;
 
             public Transform Bone(string name) => name != null && Bones.TryGetValue(name, out Transform t) ? t : null;
+
+            /// <summary>Mốc ghép file mí mắt vào model (đầu, chóp đầu, mõm) ở chỗ gốc trong file FBX: khớp thật có thể đã dời lúc nhập (HeadRig).</summary>
+            public Transform Mark(string name) => Bone(HeadRig.Mark + name) ?? Bone(name);
         }
 
         private static MeshShape _capsule, _cylinder;

@@ -16,7 +16,8 @@ namespace PawAI.EditorTools
         // 3 (Dat 22/12): bật Read/Write — bóng mờ lúc lướt né / đỡ đòn trên tháp chụp lưới bé bằng BakeMesh, bản build đọc được lưới
         // 4 (24/12): lật lại mảng lưới quay mặt vào trong (Cat_Ultimate_Water: thân thủng, nhìn xuyên vào ruột)
         // 5 (24/12): đặt lại khuỷu / gối / cổ chân đúng chỗ (PawAI.Pet.LegRig), làm mượt trọng số da (SkinSmooth), thêm xương thịt mềm (SoftFlesh)
-        public override uint GetVersion() => 6;
+        // 7 (2/1): đặt lại khớp cổ / đầu / hàm / tai và trọng số da đầu (PawAI.Pet.HeadRig): Ultimate có khớp đầu nằm trong ngực, sừng dính vào tai
+        public override uint GetVersion() => 7;
 
         private void OnPreprocessModel()
         {
@@ -38,7 +39,7 @@ namespace PawAI.EditorTools
             foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) TidyTail(r, root.transform);
 
             foreach (var (mesh, _) in parts) FixInsideOut(mesh);
-            foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) SharpenRig(r, root.transform);
+            foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) SharpenRig(r, root.transform, System.IO.Path.GetFileNameWithoutExtension(path));
 
             // khung chung cho mọi mảnh lưới của con thú (mắt, thân... cùng một hệ tọa độ)
             var verts = new List<Vector3>();
@@ -83,6 +84,9 @@ namespace PawAI.EditorTools
             var pos = new System.Numerics.Vector3[v.Length];
             for (int i = 0; i < pos.Length; i++) pos[i] = N(v[i] * unit);
             int[] all = mesh.triangles;   // mọi mảnh vật liệu nối tiếp nhau, đúng thứ tự subMesh
+            var nrm = new System.Numerics.Vector3[n != null ? n.Length : 0];
+            for (int i = 0; i < nrm.Length; i++) nrm[i] = N(n[i]);
+            if (PawAI.Pet.MeshWinding.Sound(pos, all, nrm)) return;
             int flipped = PawAI.Pet.MeshWinding.Repair(pos, all);
             if (flipped == 0) return;
             for (int s = 0, at = 0; s < mesh.subMeshCount; s++)
@@ -94,10 +98,8 @@ namespace PawAI.EditorTools
             }
             if (n != null && n.Length == v.Length)
             {
-                var nn = new System.Numerics.Vector3[n.Length];
-                for (int i = 0; i < nn.Length; i++) nn[i] = N(n[i]);
-                PawAI.Pet.MeshWinding.FixNormals(pos, all, nn);
-                for (int i = 0; i < nn.Length; i++) n[i] = new Vector3(nn[i].X, nn[i].Y, nn[i].Z);
+                PawAI.Pet.MeshWinding.FixNormals(pos, all, nrm);
+                for (int i = 0; i < nrm.Length; i++) n[i] = new Vector3(nrm[i].X, nrm[i].Y, nrm[i].Z);
                 mesh.normals = n;
             }
             Debug.Log("[PawAI] " + mesh.name + ": lật lại " + flipped + " mặt quay vào trong");
@@ -162,7 +164,7 @@ namespace PawAI.EditorTools
         ///  3. thêm 5 xương thịt mềm (bụng, ngực, mông, 2 má) để da rung rinh khi bé đi, nhảy, đáp (SoftFlesh).
         /// Tính trong khung gốc của model (mét, Y lên, mặt nhìn +Z). Tools/PetPreview làm đúng các bước này nên ảnh xem trước = game.
         /// </summary>
-        private static void SharpenRig(SkinnedMeshRenderer r, Transform root)
+        private static void SharpenRig(SkinnedMeshRenderer r, Transform root, string model)
         {
             Mesh mesh = r.sharedMesh;
             Transform[] bones = r.bones;
@@ -206,6 +208,8 @@ namespace PawAI.EditorTools
                 Move(leg.Hock, leg.HockAt);
                 Move(leg.Foot, leg.FootAt);
             }
+            // 1b. khớp đầu: đặt theo mặt thật, chia lại da đầu / cổ / ngực / hàm / tai
+            int headJoints = FitHead(model, root, pos, mesh.triangles, idx, w, names, At, Move, moved);
             void Move(int bone, System.Numerics.Vector3 to)
             {
                 if (bone < 0) return;
@@ -253,7 +257,58 @@ namespace PawAI.EditorTools
             mesh.boneWeights = Write(idx, w);
             mesh.bindposes = bind;
             r.bones = bones;
-            Debug.Log("[PawAI] " + mesh.name + ": chỉnh " + fixedLegs + " chân, làm mượt da " + smooth + " đỉnh, thêm " + soft.Count + " xương thịt mềm");
+            Debug.Log("[PawAI] " + mesh.name + ": chỉnh " + fixedLegs + " chân, " + headJoints + " khớp đầu, làm mượt da " + smooth + " đỉnh, thêm " + soft.Count + " xương thịt mềm");
+        }
+
+        /// <summary>
+        /// Chạy <see cref="PawAI.Pet.HeadRig"/>: 2 mắt lấy từ file mí (Resources/Pets/Lids/tên.txt), ghép vào model bằng 3 mốc đầu – chóp đầu – mõm.
+        /// 3 mốc đó được giữ lại tại chỗ cũ (mark_*) vì lúc chơi mí mắt, râu, bộ lông còn ghép theo chúng. Trả số khớp đã dời.
+        /// </summary>
+        private static int FitHead(string model, Transform root, System.Numerics.Vector3[] pos, int[] tris, int[] idx, float[] w, List<string> names,
+                                   System.Func<int, Vector3> at, System.Action<int, System.Numerics.Vector3> move, Dictionary<Transform, Vector3> moved)
+        {
+            string file = "Assets/PawAI/Resources/Pets/Lids/" + model + ".txt";
+            if (!System.IO.File.Exists(file)) return 0;
+            PawAI.Pet.EyeLidData lids = PawAI.Pet.EyeLidData.Parse(System.IO.File.ReadAllText(file), out string err);
+            if (lids == null || lids.Eyes.Count != 2)
+            {
+                Debug.LogWarning("[PawAI] " + model + ": không đọc được file mí mắt, để nguyên khớp đầu. " + err);
+                return 0;
+            }
+            var nodes = new Dictionary<string, Transform>();
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) nodes[t.name] = t;
+            System.Numerics.Vector3? Joint(string n)
+            {
+                int i = names.IndexOf(n);
+                if (i >= 0) return N(at(i));
+                return nodes.TryGetValue(n, out Transform t) ? N(root.InverseTransformPoint(t.position)) : (System.Numerics.Vector3?)null;
+            }
+            string[] refs = PawAI.Pet.EyeLidData.RefBones;
+            var to = new System.Numerics.Vector3[refs.Length];
+            for (int i = 0; i < refs.Length; i++)
+            {
+                System.Numerics.Vector3? p = Joint(refs[i]);
+                if (!p.HasValue) return 0;
+                to[i] = p.Value;
+            }
+            if (!PawAI.Pet.EyeLidData.TryFit(lids.Refs[refs[0]], lids.Refs[refs[1]], lids.Refs[refs[2]], to[0], to[1], to[2], out PawAI.Pet.EyeLidData.Fit fit)) return 0;
+            Dictionary<string, System.Numerics.Vector3> plan = PawAI.Pet.HeadRig.Refit(pos, tris, idx, w, names, Joint, fit.Point(lids.Eyes[0].Center), fit.Point(lids.Eyes[1].Center),
+                                                                                       fit.Direction(lids.Eyes[0].Normal) + fit.Direction(lids.Eyes[1].Normal));
+            if (plan.Count == 0) return 0;
+            Transform head = nodes[PawAI.Pet.SpeciesBones.Head];
+            for (int i = 0; i < refs.Length; i++)
+            {
+                Transform m = new GameObject(PawAI.Pet.HeadRig.Mark + refs[i]).transform;
+                m.SetParent(head, false);
+                m.position = root.TransformPoint(new Vector3(to[i].X, to[i].Y, to[i].Z));
+            }
+            foreach (KeyValuePair<string, System.Numerics.Vector3> k in plan)
+            {
+                int i = names.IndexOf(k.Key);
+                if (i >= 0) move(i, k.Value);
+                else if (nodes.TryGetValue(k.Key, out Transform t)) moved[t] = root.TransformPoint(new Vector3(k.Value.X, k.Value.Y, k.Value.Z));
+            }
+            return plan.Count;
         }
 
         private static void Read(BoneWeight[] bw, int[] idx, float[] w)

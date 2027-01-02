@@ -288,6 +288,7 @@ namespace PawAI.Pet.View
             cm.Update(Time.deltaTime);
             Live.Pos = N(transform.position);
             Live.Yaw = yaw;
+            PetPreview.Film.StepWhiskers(Live, Live.Pos, yaw, Time.deltaTime);
             Sway = Live.Sway.Step(Live.Pos + MotionMath.Rotate(MotionMath.Euler(0f, yaw, 0f), cm.RootPos), Time.deltaTime);
         }
 

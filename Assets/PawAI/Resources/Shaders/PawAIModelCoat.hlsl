@@ -41,11 +41,11 @@ CBUFFER_START(UnityPerMaterial)
     half4 _EyeLook;
     float4 _EyeTurn;     // hướng đầu lúc này: quaternion toạ độ nghỉ → thế giới (SpeciesAvatar đặt mỗi khung)
     float4 _EyeGaze;     // tâm mống mắt lệch trong khe mắt: mắt 0 (x, y), mắt 1 (x, y) — EyeGaze.cs
-    half4 _EyeLids;      // mí trên hạ, mí dưới đẩy lên (phần của nửa mắt), 0, 0
+    half4 _EyeLids;      // mí trên hạ, mí dưới đẩy lên (phần của nửa mắt), miệng há 0..1, 0
     half _EyeGlow;
     half _Close;
     float4 _NosePos;
-    half4 _NoseColor;
+    half4 _NoseColor;    // a = cỡ mũi / cỡ mặt (đổi toạ độ mũi sang toạ độ đường miệng)
 #if defined(PAWAI_FUR)
     float _Shell;        // lớp vỏ thứ mấy: 0 = sát da .. 1 = đầu sợi
     float _FurLen;       // hệ số dài sợi (cỡ bé; lông ướt / bẩn thì bết ngắn lại)
@@ -59,6 +59,15 @@ CBUFFER_END
 half4 _PawAICineKey;    // rgb đèn chính, a = mức 0..1
 half4 _PawAICineRim;    // rgb viền sáng
 float4 _PawAICineDir;   // hướng tới đèn chính (thế giới)
+
+// Lòng miệng (0..1) tại điểm nghỉ R: dải giữa môi trên và hàm dưới, chỗ da bị kéo giãn khi hàm hạ xuống. Miệng ngậm thì 0.
+half MouthGap(float3 R, out half tongue)
+{
+    float3 d = (R - _NosePos.xyz) * (_NosePos.w * _NoseColor.a), ax = normalize(float3(_EyePos1.x - _EyePos0.x, 0.0, _EyePos1.z - _EyePos0.z));
+    float side = abs(dot(d, ax)), deep = abs(dot(d, cross(ax, float3(0, 1, 0)))), down = -d.y - (0.29 + 0.12 * smoothstep(0.0, 0.34, side));
+    tongue = (half)(smoothstep(0.025, 0.055, down) * smoothstep(0.17, 0.09, side));
+    return (half)(smoothstep(-0.03, 0.0, down) * smoothstep(0.115, 0.075, down) * smoothstep(0.36, 0.2, side) * step(deep, 0.5)) * smoothstep(0.02h, 0.3h, _EyeLids.z);
+}
 
 half4 _PawAIEvolve;    // lễ tiến hóa: rgb = màu ánh sáng của bé, a = mạnh bao nhiêu (0 = chưa đặt)
 

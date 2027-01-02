@@ -40,10 +40,10 @@ namespace PawAI.Pet.View
         {
             EyeLidData data = DataFor(file);
             if (data == null) return false;
-            Transform head = b.Bone(SpeciesBones.Head), top = b.Bone(SpeciesBones.SocketHeadTop), mouth = b.Bone(SpeciesBones.SocketMouth);
+            Transform head = b.Bone(SpeciesBones.Head), top = b.Mark(SpeciesBones.SocketHeadTop), mouth = b.Mark(SpeciesBones.SocketMouth);
             if (head == null || top == null || mouth == null) return false;
             if (!EyeLidData.TryFit(data.Refs["head"], data.Refs["socket_head_top"], data.Refs["socket_mouth"],
-                                   N(head.position), N(top.position), N(mouth.position), out EyeLidData.Fit fit)) return false;
+                                   N(b.Mark(SpeciesBones.Head).position), N(top.position), N(mouth.position), out EyeLidData.Fit fit)) return false;
             if (_shader == null) _shader = Shader.Find("PawAI/ModelLid");
             if (_shader == null) return false;
             Transform bone = b.Bone(data.Bone) ?? head;
@@ -119,13 +119,13 @@ namespace PawAI.Pet.View
                 if (m != null) m.SetVector(TurnId, v);
         }
 
-        /// <summary>Đưa ánh nhìn (<see cref="EyeGaze"/>) vào mắt vẽ bằng shader: 2 mống mắt lệch theo chỗ đang nhìn, mí trên dưới theo tâm trạng.</summary>
-        public static void Look(SpeciesModel.Built b, EyeGaze g)
+        /// <summary>Đưa ánh nhìn (<see cref="EyeGaze"/>) vào mắt vẽ bằng shader: 2 mống mắt lệch theo chỗ đang nhìn, mí trên dưới theo tâm trạng; `mouth` = miệng há 0..1 (lòng miệng).</summary>
+        public static void Look(SpeciesModel.Built b, EyeGaze g, float mouth = 0f)
         {
             if (b == null || g == null || b.PaintedEyes.Count == 0) return;
             System.Numerics.Vector2 l = g.Offset(0), r = g.Offset(1);
             var gaze = new Vector4(l.X, l.Y, r.X, r.Y);
-            var lids = new Vector4(g.UpperLid, g.LowerLid, 0f, 0f);
+            var lids = new Vector4(g.UpperLid, g.LowerLid, mouth, 0f);
             foreach (Material m in b.PaintedEyes)
             {
                 if (m == null) continue;

@@ -45,6 +45,23 @@ namespace PetPreview
             public float Hip;
             public FurCoat Fur;                          // null = không mọc lông ("fur": 0)
             public int Shells;
+            public Whiskers Whisk;                       // null = không mọc râu ("whiskers": 0)
+
+            public void Grow(float big)                  // Child dùng model Baby phóng to
+            {
+                for (int i = 0; i < Pos.Length; i++) Pos[i] *= big;
+                foreach (string b in Bones.Keys.ToList()) Bones[b] *= big;
+                if (Whisk == null) return;
+                for (int i = 0; i < Whisk.Pos.Length; i++)
+                {
+                    Whisk.Pos[i] *= big;
+                    Whisk.Width[i] *= big;
+                    Whisk.Tag[i].Z *= big;
+                }
+                Whisk.TipL *= big;
+                Whisk.TipR *= big;
+                Whisk.Reach *= big;
+            }
         }
 
         /// <summary>Biến môi trường OLD_RIG=1: giữ khớp chân cũ của FBX (trước 24/12) để so trước / sau.</summary>
@@ -87,7 +104,7 @@ namespace PetPreview
             };
             // Blender thuận tay phải → Unity tay trái; rồi sửa mảng lộn mặt như Editor/PetModelPostprocessor
             for (int t = 0; t < m.Tris.Length; t += 3) (m.Tris[t + 1], m.Tris[t + 2]) = (m.Tris[t + 2], m.Tris[t + 1]);
-            int flipped = MeshWinding.Repair(m.Pos, m.Tris);
+            int flipped = MeshWinding.Sound(m.Pos, m.Tris, m.Nrm) ? 0 : MeshWinding.Repair(m.Pos, m.Tris);
             if (flipped > 0)
             {
                 MeshWinding.FixNormals(m.Pos, m.Tris, m.Nrm);
@@ -125,6 +142,10 @@ namespace PetPreview
                         UpperAt = B(l), LowerAt = B(l + "_lower"), HockAt = l[4] == 'f' ? default : B(l + "_hock"), FootAt = B(l + "_foot"),
                     });
                 LegRig.Refit(m.Pos, m.Bone, m.Weight, legs);
+                if (Environment.GetEnvironmentVariable("NO_HEAD") != "1")
+                    foreach (KeyValuePair<string, Vector3> k in HeadRig.Refit(m.Pos, m.Tris, m.Bone, m.Weight, m.Order, n => m.Bones.TryGetValue(n, out Vector3 q) ? q : (Vector3?)null,
+                                                                             d.Eyes[0].Center, d.Eyes[1].Center, d.Eyes[0].Normal + d.Eyes[1].Normal))
+                        m.Bones[k.Key] = k.Value;
                 if (Environment.GetEnvironmentVariable("NO_SMOOTH") != "1") SkinSmooth.Relax(m.Pos, m.Tris, m.Bone, m.Weight, m.Order);
                 foreach (LegRig.Leg l in legs)
                 {
@@ -143,6 +164,42 @@ namespace PetPreview
                     m.Bones[b.Name] = b.At;
                 }
             }
+            // vùng đầu / tai / đuôi / chân đọc từ trọng số cuối cùng, như CoatDress.Zones và việc co giãn xương trong game
+            if (!OldRig)
+            {
+                for (int v0 = 0; v0 < m.Pos.Length; v0++)
+                {
+                    var zn = new ModelMorph.Zone();
+                    float lg = 0f, ch = 0f;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float w = m.Weight[4 * v0 + k];
+                        if (w <= 0f) continue;
+                        string b = m.Order[m.Bone[4 * v0 + k]];
+                        b = SoftFlesh.HostOf(b) ?? b;
+                        if (b == "head" || b == "jaw") zn.Head += w;
+                        else if (b.StartsWith("ear_l", StringComparison.Ordinal)) { zn.Ear0 += w; zn.Head += w; }
+                        else if (b.StartsWith("ear_r", StringComparison.Ordinal)) { zn.Ear1 += w; zn.Head += w; }
+                        else if (b.StartsWith("tail_", StringComparison.Ordinal)) zn.Tail += w;
+                        else if (b.StartsWith("leg_", StringComparison.Ordinal)) lg += w;
+                        if (b == "chest" || b == "neck" || b.StartsWith("leg_f", StringComparison.Ordinal)) ch += w;
+                    }
+                    m.Zones[v0] = zn;
+                    m.Leg[v0] = lg;
+                    m.ChestW[v0] = ch;
+                }
+                m.Anchors.Neck = B("neck");
+                m.Anchors.Chest = B("chest");
+                (m.Anchors.Ear0, m.Anchors.Ear0Tip, m.Anchors.Ear1, m.Anchors.Ear1Tip) = (B("ear_l"), B("ear_l_tip"), B("ear_r"), B("ear_r_tip"));
+                m.Anchors.FindEars(m.Pos, m.Zones);
+            }
+            // PET_FIXED=<thư mục>: ghi lưới + trọng số đúng như trong game (sau mọi bước sửa lúc nhập) để soát lỗi
+            if (Environment.GetEnvironmentVariable("PET_FIXED") is string fixedDir && fixedDir.Length > 0)
+                File.WriteAllText(Path.Combine(fixedDir, name + ".json"), Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    pos = m.Pos.SelectMany(q => new[] { q.X, q.Y, q.Z }), nrm = m.Nrm.SelectMany(q => new[] { q.X, q.Y, q.Z }), tris = m.Tris, bone = m.Bone,
+                    weight = m.Weight, order = m.Order, parents = m.Parents, bones = m.Bones.ToDictionary(k => k.Key, k => new[] { k.Value.X, k.Value.Y, k.Value.Z }),
+                }));
             return Cache[name] = m;
         }
 
@@ -182,6 +239,8 @@ namespace PetPreview
             z.Shells = old ? 0 : (int?)p["fur"] ?? 8;
             if (z.Shells > 0)
                 z.Fur = FurCoat.Grow(z.Pos, z.Nrm, m.Uv, m.Tris, m.Bone, m.Weight, m.Order, m.Anchors, morph, (float?)p["fluff"] ?? FurCoat.FluffOf(dna, stage, style));
+            if ((bool?)p["whiskers"] ?? !old)
+                z.Whisk = Whiskers.Grow(z.Pos, m.Tris, m.Anchors, ModelMorph.Point(m.Anchors.Nose, new ModelMorph.Zone { Head = 1f }, m.Anchors, morph), WhiskerLook.For(stage, form, style));
             // cỡ đầu / chân / ngực / mập = co giãn xương của ModelDress.Shape
             float head = old ? 1f : morph.Head, leg = old ? 1f : morph.Leg;
             float girth = old ? 1f : morph.Girth * (1f + 0.22f * fat - 0.05f * fit) + (stage == EvolutionStage.Child ? 0.06f : 0f);
@@ -198,6 +257,18 @@ namespace PetPreview
                 return Vector3.Lerp(b, q, headW);
             }
             for (int i = 0; i < z.Pos.Length; i++) z.Pos[i] = Shape(z.Pos[i], m.Leg[i], m.ChestW[i], m.Zones[i].Tail, m.Zones[i].Head);
+            if (z.Whisk != null)   // râu là con của xương đầu: to nhỏ theo đầu
+            {
+                for (int i = 0; i < z.Whisk.Pos.Length; i++)
+                {
+                    z.Whisk.Pos[i] = Shape(z.Whisk.Pos[i], 0f, 0f, 0f, 1f);
+                    z.Whisk.Width[i] *= head;
+                    z.Whisk.Tag[i].Z *= head;
+                }
+                z.Whisk.TipL = Shape(z.Whisk.TipL, 0f, 0f, 0f, 1f);
+                z.Whisk.TipR = Shape(z.Whisk.TipR, 0f, 0f, 0f, 1f);
+                z.Whisk.Reach *= head;
+            }
             z.Bones = m.Bones.ToDictionary(k => k.Key, k =>
             {
                 string n = k.Key;
@@ -220,7 +291,7 @@ namespace PetPreview
         }
 
         /// <summary>Ghi lưới 1 bé (vị trí, pháp tuyến, chiều chải + dài lông, uv, toạ độ nghỉ) rồi trả mục "meshes": da + các lớp vỏ lông.</summary>
-        internal static IEnumerable<object> Write(BinaryWriter w, string file, Model m, Dressed z, Vector3[] pos, Vector3[] nrm, Vector3[] comb, Vector3 sway, float[] model)
+        internal static IEnumerable<object> Write(BinaryWriter w, string file, Model m, Dressed z, Vector3[] pos, Vector3[] nrm, Vector3[] comb, Vector3 sway, float[] model, Matrix4x4? head = null, Vector3 whiskL = default, Vector3 whiskR = default)
         {
             long at = w.BaseStream.Position;
             for (int i = 0; i < pos.Length; i++)
@@ -237,6 +308,23 @@ namespace PetPreview
                 var props = new Dictionary<string, float[]>(z.Props) { ["_Shell"] = new[] { k / (float)z.Shells }, ["_FurTile"] = new[] { z.Fur.Tile }, ["_FurSway"] = new[] { sway.X, sway.Y, sway.Z, 0f } };
                 yield return new { name = file, at, verts = pos.Length, cast = false, subs = new[] { new { mat = "Fur", at = ia, count = m.Tris.Length } }, props, texs = z.Texs, model };
             }
+            if (z.Whisk != null && head != null) yield return Whisk(w, file, z.Whisk, head.Value, whiskL, whiskR, model);
+        }
+
+        /// <summary>Râu (PawAI/ModelWhisker): cứng theo xương đầu (`head` = dáng nghỉ → dáng lúc này), lệch ngọn tính trong hệ trục mặt lúc nghỉ.</summary>
+        private static object Whisk(BinaryWriter w, string file, Whiskers k, Matrix4x4 head, Vector3 left, Vector3 right, float[] model)
+        {
+            long at = w.BaseStream.Position;
+            for (int i = 0; i < k.Pos.Length; i++)
+            {
+                Vector3 p = Vector3.Transform(k.Pos[i], head), n = Vector3.Normalize(Vector3.TransformNormal(k.Dir[i], head));
+                foreach (float x in new[] { p.X, p.Y, p.Z, n.X, n.Y, n.Z, 0f, 0f, 0f, k.Width[i], k.U[i].X, k.U[i].Y, k.Tag[i].X, k.Tag[i].Y, k.Tag[i].Z, k.Tag[i].W }) w.Write(x);
+            }
+            long ia = w.BaseStream.Position;
+            foreach (int t in k.Tris) w.Write(t);
+            Vector3 l = Vector3.TransformNormal(left, head), r = Vector3.TransformNormal(right, head);
+            return new { name = file + "_rau", at, verts = k.Pos.Length, cast = false, subs = new[] { new { mat = "Whisker", at = ia, count = k.Tris.Length } },
+                         props = new Dictionary<string, float[]> { ["_SwayL"] = new[] { l.X, l.Y, l.Z, 0f }, ["_SwayR"] = new[] { r.X, r.Y, r.Z, 0f }, ["_Floor"] = new[] { model[7] } }, texs = new Dictionary<string, string>(), model };
         }
 
         /// <summary>Ảnh sợi lông dựng bằng code (FurCoat.Strands) cho engine.js.</summary>
@@ -301,15 +389,21 @@ namespace PetPreview
                     int col = k % cols, row = k / cols;
                     float px = (col - (cols - 1) / 2f) * gapX, py = (rows - 1 - row) * gapY - (view == "face" ? hb.Y + 0.09f : 0f);
                     float ox = 0f, oz = 0f;
-                    if (view == "face") { ox = -(cs * hb.X + sn * hb.Z); oz = -(-sn * hb.X + cs * hb.Z); }
-                    list.AddRange(Write(w, file, m, z, pos, nrm, comb, default, new[] { cs, 0f, sn, px + ox, 0f, 1f, 0f, py, -sn, 0f, cs, oz, 0f, 0f, 0f, 1f }));
+                    if (scene["at"] is JArray at)   // soi 1 điểm của model (toạ độ lúc nghỉ, m)
+                    {
+                        float ax = (float)at[0], az = (float)at[2];
+                        ox = -(cs * ax + sn * az); oz = -(-sn * ax + cs * az); py -= (float)at[1];
+                    }
+                    else if (view == "face") { ox = -(cs * hb.X + sn * hb.Z); oz = -(-sn * hb.X + cs * hb.Z); }
+                    list.AddRange(Write(w, file, m, z, pos, nrm, comb, default, new[] { cs, 0f, sn, px + ox, 0f, 1f, 0f, py, -sn, 0f, cs, oz, 0f, 0f, 0f, 1f },
+                                        Matrix4x4.CreateTranslation(-hz) * Matrix4x4.CreateFromQuaternion(back) * Matrix4x4.CreateTranslation(hz)));
                     if ((bool?)scene["log"] ?? false) {
                         PetDna dna = DnaOf(p["dna"], (int?)p["seed"] ?? k + 1);
                         Console.WriteLine(k + " " + DnaCodec.Encode(dna) + " " + dna);
                     }
                 }
             float wide = cols * gapX, tall = rows * gapY, dist = 14f;
-            float fov = 2f * MathF.Atan(tall * 0.5f / dist) * 180f / MathF.PI, midY = (rows - 1) * gapY * 0.5f + (view == "face" ? 0.02f : 0.47f);
+            float fov = 2f * MathF.Atan(tall * 0.5f / dist) * 180f / MathF.PI, midY = (rows - 1) * gapY * 0.5f + (scene["at"] != null ? 0f : view == "face" ? 0.02f : 0.47f);
             var json = new Dictionary<string, object>
             {
                 // nắng vườn buổi sáng (DayNightView): nắng ấm xiên, trời xanh dịu

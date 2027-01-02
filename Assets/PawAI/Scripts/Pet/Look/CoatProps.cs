@@ -97,7 +97,7 @@ namespace PawAI.Pet
             p.Num("_EyeGlow", l.EyeGlow);
             Vector4 nose = rest.Of(a.Nose);
             p.Vec("_NosePos", nose.X, nose.Y, nose.Z, rest.Half / Math.Max(1e-5f, a.EyeGap * l.NoseSize));
-            p.Color("_NoseColor", l.Nose);
+            p.Color("_NoseColor", l.Nose, a.EyeGap * l.NoseSize / HeadRig.FaceSize(a.EyeGap));
             return p;
         }
 

@@ -39,7 +39,7 @@ for name in names:
     for t in me.loop_triangles:
         for l in t.loops:
             vi = me.loops[l].vertex_index
-            key = (vi, round(uv[l].uv[0], 5), round(uv[l].uv[1], 5))
+            key = (vi, round(uv[l].uv[0], 5), round(uv[l].uv[1], 5), *(round(c, 2) for c in me.loops[l].normal))   # như Unity: khác pháp tuyến là đỉnh khác
             if key not in seen:
                 seen[key] = len(V)
                 n = (nm @ me.loops[l].normal).normalized()

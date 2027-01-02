@@ -13,6 +13,24 @@ namespace PawAI.Pet
     /// </summary>
     public static class MeshWinding
     {
+        /// <summary>
+        /// Lưới đã lành: mặt nào cũng cùng phía với pháp tuyến của nó và cả lưới bọc thể tích dương → không được lật gì nữa. Model rối (cạnh dính 3-4 mặt, mép
+        /// hở) đã vá sẵn trong FBX bằng Tools/Blender/mend_mesh.py; lan theo cạnh chung như <see cref="Repair"/> lại làm hỏng mấy lưới đó.
+        /// </summary>
+        public static bool Sound(IReadOnlyList<Vector3> pos, int[] tris, IReadOnlyList<Vector3> normals)
+        {
+            if (normals == null || normals.Count != pos.Count) return false;
+            double vol = 0;
+            for (int i = 0; i + 2 < tris.Length; i += 3)
+            {
+                int a = tris[i], b = tris[i + 1], c = tris[i + 2];
+                Vector3 n = Vector3.Cross(pos[b] - pos[a], pos[c] - pos[a]);
+                if (n.LengthSquared() > 1e-16f && Vector3.Dot(n, normals[a] + normals[b] + normals[c]) < 0f) return false;
+                vol += Vector3.Dot(pos[a], Vector3.Cross(pos[b], pos[c]));
+            }
+            return vol > 0;
+        }
+
         /// <summary>Sửa `tris` tại chỗ (đỉnh theo toạ độ Unity). Trả số tam giác đã lật.</summary>
         public static int Repair(IReadOnlyList<Vector3> pos, int[] tris)
         {

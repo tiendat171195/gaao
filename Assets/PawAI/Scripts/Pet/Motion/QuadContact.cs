@@ -39,7 +39,13 @@ namespace PawAI.Pet
             float left = Head >= 0 ? -_sink - HeadLow(out _) : 0f;
             for (int i = 0; i < 4 && down > 0f; i++)
                 if (Legs[i].Upper >= 0) left = Math.Max(left, -LegLow(Legs[i]) - _sink);
-            _prop = Lounge.Live ? Damp(_prop, Math.Max(0f, left), 20f, dt) : Math.Max(0f, left);   // đang lăn chơi: chân nọ vừa thôi chống chân kia chống, đừng để cả bé nảy theo
+            left = Math.Max(0f, left);
+            if (Lounge.Live) _prop = _propTo = Damp(_prop, left, 20f, dt);   // đang lăn chơi: chân nọ vừa thôi chống chân kia chống, đừng để cả bé nảy theo
+            else
+            {
+                _propTo = Damp(_propTo, left, left > _propTo ? 110f : 14f, dt);   // đang hạ người mà 1 chân vướng đúng 1 khung: đội lên êm, hạ xuống từ từ, thân không giật lên rồi rơi lại
+                _prop = Damp(_prop, _propTo, 70f, dt);
+            }
             if (_prop > 0f) RootPos += new Vector3(0f, _prop * Scale, 0f);
         }
 
@@ -69,8 +75,8 @@ namespace PawAI.Pet
         private bool Contacts(ref MotionPose p) => Fit?.Skin != null && SwimBlend <= 0f && Hover <= 0f &&
             (Jump.On || Attacking || p.Lie > 0f || p.Sit > 0f || p.Belly > 0f || p.Crouch > 0f || p.Rear > 0f || p.Reach > 0f || MathF.Abs(p.RollSide) > 2f);
 
-        private readonly float[] _shrug = new float[4];
-        private float _sink, _tilt, _tiltTo, _prop;
+        private readonly float[] _shrug = new float[4], _kneeWay = new float[4];
+        private float _sink, _tilt, _tiltTo, _prop, _propTo;
         private bool _lying;   // khung này có đo da với mặt đất (nằm, ngồi, lăn, nhảy, rình)
         private LiftFlow _lift, _drape;
 
@@ -178,7 +184,9 @@ namespace PawAI.Pet
             _shrug[i] = Damp(_shrug[i], Clamp(1.7f * (-_sink - low), 0f, (l.Front ? 0.16f : 0.09f) * l.Len) * Smooth(0f, 0.3f, down), 18f, dt);
             if (_shrug[i] < 1e-4f) return;
             Vector3 end = Rig.WorldPos[l.End];
-            Rig.Offset[l.Upper] += Rotate(Inv(Rig.ParentRot(l.Upper)), Up * _shrug[i]);
+            float near = (end - Rig.WorldPos[l.Upper]).Length();   // cổ chân đang sát háng (co quắp lúc trở mình): nhích khớp thêm là cả chân quay ngoắt
+            float up = _shrug[i] * Smooth(0.07f * l.Len, 0.22f * l.Len, near);
+            Rig.Offset[l.Upper] += Rotate(Inv(Rig.ParentRot(l.Upper)), Up * up);
             Rig.FkFrom(l.Upper);
             Reach(l, end);
         }
@@ -229,7 +237,9 @@ namespace PawAI.Pet
         private void SwingKnee(Leg l, float allow)
         {
             if (Fit?.Skin == null) return;   // model khối tạm, loài chưa đo da: không có gì để nâng
-            float turned = 0f;
+            int leg = l.Front ? l.Side < 0f ? FL : FR : l.Side < 0f ? BL : BR;
+            float turned = 0f, way = _kneeWay[leg];   // khung trước xoay về bên nào thì giữ bên đó: chỗ chìm nằm ngay dưới trục mà đổi bên từng khung là gối quét nửa vòng
+            _kneeWay[leg] = 0f;
             for (int pass = 0; pass < 4 && turned < 80f; pass++)
             {
                 float a = SkinLow(l.Upper, out Vector3 at), b = SkinLow(l.Mid, out Vector3 bt), low = Math.Min(a, b);
@@ -245,9 +255,11 @@ namespace PawAI.Pet
                 if (axis.LengthSquared() < 1e-8f) return;
                 axis = Vector3.Normalize(axis);
                 float gain = Vector3.Dot(Vector3.Cross(axis, at - Rig.WorldPos[l.Upper]), Up);
+                if (way != 0f && gain * way < 0f && MathF.Abs(gain) < 0.3f * Rig.Length(l.Mid, l.End)) gain = way * Math.Max(0.012f, MathF.Abs(gain));
                 if (MathF.Abs(gain) < 0.004f) return;   // chân duỗi thẳng: xoay cũng không lên
                 float deg = Clamp((-allow - low) / gain / Deg, -25f, 25f) * Smooth(0.004f, 0.016f, MathF.Abs(gain));
                 turned += MathF.Abs(deg);
+                if (deg != 0f) way = _kneeWay[leg] = MathF.Sign(deg);
                 Quaternion q = Axis(axis, deg), mid = Rig.WorldRot[l.Mid], end = Rig.WorldRot[l.End], foot = l.Foot >= 0 ? Rig.WorldRot[l.Foot] : Quaternion.Identity;
                 Rig.SetWorldRot(l.Upper, Quaternion.Normalize(q * Rig.WorldRot[l.Upper]));
                 Rig.FkBone(l.Mid);

@@ -32,6 +32,7 @@ namespace PetPreview
             public float Yaw, Speed, Turn, Hold = 1e9f;
             public readonly List<Solid> Solids = new List<Solid>();
             public readonly FurSway Sway = new FurSway();
+            public WhiskerSway Whisk;
             public readonly EyeGaze Gaze = new EyeGaze(5) { Light = 0.8f };
             public Vector4? Perch;   // chỗ ngồi trên ghế vườn: x y z + hướng ("seat")
             public bool Seated;
@@ -153,6 +154,8 @@ namespace PetPreview
             public Quaternion Head;   // hướng xương đầu (cho bóng mắt)
             public float[] Gaze, Lids;
             public float Pupil = 1f;
+            public Matrix4x4 HeadAt = Matrix4x4.Identity;   // râu: dáng nghỉ → dáng lúc này
+            public Vector3 WhiskL, WhiskR;
         }
 
         internal static Actor Cast(string meshDir, JObject f)
@@ -163,8 +166,7 @@ namespace PetPreview
             if (f["child"] != null)   // Child dùng model Baby phóng to (ModelDress nhân localScale rồi mới đo xương)
             {
                 float big = ModelCatalog.Rescale(EvolutionStage.Child, EvolutionStage.Baby);
-                for (int i = 0; i < a.D.Pos.Length; i++) a.D.Pos[i] *= big;
-                foreach (string b in a.D.Bones.Keys.ToList()) a.D.Bones[b] *= big;
+                a.D.Grow(big);
             }
             a.EyeGlow0 = a.D.Props.TryGetValue("_EyeGlow", out float[] glow) ? glow[0] : 0f;
             SculptSpec spec = new SculptSpec { Name = file };
@@ -316,9 +318,24 @@ namespace PetPreview
                 a.Gaze.Step(dt);
             }
             a.Sway.Step(a.Pos + MotionMath.Rotate(MotionMath.Euler(0f, a.Yaw, 0f), a.Cm.RootPos), dt);
+            StepWhiskers(a, a.Pos, a.Yaw, dt);
         }
 
         /// <summary>Như WalkPetView.Mount + Tick: `Floor` = chỗ đứng dưới đất, `Ride` 0..1 = đi được bao nhiêu đường lên ghế.</summary>
+        /// <summary>Râu trễ theo đầu như SpeciesAvatar: khung nghỉ của đầu → thế giới.</summary>
+        internal static void StepWhiskers(Actor a, Vector3 pos, float yaw, float dt)
+        {
+            Whiskers k = a.D.Whisk;
+            if (k == null) return;
+            a.Whisk = a.Whisk ?? new WhiskerSway(k.TipL, k.TipR, k.Up, k.Fwd, k.Reach);
+            a.Whisk.Mood = WhiskerSway.MoodOf(a.Gaze.Alert, a.Gaze.Happy, a.Gaze.Tired, a.Cm.EyeOpen);
+            ModelPose.Copy(a.Cm.Rig, a.Shown, a.Cm.NeckShareLeft);
+            Matrix4x4 m = a.Shown.SkinMatrices(MotionSkin.RootMatrix(a.Cm))[Array.IndexOf(a.M.Order, "head")];
+            if (!Matrix4x4.Decompose(m, out Vector3 size, out Quaternion r, out Vector3 at)) return;
+            Quaternion turn = MotionMath.Euler(0f, yaw, 0f);
+            a.Whisk.Step(turn * r, pos + MotionMath.Rotate(turn, at), size.Y, dt);
+        }
+
         private static void Mount(Actor a, float dt)
         {
             if (a.Ride <= 0f && a.Aim <= 0f) a.Floor = a.Pos;
@@ -365,9 +382,12 @@ namespace PetPreview
             int n = a.D.Pos.Length;
             var s = new Shot { T = t, Shut = MotionMath.Clamp01(1f - a.Cm.EyeOpen), Pos = a.Pos, Yaw = a.Yaw, P = new Vector3[n], N = new Vector3[n], C = a.D.Fur != null ? new Vector3[n] : null, Sway = a.Sway.Lean };
             Matrix4x4.Decompose(skin[Array.IndexOf(a.M.Order, "head")], out _, out s.Head, out _);
+            s.HeadAt = skin[Array.IndexOf(a.M.Order, "head")];
+            s.WhiskL = a.Whisk?.Left ?? default;
+            s.WhiskR = a.Whisk?.Right ?? default;
             Vector2 g0 = a.Gaze.Offset(0), g1 = a.Gaze.Offset(1);
             s.Gaze = new[] { g0.X, g0.Y, g1.X, g1.Y };
-            s.Lids = new[] { a.Gaze.UpperLid, a.Gaze.LowerLid, 0f, 0f };
+            s.Lids = new[] { a.Gaze.UpperLid, a.Gaze.LowerLid, ModelPose.MouthOpen(a.Cm.Rig, a.Cm.Rig["jaw"]), 0f };
             s.Pupil = a.Gaze.Pupil * (1f + 0.45f * a.PettedNow);
             for (int v = 0; v < n; v++)
             {
@@ -544,7 +564,7 @@ namespace PetPreview
                 if (a.EyeLook0 == null && a.D.Props.TryGetValue("_EyeLook", out float[] l0)) a.EyeLook0 = l0;
                 if (a.EyeLook0 != null) a.D.Props["_EyeLook"] = new[] { MotionMath.Clamp(a.EyeLook0[0] * s.Pupil, 0.1f, 0.84f), a.EyeLook0[1], a.EyeLook0[2], a.EyeLook0[3] };
             }
-            return PetPreviewProgram.Write(w, a.File, a.M, a.D, s.P, s.N, s.C, MotionMath.Rotate(MotionMath.Euler(0f, turn, 0f), s.Sway), model);
+            return PetPreviewProgram.Write(w, a.File, a.M, a.D, s.P, s.N, s.C, MotionMath.Rotate(MotionMath.Euler(0f, turn, 0f), s.Sway), model, s.HeadAt, s.WhiskL, s.WhiskR);
         }
 
         /// <summary>Hộp màu (nền ô bàn cờ, vật cản).</summary>
@@ -621,7 +641,7 @@ namespace PetPreview
                 }
                 list.Add(blocks.Write(w));
             }
-            float wide = cols * gx, tall = rows * gy, dist = 14f, midY = (rows - 1) * gy * 0.5f + 0.42f;
+            float wide = cols * gx, tall = rows * gy, dist = 14f, midY = (rows - 1) * gy * 0.5f + 0.42f + ((float?)scene["lift"] ?? 0f);
             Save(outDir, name, list, Look(0f, f), new[] { 0f, midY, 0f }, MathF.Max(wide, tall) * 0.7f,
                  new[] { 0f, midY + ((float?)scene["up"] ?? 2.6f), -dist }, new[] { 0f, midY, 0f }, 2f * MathF.Atan(tall * 0.5f / dist) * 180f / MathF.PI);
             Console.WriteLine(name + ": " + shots.Count + " thời điểm, khung " + (wide / tall).ToString("0.00"));

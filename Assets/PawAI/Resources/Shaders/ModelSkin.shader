@@ -323,6 +323,13 @@ Shader "PawAI/ModelSkin"
                         albedo = lerp(albedo, nc, n);
                         noseShine = n * 0.3h * (half)smoothstep(0.34, 0.1, length((q - float2(-0.28, 0.3)) * float2(0.8, 1.6)));
                         noseWet = n;
+
+                        // lòng miệng: chỉ hiện lúc há (_EyeLids.z), đúng dải da bị kéo giãn giữa môi trên và hàm dưới (HeadRig.JawShare)
+                        if (_EyeLids.z > 0.01h)
+                        {
+                            half tongue, gap = MouthGap(R, tongue);
+                            albedo = lerp(albedo, lerp(half3(0.16, 0.03, 0.035), half3(0.62, 0.24, 0.25), tongue), gap);
+                        }
                     }
                 }
                 albedo *= _BaseColor.rgb;

@@ -27,6 +27,8 @@ namespace PawAI.Pet.View
         private Vector3[] _eyeSpots;
         private Transform _head;
         private CoatProps _props;
+        private Whiskers _whiskers;
+        private EyeLidData.Fit _fit;
 
         private static readonly Dictionary<string, Texture2D> Cache = new Dictionary<string, Texture2D>();
 
@@ -35,7 +37,7 @@ namespace PawAI.Pet.View
             Texture2D coat = Map(file, "_Coat"), mark = Map(file, "_Mark");
             EyeLidData data = ModelLids.DataFor(file);
             if (coat == null || mark == null || data == null || data.Eyes.Count != 2) return null;
-            Transform head = b.Bone(SpeciesBones.Head), top = b.Bone(SpeciesBones.SocketHeadTop), mouth = b.Bone(SpeciesBones.SocketMouth);
+            Transform head = b.Bone(SpeciesBones.Head), top = b.Mark(SpeciesBones.SocketHeadTop), mouth = b.Mark(SpeciesBones.SocketMouth);
             if (head == null || top == null || mouth == null) return null;
             SkinnedMeshRenderer smr = null;
             foreach (SkinnedMeshRenderer r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -43,7 +45,7 @@ namespace PawAI.Pet.View
             if (smr == null || !smr.sharedMesh.isReadable) return null;
             // file khung mắt đo trong toạ độ model (mét, +Z trước mặt) → thế giới lúc nghỉ
             if (!EyeLidData.TryFit(data.Refs["head"], data.Refs["socket_head_top"], data.Refs["socket_mouth"],
-                                   N(head.position), N(top.position), N(mouth.position), out EyeLidData.Fit fit)) return null;
+                                   N(b.Mark(SpeciesBones.Head).position), N(top.position), N(mouth.position), out EyeLidData.Fit fit)) return null;
             Transform[] bones = smr.bones;
             Matrix4x4[] bind = smr.sharedMesh.bindposes;
             int hi = System.Array.IndexOf(bones, head);
@@ -98,6 +100,11 @@ namespace PawAI.Pet.View
             N3[] raw = d.Morph.EarFold > 0f ? (N3[])pos.Clone() : null;
             ModelMorph.Apply(pos, nrm.Length > 0 ? nrm : null, zones, a, d.Morph);
             if (raw != null) ModelMorph.SmoothFold(raw, pos, nrm.Length > 0 ? nrm : null, mesh.triangles, zones, a, d.Morph);
+
+            // râu mọc trên da đã nắn, trước khi DNA co giãn xương (râu là con của xương đầu nên to nhỏ theo đầu)
+            N3 nose = ModelMorph.Point(a.Nose, new ModelMorph.Zone { Head = 1f }, a, d.Morph);
+            d._whiskers = Whiskers.Grow(pos, mesh.triangles, a, nose, WhiskerLook.For(stage, form, style));
+            d._fit = fit;
 
             Matrix4x4 toMesh = toWorld.inverse;
             FurCoat fur = nrm.Length > 0 ? Fur(mesh, pos, nrm, bw, bones, a, d.Morph, FurCoat.FluffOf(dna, stage, style)) : null;
@@ -156,6 +163,9 @@ namespace PawAI.Pet.View
             b.EyeSpots = _eyeSpots;
             ModelLids.Aim(b);
         }
+
+        /// <summary>Gắn râu vào đầu. Gọi sau khi da đã có vật liệu (ModelDress.Paint thay vật liệu của mọi hình con) và trước khi DNA co giãn xương.</summary>
+        public WhiskerView Whisk(SpeciesModel.Built b, int layer) => WhiskerView.Attach(_whiskers, _head, _fit, b, layer);
 
         private static Texture2D Map(string file, string suffix)
         {

@@ -1228,7 +1228,7 @@ namespace PawAI.Pet
                     float c = Hold(t, 0.28f, 0.8f);
                     p.Crouch += 0.45f * c;
                     p.BodyPitch += 6f * c;
-                    p.Wiggle += MathF.Sin(t * 27f) * 12f * c;
+                    p.Wiggle += MathF.Sin(t * 24f) * 11f * c;
                     p.HeadPitch -= 4f * c;
                     p.NeckReach += 0.3f * c;
                     p.TailWag += 0.8f * c;

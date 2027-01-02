@@ -4,6 +4,9 @@ Chạy (đứng ở gốc repo), 1 hay nhiều model, hoặc cả bộ:
     blender -b --factory-startup --python Tools/Blender/coat_masks.py -- Cat_Baby [Cat_Teen ...]
     blender -b --factory-startup --python Tools/Blender/coat_masks.py -- --all
 
+Adult / Ultimate: chạy trước `PET_FIXED=<thư mục> dotnet PetPreview.dll ...` để có khớp + trọng số như trong game rồi đặt cùng biến PET_FIXED khi
+chạy file này. Trọng số gốc trong FBX coi ngực, giáp vai là đầu và sừng là tai, nên bụng sáng, vằn, sừng sẽ nướng sai chỗ.
+
 Model gen chỉ có 1 ảnh màu kem trơn, nên shader không biết đâu là bụng, đâu là chóp tai. Ở đây nướng 2 ảnh cùng UV với model
 (Resources/ModelTextures/<tên>_Coat.png, <tên>_Mark.png). Đây là SỐ LIỆU, không phải màu: Unity nhập tắt sRGB (Editor/CoatTexturePostprocessor).
 
@@ -19,13 +22,18 @@ Model gen chỉ có 1 ảnh màu kem trơn, nên shader không biết đâu là 
 Hoa văn tính trong không gian 3D theo xương (không theo UV) nên không đứt ở đường nối UV. Mắt lấy khung từ Resources/Pets/Lids/<tên>.txt.
 Dòng `COAT_OK <tên>` là xong.
 """
+import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh
 import bpy
 import numpy as np
+from mathutils import kdtree
 from PIL import Image
+
+from mesh_sky import SEEN, sky
 
 SPECIES = "Assets/PawAI/Resources/Pets/Species/"
 TEXTURES = "Assets/PawAI/Resources/ModelTextures/"
@@ -79,6 +87,23 @@ def b2u(v):
     return np.stack([-v[..., 0], v[..., 2], -v[..., 1]], axis=-1)
 
 
+def game_rig(path, pos):
+    """Khớp + trọng số đúng như trong game (Unity chỉnh lại lúc nhập: LegRig, HeadRig, SkinSmooth), do Tools/PetPreview ghi ra."""
+    d = json.load(open(path))
+    at = np.array(d["pos"]).reshape(-1, 3)
+    tree = kdtree.KDTree(len(at))
+    for i, p in enumerate(at):
+        tree.insert(p, i)
+    tree.balance()
+    near = [tree.find(p)[1] for p in pos]
+    bone, weight = (np.array(d[k]).reshape(-1, 4)[near] for k in ("bone", "weight"))
+    host = [d["parents"][b] if b.startswith("soft_") else b for b in d["order"]]
+    w = {b: np.zeros(len(pos)) for b in d["bones"]}
+    for i, b in enumerate(host):
+        w[b] += (weight * (bone == i)).sum(axis=1)
+    return {b: np.array(p) for b, p in d["bones"].items()}, w
+
+
 def load(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=SPECIES + name + ".fbx")
@@ -126,6 +151,11 @@ def load(name):
     total = np.maximum(sum(w.values()), 1e-6)
     for b in w:
         w[b] /= total
+    rig = os.path.join(os.environ.get("PET_FIXED", ""), name + ".json")
+    if os.environ.get("PET_FIXED") and os.path.exists(rig):
+        pos, bones, w = pos, *game_rig(rig, pos)
+    elif "_Ultimate_" in name or name.endswith("_Light") or name.endswith("_Adult_Fire"):
+        print("  CẢNH BÁO %s: thiếu PET_FIXED, đang dùng xương gốc của FBX (đầu lẫn ngực, sừng lẫn tai)" % name)
     return pos, nrm, tv, uvt, bones, w
 
 
@@ -152,7 +182,7 @@ def load_albedo(name):
 
 # ---------------------------------------------------------------- trải lưới ra ảnh
 
-def raster(tv, uvt):
+def raster(tv, uvt, seen):
     """Mỗi điểm ảnh thuộc tam giác nào + toạ độ trọng tâm (chỉ điểm ảnh có lưới)."""
     owner = np.full((SIZE, SIZE), -1, dtype=np.int64)
     bary = np.zeros((SIZE, SIZE, 3), dtype=np.float64)
@@ -160,7 +190,7 @@ def raster(tv, uvt):
     lo = np.clip(np.floor(P.min(axis=1)).astype(int) - 1, 0, SIZE - 1)
     hi = np.clip(np.ceil(P.max(axis=1)).astype(int) + 1, 0, SIZE - 1)
     area = np.abs((P[:, 1, 0] - P[:, 0, 0]) * (P[:, 2, 1] - P[:, 0, 1]) - (P[:, 2, 0] - P[:, 0, 0]) * (P[:, 1, 1] - P[:, 0, 1]))
-    for t in np.argsort(area, kind="stable"):      # UV của Hunyuan có chỗ chồng nhau: tam giác to ghi sau cùng thì thắng (mẩu vụn thường khuất)
+    for t in np.lexsort((area, seen)):      # UV của Hunyuan có chỗ chồng nhau: ghi sau thì thắng = mặt nhìn thấy được, rồi tới mặt to
         a, b, c = P[t]
         det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
         if abs(det) < 1e-9:
@@ -237,11 +267,158 @@ def along_chain(P, pts):
     return at, best, axis
 
 
+class Cells:
+    """Da chia thành ô khối 3 mm: nới vùng, tìm mảng liền nhau trong không gian thật (không theo UV)."""
+    H = 0.003
+
+    def __init__(self, P):
+        i = np.floor((P - P.min(axis=0)) / self.H).astype(np.int64) + 8
+        self.size = i.max(axis=0) + 9
+        self.at = tuple(i.T)
+
+    def mark(self, m):
+        g = np.zeros(self.size, bool)
+        g[tuple(a[m] for a in self.at)] = True
+        return g
+
+    def grow(self, g, r):
+        n = int(round(r / self.H))
+        out = g.copy()
+        for k in range(1, n + 1):                    # bát diện + khối xen kẽ ~ hình cầu
+            b = out.copy()
+            for ax in range(3):
+                src = out if k % 2 else b
+                b |= np.roll(src, 1, ax) | np.roll(src, -1, ax)
+            out = b
+        return out
+
+    def close(self, hard, r):
+        """Chỗ da hẹp lọt giữa các mảng cứng (rộng < 2r)."""
+        far = ~self.grow(self.mark(hard), r)[self.at]
+        return ~hard & ~far & ~self.grow(self.mark(far & ~hard), r)[self.at]
+
+    def islands(self, m, area):
+        """Mảng rời nhỏ hơn `area` (m2) của vùng m."""
+        g = self.mark(m)
+        idx = np.argwhere(g)
+        num = np.full(self.size, -1, np.int64)
+        num[tuple(idx.T)] = np.arange(len(idx))
+        root = np.arange(len(idx))
+
+        def find(a):
+            while root[a] != a:
+                root[a] = root[root[a]]
+                a = root[a]
+            return a
+        for d in [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) > (0, 0, 0)]:
+            j = num[tuple((idx + np.array(d)).T)]
+            for a in np.nonzero(j >= 0)[0]:
+                root[find(a)] = find(j[a])
+        top = np.array([find(a) for a in range(len(idx))])
+        small = np.bincount(top, minlength=len(idx))[top] * self.H ** 2 * 0.7 < area      # mỗi ô ~0,7 ô vuông da
+        out = np.zeros(self.size, bool)
+        out[tuple(idx[small].T)] = True
+        return m & out[self.at]
+
+    def spread(self, T, src, want):
+        """Màu của `want` lấy từ các ô `src` gần nhất."""
+        acc, cnt = np.zeros(tuple(self.size) + (3,), np.float32), np.zeros(self.size, np.float32)
+        np.add.at(acc, tuple(a[src] for a in self.at), T[src].astype(np.float32))
+        np.add.at(cnt, tuple(a[src] for a in self.at), 1.0)
+        need = tuple(a[want] for a in self.at)
+        for _ in range(14):
+            if (cnt[need] > 0).all():
+                break
+            a2, c2 = acc.copy(), cnt.copy()
+            for ax in range(3):
+                for s in (1, -1):
+                    a2 += np.roll(acc, s, ax) * 0.5
+                    c2 += np.roll(cnt, s, ax) * 0.5
+            new = cnt == 0
+            acc[new], cnt[new] = a2[new], c2[new]
+        c = cnt[need]
+        return np.where(c[:, None] > 0, acc[need] / np.maximum(c, 1e-6)[:, None], T[want])
+
+
+def repaint(name, have, want, color):
+    """Chỗ da là sừng / giáp / bờm nhưng ảnh gốc tô màu lông kem: tô lại theo màu quanh đó, giữ vân sáng tối của ảnh."""
+    path = TEXTURES + name + "_Albedo.jpg"
+    img = np.asarray(Image.open(path).convert("RGB"), np.float32) / 255.0
+    k = img.shape[0] // SIZE
+    m, c = np.zeros((SIZE, SIZE)), np.zeros((SIZE, SIZE, 3))
+    a = np.zeros(int(have.sum()))
+    a[want] = 1
+    m[have] = a
+    b = np.zeros((len(a), 3))
+    b[want] = color
+    c[have] = b
+    c = pad(c, m > 0)
+    m = blur(pad(m[..., None], have)[..., 0], np.ones((SIZE, SIZE), bool), 1)
+    big = lambda x: np.flipud(np.repeat(np.repeat(x, k, 0), k, 1))
+    m, c = big(np.clip(m * 1.5, 0, 1)), big(c)
+    lum = img @ np.array([0.299, 0.587, 0.114], np.float32)
+    base = np.repeat(np.repeat(lum[:SIZE * k, :SIZE * k].reshape(SIZE, k, SIZE, k).mean(axis=(1, 3)), k, 0), k, 1)
+    out = img * (1 - m[..., None]) + np.clip(c * np.clip(lum / np.maximum(base, 0.05), 0.8, 1.2)[..., None], 0, 1) * m[..., None]
+    Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)).save(path, quality=95, subsampling=0)
+
+
+def tidy_fur(name, have, P, N, T, fur, sat, lum, hx, hy, hz, my, wHead, wEar, wLeg, wTail):
+    """Dọn vùng lông đoán nhầm theo màu (02/01/2027). Trả (lông, chỗ phải tô lại ảnh gốc)."""
+    form = name.split("_")[-1]
+    R, G, B = T[:, 0], T[:, 1], T[:, 2]
+    # dưới cằm: bóng đổ nâu và nét miệng vẽ thừa của ảnh gốc vẫn là lông (trước đây hiện 1 mảng cam dưới cằm)
+    under = smooth(my - 0.16, my - 0.30, hy) * smooth(my - 1.5, my - 1.2, hy) * smooth(1.25, 1.0, np.abs(hx)) * smooth(-1.3, -1.0, hz)
+    brown = (1 - smooth(0.50, 0.62, sat)) * smooth(0.05, 0.12, lum) * smooth(0.0, 0.03, R - B)
+    lip = smooth(0.08, 0.14, R - G) * smooth(0.10, 0.06, np.abs(G - B)) * smooth(0.0, 0.03, R - B)
+    fur = np.maximum(fur, under * np.maximum(brown, lip))
+    if form == "Fire":                                               # gốc sừng nâu sẫm: nhạt màu như lông nhưng tối hơn hẳn
+        top = smooth(0.30, 0.45, hy) * wHead * (1 - smooth(0.3, 0.6, wEar))
+        fur = fur * (1 - top * (1 - smooth(0.44, 0.58, lum)))
+    body = (1 - wHead) * (1 - wTail)
+    if form == "Light":                                              # huy hiệu phát sáng trên ngực: trắng vàng, sáng hơn lông
+        chest = body * smooth(0.1, 0.5, N[:, 2]) * (1 - smooth(0.5, 0.9, wLeg))
+        glow = np.maximum(smooth(0.91, 0.95, lum), smooth(0.80, 0.86, lum) * smooth(0.22, 0.27, sat))      # nét trắng rực + quầng vàng quanh nó
+        fur = fur * (1 - chest * glow)
+    cells = Cells(P)
+    face = (np.abs(hx) < 0.8) & (hy < 0.35) & (hz > -0.9) & (wHead > 0.5)
+    hard = fur < 0.5
+    fill = np.zeros(len(P), bool)
+    if form == "Steel":
+        fill = cells.close(hard, 0.012) & ~face
+    elif form == "Light":
+        fill = cells.close(hard, 0.006) & (body > 0.5) & (N[:, 2] > 0)
+    elif form == "Fire":
+        scalp = np.percentile(hy[(np.abs(hx) < 0.15) & (fur > 0.8) & (wHead > 0.5)], 99.5)
+        horn = (hy > 0.45) & (wHead > 0.5) & (wEar < 0.3)
+        fill = horn & (cells.close(hard, 0.012) | ((hy > scalp + 0.1) & cells.grow(cells.mark(hard & horn), 0.018)[cells.at]))
+    fur = np.where(fill, 0.0, fur)
+    # mẩu vụn: chấm cứng bé xíu trên lông → lông; mảng lông nhỏ lọt giữa bờm / giáp / sừng → phần cứng
+    hard = fur < 0.5
+    speck = cells.islands(hard, 0.6e-4) & ~face
+    fur = np.where(speck, 1.0, fur)
+    lone = np.zeros(len(P), bool)
+    if form in ("Steel", "Shadow", "Fire"):
+        lone = cells.islands(~hard | speck, 5e-4) & ~face
+        if form == "Fire":                                           # ngọn lửa chóp đuôi: mảng vàng nhạt lọt giữa lửa
+            lone |= cells.islands(~hard | speck, 16e-4) & (wTail > 0.5)
+        fur = np.where(lone, 0.0, fur)
+    else:
+        big = (body > 0.5) & (N[:, 2] > 0) & (form == "Light")       # mặt ngọc, cánh sáng trên yếm vàng (Ultimate Ánh Sáng)
+        fur = np.where(cells.islands(~hard | speck, 18e-4) & big, 0.0, fur)
+    img = np.zeros((SIZE, SIZE))
+    img[have] = fur
+    fur = smooth(0.3, 0.7, blur(img, have, 2)[have])
+    fixed = lone | (fill if form != "Light" else False)
+    fixed &= (sat < 0.34) & (lum > 0.45) if form != "Steel" else (R - B > 0.03)
+    return fur, fixed
+
+
 def bake(name):
     pos, nrm, tv, uvt, bones, w = load(name)
     eyes = load_eyes(name)
     alb = load_albedo(name)
-    owner, bary = raster(tv, uvt)
+    cross = np.cross(pos[tv[:, 1]] - pos[tv[:, 0]], pos[tv[:, 2]] - pos[tv[:, 0]])
+    owner, bary = raster(tv, uvt, sky(pos, tv, unit(cross)).max(axis=1) >= SEEN)
     have = owner >= 0
     tri = tv[owner[have]]
     bc = bary[have]
@@ -308,6 +485,13 @@ def bake(name):
     img[have] = fur
     soft = np.where(wEar > 0.4, blur(img, have, 6)[have], blur(img, have, 2)[have])      # lòng tai chuyển mềm vào lông, không lốm đốm
     fur = np.where(wEar > 0.4, smooth(0.15, 0.85, soft), smooth(0.3, 0.7, soft))
+    if not plain:
+        fur, fixed = tidy_fur(name, have, P, N, T, fur, sat, lum, hx, hy, hz, my, wHead, wEar, wLeg, wTail)
+        if fixed.any():
+            hard = (fur < 0.2) & ~fixed
+            cells = Cells(P)
+            repaint(name, have, fixed, cells.spread(T, hard, fixed))
+        print("  %s: tô lại %.1f%% da" % (name, 100 * fixed.mean()))
     fur = np.maximum(fur, eye_cover)
 
     # --- chiều lông mọc: mũi toả ra sau, dọc thân về đuôi, xuống theo chân, dọc đuôi

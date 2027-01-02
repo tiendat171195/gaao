@@ -169,6 +169,11 @@ Shader "PawAI/ModelFur"
                 half graze = FaceView(i.positionWS, normalize(i.normalWS), V);
                 half close = _PawAICineKey.a;   // cận mặt (G72): các lớp tách xa nhau trên màn hình, mép phải tan nhanh hơn kẻo lộ răng cưa
                 a *= lerp(1.0h, saturate(graze * (2.6h - 0.7h * close) + strand.r * 0.9h - 0.35h - 0.25h * close), h);
+                if (_EyeLids.z > 0.01h)   // há miệng: lông mép không che lòng miệng
+                {
+                    half tongue;
+                    a *= 1.0h - MouthGap(i.rest.xyz, tongue);
+                }
                 clip(a - 0.04h);
 
                 half4 mark = SAMPLE_TEXTURE2D(_MarkMap, sampler_CoatMap, i.uv);

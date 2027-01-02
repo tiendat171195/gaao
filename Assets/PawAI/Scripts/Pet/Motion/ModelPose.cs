@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using static PawAI.Pet.MotionMath;
 
@@ -9,8 +10,12 @@ namespace PawAI.Pet
     /// </summary>
     public static class ModelPose
     {
-        /// <summary>Model 3D (bản chạy thử 12/12): da tự tính trọng số nên hàm ăn cả mõm trên (Teen há miệng là mõm bị kéo dãn) → hàm chỉ há bằng chừng này.</summary>
-        public const float JawKeep = 0.35f;
+        /// <summary>Hàm của model 3D há bằng chừng này của góc đặt ra. Hồi hàm còn ăn cả mõm trên thì phải giữ 0,35; từ 2/1 <see cref="HeadRig"/> chia hàm đúng dưới đường miệng nên há rộng được.</summary>
+        public const float JawKeep = 0.7f;
+
+        /// <summary>Miệng đang há bao nhiêu (0..1), để vẽ lòng miệng vào dải da bị kéo giãn.</summary>
+        public static float MouthOpen(CreatureRig rig, int jaw) =>
+            jaw < 0 ? 0f : Clamp01(2f * MathF.Acos(Math.Min(1f, Math.Abs(rig.Local[jaw].W))) * (180f / Pi) * JawKeep / 16f);
 
         /// <summary>Phần xoay của đầu chia sang cổ (cổ cong theo, không còn "cổ cứng" chỉ có đầu quay).</summary>
         public const float NeckShare = 0.4f;

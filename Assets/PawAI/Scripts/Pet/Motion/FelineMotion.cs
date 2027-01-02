@@ -151,7 +151,7 @@ namespace PawAI.Pet
             float jump = c.Arc(jumpFrom, 1.3f);
             float reach = Smooth(jumpFrom - 0.02f, jumpFrom + 0.12f, tau) * (1f - Smooth(0.98f, 1.2f, tau));
             p.Crouch += crouch * (stalk ? 1f : 0.9f) + 0.45f * land;
-            if (!stalk && !_tiger) p.Wiggle += MathF.Sin(c.T * 38f) * 11f * Smooth(0.12f, 0.35f, tau) * (1f - Smooth(0.6f, jumpFrom, tau));   // lắc mông
+            if (!stalk && !_tiger) p.Wiggle += MathF.Sin(c.T * 25f) * 10f * Smooth(0.12f, 0.35f, tau) * (1f - Smooth(0.6f, jumpFrom, tau));   // lắc mông
             if (stalk)   // bò sát đất: 2 chân trước nhích từng bước nhỏ
             {
                 float creep = crouch * (1f - Smooth(0.6f, jumpFrom, tau));

@@ -208,6 +208,7 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
   Ridge: { sh: 'PawAISky', p: {}, t: { _CloudTex: 'Cloud', _NoiseTex: 'WaterNoise' }, two: true, blend: 'alpha', q: -0.5 },
   Skin: { sh: 'ModelSkin', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _FurColor: [1, 1, 1, 1], _FurRef: 0.8, _TintAmount: 0, _GlowFromTex: 0.8, _WetLine: -1000, _DirtColor: [0.1, 0.05, 0.02, 1], _Wrap: 0.45, _FuzzScale: 0.8 }, t: {} },
   Fur: { sh: 'ModelFur', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _FurColor: [1, 1, 1, 1], _WetLine: -1000, _DirtColor: [0.1, 0.05, 0.02, 1], _Wrap: 0.45, _FuzzScale: 0.8, _FurLen: 1 }, t: { _FurNoise: 'raw:FurNoise' }, blend: 'alpha', depth: true, q: 3 },   // lớp vỏ lông (Tools/PetPreview ghi tex_FurNoise.bin)
+  Whisker: { sh: 'ModelWhisker', p: { _BaseColor: [1, 1, 1, 1] }, t: {}, two: true, blend: 'alpha', depth: true, q: 3.5 },
   Creature: { sh: 'CreatureSkin', p: { _BaseColor: [1, 1, 1, 1], _DirtColor: [0.1, 0.05, 0.02, 1], _Dirt: 0, _Wet: 0, _WetLine: -1000, _RainWet: 0, _Wrap: 0.45, _FuzzScale: 1, _GlowScale: 2.2, _GlowPulse: 0, _Flash: 0 }, t: {} },
   Eye: { sh: 'Gen1Eye', p: { _IrisColor: [0.03, 0.45, 0.54, 1], _Side: 1, _PupilSize: [0.2, 0.27, 0, 0], _Highlight: 2 }, t: {} },
   Ghost: { sh: 'PawAIGhost', p: { _Fill: 0.16, _Rim: 1.7 }, t: {}, blend: 'add', q: 7 },
@@ -267,7 +268,7 @@ window.shot = async function (name, camName, o = {}) {
 
   const near = (L.lights || []).map(l => ({ ...l, d: Math.hypot(l.at[0] - cam.look[0], l.at[2] - cam.look[2]) })).sort((a, b) => a.d - b.d).slice(0, 8), pos = new Float32Array(32), col = new Float32Array(32);
   near.forEach((l, i) => { pos.set([...l.at, 1 / (l.range * l.range)], i * 4); col.set([...l.color.slice(0, 3), 1], i * 4); });
-  const globals = { _PvLightPos: pos, _PvLightCol: col, _PvLightCount: near.length, _Time: [T / 20, T, T * 2, T * 3], unity_MatrixVP: VP, _WorldSpaceCameraPos: cam.eye, unity_FogParams: [L.fogStart, L.fogEnd, 1, 0], unity_FogColor: L.fog, _ProjZ: [-P[10], P[11], 0, 0],
+  const globals = { _ScreenParams: [W, H, 1 + 1 / W, 1 + 1 / H], _PvLightPos: pos, _PvLightCol: col, _PvLightCount: near.length, _Time: [T / 20, T, T * 2, T * 3], unity_MatrixVP: VP, _WorldSpaceCameraPos: cam.eye, unity_FogParams: [L.fogStart, L.fogEnd, 1, 0], unity_FogColor: L.fog, _ProjZ: [-P[10], P[11], 0, 0],
     _MainLightPosition: [...L.toSun, 0], _MainLightColor: L.sun, _MainLightWorldToShadow: SVP, _MainLightShadowParams: [L.shadow, 1 / SM, 0.0012, 0],
     _AmbSky: L.ambSky, _AmbEquator: L.ambSide, _AmbGround: L.ambGround, ...L.globals, ...(o.globals || {}) };
   const draws = [];

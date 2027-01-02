@@ -39,7 +39,7 @@ namespace UiPreview
                         System.Numerics.Quaternion h = new System.Numerics.Quaternion(q.x, q.y, q.z, q.w) * s.Head;
                         cat.D.Props = new Dictionary<string, float[]>(cat.D.Props) { ["_Close"] = new[] { s.Shut }, ["_EyeTurn"] = new[] { h.X, h.Y, h.Z, h.W }, ["_EyeGlow"] = new[] { cat.EyeGlow0 + 2.2f * cat.Cm.EyeGlow } };
                         if (!File.Exists(Path.Combine(dir, "tex_FurNoise.bin"))) PetPreview.PetPreviewProgram.WriteStrands(dir);
-                        foreach (object part in PetPreview.PetPreviewProgram.Write(w, cat.File, cat.M, cat.D, s.P, s.N, s.C, live.Sway, g.transform.World.Rows)) meshes.Add(part);
+                        foreach (object part in PetPreview.PetPreviewProgram.Write(w, cat.File, cat.M, cat.D, s.P, s.N, s.C, live.Sway, g.transform.World.Rows, s.HeadAt, s.WhiskL, s.WhiskR)) meshes.Add(part);
                     }
                     MeshFilter f = g.GetComponent<MeshFilter>();
                     MeshRenderer r = g.GetComponent<MeshRenderer>();

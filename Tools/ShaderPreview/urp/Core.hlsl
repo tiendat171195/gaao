@@ -18,6 +18,8 @@ float4x4 unity_ObjectToWorld;
 float4x4 unity_WorldToObject;
 float4x4 unity_MatrixVP;
 float3 _WorldSpaceCameraPos;
+float4 _ScreenParams;        // xy = cỡ khung hình (điểm ảnh)
+#define UNITY_MATRIX_VP unity_MatrixVP
 float4 unity_FogParams;      // x = bắt đầu, y = hết, z = 1 nếu bật (xem trước: sương thẳng)
 float4 unity_FogColor;
 
