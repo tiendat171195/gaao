@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using PawAI.Core;
 using PawAI.Pet;
 
@@ -30,6 +31,14 @@ namespace PawAI.Online
 
         /// <summary>Lần cuối 2 bé chơi với nhau.</summary>
         public long PlayedMs;
+
+        /// <summary>G116: mình xin qua nhà họ (VisitAskState): gửi lúc nào, họ trả lời lúc nào, sắp trả lời lúc nào.</summary>
+        public int AskState;
+        public long AskedMs, AnsweredMs, ReplyMs;
+
+        /// <summary>G116: họ xin qua nhà mình: gửi lúc nào, mình trả lời lúc nào.</summary>
+        public int KnockState;
+        public long KnockMs, KnockAnsweredMs;
     }
 
     public sealed class LocalFriendsData
@@ -48,6 +57,14 @@ namespace PawAI.Online
         public string BondDay;
         public int BondToday;
         public long TalkMs, OpenMs;
+
+        /// <summary>G116: cổng vườn nhà mình đang đóng; đổi mà chưa gửi được lên máy chủ.</summary>
+        public bool GateClosed, GateUnsent;
+
+        /// <summary>G116: hôm nay hàng xóm đã ghé chơi / xin qua mấy lần, lần cuối lúc nào.</summary>
+        public string VisitDay;
+        public int Visits, Knocks;
+        public long VisitMs;
     }
 
     /// <summary>Hàng xóm trả lời lời khiêu chiến: sau mấy giây, nhận lời hay vì sao không.</summary>
@@ -63,7 +80,7 @@ namespace PawAI.Online
     /// không giả làm người thật. Chưa có máy chủ thì họ là toàn bộ danh sách; có máy chủ thì đứng sau bạn thật (<see cref="MixedFriends"/>). Lưu file riêng "friends".
     /// Không cho Coin, giờ lớn hay Elo: chỉ có điểm thân của 2 bé, trần như bạn thật.
     /// </summary>
-    public sealed class LocalFriends : IFriendSource
+    public sealed partial class LocalFriends : IFriendSource
     {
         public const string SaveKey = "friends";
         public const int MaxNeighbours = 20, MaxAsking = 4, MaxSent = 6, LinesKept = 60;
@@ -102,6 +119,10 @@ namespace PawAI.Online
 
         /// <summary>Mã này là hàng xóm của game, không phải người thật.</summary>
         public static bool IsNear(string id) => id != null && id.StartsWith(Prefix, StringComparison.Ordinal);
+
+        /// <summary>Mã bạn ↔ số trong xóm.</summary>
+        public static string IdOf(int who) => Prefix + who.ToString(CultureInfo.InvariantCulture);
+        public static int? NumberOf(string id) => IsNear(id) && int.TryParse(id.Substring(Prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : (int?)null;
 
         public bool Live => false;
         public bool Ready => true;
@@ -168,6 +189,7 @@ namespace PawAI.Online
                 r.Unread = 0;
                 r.DueMs = 0;
                 r.Said = null;
+                r.AskState = r.KnockState = 0;
                 Save();
             }
             if (id != null) _left.Remove(id);
@@ -346,6 +368,7 @@ namespace PawAI.Online
                 else left = 1f;
                 if (left <= 0f || now >= r.DueMs) Keep(r, now >= r.DueMs ? r.DueMs : now);
             }
+            TickGate();
             if ((_lookIn -= dt) > 0f) return;
             _lookIn = 20f;
             WhileAway();   // app ngủ nền cả buổi rồi mở lại
@@ -354,6 +377,7 @@ namespace PawAI.Online
                 _data.OpenMs = Now;
                 Save();
             }
+            MaybeKnock();
             if (_ran > 60f) Chatter();
         }
 
@@ -513,7 +537,7 @@ namespace PawAI.Online
 
         private FriendsReply Reply(int gained)
         {
-            var all = new FriendsReply { Gained = gained };
+            var all = new FriendsReply { Gained = gained, GateOpen = GateOpen, Visits = Knocking() };
             foreach (LocalFriendRow r in _data.Rows)
                 if (r.State != Gone) (r.State == Friend ? all.Friends : r.State == Asking ? all.Requests : all.Sent).Add(Info(r));
             return all;
@@ -524,7 +548,7 @@ namespace PawAI.Online
             DateTime utc = _time.UtcNow;
             OpponentInfo o = Town.PlayerAt(r.Identity, utc, _cfg);
             TownNow at = Town.At(r.Identity, utc);
-            return new FriendInfo
+            var f = new FriendInfo
             {
                 Id = r.Id, Name = o.Name, Elo = o.Elo, Online = at.Online, SeenMs = at.Online ? 0 : Ms(at.FromUtc), Doing = (int)at.Doing,
                 Bond = r.Bond, BondToday = r.BondDay == Today ? r.BondToday : 0, Unread = r.Unread, Last = r.Lines.Count > 0 ? r.Lines[r.Lines.Count - 1] : null,
@@ -539,6 +563,8 @@ namespace PawAI.Online
                     },
                 },
             };
+            FillGate(f, r);
+            return f;
         }
 
         private TalkScene Scene(LocalFriendRow r) => Scene(r, _time.UtcNow);
@@ -605,6 +631,8 @@ namespace PawAI.Online
                 _last = people;
                 _heard = true;
             }
+            if (people != null) _age = 0f;
+            else Grow();
             Near.Limit = Math.Max(0, EnoughPeople - (_last.Friends?.Count ?? 0));
             var all = new FriendsReply { Code = _last.Code, Gained = (people?.Gained ?? 0) + (near?.Gained ?? 0), Partial = !_heard };
             if (near == null) Near.List((r, _) => near = r);
@@ -613,8 +641,28 @@ namespace PawAI.Online
                 if (r.Friends != null) all.Friends.AddRange(r.Friends);
                 if (r.Requests != null) all.Requests.AddRange(r.Requests);
                 if (r.Sent != null) all.Sent.AddRange(r.Sent);
+                if (r.Visits != null) (all.Visits ?? (all.Visits = new List<VisitAsk>())).AddRange(r.Visits);
             }
+            if (people?.GateOpen != null && !Near.GateUnsent) Near.TakeGate(people.GateOpen.Value);
+            all.GateOpen = Near.GateOpen;
+            all.OldServer = _heard && _last.GateOpen == null;
             return all;
+        }
+
+        private float _age;   // bản trả lời của máy chủ đang giữ đã cũ mấy giây
+
+        /// <summary>Ghép lại bản cũ của máy chủ: các số "còn mấy giây" (G116) trừ đi phần đã trôi qua, không thì lời xin sống lại từ đầu.</summary>
+        private void Grow()
+        {
+            int s = (int)_age;
+            if (s <= 0) return;
+            _age -= s;
+            if (_last.Friends != null)
+                foreach (FriendInfo f in _last.Friends)
+                    if (f.Ask != 0 && (f.AskLeft = Math.Max(0, f.AskLeft - s)) == 0) f.Ask = 0;
+            if (_last.Visits == null) return;
+            foreach (VisitAsk v in _last.Visits) v.LeftSeconds -= s;
+            _last.Visits.RemoveAll(v => v.LeftSeconds <= 0);
         }
 
         private Action<FriendsReply, string> FromPeople(Action<FriendsReply, string> done) => (r, err) => done(r == null ? null : Merge(r, null), err);
@@ -624,6 +672,7 @@ namespace PawAI.Online
         public void List(Action<FriendsReply, string> done)
         {
             if (!_people.Ready) done(Merge(null, null), "Đang nối máy chủ, bạn bè thật sẽ hiện khi có mạng");
+            else if (Near.GateUnsent && !_sendingGate) SendGate(done);   // đổi cổng lúc mất mạng: gửi lên trước đã
             else _people.List((r, err) => done(Merge(r, null), err));
         }
 
@@ -638,6 +687,33 @@ namespace PawAI.Online
         public void Visited(string id, VisitReport visit, Action<FriendsReply, string> done) => Of(id).Visited(id, visit, LocalFriends.IsNear(id) ? FromNear(done) : FromPeople(done));
         public void Chat(string id, Action<FriendChat, string> done) => Of(id).Chat(id, done);
         public void Say(string id, string text, Action<FriendChat, string> done) => Of(id).Say(id, text, done);
+        public void Knock(string id, Action<FriendsReply, string> done) => Of(id).Knock(id, LocalFriends.IsNear(id) ? FromNear(done) : FromPeople(done));
+        public void CancelKnock(string id, Action<FriendsReply, string> done) => Of(id).CancelKnock(id, LocalFriends.IsNear(id) ? FromNear(done) : FromPeople(done));
+        public void AnswerKnock(string id, bool yes, Action<FriendsReply, string> done) => Of(id).AnswerKnock(id, yes, LocalFriends.IsNear(id) ? FromNear(done) : FromPeople(done));
+
+        private bool _sendingGate;
+
+        /// <summary>Cổng đổi ngay trên máy (hàng xóm theo liền), rồi gửi lên máy chủ cho bạn thật; chưa gửi được thì nhớ lại, nối được là gửi.</summary>
+        public void SetGate(bool open, Action<FriendsReply, string> done)
+        {
+            Near.SetGate(open, (_, __) => { });
+            Near.GateUnsent = true;
+            if (_people.Ready) SendGate(done);
+            else done(Merge(null, null), null);
+        }
+
+        private void SendGate(Action<FriendsReply, string> done)
+        {
+            _sendingGate = true;
+            bool open = Near.GateOpen;
+            _people.SetGate(open, (r, err) =>
+            {
+                _sendingGate = false;
+                if (err == null && Near.GateOpen == open) Near.GateUnsent = false;
+                if (err == null) done(Merge(r, null), null);
+                else _people.List((list, why) => done(Merge(list, null), why));   // máy chủ bản cũ không có cổng: danh sách bạn vẫn phải tải được
+            });
+        }
 
         public void PutPet(FriendPet pet, Action<bool> done)
         {
@@ -647,6 +723,7 @@ namespace PawAI.Online
 
         public void Update(float dt)
         {
+            _age += dt;
             _people.Update(dt);
             Near.Update(dt);
             if (_people.Ready == _wasReady) return;

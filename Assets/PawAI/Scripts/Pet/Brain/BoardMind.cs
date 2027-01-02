@@ -466,6 +466,11 @@ namespace PawAI.Pet
             return t;
         }
 
+        /// <summary>Nhìn từ ngoài vào thì nước `cell` là nước gì (bé trên máy khác đã quyết, máy mình chỉ biết ô).</summary>
+        public static BoardWhy WhyOf(int[] cells, int me, int cell) =>
+            TicTacToe.Finishing(cells, me).Contains(cell) ? BoardWhy.Finish : TicTacToe.Finishing(cells, 3 - me).Contains(cell) ? BoardWhy.Block : TicTacToe.Forks(cells, me).Contains(cell) ? BoardWhy.Trap
+            : TicTacToe.OpenLines(cells, me, cell) > 0 ? BoardWhy.Line : cell == 4 ? BoardWhy.Center : cell % 2 == 0 ? BoardWhy.Corner : BoardWhy.Whim;
+
         private static float Pace(Manner w) => 0.8f + 0.5f * w.Groomer + 0.3f * w.Lazy - 0.4f * w.Energy;
 
         private static BoardThought Sure(BoardThought t, int cell, BoardWhy why, float seconds)

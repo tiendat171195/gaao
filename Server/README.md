@@ -167,8 +167,10 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 | `DELETE /v1/friends/{id}` (`?block=1` = chặn) | Từ chối / hủy bạn / chặn. |
 | `GET /v1/friends/{id}/chat` · `POST /v1/friends/{id}/chat` | Đọc (đánh dấu đã đọc) · gửi tin nhắn. |
 | `POST /v1/friends/{id}/visit` | 2 bé vừa chơi với nhau: cộng điểm thân. |
+| `PUT /v1/me/gate` | Đóng / mở cổng vườn (GDD G116). Đóng thì khách đang ở trong chơi nốt rồi về. |
+| `POST /v1/friends/{id}/knock` · `DELETE ...` · `POST .../knock/answer` | Xin qua chơi lúc cổng đóng (hiệu lực 15 phút) · rút lời xin · chủ nhà trả lời. |
 | `PUT /v1/me/pet` | Gửi bé của mình lên cho bạn bè qua thăm / đấu lúc mình vắng. |
-| `GET /v1/pvp` | WebSocket tìm trận + PvP + khiêu chiến bạn + báo tin nhắn / lời mời mới + công viên chung (tin `park.*`). |
+| `GET /v1/pvp` | WebSocket tìm trận + PvP + khiêu chiến bạn + báo tin nhắn / lời mời mới + công viên chung và vườn có khách (tin `park.*`). |
 
 Đường dẫn nào cần đăng nhập thì gửi header `Authorization: Bearer <mã đăng nhập>`. Tin nhắn có dạng như trong `Assets/PawAI/Scripts/Online/Protocol.cs`. Khi đổi luật trận hoặc tin nhắn thì tăng `NetProto.Version`: bản game cũ sẽ được báo "hãy cập nhật".
 
@@ -284,6 +286,8 @@ Cần cả 2 thứ: **máy chủ bản này** và địa chỉ máy chủ trong 
 **Cờ ca-rô (GDD G113):** cũng cần bản mới thì bé của bạn mới chơi đúng sức của nó và trò này mới được tính điểm thân. Không có bước riêng, không đổi dữ liệu.
 
 **Xóm người chơi ảo (GDD G114):** máy chủ cần bản mới thì công viên mới đông hơn, biết tên từng hàng xóm để kết bạn tại chỗ, và 1vs1 mới ghi "(hàng xóm)". Bản cũ vẫn chạy như trước. Không có bước riêng, không đổi dữ liệu, không tốn thêm chỗ lưu.
+
+**Cổng vườn, nhiều khách (GDD G116):** cần bản mới thì đóng cổng mới chặn được bạn thật, lời xin qua chơi mới tới hòm thư, và nhiều người mới gặp nhau trong 1 vườn. Máy chủ tự thêm bảng `gates` và `visit_asks`, không có bước riêng. Ai chưa đụng tới cổng thì coi như đang mở. Bản cũ: game mới vẫn qua nhà bạn được như trước (2 bé), thẻ cổng báo rõ là chưa chặn được bạn thật. Máy bạn bè còn dùng game cũ thì vẫn mở được cảnh thăm dựng trong máy họ, nhưng không vào vườn thật của bạn và không được điểm thân khi cổng đóng.
 
 **Lùi về máy chủ cũ:** bảng và cột mới nằm yên, lên lại bản mới thì bạn bè và tin nhắn còn nguyên.
 

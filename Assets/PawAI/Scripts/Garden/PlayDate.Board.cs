@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Numerics;
+using PawAI.Core;
 using PawAI.Pet;
 
 namespace PawAI.Garden
@@ -126,6 +127,9 @@ namespace PawAI.Garden
         /// </summary>
         public Func<List<string>, string, Action<int, string>, bool> AskMind { get; set; }
 
+        /// <summary>Bé nào là bé nhà mình (bộ não AI chỉ nghĩ cho bé này). Ở vườn nhiều máy cùng xem thì có khi bé mình đứng thứ 2.</summary>
+        public int Own { get; set; }
+
         /// <summary>Xong 1 ván (chưa bị bỏ dở).</summary>
         public event Action<BoardGame> BoardPlayed;
 
@@ -153,6 +157,65 @@ namespace PawAI.Garden
             if (Board.Clear <= 0f) Board = null;
         }
 
+        // ------------------------------------------------------------------ nhiều máy cùng diễn 1 ván (G116)
+
+        private Func<int, bool> _decides;
+        private Action<string> _decided;
+        private readonly Dictionary<int, string> _heard = new Dictionary<int, string>();   // theo số ván: bên kia đã sang ván sau thì vẫn còn đủ ván này
+        private ulong _boardSeed;
+        private int _round, _start;
+        private readonly List<int> _cells = new List<int>();
+
+        /// <summary>Chờ máy kia báo nước đi tối đa bấy nhiêu giây sau khi bé đã ngó xong, quá thì máy mình tự tính.</summary>
+        public const float HearSeconds = 12f;
+
+        /// <summary>
+        /// Ván này nhiều máy cùng diễn: `decides(who)` = nước của bé này do máy mình quyết (bé nhà mình, có hỏi bộ não AI), quyết xong gọi `decided` để gửi cho các máy khác.
+        /// Nước của bé khác thì chờ <see cref="Hear"/>.
+        /// </summary>
+        public void Share(Func<int, bool> decides, Action<string> decided)
+        {
+            _decides = decides;
+            _decided = decided;
+        }
+
+        /// <summary>Máy khác báo ván đang tới đâu (<see cref="BoardMoves"/>).</summary>
+        public void Hear(string moves)
+        {
+            if (!BoardMoves.TryRead(moves, out int round, out _, out List<int> cells)) return;
+            if (_heard.TryGetValue(round, out string old) && old.Length > 2 + cells.Count) return;   // tin tới trễ
+            _heard[round] = moves;
+        }
+
+        private bool Shared => _decides != null;
+
+        /// <summary>Ô đi kế tiếp theo tin máy khác: -1 = chưa có. Tin khác với ván đang diễn thì dựng lại ván cho khớp trước.</summary>
+        private int Told(ref BoardGame g, ref int who)
+        {
+            if (!_heard.TryGetValue(_round, out string moves) || !BoardMoves.TryRead(moves, out _, out int first, out List<int> cells) || cells.Count <= _cells.Count) return -1;
+            bool same = first == _start;
+            for (int i = 0; i < _cells.Count && same; i++) same = _cells[i] == cells[i];
+            if (!same)
+            {
+                g = new BoardGame();
+                _cells.Clear();
+                _start = first;
+                Array.Clear(Board.Marks, 0, Board.Marks.Length);
+                Array.Clear(Board.Drawn, 0, Board.Drawn.Length);
+            }
+            while (_cells.Count < cells.Count - 1)   // vào xem giữa ván: các nước cũ hiện sẵn, chỉ diễn nước mới nhất
+            {
+                int w = (_start + _cells.Count) % 2, c = cells[_cells.Count];
+                g.Place(w, c);
+                _cells.Add(c);
+                Board.Marks[c] = w + 1;
+                Board.Drawn[c] = 1f;
+            }
+            Board.Touch();
+            who = (_start + _cells.Count) % 2;
+            return cells[_cells.Count];
+        }
+
         private IEnumerator PlayBoard()
         {
             float cell = Math.Max(0.52f, Math.Min(0.74f, 0.5f + 0.15f * (Mine.Reach + Theirs.Reach)));
@@ -172,12 +235,19 @@ namespace PawAI.Garden
                 yield return DrawBoard();
             }
             int first = Who(m => 0.6f * m.Bold + 0.4f * m.Rival);
-            for (int round = 1; round <= MaxRounds && !_cut; round++)
+            if (Shared) _boardSeed = _rng.NextUInt();
+            int from = 1;
+            foreach (int k in _heard.Keys) from = Math.Max(from, Math.Min(MaxRounds, k));   // vào xem lúc đã sang ván sau
+            for (int round = from; round <= MaxRounds && !_cut; round++)
             {
-                if (round > 1) yield return WipeBoard();
-                var g = new BoardGame();
-                for (int who = first; !g.Over && !_cut; who = 1 - who) yield return Turn(g, who);
+                if (round > from) yield return WipeBoard();
+                _round = round;
+                _start = first;
+                _cells.Clear();
+                _game = new BoardGame();
+                for (int who = first; !_game.Over && !_cut; who = 1 - _mover) yield return Turn(who);
                 if (_cut) break;
+                BoardGame g = _game;
                 Idea = null;
                 yield return EndRound(g);
                 if (_cut) break;
@@ -337,13 +407,20 @@ namespace PawAI.Garden
 
         // ------------------------------------------------------------------ 1 nước
 
-        private IEnumerator Turn(BoardGame g, int who)
+        private BoardGame _game;
+        private int _mover;
+
+        private IEnumerator Turn(int who)
         {
+            BoardGame g = _game;
+            int told = Shared ? Told(ref g, ref who) : -1;
+            _game = g;
+            _mover = who;
             MeetPet p = this[who], other = this[1 - who];
             BoardMind m = Mind(who);
             other.Pose = MeetPose.Stand;
             int me = who + 1, near = _home[who].X < Board.Center.X ? 0 : 2;
-            BoardThought t = BoardRules.Think(m, g.Cells, me, near, Tired, _rng);
+            BoardThought t = BoardRules.Think(m, g.Cells, me, near, Shared ? 0f : Tired, Shared ? new SeededRandom(_boardSeed, (ulong)(_round * 16 + g.Moves)) : _rng);
             var idea = new MeetIdea { Who = who, Cells = (int[])g.Cells.Clone(), Dream = t.Dreamy ? DreamOf(_m[who]) : ThoughtPic.None };
             Idea = idea;
             Say = t.Dreamy ? _name[who] + " đang nghĩ đâu đâu..." : _name[who] + (m.Wit > 0.6f ? " nhìn kỹ cả bàn..." : " nhìn bàn cờ...");
@@ -352,7 +429,8 @@ namespace PawAI.Garden
             int cell = t.Cell;
             BoardWhy why = t.Why;
             bool waiting = false;
-            if (who == 0 && AskMind != null && t.Options.Count >= 2)
+            bool mine = !Shared || _decides(who);   // máy mình quyết nước này
+            if (who == Own && mine && told < 0 && AskMind != null && t.Options.Count >= 2)
             {
                 var labels = new List<string>();
                 foreach (BoardOption o in t.Options) labels.Add(BoardRules.Label(o));
@@ -399,6 +477,33 @@ namespace PawAI.Garden
             }
             waiting = false;
             if (_cut) yield break;
+            if (Shared && mine && told < 0)
+            {
+                _cells.Add(cell);
+                _decided?.Invoke(BoardMoves.Write(_round, _start, _cells));
+                _cells.RemoveAt(_cells.Count - 1);
+            }
+            else if (Shared)
+            {
+                for (float wait = 0f; told < 0 && wait < HearSeconds && !_cut; wait += _dt)
+                {
+                    int w = who;
+                    told = Told(ref g, ref w);
+                    if (told >= 0 && (w != who || g != _game))   // ván bên kia đã đi xa hơn: diễn lại lượt này theo ván đó
+                    {
+                        _game = g;
+                        _mover = 1 - w;
+                        yield break;
+                    }
+                    if (told < 0) yield return null;
+                }
+                if (_cut) yield break;
+                if (told >= 0 && told != cell)
+                {
+                    cell = told;
+                    why = BoardRules.WhyOf(g.Cells, me, cell);
+                }
+            }
             idea.Busy = false;
             idea.Chosen = true;
             idea.Looking = cell;
@@ -408,6 +513,7 @@ namespace PawAI.Garden
             bool missWin = false, missBlock = false;
             int w0 = g.MissedWin[who], b0 = g.MissedBlock[who];
             g.Place(who, cell);
+            _cells.Add(cell);
             missWin = g.MissedWin[who] > w0;
             missBlock = g.MissedBlock[who] > b0;
             Say = MoveLine(who, why, t.Dreamy, missWin, missBlock, m);
@@ -461,7 +567,7 @@ namespace PawAI.Garden
             if (learned)
             {
                 m.Fresh = -1;
-                if (who == 0) LessonUsed?.Invoke();
+                if (who == Own) LessonUsed?.Invoke();
                 return why == BoardWhy.Block ? me + " nhớ ván trước quên chặn, lần này chạy tới chặn ngay!"
                      : why == BoardWhy.Finish ? me + " nhớ ván trước bỏ lỡ, lần này nhìn ra liền!"
                      : why == BoardWhy.Trap ? me + " bắt chước chiêu bẫy hai hướng vừa học được!"

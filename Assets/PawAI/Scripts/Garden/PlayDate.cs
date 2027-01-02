@@ -213,7 +213,7 @@ namespace PawAI.Garden
             if (_only.HasValue)
             {
                 Act = _only.Value;
-                if (Bond == 0) yield return Greet();   // lần đầu gặp: hít mũi chào nhau đã
+                if (Bond == 0 && _only != MeetAct.Greet) yield return Greet();   // lần đầu gặp: hít mũi chào nhau đã
                 Act = _only.Value;
                 yield return Script(_only.Value, true);
                 Settle();

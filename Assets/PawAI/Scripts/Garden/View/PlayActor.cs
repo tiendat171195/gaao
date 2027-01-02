@@ -34,6 +34,7 @@ namespace PawAI.Garden.View
         private float _lunge, _lungeT, _lungeFor = 1f, _busy, _glad, _turned, _clock;
         private readonly List<KeyValuePair<float, Action>> _later = new List<KeyValuePair<float, Action>>();
         private Camera _cam;
+        private Func<AvatarLook, AvatarLook> _dress;
 
         private PlayActor() { }
 
@@ -90,6 +91,24 @@ namespace PawAI.Garden.View
             return a;
         }
 
+        /// <summary>
+        /// G116: dùng luôn bé thật đang sống trong vườn nhà mình (không dựng thêm hình), chỉ trong lúc <see cref="PetController.InCompany"/>. Bé không có lớp thân riêng nên nhún tới / lùi
+        /// nằm ở <see cref="Nudge"/>, nơi đặt chỗ đứng cộng vào.
+        /// </summary>
+        public static PlayActor Wrap(PetController pet, VisitGuest g, Camera cam)
+        {
+            var a = new PlayActor
+            {
+                Stage = g.Stage, _cam = cam, Root = pet.transform, Avatar = pet.Avatar, Full = pet.Avatar as SpeciesAvatar, Ways = g.Ways, Fx = pet.GetComponent<PetMoodFx>(), Steps = pet.GetComponent<PetBodyAudio>(),
+                _dress = pet.Dress,
+            };
+            a.Measure(1f);
+            return a;
+        }
+
+        /// <summary>Đang nhún tới / lùi bấy nhiêu (bé thật trong vườn nhà; bé khác thì lớp thân tự lo = 0).</summary>
+        public Vector3 Nudge => Body != null || _lungeT <= 0f ? Vector3.zero : Root.forward * (_lunge * Mathf.Sin(_lungeT * Mathf.PI));
+
         /// <summary>Tốc độ đi / chạy của bé ở tuổi này.</summary>
         public static float Pace(GardenConfig cfg, EvolutionStage stage, bool run, PetWays ways = null)
         {
@@ -123,7 +142,7 @@ namespace PawAI.Garden.View
                 else act();
             }
             if (_lungeT > 0f) _lungeT = Mathf.Max(0f, _lungeT - dt / _lungeFor);
-            Body.localPosition = new Vector3(0f, 0f, _lunge * Mathf.Sin(_lungeT * Mathf.PI));
+            if (Body != null) Body.localPosition = new Vector3(0f, 0f, _lunge * Mathf.Sin(_lungeT * Mathf.PI));
         }
 
         /// <summary>1 nhịp của <see cref="PlayDate"/>.</summary>
@@ -220,7 +239,8 @@ namespace PawAI.Garden.View
         {
             Manner m = Manner;
             float bounce = m == null ? 0.7f : 0.3f + 0.65f * m.Energy;
-            return new AvatarLook { EyeOpen = asleep ? 0f : 1f - 0.6f * Mathf.Max(enjoy, Glad), Bounce = asleep ? 0f : bounce, Slump = m != null && moving ? m.Low : 0f };
+            var look = new AvatarLook { EyeOpen = asleep ? 0f : 1f - 0.6f * Mathf.Max(enjoy, Glad), Bounce = asleep ? 0f : bounce, Slump = m != null && moving ? m.Low : 0f };
+            return _dress != null ? _dress(look) : look;
         }
 
         /// <summary>Đứng rảnh lúc này có đang ngoái nhìn chủ không (bé quấn người nhìn nhiều).</summary>

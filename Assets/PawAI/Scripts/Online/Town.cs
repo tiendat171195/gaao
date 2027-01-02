@@ -115,6 +115,16 @@ namespace PawAI.Online
             return slot + Size * (int)Math.Floor((DayOf(utc) + phase) / stay);
         }
 
+        /// <summary>Có người số này (đang ở, hoặc từng ở rồi dọn đi) không.</summary>
+        public static bool Known(int id, DateTime utc) => id >= 0 && id <= IdAt(id % Size, utc);
+
+        /// <summary>G116: cổng vườn nhà này lúc này đang mở không. Mỗi 3 giờ xét lại, người hướng nội hay đóng hơn.</summary>
+        public static bool GateOpen(int id, DateTime utc)
+        {
+            long slot = (long)Math.Floor((utc - new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalHours / 3.0);
+            return new SeededRandom((ulong)id * 7919UL + 3UL, (ulong)slot).NextDouble() >= 0.34 - 0.22 * LifeOf(id).Social;
+        }
+
         public static TownLife LifeOf(int id)
         {
             id = Math.Max(0, id);

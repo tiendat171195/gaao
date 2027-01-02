@@ -15,6 +15,7 @@ namespace UiPreview
         public static FriendsPage SampleFriends(bool live) => new FriendsPage
         {
             Code = live ? "K7MP-2QXD" : null,
+            Gate = live ? "Cổng vườn đang đóng · 2 người xin qua" : "Cổng vườn đang mở",
             Note = live ? null : "Bạn đang chơi không mạng, nên bạn bè ở đây là hàng xóm của game. Có máy chủ thì kết bạn được với người thật.",
             Asking = { new FriendRow { Id = "a", Name = "Chị Bống", Asking = true, Sub = "Bé Mochi, Adult · hàng xóm" } },
             Friends = live ? new List<FriendRow>
@@ -69,11 +70,91 @@ namespace UiPreview
 
         public static void OpenFriend(Action<int> pick) => GardenUi.ShowChoice("Minh Khang", "Mochi và Bơ: Bạn thân (thêm 42 điểm thân nữa là lên bậc).\nĐang chơi · Elo 1180", new[]
         {
-            "Qua nhà chơi · 2 bé gặp nhau ở vườn nhà Minh Khang", "Nhắn tin · 2 tin chưa đọc", "Khiêu chiến · đấu giao hữu, không tính Elo", "Hủy kết bạn", "Quay lại",
+            "Qua nhà chơi · các bé gặp nhau ở vườn nhà Minh Khang", "Nhắn tin · 2 tin chưa đọc", "Khiêu chiến · đấu giao hữu, không tính Elo", "Hủy kết bạn", "Quay lại",
         }, pick, null, new[] { UiIcon.Home, UiIcon.Chat, UiIcon.Sword, UiIcon.Close, UiIcon.Back });
+
+        /// <summary>2 lời xin qua chơi trong hòm thư (G116), chữ chép theo SceneFlowYard.VisitAsks.</summary>
+        public static MailAsks SampleAsks(Action<string, bool> answer, params int[] minutes)
+        {
+            string[] names = { "Minh Khang", "Hàng xóm Khoai2k9", "Một biệt danh dài hai mươi chữ" }, pets = { "Bơ", "Bơ Lạc", "Bánh Bao" };
+            return new MailAsks
+            {
+                List = () => minutes.Select((m, i) => new MailAsk { Id = "v" + i, Title = names[i] + " xin qua chơi", Sub = "Dắt theo bé " + pets[i], Left = () => "còn " + minutes[i] + " phút" }).ToList(),
+                Answer = answer,
+            };
+        }
+
+        /// <summary>Chạm cổng vườn (G116), chữ chép theo SceneFlowYard.OpenGate.</summary>
+        public static void OpenGate(bool open, int asks, int guests, Action<int> pick)
+        {
+            var labels = new List<string>();
+            var icons = new List<UiIcon>();
+            void Add(string l, UiIcon i)
+            {
+                labels.Add(l);
+                icons.Add(i);
+            }
+            if (open) Add("Đóng cổng", UiIcon.Lock);
+            else
+            {
+                Add(asks + guests > 0 ? "Mở cổng · bạn bè qua lúc nào cũng được" : "Mở cổng", UiIcon.Home);
+                if (asks > 0) Add("Xem lời xin · " + asks + " người đang chờ", UiIcon.Mail);
+                if (guests > 0) Add("Tiễn khách về · các bé chơi nốt rồi về", UiIcon.Outing);
+            }
+            Add("Để sau", UiIcon.Close);
+            string who = guests == 0 ? "" : "\nĐang có " + guests + " bé qua chơi.";
+            GardenUi.ShowChoice(open ? "Cổng vườn đang mở" : "Cổng vườn đang đóng", (open ? "Bạn bè dắt bé qua chơi lúc nào cũng được, nhiều nhất 4 bé cùng lúc. Đóng cổng thì ai muốn qua phải gửi lời xin vào hòm thư của bạn."
+                : "Ai muốn qua chơi thì gửi lời xin vào hòm thư của bạn, mỗi lời xin có hiệu lực 15 phút.") + who, labels.ToArray(), pick, null, icons.ToArray());
+        }
+
+        private static void GateHuds()
+        {
+            Garden("cong_mo", h => OpenGate(true, 0, 2, i => { }));
+            Garden("cong_dong_vang", h => OpenGate(false, 0, 0, i => { }));
+            Garden("cong_dong", h => OpenGate(false, 2, 1, i => { }));
+            Garden("cong_thu", h => GardenUi.ShowMail(World(0).Mail, null, SampleAsks(null, 14, 6)));
+            Garden("cong_khach", h => GardenUi.ShowGuest("Rủ bé Bơ chơi gì?", "Bé của Minh Khang", a => { }));
+            Garden("cong_xin", h => GardenUi.ShowChoice("Minh Khang", "Mochi và Bơ: Bạn thân (thêm 42 điểm thân nữa là lên bậc).\nĐang chơi · Elo 1180", new[]
+            {
+                "Xin qua chơi · cổng nhà Minh Khang đang đóng", "Nhắn tin", "Khiêu chiến · đấu giao hữu, không tính Elo", "Hủy kết bạn", "Quay lại",
+            }, i => { }, null, new[] { UiIcon.Mail, UiIcon.Chat, UiIcon.Sword, UiIcon.Close, UiIcon.Back }));
+        }
+
+        /// <summary>
+        /// Vườn đang có 4 bé khách (G116). Ảnh nền 3d/cong_dongkhach.png = GardenShot -visit=0.9,0.3,8,khách=4 -size=1080x1920, ảnh "cung_luc"; bảng tên đặt đúng chỗ các bé đứng lúc đó.
+        /// </summary>
+        private static void CrowdHud() => Garden("cong_dongkhach", h =>
+        {
+            UnityEngine.Object.Destroy(h.gameObject);
+            Camera cam = Camera.main;
+            Vector3 was = cam.transform.position;
+            Quaternion turn = cam.transform.rotation;
+            float fov = cam.fieldOfView;
+            cam.fieldOfView = 40f;
+            cam.transform.rotation = Quaternion.Euler(50f, 0f, 0f);
+            cam.transform.position = new Vector3(0.35f, 0.5f, -7.7f) - cam.transform.forward * 14.5f;
+            VisitHud v = VisitHud.Create("Vườn nhà Minh Khang", "Kem và Bơ · Bạn thân · 5 bé");
+            v.Say("Bơ nhìn kỹ cả bàn...");
+            v.Who("Rủ bé Bơ · chạm bé khác để đổi");
+            UiDump.Run(0.2f);
+            (string tag, float x, float z)[] pets = { ("Bơ · Minh Khang", 1.25f, -5.45f), ("Mochi · Lan", 1.3f, -9.75f), ("Khoai · Tuấn", 2.15f, -9.2f), ("Tí · trang_hn (hàng xóm)", 0.14f, -8.09f) };
+            for (int i = 0; i < pets.Length; i++)
+            {
+                v.Over.Tags.Add(i, pets[i].tag, false);
+                Vector3 head = new Vector3(pets[i].x, 0.66f, pets[i].z), p = cam.WorldToScreenPoint(head);
+                head = cam.ScreenPointToRay(new Vector3(p.x - 540f, p.y - 960f, 0f)).GetPoint(p.z);   // giao diện xem thử lấy gốc ở giữa màn
+                v.Over.Tags.Place(i, cam, head, 30f);
+            }
+            v.Over.Tags.Pick(0);
+            cam.transform.position = was;
+            cam.transform.rotation = turn;
+            cam.fieldOfView = fov;
+        }, "3d/cong_dongkhach.png");
 
         private static void FriendHuds()
         {
+            GateHuds();
+            CrowdHud();
             Garden("ban_danhsach", h => GardenUi.ShowFriends(() => SampleFriends(true), new FriendsActs()));
             Garden("ban_hangxom", h => GardenUi.ShowFriends(() => SampleFriends(false), new FriendsActs()));
             Garden("ban_trong", h => GardenUi.ShowFriends(() => new FriendsPage { Code = "K7MP-2QXD" }, new FriendsActs()));
@@ -129,12 +210,12 @@ namespace UiPreview
             cam.transform.rotation = Quaternion.Euler(50f, 0f, 0f);
             cam.transform.position = new Vector3(-0.2f, 0.5f, -5.45f) - cam.transform.forward * 12.5f;
             VisitHud v = VisitHud.Create("Vườn nhà Minh Khang", "Mochi và Bơ · Bạn thân");
-            v.Nature(who, PawAI.Core.Unity.Prim.Hex(CoatLook.EyeHex[0]), Personality.Curious);
+            v.Over.Nature(who, PawAI.Core.Unity.Prim.Hex(CoatLook.EyeHex[0]), Personality.Curious);
             v.Say(say);
-            v.Think(who, t, busy);
+            v.Over.Think(who, t, busy);
             Vector3 head = new Vector3(who == 0 ? -1.43f : 1.03f, 0.68f, -5.45f), p = cam.WorldToScreenPoint(head);
             head = cam.ScreenPointToRay(new Vector3(p.x - 540f, p.y - 960f, 0f)).GetPoint(p.z);   // giao diện xem thử lấy gốc ở giữa màn
-            for (int i = 0; i < 40; i++) v.TickCloud(who, cam, head, 1f / 20f);
+            for (int i = 0; i < 40; i++) v.Over.TickCloud(who, cam, head, 1f / 20f);
             cam.transform.position = was;
             cam.transform.rotation = turn;
             cam.fieldOfView = fov;

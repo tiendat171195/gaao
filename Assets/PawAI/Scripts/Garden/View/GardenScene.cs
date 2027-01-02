@@ -93,6 +93,9 @@ namespace PawAI.Garden.View
         /// <summary>Chạm quầy hàng (App mở thẻ quầy hàng, Phase 5.1).</summary>
         public Action ShopTapped { get; set; }
 
+        /// <summary>Có lời xin qua chơi đang chờ trong hòm thư (G116): cờ cũng dựng lên.</summary>
+        public Func<bool> MailAsks { get; set; }
+
         /// <summary>Chạm hòm thư cạnh cổng đấu trường (App mở cài đặt).</summary>
         public Action MailboxTapped { get; set; }
 
@@ -119,6 +122,9 @@ namespace PawAI.Garden.View
 
         /// <summary>Sổ tay có điều mới để xem không (trái tim trên sổ đập rộn ràng). App gắn.</summary>
         public Func<bool> BookHasNews { get; set; }
+
+        /// <summary>Cổng vườn (G116): chạm = App hỏi đóng / mở.</summary>
+        public GardenGateView Gate { get; private set; }
 
         /// <summary>Gọi mỗi giây khi vườn đang chạy (App hiện dần các tin tình thân / kỷ niệm đang chờ).</summary>
         public Action EverySecond { get; set; }
@@ -276,6 +282,7 @@ namespace PawAI.Garden.View
                 _book.HasNews = () => BookHasNews != null && BookHasNews();
             }
             BakeNavMesh(built, _layout);
+            Gate = GardenGateView.Create(transform);   // sau khi nướng NavMesh: cánh cổng không chặn lối bé đi
             _memorial = MemorialView.Create(transform, _layout, _pets.Memorials);
             if (s.TryGet(out PhotoMoments photoMoments))   // thợ chụp ảnh bé ở các mốc lớn (Phase 15.4)
                 _photos = PetPhotoBooth.Create(transform, _pets, photoMoments, () => Pet, _memorial, _pets.Config.Evolution, s.TryGet(out AlbumService album) ? album : null);
@@ -335,7 +342,7 @@ namespace PawAI.Garden.View
                 _router.TreasureTapped = OnTreasureTapped;
                 MailboxView box = built.Obstacles.GetComponentInChildren<MailboxView>();
                 Transform flag = box != null ? PropModels.FindPart(box.transform, "Flag") : null;   // cờ code hoặc phần "Flag" của model ngoài
-                if (flag != null) box.gameObject.AddComponent<MailboxFlag>().Init(flag, () => _mail != null && _mail.Unread > 0);
+                if (flag != null) box.gameObject.AddComponent<MailboxFlag>().Init(flag, () => _mail != null && _mail.Unread > 0 || MailAsks != null && MailAsks());
                 RebuildTreasures();
                 _subs.Add(bus.Subscribe<DailyChanged>(_ => RebuildTreasures()));
             }

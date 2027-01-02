@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS refunds (
                     Exec(db, "PRAGMA journal_mode=WAL;");
                     Exec(db, Schema);
                     Exec(db, FriendSchema);
+                    Exec(db, GateSchema);
                     if (Scalar(db, null, "SELECT COUNT(*) FROM pragma_table_info('matches') WHERE name = 'friendly'") == 0)   // file dữ liệu có từ trước phần bạn bè
                         Exec(db, "ALTER TABLE matches ADD COLUMN friendly INTEGER NOT NULL DEFAULT 0;");
                     OpenAudit(db);

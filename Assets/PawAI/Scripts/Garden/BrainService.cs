@@ -761,11 +761,12 @@ namespace PawAI.Garden
         }
 
         /// <summary>G113 · Xong 1 ván cờ ca-rô: bé nhớ thắng thua, rút bài học vào não (có trần mỗi ngày).</summary>
-        public void KeepBoard(BoardGame g, float wit)
+        /// <param name="side">Bé mình chơi bên nào (0 / 1).</param>
+        public void KeepBoard(BoardGame g, float wit, int side = 0)
         {
             BrainData b = Data;
             if (b == null || g == null) return;
-            BoardRules.Keep(b, g, 0, wit, Today);
+            BoardRules.Keep(b, g, side, wit, Today);
             _pets.Save();
         }
 

@@ -259,6 +259,7 @@ namespace PawAI.Garden.View
             if (pc == null) return;
             TickOrders(pc, dt);
             HabitPlan plan = pc.Habit;
+            if (plan != null && plan.Kind == HabitKind.Company) plan = null;   // G116: chơi với khách, nơi khác diễn
             if (plan != _plan)
             {
                 if (_plan != null) Finish(pc, false);

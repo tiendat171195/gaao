@@ -40,6 +40,7 @@ namespace PawAI.Garden
         SowSeeds = 28,        // bạn chọn hạt cho luống trống (Dat 28/12): bé ra đào 3 hố nhỏ, thả hạt, lấp lại; chỉ làm khi được nhờ
         HarvestCrops = 29,    // luống chín, bạn chạm: bé hái quả chất lên lá sen, tha ra giỏ; chỉ làm khi được nhờ
         SandPlay = 27,        // bạn chạm góc cát (Dat 24/12): bé chạy ra cào cát, rồi lấp lại, 2 chỗ liền; không tự chọn
+        Company = 30,         // vườn có khách (G116): bé chơi với bé khác, buổi chơi chung dẫn bé; không tự chọn
     }
 
     /// <summary>Việc bé vừa tự làm trong vườn (16/12) — bộ não ghi nhớ thành nếp (giờ nào hay làm việc gì) + nhật ký.</summary>

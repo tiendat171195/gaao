@@ -268,8 +268,9 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 - **Battle pass theo mùa, mỗi mùa 5 tuần** (chân mèo ▸ Battle pass, GDD G92): mỗi ngày 3 nhiệm vụ, mỗi tuần 5 nhiệm vụ, đủ 100 điểm lên 1 mốc, 30 mốc. Hàng thường miễn phí, hàng VIP 100 Ngọc cho 1 mùa, không tự gia hạn. Không thích đánh nhau: mỗi ngày đổi được 1 nhiệm vụ.
 - **Kho báu:** mỗi ngày có 2 **ụ đất có dấu X lấp lánh** trong vườn. Chạm vào, bé chạy tới đào: được Coin, đôi khi bánh thưởng hoặc nước tăng lực.
 - **Bạn bè** (chân mèo ▸ Bạn bè, GDD G103): kết bạn bằng mã, nhắn tin, khiêu chiến giao hữu, dẫn bé qua vườn nhà bạn cho 2 bé rượt đuổi, đánh nhau, liếm lông nhau, chơi cờ ca-rô vẽ trên đất (G113). Có thêm hàng xóm của game cho đông vui, ghi rõ ở nhóm riêng (GDD G114).
+- **Cổng vườn** (góc phải phía trước, hoặc trong mục Bạn bè, GDD G116): mở thì bạn bè dắt bé qua lúc nào cũng được, tối đa 4 bé cùng lúc; đóng thì ai muốn qua phải gửi lời xin vào hòm thư, hiệu lực 15 phút. Cờ ca-rô, rượt đuổi, đánh nhau mỗi lúc chỉ 1 trận.
 - **Công viên** (biển gỗ ▸ Ra ngoài ▸ Công viên, GDD G108): chỗ chung, gặp bé của người chơi khác đang online, 8 chỗ chơi, rủ nhau chơi, kết bạn tại chỗ. Vắng người thì hàng xóm của game dắt bé ra chơi.
-- **Hòm thư** chứa thông báo của game (GDD G93). Cờ đỏ dựng lên (có dấu "!") là có thư chưa đọc. Gửi thư cho người chơi: `Server/README.md` mục 7.
+- **Hòm thư** chứa thông báo của game (GDD G93) và lời xin qua chơi lúc cổng vườn đóng (G116). Cờ đỏ dựng lên (có dấu "!") là có thư chưa đọc. Gửi thư cho người chơi: `Server/README.md` mục 7.
 
 ## Coin, quầy hàng (làm lại 18/12, gọn lại 22/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
 

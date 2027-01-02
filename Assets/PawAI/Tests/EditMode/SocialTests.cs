@@ -141,6 +141,25 @@ namespace PawAI.Tests
             public void Say(string id, string text, Action<FriendChat, string> done) => done(null, "Nhắn nhanh quá, chờ chút nhé");
             public void Visited(string id, VisitReport visit, Action<FriendsReply, string> done) => done(All, null);
 
+            public readonly List<string> Gate = new List<string>();
+            public bool Old;
+            private void Did(string what, Action<FriendsReply, string> done)
+            {
+                Gate.Add(what);
+                if (Old) done(null, "Máy chủ cần cập nhật bản mới để dùng phần này");
+                else done(All, null);
+            }
+
+            public void SetGate(bool open, Action<FriendsReply, string> done)
+            {
+                if (!Old) All.GateOpen = open;
+                Did(open ? "mở" : "đóng", done);
+            }
+
+            public void Knock(string id, Action<FriendsReply, string> done) => Did("xin " + id, done);
+            public void CancelKnock(string id, Action<FriendsReply, string> done) => Did("rút " + id, done);
+            public void AnswerKnock(string id, bool yes, Action<FriendsReply, string> done) => Did((yes ? "cho " : "thôi ") + id, done);
+
             public void PutPet(FriendPet pet, Action<bool> done)
             {
                 Cards++;
@@ -458,6 +477,175 @@ namespace PawAI.Tests
             Run(s, 0.3f);
             Assert.AreEqual(0, s.Requests.Count);
             Assert.AreEqual(MixedFriends.EnoughPeople, s.Friends.Count);
+        }
+
+        // ------------------------------------------------------------------ G116: cổng vườn
+
+        [Test]
+        public void Gate_ClosedOffline_IsRemembered_AndSentOnceConnected()
+        {
+            var people = new Fake();
+            people.All.GateOpen = true;
+            var s = new SocialService(new MixedFriends(people, Near())) { MyPet = Mine };
+            Run(s, 0.3f);
+            Assert.IsTrue(s.GateOpen, "mặc định mở như trước nay");
+            s.SetGate(false);
+            Assert.IsFalse(s.GateOpen);
+            Assert.AreEqual(0, people.Gate.Count, "chưa có mạng");
+
+            s = new SocialService(new MixedFriends(people, Near(5))) { MyPet = Mine };   // tắt game mở lại
+            Run(s, 0.3f);
+            Assert.IsFalse(s.GateOpen);
+            people.Ready = true;
+            Run(s, 0.5f);
+            Assert.AreEqual(new[] { "đóng" }, people.Gate.ToArray());
+            Assert.IsFalse(s.GateOpen);
+            Assert.IsFalse(s.GateNeedsNewServer);
+
+            people.All.GateOpen = true;   // mở từ máy khác
+            s.Refresh();
+            Assert.IsTrue(s.GateOpen);
+        }
+
+        [Test]
+        public void Gate_OldServer_KeepsFriends_AndSaysSo()
+        {
+            var people = new Fake { Ready = true, Old = true };
+            people.All.Friends.Add(new FriendInfo { Id = "a", Name = "Lan" });
+            var s = new SocialService(new MixedFriends(people, Near())) { MyPet = Mine };
+            Run(s, 0.3f);
+            s.SetGate(false);
+            Run(s, 0.3f);
+            s.Refresh();
+            Assert.IsFalse(s.GateOpen, "với hàng xóm vẫn đóng được");
+            Assert.IsTrue(s.GateNeedsNewServer);
+            Assert.AreEqual("a", s.Friends[0].Id);
+            Assert.IsTrue(s.CanWalkIn(s.Friends[0]), "máy chủ bản cũ không nói cổng nhà bạn: cứ qua như trước");
+        }
+
+        [Test]
+        public void Knock_CountsDownOnItsOwn_AndTellsEachAnswerOnce()
+        {
+            var src = new Fake { Ready = true };
+            FriendInfo F(int ask, int left) => new FriendInfo { Id = "a", Name = "Lan", GateOpen = false, Ask = ask, AskLeft = left };
+            FriendsReply R(FriendInfo f, params VisitAsk[] v) => new FriendsReply { Code = "ABCDEFGH", GateOpen = false, Friends = { f }, Visits = v.ToList() };
+            src.All = R(F((int)VisitAskState.Waiting, 900));
+            var s = new SocialService(src) { MyPet = Mine };
+            var told = new List<string>();
+            s.Knocked += v => told.Add("xin " + v.Id);
+            s.KnockAnswered += (f, a) => told.Add(f.Id + " " + a);
+            Run(s, 10f);
+            Assert.AreEqual(VisitAskState.Waiting, s.AskOf(s.Friends[0]));
+            Assert.That(s.LeftOf(s.Friends[0]), Is.InRange(889, 892));
+            Assert.IsFalse(s.CanWalkIn(s.Friends[0]));
+
+            src.All = R(F((int)VisitAskState.Yes, 30), new VisitAsk { Id = "b", Name = "Hà", LeftSeconds = 20 });
+            src.Push(new FriendMsg { What = FriendMsg.List });
+            src.Push(new FriendMsg { What = FriendMsg.List });
+            Assert.AreEqual(new[] { "xin b", "a Yes" }, told.ToArray());
+            Assert.IsTrue(s.CanWalkIn(s.Friends[0]));
+            Assert.AreEqual(1, s.Visits.Count);
+
+            Run(s, 21f);
+            Assert.AreEqual(0, s.Visits.Count, "hết 15 phút thì tự rời hộp thư");
+            Assert.IsTrue(s.CanWalkIn(s.Friends[0]));
+            Run(s, 10f);
+            Assert.IsFalse(s.CanWalkIn(s.Friends[0]), "được cho qua mà để quá giờ: lời mời hết hiệu lực");
+            Assert.AreEqual("a None", told.Last());
+        }
+
+        [Test]
+        public void NeighbourGate_AnswersMyKnock_ExpiresAfter15MinutesFromAsking()
+        {
+            _time.UtcNow = new DateTime(2027, 1, 2, 13, 0, 0, DateTimeKind.Utc);
+            LocalFriends s = Near();
+            string id = Friend(s, w => !Town.GateOpen(w, _time.UtcNow) && Town.At(w, _time.UtcNow).Online);
+            FriendInfo F() => List(s).Friends.First(f => f.Id == id);
+            while (Town.GateOpen(int.Parse(id.Substring(5)), _time.UtcNow) || !Town.At(int.Parse(id.Substring(5)), _time.UtcNow).Online) _time.Advance(TimeSpan.FromMinutes(1));
+            Assert.AreEqual(false, F().GateOpen);
+            DateTime asked = _time.UtcNow;
+            s.Knock(id, (_, __) => { });
+            Assert.AreEqual((int)VisitAskState.Waiting, F().Ask);
+            Assert.AreEqual(900, F().AskLeft);
+            Play(s, 1);
+            Assert.AreNotEqual((int)VisitAskState.Waiting, F().Ask, "đang chơi thì trả lời trong vòng 1 phút");
+            if (F().Ask == (int)VisitAskState.Yes)
+            {
+                _time.UtcNow = asked.AddMinutes(14.9);
+                Assert.IsTrue(F().CanWalkIn());
+                _time.UtcNow = asked.AddMinutes(15.1);
+                Assert.IsTrue(Town.GateOpen(int.Parse(id.Substring(5)), _time.UtcNow) || !F().CanWalkIn(), "15 phút tính từ lúc gửi lời xin");
+            }
+        }
+
+        [Test]
+        public void MyGate_ClosedStopsNeighbours_TheyAskAFewTimes_OpenLetsThemDropBy()
+        {
+            _time.UtcNow = new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+            LocalFriends s = Near();
+            Befriend(s, 10, null);
+            s.SetGate(false, (_, __) => { });
+            int came = 0, knocks = 0;
+            string last = null;
+            for (double t = 0; t < 180 * 60; t += 2)
+            {
+                _time.Advance(TimeSpan.FromSeconds(2));
+                s.Update(2f);
+                if (s.NextVisitor(null, 2f) >= 0) came++;
+                List<VisitAsk> v = List(s).Visits;
+                Assert.LessOrEqual(v.Count, 1);
+                if (v.Count == 1 && last != v[0].Id) knocks++;
+                last = v.Count == 1 ? v[0].Id : null;
+            }
+            Assert.AreEqual(0, came, "cổng đóng: không ai tự vào");
+            Assert.That(knocks, Is.InRange(1, LocalFriends.KnocksPerDay));
+
+            _time.Advance(TimeSpan.FromHours(24));
+            while (Town.Playing(_time.UtcNow, null).Count() < 50) _time.Advance(TimeSpan.FromMinutes(20));
+            Assert.IsTrue(s.DevKnock());
+            VisitAsk ask = List(s).Visits.Single();
+            s.AnswerKnock(ask.Id, true, (_, __) => { });
+            Assert.AreEqual(0, List(s).Visits.Count);
+            Assert.AreEqual(-1, s.NextVisitor(null, 1f), "vừa gật, họ còn đang đi");
+            _time.Advance(TimeSpan.FromSeconds(8));
+            Assert.AreEqual("home-" + s.NextVisitor(null, 1f), ask.Id, "được cho qua thì tới dù cổng đóng");
+            Assert.AreEqual(-1, s.NextVisitor(null, 1f));
+
+            Assert.IsTrue(s.DevKnock());
+            ask = List(s).Visits.Single();
+            s.AnswerKnock(ask.Id, true, (_, __) => { });
+            _time.Advance(TimeSpan.FromMinutes(15.1));
+            Assert.AreEqual(-1, s.NextVisitor(null, 1f), "vườn không có ai đón trong 15 phút: lời mời hết hiệu lực");
+
+            s.SetGate(true, (_, __) => { });
+            came = 0;
+            for (double t = 0; t < 120 * 60; t += 2)
+            {
+                _time.Advance(TimeSpan.FromSeconds(2));
+                s.Update(2f);
+                if (s.NextVisitor(null, 2f) >= 0) came++;
+            }
+            Assert.That(came, Is.InRange(1, LocalFriends.VisitsPerDay * 2));
+        }
+
+        [Test]
+        public void Knock_ServerCountdown_KeepsRunning_WhenANeighbourThingHappens()
+        {
+            var people = new Fake { Ready = true };
+            people.All.GateOpen = false;
+            people.All.Friends.Add(new FriendInfo { Id = "a", Name = "Lan", GateOpen = false, Ask = (int)VisitAskState.Yes, AskLeft = 60 });
+            people.All.Visits = new List<VisitAsk> { new VisitAsk { Id = "b", Name = "Hà", LeftSeconds = 50 } };
+            var s = new SocialService(new MixedFriends(people, Near())) { MyPet = Mine };
+            Run(s, 30f);
+            string near = s.Requests.First(f => f.IsNear()).Id;
+            s.Accept(near);   // chuyện của hàng xóm: danh sách ghép lại, không hỏi máy chủ
+            Assert.That(s.LeftOf(s.Friends.First(f => f.Id == "a")), Is.InRange(28, 32));
+            Assert.That(s.LeftOf(s.Visits[0]), Is.InRange(18, 22));
+            Run(s, 22f);
+            s.Remove(near, false);
+            Assert.AreEqual(0, s.Visits.Count);
+            Run(s, 10f);
+            Assert.IsFalse(s.CanWalkIn(s.Friends.First(f => f.Id == "a")));
         }
     }
 }

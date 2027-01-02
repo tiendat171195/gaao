@@ -41,6 +41,7 @@ namespace PawAI.App
             GardenUi.ClearNotices();
             WalkPostcardView.HideNow();
             Garden.SetPaused(true);
+            _yard?.Rest();
             AtPark = true;
             var evo = _services.Get<EvolutionService>();
             LocalFriends near = Social?.Near;

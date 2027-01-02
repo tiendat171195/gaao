@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS pet_cards (
                     int n = Exec(db, tx, "DELETE FROM friends WHERE " + PairWhere, ("$x", me), ("$y", other));
                     n += Exec(db, tx, "DELETE FROM friend_requests WHERE (from_id = $x AND to_id = $y) OR (from_id = $y AND to_id = $x)", ("$x", me), ("$y", other));
                     Exec(db, tx, "DELETE FROM messages WHERE (from_id = $x AND to_id = $y) OR (from_id = $y AND to_id = $x)", ("$x", me), ("$y", other));
+                    Exec(db, tx, "DELETE FROM visit_asks WHERE (from_id = $x AND to_id = $y) OR (from_id = $y AND to_id = $x)", ("$x", me), ("$y", other));
                     if (block && n > 0) n += Exec(db, tx, "INSERT OR IGNORE INTO friend_blocks (player_id, blocked_id) VALUES ($x, $y)", ("$x", me), ("$y", other));
                     tx.Commit();
                     return n > 0;
@@ -200,6 +201,7 @@ CREATE TABLE IF NOT EXISTS pet_cards (
                                                                  " LEFT JOIN pet_cards c ON c.player_id = p.id WHERE q." + mine + " = $me ORDER BY q.created_ms DESC LIMIT 50", ("$me", me)))
                         using (SqliteDataReader d = cmd.ExecuteReader())
                             while (d.Read()) list.Add(ReadInfo(d));
+                    FillGates(db, me, r, now);
                 }
             return r;
         }

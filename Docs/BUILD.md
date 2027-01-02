@@ -770,3 +770,15 @@ Thử nhanh: bảng DEV ▸ mục Coin có dòng **Kịch bản i/21**, bấm **
 5. Máy quay có chui vào cây, nhà, hay bị che mất bé không. Thử cả bé Baby lẫn bé Ultimate.
 6. **fps ở góc Từ trên cao** lúc quả chốt của pháo lớn nổ: góc này hạt sáng bay sát ống kính nên nặng nhất.
 7. Mua pháo thật vài lần liền: không lần nào trùng kịch bản lần trước.
+
+## 46. Cổng vườn, nhiều khách (GDD G116)
+
+Thử nhanh, không cần máy chủ: bảng DEV có 3 nút **Ghé chơi** (1 hàng xóm là bạn dắt bé qua ngay), **Xin qua** (1 hàng xóm gửi lời xin, cổng phải đang đóng), **Lời xin +14 phút** (mọi lời xin già đi, chờ 1 phút là hết hạn).
+
+1. Chạm cổng ở góc phải phía trước: thẻ hiện ra, bấm **Đóng cổng**. 2 cánh khép lại, có tiếng kẽo kẹt, then cài xuống. Mở lại thì nhấc then trước rồi cánh mới dang. Chạm biển gỗ và hòm thư gần đó vẫn mở đúng thẻ của chúng.
+2. Cổng mở, bấm **Ghé chơi** 2 lần: 2 bé đi qua cổng vào vườn, có bảng tên. Bé nhà mình ra chào. Chạm 1 bé khách ▸ chọn **Cờ ca-rô**: 2 bé ra bãi chơi. Trong lúc đó chạm bé khách kia rủ **Đánh nhau**: phải báo chờ trận kia xong. Gọi bé nhà mình đi ăn giữa ván: bé bỏ ván đi ăn, không bị kẹt dáng.
+3. Đóng cổng lúc đang có khách: các bé chơi nốt rồi đi ra cổng, cổng hé ra cho bé qua rồi tự khép.
+4. Cổng đóng, bấm **Xin qua**: cờ hòm thư dựng lên, trong hòm thư có lời xin với "còn 15 phút". **Mời qua chơi** thì lát sau bé tới. Xin lần nữa, bấm **Lời xin +14 phút**, để hòm thư mở: hết giờ thì hàng đó tự biến mất.
+5. **fps và máy nóng khi có 5 bé trong vườn**, nhất là lúc có bàn cờ. Nặng quá thì giảm `YardPlan.Guests`.
+6. Cần **máy chủ bản mới và 3 máy**: A đóng cổng, B và C xin qua, A nhận cả 2. B, C vào vườn A, cả 3 máy phải thấy cùng ván cờ, cùng nước đi. Quá 15 phút từ lúc xin mà B chưa vào: thẻ của A trên máy B trở lại nút **Xin qua chơi**. A tắt game: B, C vẫn chơi tiếp với bé nhà A.
+7. Máy chủ bản cũ: thẻ cổng ghi rõ đóng cổng mới chặn được hàng xóm của game. Qua nhà bạn sau khoảng 7 giây thì vào được, chỉ có 2 bé như trước.

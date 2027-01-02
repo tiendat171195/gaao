@@ -81,6 +81,56 @@ namespace PawAI.Garden.Scenery
             Shapes.RoundedBox(m, SceneryMat.Solid, Shapes.Place(ground + new Vector3(0f, 1.82f, 0f)), new Vector3(0.24f, 0.05f, 0.24f), Wood(Pal.Mul(WoodPost, 0.7f), seed + 2), 0.01f, WoodExtra);
         }
 
+        /// <summary>
+        /// 1 cánh cổng vườn (G116): bản lề ở gốc khung, cánh chạy dọc +X dài `length`, mặt đẹp (nan + bàn chân mèo) nhìn về −Z (`face` = 1) hoặc +Z (−1). Nan đứng đầu tròn cao dần
+        /// về phía giữa cổng, 2 cánh khép lại thành vòng cung.
+        /// </summary>
+        public static MeshData GateLeaf(float length, float face, int seed)
+        {
+            var m = new MeshData("GateLeaf");
+            Vector4 iron = Pal.Hex("#4A4744");
+            var ironExtra = new Vector4(0.35f, 0f, 0f, 0f);
+            Matrix4x4 At(float x, float y, float z) => Shapes.Place(new Vector3(x, y, z * face));
+            foreach (float y in new[] { 0.3f, 0.74f })
+            {
+                Shapes.RoundedBox(m, SceneryMat.Solid, At(length * 0.5f, y, 0.02f), new Vector3(length - 0.02f, 0.1f, 0.04f), Wood(WoodRail, seed + (int)(y * 50f)), 0.012f, WoodExtra);
+                Shapes.RoundedBox(m, SceneryMat.Solid, At(0.11f, y, -0.034f), new Vector3(0.24f, 0.05f, 0.012f), Shapes.Flat(iron), 0.004f, ironExtra);   // tai bản lề
+            }
+            float dx = length - 0.16f, dy = 0.36f;
+            Matrix4x4 brace = Matrix4x4.CreateRotationZ((float)Math.Atan2(dy, dx)) * At(length * 0.5f, 0.52f, 0.022f);
+            Shapes.RoundedBox(m, SceneryMat.Solid, brace, new Vector3((float)Math.Sqrt(dx * dx + dy * dy), 0.075f, 0.03f), Wood(Pal.Mul(WoodRail, 0.9f), seed + 7), 0.01f, WoodExtra);
+            const int Slats = 6;
+            float step = (length - 0.03f) / Slats;
+            for (int i = 0; i < Slats; i++)
+            {
+                float x = 0.015f + step * (i + 0.5f), k = (i + 0.5f) / Slats, top = 0.88f + 0.26f * (float)Math.Sin(k * Pi * 0.5f);
+                Vector4 c = Pal.Vary(WoodLight, Rand(seed, i, 91) - 0.5f, 0.03f, 0.12f);
+                Shapes.RoundedBox(m, SceneryMat.Solid, At(x, (top + 0.1f) * 0.5f, -0.012f), new Vector3(step * 0.8f, top - 0.1f, 0.034f), Wood(c, seed + i * 3), 0.014f, WoodExtra);
+                // đầu nan bo tròn: đĩa dày bằng nan, nửa dưới chìm trong nan
+                Matrix4x4 cap = Matrix4x4.CreateRotationX(-Pi * 0.5f) * At(x, top, face > 0f ? 0.005f : -0.029f);
+                float r = step * 0.4f;
+                Shapes.Lathe(m, SceneryMat.Solid, cap, new[] { new Vector2(0.001f, 0f), new Vector2(r - 0.008f, 0f), new Vector2(r, 0.008f), new Vector2(r, 0.026f), new Vector2(r - 0.008f, 0.034f), new Vector2(0.001f, 0.034f) }, 14,
+                             Wood(c, seed + i * 3), WoodExtra);
+            }
+            // bàn chân mèo khắc giữa cánh: nhìn là biết cổng nhà bé
+            Vector4 paw = Pal.Hex("#6B4A2E");
+            void Pad(float x, float y, float w, float h) =>
+                Shapes.Ico(m, SceneryMat.Solid, At(length * 0.52f + x, 0.52f + y, -0.03f), new Vector3(w, h, 0.016f), 2, null, Shapes.Flat(paw), true, -2f, WoodExtra);
+            Pad(0f, -0.04f, 0.075f, 0.06f);
+            for (int i = 0; i < 4; i++) Pad((i - 1.5f) * 0.06f, i == 1 || i == 2 ? 0.072f : 0.042f, 0.025f, 0.033f);
+            return m;
+        }
+
+        /// <summary>Then cài ngang giữa 2 cánh cổng lúc đóng: gốc khung ở đầu then, chạy dọc +X.</summary>
+        public static MeshData GateLatch(int seed)
+        {
+            var m = new MeshData("GateLatch");
+            Shapes.RoundedBox(m, SceneryMat.Solid, Shapes.Place(new Vector3(0.2f, 0f, 0f)), new Vector3(0.44f, 0.065f, 0.045f), Wood(WoodPost, seed), 0.016f, WoodExtra);
+            foreach (float x in new[] { 0.06f, 0.34f })
+                Shapes.RoundedBox(m, SceneryMat.Solid, Shapes.Place(new Vector3(x, 0f, 0f)), new Vector3(0.035f, 0.1f, 0.06f), Shapes.Flat(Pal.Hex("#4A4744")), 0.006f, new Vector4(0.35f, 0f, 0f, 0f));
+            return m;
+        }
+
         // ------------------------------------------------------------------ nhà gỗ (chòi ăn)
 
         /// <summary>

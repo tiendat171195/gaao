@@ -24,7 +24,7 @@ namespace PawAI.Online
     }
 
     /// <summary>
-    /// 1 lần ghé công viên nhìn từ máy mình (G108, C# thuần): danh sách bé đang có mặt, lời rủ đang chờ, ai đang chơi với ai.
+    /// 1 lần ghé công viên, qua vườn nhà bạn, hoặc ngồi nhà chờ khách (G108, G116) nhìn từ máy mình (C# thuần): danh sách bé đang có mặt, lời rủ đang chờ, ai đang chơi với ai.
     /// Rớt mạng thì báo <see cref="Online"/> = false rồi tự vào lại khi nối được. Màn hình nghe các sự kiện, không tự sửa trạng thái.
     /// </summary>
     public sealed class ParkSession
@@ -38,11 +38,42 @@ namespace PawAI.Online
         private float _retryIn, _askLeft, _inviteLeft, _triedFor;
         private bool _left;
 
-        public ParkSession(IParkSource source, Func<NetTicket> ticket)
+        /// <param name="visit">Qua vườn nhà người này (null = công viên).</param>
+        public ParkSession(IParkSource source, Func<NetTicket> ticket, string visit = null) : this(source, ticket, visit, null) { }
+
+        private ParkSession(IParkSource source, Func<NetTicket> ticket, string visit, Func<Vector2> home)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _ticket = ticket ?? throw new ArgumentNullException(nameof(ticket));
+            _visit = visit;
+            _home = home;
+            Place = visit != null || home != null ? MeetPlace.Yard : MeetPlace.Park;
             _source.Got += Hear;
+        }
+
+        /// <summary>Ở vườn nhà mình chờ khách. `where` = bé đang đứng đâu.</summary>
+        public static ParkSession AtHome(IParkSource source, Func<NetTicket> ticket, Func<Vector2> where) => new ParkSession(source, ticket, null, where ?? throw new ArgumentNullException(nameof(where)));
+
+        private readonly string _visit;
+        private readonly Func<Vector2> _home;
+
+        public MeetPlace Place { get; }
+
+        /// <summary>Mình là chủ vườn.</summary>
+        public bool Hosting => _home != null;
+
+        /// <summary>Không vào được / bị mời về vì sao (ParkMsg.Closed, Full, NoPet, NotFriends). null = ổn.</summary>
+        public string Refused { get; private set; }
+
+        /// <summary>Bé chủ vườn (null = đang ở công viên / chưa vào).</summary>
+        public ParkPet HostPet
+        {
+            get
+            {
+                foreach (ParkPet p in _pets.Values)
+                    if (p.Host) return p;
+                return null;
+            }
         }
 
         public bool Live => _source.Live;
@@ -93,6 +124,9 @@ namespace PawAI.Online
         /// <summary>1 dòng báo cho người chơi.</summary>
         public event Action<string> Note;
 
+        /// <summary>Ván cờ của lượt chơi này vừa có nước mới từ máy khác.</summary>
+        public event Action<ParkPlayInfo, string> BoardMoved;
+
         public void Update(float dt)
         {
             if (_left) return;
@@ -102,14 +136,22 @@ namespace PawAI.Online
                 if (Online) Lost();
                 _retryIn = 0f;
             }
-            else if (!Online && !SentHome && (_retryIn -= dt) <= 0f)
+            else if (!Online && !SentHome && Refused == null && (_retryIn -= dt) <= 0f)
             {
-                _retryIn = RetryEvery;
-                _source.Send(new ParkMsg { T = ParkMsg.Join, Ticket = _ticket() });
+                _retryIn = Hosting ? RetryEvery * 10f : RetryEvery;   // ở nhà thì không vội: máy chủ bản cũ không bao giờ trả lời
+                _source.Send(Enter());
             }
             if (!Online) _triedFor += dt;
             if (Inviter >= 0 && (_inviteLeft -= dt) <= 0f) Inviter = -1;
             if (Asked >= 0 && (_askLeft -= dt) <= 0f) Asked = -1;
+        }
+
+        private ParkMsg Enter()
+        {
+            if (_visit != null) return new ParkMsg { T = ParkMsg.Visit, Home = _visit, Ticket = _ticket() };
+            if (_home == null) return new ParkMsg { T = ParkMsg.Join, Ticket = _ticket() };
+            Vector2 at = _home();
+            return new ParkMsg { T = ParkMsg.AtHome, Ticket = _ticket(), X = R(at.X), Z = R(at.Y) };
         }
 
         private void Lost()
@@ -136,7 +178,7 @@ namespace PawAI.Online
             if (!Online) return;
             ParkPet me = Mine;
             if (me == null) return;
-            to = ParkPlan.Clamp(to.X, to.Y);
+            to = Place.Clamp(to.X, to.Y);
             me.X = from.X;
             me.Z = from.Y;
             me.Gx = to.X;
@@ -160,16 +202,17 @@ namespace PawAI.Online
         public void Ask(int n, int act)
         {
             ParkPet p = Find(n);
-            if (!Online || p == null || n == Me || !ParkPlan.IsPlay(act)) return;
+            if (!Online || p == null || n == Me || !Place.IsPlay(act)) return;
             Asked = n;
             _askLeft = (float)ParkPlan.AskSeconds + 2f;
             _source.Send(new ParkMsg { T = ParkMsg.Ask, To = n, Act = act });
         }
 
-        public void Answer(bool yes)
+        /// <param name="why">Không chơi được vì sao (ParkMsg.Asleep); null = chưa muốn.</param>
+        public void Answer(bool yes, string why = null)
         {
             if (Inviter < 0) return;
-            _source.Send(new ParkMsg { T = yes ? ParkMsg.Yes : ParkMsg.No, To = Inviter });
+            _source.Send(new ParkMsg { T = yes ? ParkMsg.Yes : ParkMsg.No, To = Inviter, Why = yes ? null : why });
             Inviter = -1;
         }
 
@@ -177,6 +220,20 @@ namespace PawAI.Online
         public void Finished(ParkPlayInfo play, Vector2 at)
         {
             if (Online && play != null) _source.Send(new ParkMsg { T = ParkMsg.Done, Act = play.Seed, X = R(at.X), Z = R(at.Y) });
+        }
+
+        /// <summary>Nước cờ bé mình vừa quyết (cả ván từ đầu): gửi cho các máy đang xem.</summary>
+        public void Decided(ParkPlayInfo play, string moves)
+        {
+            if (!Online || play == null) return;
+            play.Moves = moves;
+            _source.Send(new ParkMsg { T = ParkMsg.Cell, Act = play.Seed, Text = moves });
+        }
+
+        /// <summary>Chủ vườn: hàng xóm số `who` ghé chơi.</summary>
+        public void NearCame(int who)
+        {
+            if (Online && Hosting) _source.Send(new ParkMsg { T = ParkMsg.Near, Act = who });
         }
 
         public void Befriend(int n)
@@ -199,7 +256,13 @@ namespace PawAI.Online
                 Me = m.N ?? -1;
                 Inviter = Asked = -1;
                 Online = true;
+                Refused = null;
                 Entered?.Invoke();
+                return;
+            }
+            if (m.T == ParkMsg.Shut)
+            {
+                if (m.Home == _visit && !Online) Refused = m.Why ?? ParkMsg.Closed;
                 return;
             }
             if (!Online) return;
@@ -211,13 +274,20 @@ namespace PawAI.Online
                     if (m.Pet == null) break;
                     _pets[m.Pet.N] = m.Pet;
                     Came?.Invoke(m.Pet);
-                    Note?.Invoke(m.Pet.Name + " dắt bé " + m.Pet.PetName + " tới công viên");
+                    Note?.Invoke(Place == MeetPlace.Park ? m.Pet.Name + " dắt bé " + m.Pet.PetName + " tới công viên"
+                        : m.Pet.Host ? (m.Pet.Away ? m.Pet.Name + " đi vắng, bé " + m.Pet.PetName + " ở lại chơi" : m.Pet.Name + " về tới nhà rồi")
+                        : (m.Pet.Bot ? "Hàng xóm " : "") + m.Pet.Name + " dắt bé " + m.Pet.PetName + " qua chơi");
                     break;
                 case ParkMsg.Out:
                     if (n == Me)
                     {
                         Lost();
                         SentHome = true;
+                        if (m.Why == ParkMsg.Closed)
+                        {
+                            Refused = m.Why;
+                            break;
+                        }
                         Note?.Invoke("Bé đứng chơi lâu quá rồi, mình về nhà nghỉ nhé");
                         break;
                     }
@@ -252,7 +322,7 @@ namespace PawAI.Online
                     if (who != null && m.Say >= 0 && m.Say < ParkPlan.Phrases.Length) Said?.Invoke(n, m.Say.Value);
                     break;
                 case ParkMsg.Ask:
-                    if (who == null || !ParkPlan.IsPlay(m.Act ?? 0)) break;
+                    if (who == null || !Place.IsPlay(m.Act ?? -1)) break;
                     Inviter = n;
                     InviteAct = m.Act.Value;
                     _inviteLeft = (float)ParkPlan.AskSeconds;
@@ -260,6 +330,12 @@ namespace PawAI.Online
                 case ParkMsg.No:
                     if (Asked == n) Asked = -1;
                     Note?.Invoke(Why(who, m.Why));
+                    break;
+                case ParkMsg.Cell:
+                    ParkPlayInfo game = _plays.Find(p => p.Seed == m.Act);
+                    if (game == null || string.IsNullOrEmpty(m.Text)) break;
+                    game.Moves = m.Text;
+                    BoardMoved?.Invoke(game, m.Text);
                     break;
                 case ParkMsg.Play:
                     if (m.Now == null || Find(m.Now.A) == null || Find(m.Now.B) == null) break;
@@ -285,7 +361,17 @@ namespace PawAI.Online
             }
         }
 
-        private static string Why(ParkPet who, string why)
+        /// <summary>Cặp khác đang chơi trận: lúc này chỉ rủ được trò hiền.</summary>
+        public bool MatchBusy => _plays.Exists(x => Place.IsMatch(x.Act) && x.A != Me && x.B != Me);
+
+        /// <summary>Cặp đang chơi trận duy nhất của vườn: "Kem và Bơ". null = không có trận nào.</summary>
+        public string MatchPair()
+        {
+            ParkPlayInfo p = _plays.Find(x => Place.IsMatch(x.Act) && x.A != Me && x.B != Me);
+            return p == null ? null : Find(p.A)?.PetName + " và " + Find(p.B)?.PetName;
+        }
+
+        private string Why(ParkPet who, string why)
         {
             string pet = who != null ? "Bé " + who.PetName : "Bé kia";
             switch (why)
@@ -294,7 +380,9 @@ namespace PawAI.Online
                 case ParkMsg.Busy: return pet + " đang chơi với bé khác";
                 case ParkMsg.Wait: return pet + " vừa từ chối, lát nữa hãy rủ lại nhé";
                 case ParkMsg.NoRoom: return "Bãi cỏ kín chỗ rồi, chờ các bé kia chơi xong nhé";
+                case ParkMsg.Match: return (MatchPair() ?? "2 bé khác") + " đang chơi dở, xong trận đó rồi tới lượt mình nhé";
                 case ParkMsg.Gone: return pet + " về nhà rồi";
+                case ParkMsg.Asleep: return pet + " đang ngủ, để bé ngủ đã nhé";
                 default: return pet + " chưa trả lời";
             }
         }
@@ -368,6 +456,36 @@ namespace PawAI.Online
             Name = owner, PetName = NetProto.CleanName(t?.PetName) ?? "Bé", Dna = t?.DnaCode, Stage = t?.Stage ?? 0, Form = t?.Form ?? 0, Acc = t?.Accessory ?? 0,
             Ways = PetWays.Clean(t?.Ways),
         };
+
+        /// <summary>Thẻ bé lúc ở vườn nhà (G116): thêm đầu óc chơi cờ.</summary>
+        public static ParkPet OfYard(NetTicket t, string owner)
+        {
+            ParkPet p = Of(t, owner);
+            p.Mind = BoardMind.Clean(t?.Board);
+            return p;
+        }
+
+        /// <summary>Bé tính nết này muốn rủ trò gì: hiếu động thì rượt đuổi, kỹ tính thì liếm lông... `match` = nơi này đang có trận, chỉ chọn trò hiền.</summary>
+        public static int Favorite(Manner m, MeetPlace place, bool match, IRandom rng)
+        {
+            double Like(int a) => !place.IsPlay(a) || match && place.IsMatch(a) ? 0 : PetWays.Like(m, a);
+            double sum = 0;
+            for (int a = 1; a <= YardPlan.Board; a++) sum += Like(a);
+            double at = rng.NextDouble() * sum;
+            for (int a = 1; a <= YardPlan.Board; a++)
+            {
+                double w = Like(a);
+                if (w > 0 && (at -= w) < 0) return a;
+            }
+            return 6;
+        }
+
+        /// <summary>Đầu óc chơi cờ của bé này, máy nào cũng đọc ra như nhau.</summary>
+        public static BoardMind MindOf(ParkPet p)
+        {
+            Manner m = WaysOf(p)?.Manner;
+            return p.Bot ? BoardMind.Neighbour(p.Dna, m, p.Stage) : BoardMind.Read(p.Mind, m) ?? BoardMind.Guess(m, p.Stage);
+        }
 
         /// <summary>Người này trong xóm dắt bé ra, bé đúng giai đoạn lúc này.</summary>
         public static ParkPet OfTown(int who, DateTime utc, GameConfig cfg)

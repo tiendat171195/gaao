@@ -35,6 +35,9 @@ namespace GardenShot
             ["dummy"] = (0.2f, 11.4f, 0f, 32f, 6.5f),        // soi hình nộm
             ["terrace"] = (3.6f, 9.2f, 0f, 50f, 12.5f),
             ["gate"] = (6.2f, -9.6f, 0f, 50f, 12.5f),
+            ["leaves"] = (9.5f, -10.3f, 58f, 30f, 5.4f),      // soi 2 cánh cổng (G116), như người chơi xoay máy về phía cổng
+            ["leavesgame"] = (8.6f, -10.2f, 0f, 50f, 8f),     // cổng nhìn từ hướng máy mặc định
+            ["leavesout"] = (10.3f, -10.4f, -96f, 22f, 5.2f),   // từ ngoài vườn nhìn vào
             ["low"] = (0.6f, 0.6f, -14f, 30f, 12.5f),        // người chơi hạ máy thấp nhất: thấy trời, núi
             ["lowpond"] = (5.8f, 1.2f, 24f, 30f, 11f),
             ["near"] = (0.4f, -1.6f, 0f, 38f, 7f),
@@ -167,7 +170,18 @@ namespace GardenShot
             var bow = new GardenRainbow();
             GlowFx bowFx = null;
 
-            if (args.Any(a => a.StartsWith("-visit="))) return BoardPreview.Visit(parent.transform, cam, args[1], args);
+            // cổng vườn (G116): -gate=open (mặc định) | closed | ajar (đóng, đang có bé khách đi qua)
+            GardenGateView gate = GardenGateView.Create(parent.transform);
+            string how = args.FirstOrDefault(a => a.StartsWith("-gate="))?.Substring(6) ?? "open";
+            gate.Set(how == "open", true);
+            if (how == "ajar")
+                for (int i = 0; i < 90; i++)
+                {
+                    Time.deltaTime = 1f / 30f;
+                    gate.Pass(gate.Center);
+                    gate.Tick();
+                }
+            if (args.Any(a => a.StartsWith("-visit="))) return BoardPreview.Visit(parent.transform, cam, args[1], args, new YardMap(layout, GardenGround.Terrain, built.Scenery.Plan.Trees, built.Scenery.Plan.HideBushes), gate);
 
             if (Has("-tap")) return TapCheck.Run(cam, layout, farmView) == 0 ? 0 : 1;
 

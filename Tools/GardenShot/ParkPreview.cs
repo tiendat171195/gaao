@@ -20,10 +20,12 @@ internal static class ParkPreview
 {
     private static readonly Color[] Coats = { new Color(1f, 1f, 1f), new Color(1f, 0.78f, 0.5f), new Color(0.72f, 0.74f, 0.8f), new Color(0.95f, 0.85f, 0.7f) };
 
-    internal static void Cat(Transform stage, Vector3 at, Vector3 facing, bool baby, int coat)
+    internal static GameObject Cat(Transform stage, Vector3 at, Vector3 facing, bool baby, int coat, string posed = null)
     {
         string name = baby ? "Cat_Baby" : "Cat_Teen";
-        GameObject cat = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("Pets/Species/" + name));
+        GameObject prefab = Resources.Load<GameObject>(posed ?? "Pets/Species/" + name);
+        if (prefab == null) return null;
+        GameObject cat = UnityEngine.Object.Instantiate(prefab);
         cat.transform.SetParent(stage, false);
         cat.transform.localPosition = at;
         cat.transform.localRotation = Quaternion.LookRotation(facing);
@@ -31,6 +33,7 @@ internal static class ParkPreview
         var fur = new Material(Shader.Find("PawAI/Model")) { color = Coats[coat] };
         fur.SetTexture("_BaseMap", Resources.Load<Texture2D>("ModelTextures/" + name + "_Albedo"));
         foreach (MeshRenderer r in cat.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = fur;
+        return cat;
     }
 
     /// <summary>"-play": chạy đúng ParkStage của game với công viên không mạng (bé hàng xóm), lần lượt ra từng chỗ chơi rồi rủ 1 bé chơi; chụp dọc đường.</summary>

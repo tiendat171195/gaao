@@ -233,5 +233,8 @@ namespace PawAI.Garden
 
         /// <summary>Khe hở ở hàng rào PHẢI (16/12: cổng vườn góc phải phía trước) cho lối đi dạo / săn quái ra ngoài vườn (Z từ GateZ0 tới GateZ1).</summary>
         public const float GateZ0 = -11.4f, GateZ1 = -9.4f;
+
+        /// <summary>Hàng rào phải (có test giữ khớp với GardenLayout.Max).</summary>
+        public const float GateX = 10f;
     }
 }

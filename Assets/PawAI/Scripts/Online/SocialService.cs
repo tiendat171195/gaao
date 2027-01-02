@@ -24,6 +24,12 @@ namespace PawAI.Online
         void Say(string id, string text, Action<FriendChat, string> done);
         void Visited(string id, VisitReport visit, Action<FriendsReply, string> done);
         void PutPet(FriendPet pet, Action<bool> done);
+
+        /// <summary>G116: đóng / mở cổng vườn nhà mình; cổng nhà bạn đóng thì xin qua, rút lời xin; trả lời người xin qua nhà mình.</summary>
+        void SetGate(bool open, Action<FriendsReply, string> done);
+        void Knock(string id, Action<FriendsReply, string> done);
+        void CancelKnock(string id, Action<FriendsReply, string> done);
+        void AnswerKnock(string id, bool yes, Action<FriendsReply, string> done);
         void Update(float dt);
 
         /// <summary>Có tin nhắn mới / danh sách đổi từ phía bên kia.</summary>
@@ -91,6 +97,61 @@ namespace PawAI.Online
         public event Action<FriendInfo> NewRequest;
 
         public FriendInfo Find(string id) => _all.Friends.Find(f => f.Id == id);
+
+        // ---- cổng vườn (G116) ----
+
+        private float _since;   // giây trôi qua từ lần hỏi danh sách gần nhất: các số "còn mấy giây" đếm lùi theo đó, không theo giờ điện thoại
+
+        /// <summary>Cổng vườn nhà mình đang mở.</summary>
+        public bool GateOpen => _all.GateOpen ?? Near?.GateOpen ?? true;
+
+        /// <summary>Máy chủ bản cũ: đóng cổng mới chặn được hàng xóm, chưa chặn được bạn thật.</summary>
+        public bool GateNeedsNewServer => _all.OldServer;
+
+        /// <summary>Ai đang xin qua nhà mình (hết 15 phút thì tự rời danh sách).</summary>
+        public IReadOnlyList<VisitAsk> Visits => _all.Visits ?? (_all.Visits = new List<VisitAsk>());
+
+        /// <summary>Lời xin của người này còn mấy giây / lời xin mình gửi nhà này còn mấy giây.</summary>
+        public int LeftOf(VisitAsk a) => Math.Max(0, (int)Math.Ceiling(a.LeftSeconds - _since));
+        public int LeftOf(FriendInfo f) => f == null || f.Ask == 0 ? 0 : Math.Max(0, (int)Math.Ceiling(f.AskLeft - _since));
+
+        /// <summary>Lời xin mình gửi nhà này đang ở đâu lúc này.</summary>
+        public VisitAskState AskOf(FriendInfo f) => f == null || f.GateOpen != false || LeftOf(f) == 0 ? VisitAskState.None : (VisitAskState)f.Ask;
+
+        /// <summary>Qua nhà này được ngay, khỏi xin.</summary>
+        public bool CanWalkIn(FriendInfo f) => f != null && (f.GateOpen != false || AskOf(f) == VisitAskState.Yes);
+
+        /// <summary>Có người vừa xin qua / nhà mình xin qua vừa trả lời (Yes, No) hoặc hết hạn (None).</summary>
+        public event Action<VisitAsk> Knocked;
+        public event Action<FriendInfo, VisitAskState> KnockAnswered;
+
+        public void SetGate(bool open, Action<string> done = null) => _src.SetGate(open, Then(done));
+        public void Knock(string id, Action<string> done = null) => _src.Knock(id, Then(done));
+        public void CancelKnock(string id, Action<string> done = null) => _src.CancelKnock(id, Then(done));
+        public void AnswerKnock(string id, bool yes, Action<string> done = null)
+        {
+            _src.AnswerKnock(id, yes, (r, err) =>
+            {
+                if (r != null) Take(r, null);
+                else if (err != null) Refresh();   // thường là lời xin vừa hết hạn: tải lại cho khớp
+                done?.Invoke(err);
+            });
+        }
+
+        private void TickGate(float dt)
+        {
+            float was = _since;
+            _since += dt;
+            if (_all.Visits != null && _all.Visits.RemoveAll(a => a.LeftSeconds <= _since) > 0) Changed?.Invoke();
+            foreach (FriendInfo f in _all.Friends.ToArray())
+            {
+                if (f.Ask == 0 || f.AskLeft <= was || f.AskLeft > _since) continue;
+                int old = f.Ask;
+                f.Ask = 0;
+                if (old != (int)VisitAskState.No && f.GateOpen == false) KnockAnswered?.Invoke(f, VisitAskState.None);
+                Changed?.Invoke();
+            }
+        }
 
         // ---- khung nhắn tin đang mở ----
 
@@ -217,6 +278,15 @@ namespace PawAI.Online
             r.Friends = r.Friends ?? new List<FriendInfo>();
             r.Requests = r.Requests ?? new List<FriendInfo>();
             r.Sent = r.Sent ?? new List<FriendInfo>();
+            r.Visits = r.Visits ?? new List<VisitAsk>();
+            List<VisitAsk> knocks = r.Visits.FindAll(v => _all.Visits == null || !_all.Visits.Exists(x => x.Id == v.Id));
+            var answers = new List<FriendInfo>();
+            foreach (FriendInfo f in r.Friends)
+            {
+                FriendInfo old = Find(f.Id);
+                if (old != null && old.Ask == (int)VisitAskState.Waiting && (f.Ask == (int)VisitAskState.Yes || f.Ask == (int)VisitAskState.No || f.GateOpen == true)) answers.Add(f);
+            }
+            _since = 0f;
             var fresh = new List<FriendInfo>();
             foreach (FriendInfo q in r.Requests)
                 if (!_all.Requests.Exists(x => x.Id == q.Id)) fresh.Add(q);
@@ -229,6 +299,8 @@ namespace PawAI.Online
             if (!first)
                 foreach (FriendInfo q in fresh)
                     if (!late || q.IsNear()) NewRequest?.Invoke(q);
+            foreach (VisitAsk v in knocks) Knocked?.Invoke(v);   // kể cả lần đầu mở game: lời xin chỉ sống 15 phút nên lúc nào cũng là tin mới
+            foreach (FriendInfo f in answers) KnockAnswered?.Invoke(f, f.Ask == (int)VisitAskState.No ? VisitAskState.No : VisitAskState.Yes);
         }
 
         private void OnNews(FriendMsg m)
@@ -254,6 +326,7 @@ namespace PawAI.Online
         public void Update(float dt)
         {
             _src.Update(dt);
+            TickGate(dt);
             if (!_src.Ready) return;
             if ((_refreshIn -= dt) <= 0f) Refresh();
             if ((_cardIn -= dt) > 0f || _sending || MyPet == null) return;
@@ -339,11 +412,15 @@ namespace PawAI.Online
         public void Say(string id, string text, Action<FriendChat, string> done) => _api.Say(id, text, R(done));
         public void Visited(string id, VisitReport visit, Action<FriendsReply, string> done) => _api.Visited(id, visit, R(done));
         public void PutPet(FriendPet pet, Action<bool> done) => _api.PutPet(pet, r => done(r.Ok));
+        public void SetGate(bool open, Action<FriendsReply, string> done) => _api.SetGate(open, R(done));
+        public void Knock(string id, Action<FriendsReply, string> done) => _api.Knock(id, R(done));
+        public void CancelKnock(string id, Action<FriendsReply, string> done) => _api.CancelKnock(id, R(done));
+        public void AnswerKnock(string id, bool yes, Action<FriendsReply, string> done) => _api.AnswerKnock(id, yes, R(done));
         public void Update(float dt) { }
 
         private static Action<ApiResult<T>> R<T>(Action<T, string> done) where T : class => r =>
             done(r.Ok ? r.Value : null, r.Ok ? null
-                 : r.Status == 404 && string.IsNullOrEmpty(r.ErrorCode) ? "Máy chủ cần cập nhật bản mới để dùng phần bạn bè"
+                 : r.Status == 404 && string.IsNullOrEmpty(r.ErrorCode) ? "Máy chủ cần cập nhật bản mới để dùng phần này"
                  : string.IsNullOrEmpty(r.Error) ? "Không kết nối được máy chủ" : r.Error);
     }
 }

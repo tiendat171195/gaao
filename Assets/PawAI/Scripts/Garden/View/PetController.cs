@@ -236,6 +236,7 @@ namespace PawAI.Garden.View
         {
             if (_dead) return;
             if (paused) _bath?.Abort(_avatar);   // đang tắm dở: lên bờ
+            if (paused) EndCompany();
             if (paused) CancelCeremony();
             enabled = !paused;
             if (_agent != null && _agent.isOnNavMesh)
@@ -297,6 +298,7 @@ namespace PawAI.Garden.View
             _fx.SetHealth(0f, false, false);
             if (_blanket != null) _blanket.Motion.TakeOff();
             _needFx?.SetLasting(false, false, false);
+            EndCompany();
             PetDeathFx.Play(gameObject, _avatar, done);
         }
 
@@ -306,6 +308,7 @@ namespace PawAI.Garden.View
             float dt = Time.deltaTime;
             // đang ở dưới hồ: bộ não tính đường từ chỗ xuống nước trên bờ (lòng hồ không nằm trên NavMesh)
             _brain.Update(dt, (_bathHeld ? _bath.Anchor : transform.position).ToGround());
+            if (StepCompany(dt)) return;   // G116: đang chơi với khách, buổi chơi dẫn bé (PetController.Company.cs)
             UpdateMeal(dt);   // bữa ăn từ từ (PetController.Meal.cs): tới tô, ăn từng miếng, phần thừa
             if (!IsPlaying) _playOwner = null;
             _admireT -= dt;
@@ -662,7 +665,7 @@ namespace PawAI.Garden.View
 
         public void Tap()
         {
-            if (InCeremony) return;   // đang làm lễ tiến hóa: chạm không làm gì
+            if (InCeremony || TapInCompany()) return;   // đang làm lễ tiến hóa: chạm không làm gì
             if (AskedFirst())   // sắp có hệ: hỏi dùng đá chọn hệ hay để bé tự chọn
             {
                 _tapGlow = 1f;

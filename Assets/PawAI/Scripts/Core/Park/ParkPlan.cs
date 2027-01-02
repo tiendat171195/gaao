@@ -81,19 +81,7 @@ namespace PawAI.Core
         }
 
         /// <summary>Bãi cỏ gần 2 bé nhất mà chưa cặp nào chơi.</summary>
-        public static int NearestGround(Vector2 at, ICollection<int> busy)
-        {
-            int best = -1;
-            float near = float.MaxValue;
-            for (int i = 0; i < Grounds.Length; i++)
-            {
-                float d = Vector2.DistanceSquared(at, Grounds[i]);
-                if (d >= near || (busy != null && busy.Contains(i))) continue;
-                near = d;
-                best = i;
-            }
-            return best;
-        }
+        public static int NearestGround(Vector2 at, ICollection<int> busy) => MeetPlace.Park.Ground(1, at, busy, 0);
     }
 
     /// <summary>

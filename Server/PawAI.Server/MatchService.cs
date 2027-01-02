@@ -318,7 +318,7 @@ namespace PawAI.Server
             StopSearch(s);
             EndAsk(s, DuelAskMsg.Stop);
             LeaveRoom(s);
-            _park.Leave(s.PlayerId);
+            _park.Leave(s.PlayerId, s.Conn.Send);
         }
 
         private void LeaveRoom(Seat s)

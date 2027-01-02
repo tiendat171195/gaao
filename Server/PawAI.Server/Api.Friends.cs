@@ -20,6 +20,9 @@ namespace PawAI.Server
     ///   GET    /v1/friends/{id}/chat      tin nhắn gần nhất (đánh dấu đã đọc)
     ///   POST   /v1/friends/{id}/chat      nhắn 1 tin
     ///   POST   /v1/friends/{id}/visit     vừa qua thăm về: cộng điểm thân, báo cho bạn
+    ///   PUT    /v1/me/gate                đóng / mở cổng vườn (G116); đóng thì khách đang ở trong chơi nốt rồi về
+    ///   POST   /v1/friends/{id}/knock     cổng đóng: xin qua chơi (hiệu lực 15 phút); DELETE = rút lời xin
+    ///   POST   /v1/friends/{id}/knock/answer   trả lời người xin qua nhà mình
     ///   PUT    /v1/me/pet                 bé của mình lúc này (bạn qua thăm / khiêu chiến lúc mình vắng thì gặp bé này)
     /// </summary>
     public static partial class Api
@@ -38,7 +41,64 @@ namespace PawAI.Server
 
             void Poke(string id) => hub.Push(id, new FriendMsg { T = MsgType.Friend, What = FriendMsg.List });
 
-            app.MapGet("/v1/friends", (HttpContext ctx) => Auth(ctx, store, time) is PlayerRow p ? Everything(p.Id) : Unauthorized());
+            app.MapGet("/v1/friends", (HttpContext ctx) =>
+            {
+                PlayerRow p = Auth(ctx, store, time);
+                if (p == null) return Unauthorized();
+                if (ctx.Request.Query["gate"] == "1") return Everything(p.Id);
+                FriendsReply old = store.FriendsOf(p.Id, time.UtcNow);   // bản game cũ chưa biết cổng vườn: nhà đóng cổng thì giấu thẻ bé, không thì máy đó tự mở vườn ra chơi
+                foreach (FriendInfo f in old.Friends)
+                {
+                    f.Online = hub.IsOnline(f.Id);
+                    if (!f.CanWalkIn()) f.Pet = null;
+                }
+                return Json(old);
+            });
+
+            app.MapPut("/v1/me/gate", async (HttpContext ctx) =>
+            {
+                PlayerRow p = Auth(ctx, store, time);
+                if (p == null) return Unauthorized();
+                GateRequest g = await ReadAsync<GateRequest>(ctx);
+                if (g == null) return Err(400, "bad", "Thiếu đóng hay mở");
+                foreach (string id in store.SetGate(p.Id, g.Open, time.UtcNow)) Poke(id);   // đang chờ trả lời mà cổng mở: vào được luôn
+                if (!g.Open) hub.SendGuestsHome(p.Id);
+                return Everything(p.Id);
+            });
+
+            app.MapPost("/v1/friends/{id}/knock", (HttpContext ctx, string id) =>
+            {
+                PlayerRow p = Auth(ctx, store, time);
+                if (p == null) return Unauthorized();
+                switch (store.Knock(p.Id, id, time.UtcNow))
+                {
+                    case KnockResult.NotFriends: return Err(403, "not_friends", "Hai bạn không còn là bạn");
+                    case KnockResult.TooSoon: return Err(429, "soon", "Vừa xin rồi, lát nữa hãy xin lại nhé");
+                    case KnockResult.TooManySent: return Err(409, "full", "Bạn đang chờ nhiều nhà trả lời quá, đợi một chút nhé");
+                    case KnockResult.TooManyWaiting: return Err(409, "full", "Nhà này đang có nhiều người xin qua quá, lát nữa thử lại nhé");
+                }
+                Poke(id);
+                return Everything(p.Id);
+            });
+
+            app.MapDelete("/v1/friends/{id}/knock", (HttpContext ctx, string id) =>
+            {
+                PlayerRow p = Auth(ctx, store, time);
+                if (p == null) return Unauthorized();
+                if (store.CancelKnock(p.Id, id, time.UtcNow)) Poke(id);
+                return Everything(p.Id);
+            });
+
+            app.MapPost("/v1/friends/{id}/knock/answer", async (HttpContext ctx, string id) =>
+            {
+                PlayerRow p = Auth(ctx, store, time);
+                if (p == null) return Unauthorized();
+                KnockAnswer a = await ReadAsync<KnockAnswer>(ctx);
+                if (a == null) return Err(400, "bad", "Thiếu câu trả lời");
+                if (!store.AnswerKnock(p.Id, id, a.Yes, time.UtcNow)) return Err(410, "late", "Lời xin này đã hết hiệu lực");
+                Poke(id);
+                return Everything(p.Id);
+            });
 
             app.MapPost("/v1/friends/add", async (HttpContext ctx) =>
             {
@@ -100,6 +160,7 @@ namespace PawAI.Server
                 if (p == null) return Unauthorized();
                 VisitReport visit = await ReadAsync<VisitReport>(ctx);
                 if (visit == null) return Err(400, "bad", "Thiếu buổi chơi");
+                if (store.AreFriends(p.Id, id) && !store.VisitCounts(p.Id, id, time.UtcNow)) return Err(403, "closed", "Cổng vườn nhà này đang đóng");
                 int gained = store.AddBond(p.Id, id, visit, time.UtcNow);
                 if (gained < 0) return Err(403, "not_friends", "Hai bạn không còn là bạn");
                 if (gained > 0) Tell(p, id, FriendLineKind.Visit, p.Name + " dẫn bé qua chơi: " + FriendRules.Describe(visit) + ".");   // hết điểm thân trong ngày thì thôi nhắn, khỏi tràn khung chat

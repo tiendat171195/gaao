@@ -34,6 +34,9 @@ namespace PawAI.Garden.View
         /// <summary>Mã của mình, có gạch ("ABCD-EFGH"); null = chưa có (không mạng).</summary>
         public string Code;
 
+        /// <summary>G116: "Cổng vườn đang mở"; null = không có hàng này.</summary>
+        public string Gate;
+
         /// <summary>1 dòng dưới tiêu đề: đang chơi không mạng, lỗi máy chủ... null = không có.</summary>
         public string Note;
     }
@@ -41,7 +44,7 @@ namespace PawAI.Garden.View
     public sealed class FriendsActs
     {
         public Action<string> Open, Accept, Refuse;
-        public Action Add, CopyCode;
+        public Action Add, CopyCode, Gate;
     }
 
     /// <summary>1 tin trong khung nhắn tin.</summary>
@@ -94,6 +97,13 @@ namespace PawAI.Garden.View
                 Btn(body, "Chép mã", UiStyle.Light, new Vector2(80f, top - 54f), new Vector2(210f, 96f), 32).onClick.AddListener(() => acts.CopyCode?.Invoke());
                 Btn(body, "Thêm bạn", UiStyle.Mint, new Vector2(314f, top - 54f), new Vector2(240f, 96f), 34, UiIcon.Plus).onClick.AddListener(() => acts.Add?.Invoke());
                 top -= 124f;
+            }
+            if (!string.IsNullOrEmpty(p.Gate))   // G116: đóng / mở cổng ngay từ đây, khỏi ra tận góc vườn
+            {
+                Button gate = Ui.Button(body, p.Gate, UiStyle.Light, new Vector2(868f, 84f), UiIcon.Home, 32, -1f, "Gate");
+                Ui.Place((RectTransform)gate.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, top - 42f), new Vector2(868f, 84f));
+                gate.onClick.AddListener(() => acts.Gate?.Invoke());
+                top -= 100f;
             }
             if (!string.IsNullOrEmpty(p.Note))
             {
@@ -190,6 +200,33 @@ namespace PawAI.Garden.View
                 Sfx.Play(SoundId.UiTap, 0.3f);
                 acts.Open?.Invoke(r.Id);
             });
+        }
+
+        /// <summary>Chạm 1 bé khách trong vườn nhà mình (G116): 7 trò ngang hàng, cùng cỡ, cùng màu giấy. Chạm ra ngoài / X = thôi.</summary>
+        public static void ShowGuest(string title, string sub, Action<MeetAct> ask)
+        {
+            RectTransform area = Bubble("Guest");
+            if (area == null) return;
+            const float W = 960f, H = 470f;
+            RectTransform card = BubbleCard(area, new Vector2(W, H));
+            Head(card, title, Close, UiIcon.Paw);
+            float top = H * 0.5f - HeadH;
+            Text s = Ui.Fit(Ui.Label(card, sub, 29, UiTheme.InkSoft, TextAnchor.MiddleCenter), 20);
+            s.supportRichText = false;
+            Box(s, new Vector2(0f, top - 16f), new Vector2(W - 90f, 42f));
+            MeetAct[] acts = VisitHud.GardenActs;
+            for (int i = 0; i < acts.Length; i++)
+            {
+                MeetAct act = acts[i];
+                var size = new Vector2(214f, 108f);
+                Button b = Ui.Button(card, VisitHud.NameOf(act), UiStyle.Light, size, VisitHud.IconOf(act), 26, -1f, "Act" + act);
+                Ui.Place((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2((i < 4 ? i - 1.5f : i - 5f) * 222f, top - (i < 4 ? 100f : 220f)), size);
+                b.onClick.AddListener(() =>
+                {
+                    Close();
+                    ask?.Invoke(act);
+                });
+            }
         }
 
         /// <summary>Nhập mã kết bạn. `submit` nhận chữ vừa gõ + hàm trả lời (lỗi, null = xong thì thẻ tự đóng): sai mã thì chữ còn nguyên để sửa.</summary>

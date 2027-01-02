@@ -159,6 +159,16 @@ namespace PawAI.Online
         /// <summary>G114, chỉ hàng xóm của game: đang làm gì (TownDoing). null = người thật.</summary>
         public int? Doing;
 
+        /// <summary>G116: cổng vườn nhà bạn đang mở không. null = máy chủ bản cũ, qua lúc nào cũng được như trước.</summary>
+        public bool? GateOpen;
+
+        /// <summary>G116: lời xin qua chơi mình đã gửi (VisitAskState) + còn hiệu lực mấy giây (bị từ chối: mấy giây nữa mới xin lại được).</summary>
+        public int Ask;
+        public int AskLeft;
+
+        /// <summary>Bước vào được ngay, khỏi xin.</summary>
+        public bool CanWalkIn() => GateOpen != false || Ask == (int)VisitAskState.Yes && AskLeft > 0;
+
         /// <summary>Hàng xóm của game, không phải người thật.</summary>
         public bool IsNear() => LocalFriends.IsNear(Id);
     }
@@ -173,11 +183,37 @@ namespace PawAI.Online
         public List<FriendInfo> Requests = new List<FriendInfo>();
         public List<FriendInfo> Sent = new List<FriendInfo>();
 
+        /// <summary>G116: cổng vườn nhà mình đang mở không + ai đang xin qua chơi. null = máy chủ bản cũ.</summary>
+        public bool? GateOpen;
+        public List<VisitAsk> Visits;
+
         /// <summary>Điểm thân vừa được cộng (chỉ có ở trả lời của "qua thăm").</summary>
         public int Gained;
 
+        /// <summary>G116: máy chủ bản cũ chưa biết cổng vườn, đóng cổng chưa chặn được bạn thật (không gửi qua mạng).</summary>
+        internal bool OldServer;
+
         /// <summary>Mới có hàng xóm, chưa tải được bạn thật (không gửi qua mạng).</summary>
         internal bool Partial;
+    }
+
+    /// <summary>1 người đang xin qua vườn nhà mình chơi (G116), nằm ở đầu hộp thư.</summary>
+    public sealed class VisitAsk
+    {
+        public string Id, Name, PetName;
+
+        /// <summary>Còn hiệu lực mấy giây.</summary>
+        public int LeftSeconds;
+    }
+
+    public sealed class GateRequest
+    {
+        public bool Open;
+    }
+
+    public sealed class KnockAnswer
+    {
+        public bool Yes;
     }
 
     public enum FriendLineKind { Text = 0, Visit = 1, Duel = 2 }

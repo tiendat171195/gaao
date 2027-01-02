@@ -1017,6 +1017,12 @@ namespace PawAI.App
             if (GUILayout.Button("Nhắn trước", _button) && !social.Near.DevTalk()) GardenUi.Toast("Chưa có hàng xóm nào là bạn");
             if (GUILayout.Button("Rủ đấu", _button) && !social.Near.DevDuel()) GardenUi.Toast("Cần 1 hàng xóm có bé từ Teen, và bạn đang ở vườn");
             GUILayout.EndHorizontal();
+            GUILayout.Label("Vườn nhà (G116): " + SceneFlow.YardForDebug(), _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Ghé chơi", _button)) GardenUi.Toast(SceneFlow.DevVisitor());
+            if (GUILayout.Button("Xin qua", _button)) GardenUi.Toast(SceneFlow.DevKnock());
+            if (GUILayout.Button("Lời xin +14 phút", _button)) SceneFlow.DevAgeKnocks();
+            GUILayout.EndHorizontal();
         }
 
         private string _townCount;
