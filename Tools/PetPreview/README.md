@@ -21,6 +21,8 @@ dotnet Tools/PetPreview/bin/Release/net8.0/PetPreview.dll $O/mesh $O/ra Tools/Pe
 THREE_DIR=<nơi cài three> NODE_PATH=$(npm root -g) node Tools/TowerPreview/shot.js $O/ra $O/glsl ngau_nhien:main:2600x770
 ```
 
+Biến môi trường: `NO_HEAD=1` = khớp đầu cũ của FBX (so trước / sau `HeadRig`), `OLD_RIG=1` = khớp chân cũ, `PET_FIXED=<thư mục>` = ghi xương + trọng số đã sửa cho `coat_masks.py`.
+
 ## File cảnh (`scenes/*.json`)
 
 `cols` số cột, `gap` / `row` khoảng cách (m), `view: "face"` để cận mặt, `pets` là danh sách bé:

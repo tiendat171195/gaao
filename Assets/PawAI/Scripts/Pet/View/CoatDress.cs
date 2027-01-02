@@ -71,7 +71,7 @@ namespace PawAI.Pet.View
             }
 
             // khung nghỉ + mốc đo trên lưới gốc
-            CoatProps.RestFrame rest = CoatProps.RestFrame.Measure(pos);
+            CoatProps.RestFrame rest = CoatProps.RestFrame.Measure(pos, file);
             var uv3 = new List<Vector4>(pos.Length);
             foreach (N3 p in pos)
             {

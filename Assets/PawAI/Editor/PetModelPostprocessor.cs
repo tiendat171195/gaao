@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PawAI.Pet;
 using UnityEditor;
 using UnityEngine;
 
@@ -43,33 +44,26 @@ namespace PawAI.EditorTools
 
             // khung chung cho mọi mảnh lưới của con thú (mắt, thân... cùng một hệ tọa độ)
             var verts = new List<Vector3>();
-            var min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
-            var max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+            var all = new List<System.Numerics.Vector3>();
             foreach (var (mesh, m) in parts)
             {
                 mesh.GetVertices(verts);
                 foreach (var v in verts)
                 {
                     var p = m.MultiplyPoint3x4(v);
-                    min = Vector3.Min(min, p);
-                    max = Vector3.Max(max, p);
+                    all.Add(new System.Numerics.Vector3(p.x, p.y, p.z));
                 }
             }
-            var center = (min + max) * 0.5f;
-            var size = max - min;
-            float half = Mathf.Max(1e-4f, Mathf.Max(size.x, Mathf.Max(size.y, size.z)) * 0.5f);
-            float height = Mathf.Max(1e-4f, size.y);
-
+            var frame = CoatProps.RestFrame.Measure(all, System.IO.Path.GetFileNameWithoutExtension(path));
             var rest = new List<Vector4>();
-            foreach (var (mesh, m) in parts)
+            int at = 0;
+            foreach (var (mesh, _) in parts)
             {
-                mesh.GetVertices(verts);
                 rest.Clear();
-                foreach (var v in verts)
+                for (int i = 0; i < mesh.vertexCount; i++)
                 {
-                    var p = m.MultiplyPoint3x4(v);
-                    var n = (p - center) / half;
-                    rest.Add(new Vector4(n.x, n.y, n.z, Mathf.Clamp01((p.y - min.y) / height)));
+                    var r = frame.Of(all[at++]);
+                    rest.Add(new Vector4(r.X, r.Y, r.Z, r.W));
                 }
                 mesh.SetUVs(3, rest);
             }

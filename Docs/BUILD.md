@@ -847,3 +847,13 @@ Kiểm phần code nhận không cần điện thoại: `sh Tools/JavaCheck/chec
 3. Mở Console: không có dòng báo thiếu model `Spring_`, `Summer_`, `Autumn_`, `Winter_`.
 
 Sửa bảng mùa (`SeasonAssets.cs`) xong thì in lại tài liệu: `dotnet run --project Tools/GardenPreview -- --seasons`.
+
+## 50. Râu mèo, khớp đầu, cử động (G119, 02/01/2027)
+
+Lần mở Unity đầu tiên sau khi pull, Unity tự nhập lại 12 model mèo, chờ chạy xong rồi mới build.
+
+1. Bảng DEV: đổi bé qua Baby, Teen, 5 dạng Adult, 5 dạng Ultimate. Râu là sợi mảnh, không còn chùm trắng dày hai bên mõm. Hoa văn lông của bé vẫn như trước.
+2. Bé quay đầu, chạy rồi dừng: râu đưa theo đà rồi đứng yên. Bé đi đều: râu không rung.
+3. Ultimate cúi ăn, ngủ, nhìn theo ngón tay: cổ gập tự nhiên, bờm và giáp ngực không xoay theo đầu. Mèo có sừng cụp tai: sừng đứng yên.
+4. Vào trận: bé cào thì tay gập khuỷu, không thành dải dẹt. Nhảy xuống từ chỗ cao: chân sau không giật.
+5. **fps** khi có 5 bé trong vườn (mỗi bé thêm 1 lượt vẽ râu).

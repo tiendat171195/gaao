@@ -256,6 +256,17 @@ namespace PawAI.Tests
             Assert.IsTrue(WhiskerLook.For(EvolutionStage.Adult, AdultForm.Fire, default).Brow);
         }
 
+        /// <summary>Cắt râu gen cũ làm khung đo ngắn lại 4%: mảng tam thể của bé đang nuôi vẫn phải nằm đúng chỗ cũ. Số đo từ Cat_Adult_Water.fbx trước / sau khi cắt.</summary>
+        [Test]
+        public void CuttingOldWhiskers_KeepsTheCalicoPatchesInPlace()
+        {
+            Vector3[] Box(float front) => new[] { new Vector3(-0.201f, -0.0045f, -0.5105f), new Vector3(0.201f, 0.9025f, front), new Vector3(0f, 0.3f, 0f) };
+            CoatProps.RestFrame was = CoatProps.RestFrame.Measure(Box(0.5085f)), now = CoatProps.RestFrame.Measure(Box(0.4625f), "Cat_Adult_Water");
+            var cheek = new Vector3(0.1f, 0.62f, 0.3f);
+            Assert.Less(Vector4.Distance(was.Of(cheek), now.Of(cheek)), 0.003f);
+            Assert.Greater(Vector4.Distance(was.Of(cheek), CoatProps.RestFrame.Measure(Box(0.4625f)).Of(cheek)), 0.02f, "không giữ khung thì hoa văn trượt");
+        }
+
         private static WhiskerSway Sway() => new WhiskerSway(new Vector3(-0.2f, 0.55f, 0.45f), new Vector3(0.2f, 0.55f, 0.45f), Vector3.UnitY, Vector3.UnitZ, 0.16f);
 
         [Test]

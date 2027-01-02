@@ -111,6 +111,10 @@ blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blende
 | `towel_film.py` | Phim lau khăn sau tắm: mèo của `Tools/PetPreview` + khăn của `Tools/TowelPreview` |
 | `cat_pick_render.py` | Dựng hình 4 bé cho màn chọn mèo (thay máy quay của `CatPickBooth` khi xem ngoài Unity) |
 | `coat_bake.py` | Nướng gần đúng màu lông DNA + mắt của khung `Tools/PetPreview` ra ảnh cho Blender |
+| `trim_whiskers.py` | 02/01/2027 (G119): cắt râu que của model mèo gen khỏi lưới + ảnh màu, vá mõm. `blender -b --factory-startup -P Tools/Blender/trim_whiskers.py -- Cat_Adult_Fire [--dry]` |
+| `mend_mesh.py`, `mesh_sky.py` | G119: tách 2 lớp lưới dùng chung chỗ trên ảnh màu, lật mặt lộn, vá lỗ. `mesh_sky.py` = mặt nào nhìn thấy trời (dùng chung) |
+| `close_pinholes.py`, `fbx_arrays.py` | bịt lỗ kim trên lưới; `fbx_arrays.py` = đọc / ghi thẳng mảng số trong FBX, không đụng xương và thiết lập khác |
+| `coat_masks.py` | nướng `_Coat` / `_Mark` (vùng lông DNA). Adult / Ultimate phải có `PET_FIXED=<thư mục>` (chạy `Tools/PetPreview` cùng biến đó trước) để dùng xương đã sửa như trong game |
 | `garden_slots.py` | Phase 21: khuôn FBX 34 ô cảnh vật (`templates`), đưa model ngoài về chuẩn ô (`fit`), xuất model tự dựng (`export`) |
 | `monster_parts.py` | Phase 1: thêm xương phần cho model quái đã khớp cỡ (dơi `bat`: Wing0/1, người đá `golem`: Arm0/1 + tách tay khỏi hông, nấm `mushroom`: Cap), trọng số mượt quanh khớp, ảnh rest / pose / trọng số |
 | `garden_sheet.py` | Phase 21: ghép ảnh 34 khuôn thành tấm tham chiếu có chú thích |

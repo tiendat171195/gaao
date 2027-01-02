@@ -230,7 +230,7 @@ namespace PetPreview
             bool old = (bool?)p["old"] ?? false;
             CoatLook look = CoatLook.For(dna, stage, form, style);
             MorphLook morph = MorphLook.For(dna, stage, form, style);
-            var z = new Dressed { Pos = (Vector3[])m.Pos.Clone(), Nrm = (Vector3[])m.Nrm.Clone(), Rest = CoatProps.RestFrame.Measure(m.Pos) };
+            var z = new Dressed { Pos = (Vector3[])m.Pos.Clone(), Nrm = (Vector3[])m.Nrm.Clone(), Rest = CoatProps.RestFrame.Measure(m.Pos, file) };
             if (!old)
             {
                 ModelMorph.Apply(z.Pos, z.Nrm, m.Zones, m.Anchors, morph);

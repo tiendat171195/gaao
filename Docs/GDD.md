@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không bán gói Coin (từ 26/12 có Ngọc Mắt Mèo mua bằng tiền thật, G90). Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G104)
+## 2. Số liệu & giả định (G1–G119)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1946,3 +1946,21 @@ Cột "Trên model mèo" là thứ người chơi thấy từ 24/12/2026 (G67).
   - **Bày ở đâu:** vườn 4 chỗ cố định; đường dạo 12 chỗ cạnh lối, bụi hoa chừa khoảng quang để thấy từ xa. Chỉ để ngắm, không Coin, không mua bán.
   - **Mới làm đủ cảnh cho mùa xuân.** Hè, thu, đông mới có 4 món riêng; cây lá các mùa đó chưa đổi màu.
   - **Thêm mùa sau này:** thêm tên mùa ở `SeasonData.cs`, rồi thêm 4 dòng trong bảng. Vườn, đường dạo, tài liệu tự theo.
+- **G119 — Râu mèo thật, khớp đầu đúng chỗ, hết giật khi nhảy và trở mình** (02/01/2027; `Pet/Look/Whiskers.cs`, `Pet/Motion/{WhiskerSway,HeadRig,QuadMotion,QuadContact}.cs`, `Pet/View/WhiskerView.cs`, shader `ModelWhisker`, `Tools/Blender/{trim_whiskers,mend_mesh}.py`; Dat: "model mèo đang lỗi phần râu thì phải. Scan lại toàn bộ model mèo hiện có và phần cử động xương"; ảnh `Docs/art/89_rau_meo_truoc_sau.jpg`, `90_xuong_meo_truoc_sau.jpg`)
+  - **Vì sao râu hỏng:** model gen đắp râu thành que lưới dày 6–10 mm dính vào mõm, lông bay mọc trùm lên nên thành chùm trắng rách. Đã cắt khỏi lưới và ảnh màu.
+  - **Râu giờ:** sợi mảnh mọc từ da mõm và trên mắt, dài dần theo tuổi, chạm giáp thì nép ra trước. Đưa theo đà khi bé quay đầu / dừng lại và theo gió; đi đều thì nằm yên. Mèo đội mũ giáp không có râu mày.
+  - **Soát 12 model, lỗi tìm thấy và đã sửa:**
+
+    | Lỗi | Model | Đã sửa |
+    |---|---|---|
+    | Râu que | 5 Adult, Ultimate Lửa, Bóng Tối | cắt, mọc râu sợi |
+    | Mặt lưới lộn trong ra ngoài, 2 lớp dùng chung chỗ trên ảnh màu | Ultimate Nước, Thép, Bóng Tối | tách lớp, lật lại, vá lỗ |
+    | Khớp đầu nằm trong ngực (bờm, giáp, cánh bị tính là đầu) | 5 Ultimate, Adult Ánh Sáng | đặt lại vào sọ: cúi, quay, ngủ đúng cổ |
+    | Há miệng kéo cả mõm và mũi | 12 | hàm chỉ ăn dưới đường miệng, trong miệng có màu |
+    | Cụp tai thì sừng cụp theo | mèo có sừng | sừng theo đầu, tai thật theo xương tai |
+    | Giơ tay cào: tay thẳng đứng, cẳng tay xoắn dẹt | 12 | gập khuỷu, chia cú vặn cho cả cánh tay; nhịp đòn không đổi |
+    | Nhảy xuống gối lật 1 khung; lăn người thân bị đội giật | nhiều model | giật từ 25–38 mm còn dưới 17 mm |
+
+  - **Hoa văn của bé giữ nguyên:** mảng tam thể tính theo khung của model; cắt râu làm khung ngắn đi nên 5 model ghi lại khung cũ (`CoatProps.RestFrame.Kept`). Ngực 5 Ultimate thì sáng màu đúng theo DNA (trước bị tính là đầu).
+  - **Dáng đi Baby không đổi** (đo lại: đúng từng số).
+  - **Còn biết:** vài khung bàn chân chạm đất lún khoảng 2 cm lúc lăn ngửa; nách Ultimate Lửa / Ánh Sáng / Bóng Tối còn giãn nhẹ khi giơ tay cao.

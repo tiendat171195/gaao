@@ -1384,6 +1384,11 @@
   - Khăn 62 × 44 cm (trước 46 × 29), choàng từ mông tới vai và 2 bên hông; hàng giữa khăn bám nhẹ theo sống lưng nên bé ngồi dốc lưng khăn không tụt về đuôi. Khăn ấm và chăn không đổi.
   - Khăn xanh dương viền kem thay khăn kem; bé lông xanh / tím tự dùng khăn vàng.
   - Hình dựng bằng Blender từ đúng code vải của game. Chưa chạy trong Unity thật. Thử trên máy: BUILD mục 19.
+- **02/01/2027 — Râu mèo thật, soát 12 model và cử động xương** (Dat: "model mèo đang lỗi phần râu… Scan lại toàn bộ model mèo hiện có và phần cử động xương"; GDD **G119**, ảnh `Docs/art/89_…`, `90_…`)
+  - Lưới: `trim_whiskers.py` cắt râu gen, `mend_mesh.py` tách lớp + lật mặt + vá, `close_pinholes.py` bịt lỗ li ti, `coat_masks.py` nướng lại với `PET_FIXED`. 9 FBX + 29 ảnh đổi, `PetModelPostprocessor` bản 7 nên Unity tự nhập lại mèo ở lần mở đầu (hơi lâu).
+  - Xương: `HeadRig` chạy lúc nhập model (sau `LegRig`, trước `SkinSmooth`). Đổi model mới thì không phải làm gì thêm.
+  - Test: 19 bài mới `HeadRigTests` (khớp đầu, sừng, hàm, râu, lưới lộn, vặn tay, gối khi nhảy, giữ hoa văn). Chạy trên bản đã gộp: 2363 logic, 114 + 29 chạm, 99 máy chủ qua; compile check, asmdef, shader đạt.
+  - **Chưa chạy trong Unity, chưa đo FPS trên máy.** Râu thêm 1 lượt vẽ mỗi bé. Ảnh là của `Tools/PetPreview`.
 - **02/01/2027 — Bé mang nét riêng ra công viên và nhà bạn** (Dat: "Làm tiếp"; GDD **G111**, ảnh `Docs/art/77_gap_nhau_khac_tinh.jpg`)
   - `PetWays` (9 mức tính nết + nết riêng, mã ≤ 20 ký tự) đi kèm `NetTicket.Ways` → `ParkPet.Ways` và thẻ bạn bè. `MannerRules.From` tính dáng điệu từ 9 mức đó, vườn và máy bạn dùng chung.
   - `PlayDate`: chào, chọn trò, thắng / thua, liếm, hát, khoe nết riêng theo từng bé; không biết nét thì chạy y như trước. `PlayActor` diễn 7 kiểu đáp + 12 cử chỉ riêng. Hàng xóm có nét theo DNA.

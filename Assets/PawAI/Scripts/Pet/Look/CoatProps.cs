@@ -37,7 +37,24 @@ namespace PawAI.Pet
                 return new Vector4(n, h < 0f ? 0f : h > 1f ? 1f : h);
             }
 
-            public static RestFrame Measure(IReadOnlyList<Vector3> pos)
+            /// <summary>
+            /// Râu gen cũ chìa ra trước mõm nên từng nằm trong khung đo; cắt râu thì khung ngắn lại và mảng tam thể trượt đi vài xen-ti-mét. Bé đang nuôi không được
+            /// đổi hoa văn sau khi cập nhật, nên giữ khung cũ: (tâm lệch x, y, z; nửa cỡ) theo chiều cao. Model mới không có ở đây = đo thẳng trên lưới.
+            /// </summary>
+            private static Vector4 Kept(string model)
+            {
+                switch (model)
+                {
+                    case "Cat_Adult_Fire": return new Vector4(-0.0049f, 0f, 0.024f, 0.024f);
+                    case "Cat_Adult_Water": return new Vector4(0f, 0f, 0.0255f, 0.0255f);
+                    case "Cat_Adult_Light": return new Vector4(0f, 0f, 0.0036f, 0.0036f);
+                    case "Cat_Adult_Shadow": return new Vector4(-0.0013f, 0f, 0.012f, 0.012f);
+                    case "Cat_Ultimate_Shadow": return new Vector4(0f, 0f, 0.0052f, 0.0052f);
+                    default: return Vector4.Zero;
+                }
+            }
+
+            public static RestFrame Measure(IReadOnlyList<Vector3> pos, string model = null)
             {
                 var min = new Vector3(float.MaxValue);
                 var max = new Vector3(float.MinValue);
@@ -47,10 +64,11 @@ namespace PawAI.Pet
                     max = Vector3.Max(max, pos[i]);
                 }
                 Vector3 s = max - min;
+                Vector4 k = Kept(model) * s.Y;
                 return new RestFrame
                 {
-                    Center = (min + max) * 0.5f,
-                    Half = Math.Max(1e-4f, Math.Max(s.X, Math.Max(s.Y, s.Z)) * 0.5f),
+                    Center = (min + max) * 0.5f + new Vector3(k.X, k.Y, k.Z),
+                    Half = Math.Max(1e-4f, Math.Max(s.X, Math.Max(s.Y, s.Z)) * 0.5f + k.W),
                     MinY = min.Y,
                     Height = Math.Max(1e-4f, s.Y),
                 };
