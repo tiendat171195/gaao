@@ -159,11 +159,15 @@ namespace GardenShot
             string facing = args.FirstOrDefault(a => a.StartsWith("-face="));   // -face=158: mặt bé quay hướng nào (độ)
             cat.transform.rotation = Quaternion.Euler(0f, facing != null ? float.Parse(facing.Substring(6), CultureInfo.InvariantCulture) : 158f, 0f);
             built.Scenery.PetFeet = () => cat.transform.position;
-            if (args.Contains("-cpu") && !args.Any(a => a.StartsWith("-stink=")))   // Raster không vẽ ActorModel: dựng lưới thật của bé tại chỗ
+            bool board = args.Any(a => a.StartsWith("-board=") || a.StartsWith("-visit="));   // bàn cờ ca-rô 2 bé vẽ trên đất (BoardPreview): bé mẫu lẻ cất đi
+            if (board) BoardPreview.Build(parent.transform, args);
+            if (args.Contains("-cpu") && !board && !args.Any(a => a.StartsWith("-stink=")))   // Raster không vẽ ActorModel: dựng lưới thật của bé tại chỗ
                 ArenaPreview.Actor(cat.transform, cat.Path, cat.Path.Substring(cat.Path.LastIndexOf('/') + 1), Vector3.zero, 0f, cat.Height, Color.white);
 
             var bow = new GardenRainbow();
             GlowFx bowFx = null;
+
+            if (args.Any(a => a.StartsWith("-visit="))) return BoardPreview.Visit(parent.transform, cam, args[1], args);
 
             if (Has("-tap")) return TapCheck.Run(cam, layout, farmView) == 0 ? 0 : 1;
 

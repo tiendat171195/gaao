@@ -13,7 +13,10 @@ namespace PawAI.Online
     {
         public int Chase, Spar, Lick, Cuddle, Romp, Sing;
 
-        public int Total => Math.Max(0, Chase) + Math.Max(0, Spar) + Math.Max(0, Lick) + Math.Max(0, Cuddle) + Math.Max(0, Romp) + Math.Max(0, Sing);
+        /// <summary>G113: cờ ca-rô.</summary>
+        public int Board;
+
+        public int Total => Math.Max(0, Chase) + Math.Max(0, Spar) + Math.Max(0, Lick) + Math.Max(0, Cuddle) + Math.Max(0, Romp) + Math.Max(0, Sing) + Math.Max(0, Board);
     }
 
     /// <summary>Luật bạn bè (G103) — máy chủ và máy dùng chung.</summary>
@@ -71,6 +74,7 @@ namespace PawAI.Online
                 if (r.Cuddle > 0) parts.Add("nằm ngủ cạnh nhau");
                 if (r.Romp > 0) parts.Add("nhảy nhót");
                 if (r.Sing > 0) parts.Add("hát đối");
+                if (r.Board > 0) parts.Add("chơi cờ ca-rô");
             }
             return parts.Count == 0 ? "ngồi chơi" : string.Join(", ", parts);
         }

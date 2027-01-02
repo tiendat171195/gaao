@@ -20,6 +20,9 @@ namespace PawAI.Garden.View
 
         /// <summary>G111: nét riêng của bé. null = chưa biết, bé đi dáng chung.</summary>
         public PetWays Ways;
+
+        /// <summary>G113: khôn cỡ nào lúc chơi cờ ca-rô. null = đoán theo tính nết.</summary>
+        public BoardMind Mind;
     }
 
     /// <summary>
@@ -195,6 +198,14 @@ namespace PawAI.Garden.View
                 case MeetCue.Quirk:
                     Quirk((RitualAct)b.Arg);
                     break;
+                case MeetCue.Dig:   // cào cỏ ra thành đất trống: bới mạnh, lần lượt 2 chân
+                    Emote(PetEmote.PawBat, 0.78f);
+                    Sound(SoundId.Rake, 0.3f);
+                    break;
+                case MeetCue.Scratch:   // vạch 1 nét trên đất
+                    Emote(PetEmote.PawBat, 0.42f);
+                    Sound(SoundId.Rake, 0.2f);
+                    break;
                 case MeetCue.Pant:
                     Emote(PetEmote.LickLips, 1f);
                     Sound(SoundId.Sigh, 0.3f);
@@ -318,7 +329,8 @@ namespace PawAI.Garden.View
             }
         }
 
-        private void Later(float seconds, Action act) => _later.Add(new KeyValuePair<float, Action>(seconds, act));
+        /// <summary>Làm `act` sau `seconds` giây (bỏ nếu bé chạy đi chỗ khác).</summary>
+        public void Later(float seconds, Action act) => _later.Add(new KeyValuePair<float, Action>(seconds, act));
 
         /// <summary>Thôi các cử chỉ còn hẹn (bé đi chỗ khác).</summary>
         public void Hush()

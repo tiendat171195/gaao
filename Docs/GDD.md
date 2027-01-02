@@ -1365,7 +1365,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Giá:** 1.500 Coin hoặc 50 Ngọc (G90) / viên, 5 hệ cùng giá, giữ tối đa 3 viên mỗi hệ. Bé đầu tiên lên Adult (ngày 5–7) thì ví khoảng 680 Coin nên chưa đủ; để dành thì có sau khoảng 2 tuần (`Docs/ECONOMY.md` mục 5).
   - **Bé mất:** đá nằm trong túi của người chơi nên vẫn còn, dùng cho bé sau.
   - **Đá tự chọn hệ** (`ShopGood.StoneAny`): quà mốc 30 VIP của battle pass (G92), không bán. Nhận xong hiện thẻ chọn 1 trong 5 viên; đóng thẻ hoặc hết mùa thì viên đá nằm trong túi, chạm để chọn sau. Đá chung của bản sáng 26/12 còn trong file cũ cũng thành loại này.
-  - **Đá xoay và lấp lánh** (02/01/2027, `Garden/Gems/GemCut.cs`, `View/GemSpin.cs`, `View/GardenUiGems.cs`, test `GemCutTests`, ảnh `Docs/art/81_da_xoay_lap_lanh.jpg`; Dat: "Làm hiệu ứng đá xoay vòng và lấp lánh. Tạo cảm giác luxury và premium"). Mỗi viên là khối đá mài 2 mặt thật, xoay 7,5 giây 1 vòng, nán lại lúc quay mặt, lướt nhanh lúc quay cạnh. Từng mặt cắt soi bóng 4 ngọn đèn phòng chụp; mặt nào hắt thẳng vào mắt thì trắng lên và nở tia 4 cánh, quanh đá có bụi sáng. Thẻ vừa mở thì đá quay tít rồi chậm dần.
+  - **Đá xoay và lấp lánh** (02/01/2027, `Garden/Gems/GemCut.cs`, `View/GemSpin.cs`, `View/GardenUiGems.cs`, test `GemCutTests`, ảnh `Docs/art/82_da_xoay_lap_lanh.jpg`; Dat: "Làm hiệu ứng đá xoay vòng và lấp lánh. Tạo cảm giác luxury và premium"). Mỗi viên là khối đá mài 2 mặt thật, xoay 7,5 giây 1 vòng, nán lại lúc quay mặt, lướt nhanh lúc quay cạnh. Từng mặt cắt soi bóng 4 ngọn đèn phòng chụp; mặt nào hắt thẳng vào mắt thì trắng lên và nở tia 4 cánh, quanh đá có bụi sáng. Thẻ vừa mở thì đá quay tít rồi chậm dần.
   - **Bày ở đâu:** thẻ chọn, kệ đá, đá quà: 5 tủ nhung viền vàng cùng màu. Thẻ mua và thẻ xác nhận: 1 viên lớn trên sân khấu có tia vàng. Chỗ nói chung "đá chọn hệ" (thẻ hỏi, quầy hàng, quà mốc 30 và thẻ mua VIP): 5 viên chạy vòng quanh nhau. Đồng Coin, Ngọc và icon nhỏ ở biển gỗ vẫn đứng yên để mắt dồn vào đá. Món đang khóa thì mờ, xoay nhưng không lóe.
   - **Cách vẽ:** lưới UI dựng lại mỗi khung hình bằng C#, không shader riêng, không ảnh động; mỗi viên 1 lượt vẽ, cuộn khuất thì nghỉ.
   - Tắt cả tính năng: `Features.ElementStone = false`, game về đúng luật cũ, không hỏi.
@@ -1645,7 +1645,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Kết bạn:** mỗi người có mã 8 ký tự; nhập mã là gửi lời mời, bên kia nhận mới thành bạn. Tối đa 50 bạn, 20 lời mời chờ. Hủy bạn được, chặn được.
   - **Nhắn tin:** tối đa 160 chữ, 20 tin / phút, giữ 200 tin gần nhất mỗi cặp. Kết quả trận khiêu chiến và chuyến thăm cũng ghi vào khung chat.
   - **Khiêu chiến:** bạn đang chơi thì nhận lời trong 30 giây rồi 2 người đấu thật. Bạn vắng thì đấu với bé của bạn do máy điều khiển, hỏi trước khi vào. Không tính Elo, không có Coin; giờ lớn và nhiệm vụ tính như đấu tập (G102). Vẫn cần bé từ Teen như PvP.
-  - **Qua nhà chơi:** 2 bé chạm mũi chào nhau rồi tự rủ nhau chơi; bấm nút để chọn Rượt đuổi, Đánh nhau, Liếm lông, Nằm cạnh, Nhảy nhót, Hát đối. Mới quen thì bé còn ngại, né ra khi bị liếm / nằm sát; chơi với nhau một lúc mới chịu. Chơi nhiều thì mệt, tự nằm nghỉ. Chạm bé thì bé nhảy lên mừng. Đánh nhau chỉ là đùa, không mất máu.
+  - **Qua nhà chơi:** 2 bé chạm mũi chào nhau rồi tự rủ nhau chơi; bấm nút để chọn Rượt đuổi, Đánh nhau, Liếm lông, Nằm cạnh, Nhảy nhót, Hát đối (thêm Cờ ca-rô: G113). Mới quen thì bé còn ngại, né ra khi bị liếm / nằm sát; chơi với nhau một lúc mới chịu. Chơi nhiều thì mệt, tự nằm nghỉ. Chạm bé thì bé nhảy lên mừng. Đánh nhau chỉ là đùa, không mất máu.
   - **Bé của bạn là bản lưu** máy bạn gửi lên lần cuối, do game điều khiển; bạn không nhìn thấy buổi thăm đang diễn ra, chỉ thấy dòng ghi trong khung chat. Vườn nào cũng chung khung cảnh, khác ở đồ trang trí.
   - **Điểm thân của 2 bé:** mỗi trò 2 điểm, tối đa 20 / ngày / cặp. Mới quen 0, Quen thân 10, Bạn thân 60, Tri kỷ 160. Về nhà bé vui thêm theo điểm thân vừa nhận (tối đa 24, hết điểm trong ngày thì thôi), chạy nhảy thì tốn sức (tối đa 12). Ốm, ngủ, kiệt sức thì không đi được.
   - **Chạy chung với phần kiểm của máy chủ (G105):** mời và nhận lời khiêu chiến thì game gửi bé lúc này lên trước, máy chủ chỉ nhận bé đúng giai đoạn đã kiểm và kẹp chỉ số như đấu hạng. Trận thắng giao hữu không được tính là trận thắng 1vs1 khi kiểm Coin. Đi thăm và giao hữu không đụng tới số nào máy chủ sửa.
@@ -1779,6 +1779,28 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Bé hàng xóm** của game: nét cố định theo mã DNA, máy tự tính nên không cần máy chủ mới. Tự rủ trò mình thích, bé lười đứng nghỉ lâu.
   - **Bản cũ:** máy chủ cũ bỏ qua mã, game cũ không gửi mã: bé đó đi dáng chung như trước, không lỗi. Bản mạng giữ 10.
   - Không đổi điểm thân, vui, năng lượng, Coin, sức đánh.
+- **G113 — Cờ ca-rô vẽ trên đất vườn** (02/01/2027, `BoardMind.cs`, `PlayDate.Board.cs`, `BoardBed.cs`, `BoardView`, test `BoardPlayTests`, ảnh `Docs/art/81_co_ca_ro.jpg`; Dat: "Làm thêm trò tic tac toe khi bé qua vườn nhau, vẽ ô trên đất của vườn. Bé chơi bằng brain ai của mình, tùy bé thông minh hay ko"; số G112 để cho phần mùa và thời tiết)
+  - **Ở đâu:** nút thứ 7 **Cờ ca-rô** lúc thăm vườn nhà bạn; 2 bé tò mò cũng tự rủ nhau chơi. Công viên chưa có.
+  - **Diễn biến:** 2 bé cào cỏ ra một khoảng đất trên bãi cỏ trước sân đá, mỗi bé kẻ 2 đường, rồi thay nhau đi tới ô mình chọn vạch X (bé nhà mình) / O (bé bạn), quay về chỗ cho bạn kia nghĩ. Đủ 3 nét thì bé thắng chạy gạch ngang cả hàng. Bé hiếu thắng / hiếu động mà thua thì đòi gỡ, tối đa 3 ván. Một ván khoảng 30 tới 40 giây. Chơi xong cỏ mọc trùm lại; đổi trò giữa chừng thì cỏ mọc nhanh.
+  - **Nét vẽ là đất thật:** cỏ tróc từng mảng, nét là rãnh móng lõm có gờ đất 2 bên, chân kéo tới đâu nét hiện tới đó, đất vụn văng theo nhát cào. Ăn nắng, mưa, bóng như mặt vườn.
+  - **Khôn hay khờ lấy từ bộ não của chính bé** (0..100):
+
+    | Phần | Lấy từ đâu |
+    |---|---|
+    | 34% bẩm sinh | gene ẩn, cả đời không đổi |
+    | 32% được dạy | số lần chơi cùng, đi dạo, làm trò, chiều ý bé, tập, trò chuyện |
+    | 22% tò mò | tính nết |
+    | 12% biết tập trung | bớt lười, bớt nhấp nhổm |
+    | nhân theo tuổi | Baby 50%, Child 68%, Teen 84%, Adult 95%, Ultimate 100% |
+
+  - **5 điều bé biết hay chưa:** nhìn ra nước thắng, chặn bạn, chọn ô tốt, giăng bẫy 2 hướng, tính trước để né bẫy. Mỗi nước bé có thể nhìn ra hoặc sót, tùy mức khôn. Khờ, mệt thì lơ đãng nghĩ tới quả bóng, giấc ngủ rồi vạch đại.
+  - **Cùng mức khôn vẫn chơi khác nhau:** hiếu thắng lo ăn nên hay quên chặn; nhát lo thủ nên hay bỏ lỡ nước thắng; kỹ tính nghĩ lâu, ít sót; lười vạch ô gần nhất; mỗi bé có 1 ô thích riêng.
+  - **Đo 4.000 ván:** khôn 85 gặp khờ 10 thắng 84%, hòa 12%, thua 4%. 2 bé cùng rất khôn hòa 82% trở lên. Cùng mức 50, bé hiếu thắng quên chặn nhiều gấp 1,7 lần bé nhát.
+  - **Học từ ván thua:** quên chặn mà thua thì lần sau dễ nhớ chặn hơn, bị bẫy thì biết né và bắt chước chiêu đó. Có trần mỗi ngày và trần theo mức khôn, nên chơi liền chục ván không thành cao thủ.
+  - **Bộ não AI trên máy:** khi bé thấy 2, 3 ô hay như nhau thì AI chọn 1 ô và nói vì sao, bé vạch đúng ô đó. Hết ván AI nói 1 câu. Tối đa 14 nước mỗi ngày, chờ tối đa 7 giây, không kịp thì bé tự quyết. AI không được chọn ô mà bé không nghĩ ra, nên khôn khờ vẫn do bé. Chưa có AI thì mây chỉ có hình, không có câu viết sẵn trong miệng bé.
+  - **Thấy bé đang nghĩ:** mây có bàn cờ nhỏ, ô sáng chạy theo mắt bé, dấu mờ hiện thử rồi rõ lên khi quyết. Lơ đãng thì mây là chuyện đang mơ. 3 chấm và dấu lấp lánh chỉ hiện khi AI chạy thật.
+  - **Bé của bạn** chơi theo mức khôn của chính bé đó: thẻ bé gửi kèm mã 8 ký tự (mức khôn, 5 điều đã biết, ô thích; không có lời nói hay ký ức). **Cần máy chủ bản mới.** Máy chủ cũ: đoán theo tính nết và tuổi. Hàng xóm của game: cố định theo mã DNA, có bé khờ có bé sáng dạ.
+  - **Thưởng:** chỉ tính điểm thân như mọi trò khác (2 điểm, 20 điểm mỗi ngày). Không Coin, không cộng giờ lớn.
 
 - **G114 · Xóm người chơi ảo: nhiều người hơn, sống như người chơi** (Dat 02/01/2027: "Làm thêm nhiều người chơi ảo như người thật để game có nhiều người chơi"; ảnh `Docs/art/79_hang_xom.jpg`, `80_hang_xom_trong_game.jpg`)
   - **1.200 người cùng lúc** (`Town`), trước là 600 cái tên không có đời sống. Mọi thứ tính ra từ số hiệu + giờ thật, không lưu gì, nên bạn bè, công viên, 1vs1 và máy chủ đều thấy đúng cùng 1 người đang làm đúng việc đó.

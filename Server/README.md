@@ -281,6 +281,8 @@ Cần cả 2 thứ: **máy chủ bản này** và địa chỉ máy chủ trong 
 
 **Nét riêng của bé (GDD G111):** máy chủ cần bản từ 02/01/2027 mới chuyển nét riêng cho máy khác. Bản cũ hơn vẫn chạy, chỉ là bé người khác đi dáng chung. Không có bước riêng, không đổi dữ liệu.
 
+**Cờ ca-rô (GDD G113):** cũng cần bản mới thì bé của bạn mới chơi đúng sức của nó và trò này mới được tính điểm thân. Không có bước riêng, không đổi dữ liệu.
+
 **Xóm người chơi ảo (GDD G114):** máy chủ cần bản mới thì công viên mới đông hơn, biết tên từng hàng xóm để kết bạn tại chỗ, và 1vs1 mới ghi "(hàng xóm)". Bản cũ vẫn chạy như trước. Không có bước riêng, không đổi dữ liệu, không tốn thêm chỗ lưu.
 
 **Lùi về máy chủ cũ:** bảng và cột mới nằm yên, lên lại bản mới thì bạn bè và tin nhắn còn nguyên.

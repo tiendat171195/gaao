@@ -18,6 +18,7 @@ namespace PawAI.Core.Unity
         Pass, Calendar,   // 26/12: battle pass (vé có sao), điểm danh (tờ lịch)
         Feather, Bath, BubbleToy,   // 28/12: bóng suy nghĩ của bé: cần lông vũ, bọt tắm, máy thổi bong bóng (chỉ có hình màu)
         Hand, Heartbreak, Rain, Snooze, Comb,   // 2/1: mây suy nghĩ (G104): bàn tay bạn, tim vỡ (không thích), mây mưa, Zzz, lược chải lông
+        Grid,   // 2/1: bàn cờ ca-rô (G113)
     }
 
     /// <summary>
@@ -391,6 +392,13 @@ namespace PawAI.Core.Unity
                     float d = Box(x, y, 0f, 0.42f, 0.86f, 0.24f, 0.16f);
                     for (int i = 0; i < 6; i++) d = Min(d, Seg(x, y, -0.7f + i * 0.28f, 0.3f, -0.7f + i * 0.28f, -0.6f, 0.075f));
                     return d;
+                }
+                case UiIcon.Grid:   // bàn cờ ca-rô: 4 đường kẻ + 1 dấu X + 1 dấu O
+                {
+                    float d = Min(Min(Seg(x, y, -0.3f, -0.86f, -0.3f, 0.86f, 0.065f), Seg(x, y, 0.3f, -0.86f, 0.3f, 0.86f, 0.065f)),
+                                  Min(Seg(x, y, -0.86f, -0.3f, 0.86f, -0.3f, 0.065f), Seg(x, y, -0.86f, 0.3f, 0.86f, 0.3f, 0.065f)));
+                    d = Min(d, Min(Seg(x, y, -0.77f, 0.47f, -0.47f, 0.77f, 0.075f), Seg(x, y, -0.77f, 0.77f, -0.47f, 0.47f, 0.075f)));
+                    return Min(d, Mathf.Abs(Circle(x, y, 0.62f, -0.62f, 0.15f)) - 0.065f);
                 }
                 default: return Circle(x, y, 0f, 0f, 0.8f);
             }

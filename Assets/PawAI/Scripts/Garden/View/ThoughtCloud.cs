@@ -24,6 +24,8 @@ namespace PawAI.Garden.View
         private readonly Action _tapped;
         private RectTransform _body;
         private readonly List<RectTransform> _dots = new List<RectTransform>(), _options = new List<RectTransform>(), _twinkles = new List<RectTransform>();
+        private RectTransform _spot;
+        private Image _ghost;
         private Text _text;
         private string _full = "", _said;
         private PetThought _shown;
@@ -108,7 +110,7 @@ namespace PawAI.Garden.View
             if (!same) _scale = 0f;
             if (words) _textT = 0f;
             _said = t.Words;
-            _for = t.Words != null ? Mathf.Clamp(3.4f + 0.075f * t.Words.Length + t.Words.Split(' ').Length / WordsPerSecond, 5f, 11f) : 5.2f;
+            _for = t.Board != null ? 60f : t.Words != null ? Mathf.Clamp(3.4f + 0.075f * t.Words.Length + t.Words.Split(' ').Length / WordsPerSecond, 5f, 11f) : 5.2f;
             _root.gameObject.SetActive(true);
         }
 
@@ -169,6 +171,7 @@ namespace PawAI.Garden.View
                 float now = Mathf.Lerp(_options[i].localScale.x, to, 1f - Mathf.Exp(-9f * dt));
                 _options[i].localScale = Vector3.one * now;
             }
+            if (_shown.Board != null) TickBoard(_shown.Board, dt);
             for (int i = 0; i < _twinkles.Count; i++)
             {
                 float s = 0.75f + 0.35f * Mathf.Sin(_t * 3.4f + i * 1.9f);
@@ -230,18 +233,21 @@ namespace PawAI.Garden.View
             _options.Clear();
             _twinkles.Clear();
             _text = null;
-            bool choosing = t.Options.Count > 0;
-            List<ThoughtPic> pics = choosing ? t.Options : t.Pics;
+            _spot = null;
+            _ghost = null;
+            bool choosing = t.Options.Count > 0, board = t.Board != null;
+            List<ThoughtPic> pics = board ? NoPics : choosing ? t.Options : t.Pics;
             bool hasWords = !string.IsNullOrEmpty(t.Words);
             string wrapped = null;
             int lines = 0, longest = 0;
             if (hasWords) wrapped = Balanced(t.Words, out lines, out longest);
             float lift = choosing ? 14f : 8f;   // việc đang được ngó tới phồng lên: chừa chỗ
             float pic = choosing ? 72f : hasWords ? 58f : 82f, arrow = choosing ? 0f : hasWords ? 20f : 26f, between = choosing ? 24f : arrow + Gap;
-            float rowW = pics.Count == 0 ? 0f : pics.Count * pic + (pics.Count - 1) * between;
+            float top = board ? MiniCell * 3f : pics.Count > 0 ? pic : 0f;
+            float rowW = board ? top : pics.Count == 0 ? 0f : pics.Count * pic + (pics.Count - 1) * between;
             float textW = hasWords ? longest * TextSize * 0.53f + 8f : 0f, textH = hasWords ? lines * TextSize * 1.24f : 0f;
             float dotH = busy ? 30f : 0f;
-            float inner = (pics.Count > 0 ? pic : 0f) + (hasWords ? textH + (pics.Count > 0 ? lift : 0f) : 0f) + (busy ? dotH + (pics.Count > 0 || hasWords ? lift : 0f) : 0f);
+            float inner = top + (hasWords ? textH + (top > 0f ? lift : 0f) : 0f) + (busy ? dotH + (top > 0f || hasWords ? lift : 0f) : 0f);
             _w = Mathf.Max(136f, Mathf.Max(rowW, textW) + 74f);
             _h = Mathf.Max(104f, inner + 50f);
 
@@ -260,6 +266,11 @@ namespace PawAI.Garden.View
             foreach (Vector4 p in puffs) Blob(_body, p, UiTheme.Card, 0f);
 
             float y = inner * 0.5f;
+            if (board)
+            {
+                MiniBoard(t.Board, new Vector2(0f, y - top * 0.5f));
+                y -= top + lift;
+            }
             if (pics.Count > 0)
             {
                 float x = -rowW * 0.5f + pic * 0.5f;
@@ -309,6 +320,56 @@ namespace PawAI.Garden.View
                 b.transition = Selectable.Transition.None;
                 b.onClick.AddListener(() => _tapped());
             }
+        }
+
+        // ------------------------------------------------------------------ bàn cờ nhỏ (G113)
+
+        private const float MiniCell = 48f;
+        private static readonly List<ThoughtPic> NoPics = new List<ThoughtPic>();
+
+        private static Vector2 MiniAt(int i) => new Vector2((i % 3 - 1) * MiniCell, (1 - i / 3) * MiniCell);
+
+        private void MiniBoard(ThoughtBoard b, Vector2 at)
+        {
+            RectTransform box = Ui.Place(Ui.Node(_body, "Board"), new Vector2(0.5f, 0.5f), at, new Vector2(MiniCell * 3f, MiniCell * 3f));
+            _spot = Ui.Place(Ui.Rounded(box, UiTheme.Honey, 10f, "Spot").rectTransform, new Vector2(0.5f, 0.5f), MiniAt(Mathf.Max(0, b.Look)), new Vector2(MiniCell - 6f, MiniCell - 6f));
+            _spot.gameObject.SetActive(b.Look >= 0);
+            for (int k = 0; k < 4; k++)
+            {
+                float off = (k % 2 == 0 ? -0.5f : 0.5f) * MiniCell;
+                Ui.Place(Ui.Rounded(box, UiTheme.InkOff, 2.5f, "Line").rectTransform, new Vector2(0.5f, 0.5f), k < 2 ? new Vector2(off, 0f) : new Vector2(0f, off),
+                         k < 2 ? new Vector2(5f, MiniCell * 3f) : new Vector2(MiniCell * 3f, 5f));
+            }
+            for (int i = 0; i < b.Cells.Length; i++)
+                if (b.Cells[i] != 0) MiniMark(box, b.Cells[i], MiniAt(i));
+            _ghost = MiniMark(box, b.Mark, MiniAt(Mathf.Max(0, b.Look)));
+            _ghost.gameObject.SetActive(b.Look >= 0);
+        }
+
+        /// <summary>X / O trong mây: cùng 2 dấu 2 bé vạch trên đất.</summary>
+        private static Image MiniMark(RectTransform box, int who, Vector2 at)
+        {
+            Image im = who == 1 ? Ui.Icon(box, UiIcon.Close, UiTheme.InkAccent, MiniCell * 0.74f) : Ui.Img(box, UiSprites.Ring(13), UiTheme.Ink, "O");
+            float s = MiniCell * (who == 1 ? 0.74f : 0.64f);
+            Ui.Place(im.rectTransform, new Vector2(0.5f, 0.5f), at, new Vector2(s, s));
+            return im;
+        }
+
+        /// <summary>Mắt bé lướt qua từng ô (ô sáng chạy theo, dấu mờ hiện thử); quyết rồi thì dấu rõ lên và nảy nhẹ.</summary>
+        private void TickBoard(ThoughtBoard b, float dt)
+        {
+            if (_spot == null || b.Look < 0) return;
+            Vector2 to = MiniAt(b.Look);
+            bool fresh = !_spot.gameObject.activeSelf;
+            _spot.gameObject.SetActive(true);
+            _ghost.gameObject.SetActive(b.Cells[b.Look] == 0);
+            _spot.anchoredPosition = fresh ? to : Vector2.Lerp(_spot.anchoredPosition, to, 1f - Mathf.Exp(-16f * dt));
+            _ghost.rectTransform.anchoredPosition = to;
+            Color c = _ghost.color;
+            c.a = Mathf.MoveTowards(c.a, b.Chosen ? 1f : 0.32f, dt * 5f);
+            _ghost.color = c;
+            float s = Mathf.Lerp(_ghost.rectTransform.localScale.x, b.Chosen ? 1.12f + 0.06f * Mathf.Sin(_t * 9f) : 0.9f, 1f - Mathf.Exp(-12f * dt));
+            _ghost.rectTransform.localScale = Vector3.one * s;
         }
 
         private void Twinkle(Vector2 at, float size)

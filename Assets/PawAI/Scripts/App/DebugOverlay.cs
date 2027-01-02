@@ -723,6 +723,7 @@ namespace PawAI.App
                 if (GUILayout.Button("Thêm nết riêng", _button) && !rituals.GrowNowForDebug()) GardenUi.Toast("Bé đang nghĩ dở hoặc mây còn đang hiện, chờ vài giây rồi bấm lại");
                 if (GUILayout.Button("Gặp bé trái tính", _button) && !SceneFlow.MeetOppositeForDebug()) GardenUi.Toast("Bé đang bận, về vườn rồi bấm lại");
                 GUILayout.EndHorizontal();
+                GUILayout.Label("Cờ ca-rô: " + SceneFlow.BoardForDebug(), _small);   // G113
                 for (int i = 0; i < b.Rituals.Count; i++)
                     if (GUILayout.Button("Làm thử: " + RitualRules.Label(b.Rituals[i]), _button)) rituals.ShowForDebug(i);
             }

@@ -19,9 +19,42 @@ namespace PawAI.Garden.View
         public AccessoryKind Accessory;
         public EvolutionStage Stage;
         public PetWays Ways;
+        public BoardMind Mind;
     }
 
-    public static class VisitHud { public static string NameOf(MeetAct a) => a.ToString(); }
+    public static class Ui { public static bool OverUi(Vector2 p) => false; }
+    public static class UiTheme { public static readonly Color InkAccent = Color.black; }
+
+    /// <summary>Nút bấm + mây của lúc thăm vườn: chỉ ghi lại ai đang nghĩ gì, câu kể nào hiện ra (BoardPreview -visit).</summary>
+    public sealed class VisitHud : MonoBehaviour
+    {
+        public static VisitHud Last;
+        public readonly PetThought[] Clouds = new PetThought[2];
+        public readonly bool[] Dots = new bool[2];
+        public readonly List<string> Log = new List<string>();
+        public string Line;
+        public event Action<MeetAct> Asked;
+        public event Action Leave;
+        public static string NameOf(MeetAct a) => a.ToString();
+        public static VisitHud Create(string title, string sub) => Last = new GameObject("VisitHud").AddComponent<VisitHud>();
+        public void Press(MeetAct a) => Asked?.Invoke(a);
+        public void GoHome() => Leave?.Invoke();
+        public void Nature(int who, Color eye, Personality p) { }
+        public void TickCloud(int who, Camera cam, Vector3 head, float dt) { }
+        public void Say(string text)
+        {
+            if (text == Line) return;
+            Line = text;
+            Log.Add("kể: " + text);
+        }
+        public void Think(int who, PetThought t, bool busy)
+        {
+            if (t == Clouds[who] && busy == Dots[who] && (t == null || t.Words == null)) return;
+            Clouds[who] = t;
+            Dots[who] = busy;
+            Log.Add("mây " + who + ": " + (t == null ? "tan" : (t.Board != null ? "bàn cờ " + string.Concat(Array.ConvertAll(t.Board.Cells, c => c == 1 ? "X" : c == 2 ? "O" : ".")) : string.Join(" ", t.Pics)) + (busy ? " ..." : "") + (t.Words != null ? " \"" + t.Words + "\"" : "")));
+        }
+    }
 
     public class FakeAvatar : DispatchProxy
     {
@@ -63,6 +96,7 @@ namespace PawAI.Garden.View
         public float Glad => 0f;
         public bool Turned => false;
         public bool Glancing => false;
+        public PetWays Ways => _ways;
         private PetWays _ways;
         private string _name;
 
@@ -84,6 +118,7 @@ namespace PawAI.Garden.View
         public void Tick(float dt) { }
         public AvatarLook Look(float enjoy, bool asleep, bool moving) => default;
         public void Hush() { }
+        public void Later(float seconds, Action act) => act();
         public void React() => Log.Add(_name + ":đáp " + (Manner == null ? "chung" : MannerRules.Word(Manner.Tap)));
         public bool Quirk(RitualCue cue)
         {

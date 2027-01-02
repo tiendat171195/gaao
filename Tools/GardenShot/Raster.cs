@@ -251,9 +251,12 @@ namespace GardenShot
                 b.Level = o.mat.GetFloat("_Level");
             }
             float night = Shader.Globals.TryGetValue("_PawAINight", out float[] ng) ? ng[0] : 0f;
+            float[] bd = (shader == "PawAI/Grass" || shader == "PawAI/Foliage") && Shader.Globals.TryGetValue("_PawAIBoard", out float[] bg) && bg[3] > 0f ? bg : null;
+            Tex dirt = m.name == "BoardBed" ? Load(new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "file:Garden/Textures/Ground_Dirt.png" }) : null;
             for (int i = 0; i < vs.Length; i++)
             {
                 Vector3 p = w.Point(m.Verts[i]);
+                if (bd != null) p.y -= BoardPress(p, bd);
                 if (o.k == Kind.Card)   // thẻ quay về camera, nhích ra trước (đúng Vert của shader)
                 {
                     Vector4 e = m.Uv1[i];
@@ -278,7 +281,7 @@ namespace GardenShot
                     else
                     {
                         Vector3 n = i < m.Normals.Count ? w.Dir(m.Normals[i]).normalized : Vector3.up;
-                        if (shader == "PawAI/Terrain" && i < m.Uv1.Count) c = Ground(c, new Vector4(m.Uv0[i].x, m.Uv0[i].y, m.Uv1[i].x, m.Uv1[i].z));
+                        if (shader == "PawAI/Terrain" && i < m.Uv1.Count) c = dirt != null ? Soil(c, m.Uv0[i].x, m.Uv1[i].z, p, dirt) : Ground(c, new Vector4(m.Uv0[i].x, m.Uv0[i].y, m.Uv1[i].x, m.Uv1[i].z));
                         float a = c.a;
                         Color raw = c;
                         c = Shade(c, p, n, o.k == Kind.Leaf || shader == "PawAI/Grass" ? 0.6f : 0.3f);
@@ -310,6 +313,29 @@ namespace GardenShot
             float d = Mathf.Clamp01(mix.x), r = Mathf.Clamp01(mix.y), p = Mathf.Clamp01(mix.z);
             Color o = c * Mathf.Clamp01(1f - d - r - p) + Color.Lerp(new Color(0.258f, 0.165f, 0.084f), new Color(0.42f, 0.32f, 0.19f), mix.w) * d + new Color(0.2f, 0.19f, 0.17f) * r + new Color(0.3f, 0.26f, 0.2f) * p;
             return o * (1f - Mathf.Clamp01(c.a));
+        }
+
+        /// <summary>Cỏ rạp ở bàn cờ trên đất: như PawAIBoardPress trong PawAIScenery.hlsl.</summary>
+        private static float BoardPress(Vector3 p, float[] b)
+        {
+            float r = b[2] * 0.45f, qx = MathF.Abs(p.x - b[0]) - (b[2] - r), qz = MathF.Abs(p.z - b[1]) - (b[2] - r);
+            float ox = MathF.Max(0f, qx), oz = MathF.Max(0f, qz);
+            float outside = MathF.Sqrt(ox * ox + oz * oz) + MathF.Min(0f, MathF.Max(qx, qz)) - r + 0.05f * MathF.Sin(p.x * 7f + 1.3f) * MathF.Sin(p.z * 8f);
+            float t = Mathf.Clamp01((outside - 0.07f) / -0.14f);
+            float up = p.y - (Shader.Globals.TryGetValue("_PawAIBoardY", out float[] y) ? y[0] : 0f);
+            return up > 0.6f ? 0f : (up + 0.12f) * b[3] * t * t * (3f - 2f * t);
+        }
+
+        /// <summary>Đất trơ của bàn cờ: ảnh vân đất thật + giọng đất khô / ẩm, trộn với cỏ theo độ cao như shader PawAI/Terrain.</summary>
+        private static Color Soil(Color c, float soil, float tone, Vector3 p, Tex dirt)
+        {
+            dirt.Sample(p.x * 0.4167f, p.z * 0.4167f, out float r, out float g, out float b, out float h);
+            float k = Mathf.Clamp01(MathF.Abs(tone));
+            Vector3 t = tone > 0f ? new Vector3(1.75f, 2.2f, 2.45f) : new Vector3(0.3f, 0.38f, 0.42f);
+            float w = soil + h * Mathf.Clamp01(soil * 6f) * 0.75f, v = 1f - soil + 0.4f * Mathf.Clamp01((1f - soil) * 6f) * 0.75f, top = MathF.Max(w, v) - 0.16f;
+            float kd = MathF.Max(0f, w - top) * (soil > 0.004f ? 1f : 0f), kg = MathF.Max(0f, v - top), s = MathF.Max(1e-3f, kd + kg);
+            var o = new Color(r * Mathf.Lerp(1f, t.x, k), g * Mathf.Lerp(1f, t.y, k), b * Mathf.Lerp(1f, t.z, k));
+            return (o * (kd / s) + c * (kg / s)) * (1f - Mathf.Clamp01(c.a));
         }
 
         private Color Shade(Color a, Vector3 p, Vector3 n, float wrap)
